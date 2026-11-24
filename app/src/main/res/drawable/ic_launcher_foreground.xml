@@ -15,10 +15,8 @@
         android:strokeColor="#1F1E1D"
         android:strokeWidth="3"
         android:pathData="M22,40 L54,62 L86,40" />
-    <!-- Small terracotta wax seal. -->
-    <circle
+    <!-- Small terracotta wax seal (circle drawn as a path: AAPT has no <circle> element). -->
+    <path
         android:fillColor="#D97757"
-        android:cx="54"
-        android:cy="62"
-        android:r="6" />
+        android:pathData="M48,62 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
 </vector>
