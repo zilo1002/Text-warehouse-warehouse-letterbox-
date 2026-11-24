@@ -2,6 +2,13 @@ package com.zilo1002.cangxia.ui.preview
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfDocument
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import android.widget.VideoView
 import androidx.compose.foundation.Image
@@ -129,6 +136,14 @@ fun PreviewScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        val saved = note
+        if (uri != null && saved != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved) } }
+                .onSuccess { Toast.makeText(context, "PDF 已保存", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, "PDF 保存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
+        }
+    }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(noteId) {
@@ -249,6 +264,13 @@ fun PreviewScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = "更多操作", tint = CangxiaInk)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("保存为 PDF") }, onClick = {
+                            menuExpanded = false
+                            note?.let { saved ->
+                                val stem = saved.title.ifBlank { "日记" }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
+                                pdfLauncher.launch("仓匣-$stem.pdf")
+                            }
+                        })
                         DropdownMenuItem(text = { Text("删除这封信") }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
                 }
@@ -384,6 +406,66 @@ fun PreviewScreen(
             }
         }
     }
+}
+
+private fun writeNotePdf(context: Context, destination: Uri, note: Note) {
+    val pdf = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 48f
+    val contentWidth = pageWidth - margin * 2
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 11f }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    var pageNumber = 1
+    var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+    var canvas = page.canvas
+    var y = margin
+    fun newPage() {
+        pdf.finishPage(page)
+        pageNumber++
+        page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        canvas = page.canvas
+        y = margin
+    }
+    try {
+        canvas.drawText(note.title.ifBlank { "未命名" }.take(50), margin, y + titlePaint.textSize, titlePaint)
+        y += titlePaint.textSize + 12f
+        canvas.drawText(java.text.SimpleDateFormat("yyyy年M月d日 HH:mm", java.util.Locale.SIMPLIFIED_CHINESE).format(java.util.Date(note.createdAt)), margin, y + metaPaint.textSize, metaPaint)
+        y += metaPaint.textSize + 24f
+        val lines = wrapPdfText(note.body, bodyPaint, contentWidth)
+        val lineHeight = bodyPaint.textSize * 1.65f
+        lines.forEach { line ->
+            if (y + lineHeight > pageHeight - margin) newPage()
+            if (line.isNotEmpty()) canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
+            y += lineHeight
+        }
+        context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
+            ?: error("无法创建 PDF 文件")
+    } finally {
+        pdf.finishPage(page)
+        pdf.close()
+    }
+}
+
+private fun wrapPdfText(text: String, paint: Paint, maxWidth: Float): List<String> {
+    val result = mutableListOf<String>()
+    text.split('\n').forEach { paragraph ->
+        if (paragraph.isEmpty()) {
+            result += ""
+        } else {
+            var line = ""
+            paragraph.forEach { character ->
+                val candidate = line + character
+                if (line.isNotEmpty() && paint.measureText(candidate) > maxWidth) {
+                    result += line
+                    line = character.toString()
+                } else line = candidate
+            }
+            result += line
+        }
+    }
+    return result
 }
 
 /**
