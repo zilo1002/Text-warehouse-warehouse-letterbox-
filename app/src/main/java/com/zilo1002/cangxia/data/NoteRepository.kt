@@ -78,6 +78,7 @@ class NoteRepository(private val db: AppDatabase) {
         fontColorHex: String,
         textAlign: String,
         fold: String,
+        envelopeColorHex: String,
         pendingAttachments: List<PendingAttachment>,
     ): Long {
         val now = System.currentTimeMillis()
@@ -98,6 +99,7 @@ class NoteRepository(private val db: AppDatabase) {
                         fontColorHex = fontColorHex,
                         textAlign = textAlign,
                         fold = fold,
+                        envelopeColorHex = envelopeColorHex,
                     ),
                 )
             } else {
@@ -116,6 +118,7 @@ class NoteRepository(private val db: AppDatabase) {
                         fontColorHex = fontColorHex,
                         textAlign = textAlign,
                         fold = fold,
+                        envelopeColorHex = envelopeColorHex,
                     ),
                 )
                 id

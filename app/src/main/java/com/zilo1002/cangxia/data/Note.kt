@@ -50,4 +50,6 @@ data class Note(
     /** "none" | "bi" (bi-fold) | "tri" (tri-fold). */
     @ColumnInfo(defaultValue = "'none'")
     val fold: String = "none",
+    @ColumnInfo(defaultValue = "'#FFFFFF'")
+    val envelopeColorHex: String = "#FFFFFF",
 )

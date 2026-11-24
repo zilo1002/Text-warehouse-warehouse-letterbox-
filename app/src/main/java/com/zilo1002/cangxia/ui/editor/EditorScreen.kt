@@ -7,7 +7,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -225,6 +228,7 @@ fun EditorScreen(
     var title by remember { mutableStateOf("") }
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
     var envelopeStyle by remember { mutableStateOf(EnvelopeStyle.fromKey(envelopeStyleKey)) }
+    var envelopeColorHex by remember { mutableStateOf("#FFFFFF") }
     var createdAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var loaded by remember { mutableStateOf(false) }
     var draftSaved by remember { mutableStateOf(false) }
@@ -261,6 +265,7 @@ fun EditorScreen(
                 fontColorHex = it.fontColorHex
                 textAlign = it.textAlign
                 fold = it.fold
+                envelopeColorHex = it.envelopeColorHex
                 attachments.clear()
                 attachments.addAll(savedAttachments.map(EditorAttachment::fromAttachment))
                 if (draft == null) {
@@ -284,6 +289,7 @@ fun EditorScreen(
                 fontColorHex = rich.optString("fontColorHex", fontColorHex)
                 textAlign = rich.optString("textAlign", textAlign)
                 fold = rich.optString("fold", fold)
+                envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
                 val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
                 val entries = rich.optJSONArray("attachments") ?: JSONArray()
                 attachments.clear()
@@ -307,7 +313,7 @@ fun EditorScreen(
 
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
-    LaunchedEffect(title, bodyState.text, envelopeStyle, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
         if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty()) {
@@ -315,7 +321,7 @@ fun EditorScreen(
                 .put("mood", mood).put("tags", tags.joinToString(","))
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
-                .put("textAlign", textAlign).put("fold", fold)
+                .put("textAlign", textAlign).put("fold", fold).put("envelopeColorHex", envelopeColorHex)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -468,6 +474,7 @@ fun EditorScreen(
                 fontColorHex = fontColorHex,
                 textAlign = textAlign,
                 fold = fold,
+                envelopeColorHex = envelopeColorHex,
                 pendingAttachments = attachments.mapIndexed { index, item ->
                     item.toPending(index)
                 },
@@ -664,10 +671,27 @@ fun EditorScreen(
         ) {
             EnvelopeArt(
                 style = envelopeStyle,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp),
+                modifier = Modifier.fillMaxWidth().height(120.dp),
+                colorHex = envelopeColorHex,
             )
+            Text("信封颜色", style = MaterialTheme.typography.labelMedium, color = hintColor)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf("#FFFFFF", "#E7D1A8", "#D8A18F", "#A9C7B5", "#9BB9D2", "#30343B", "#C6C7C9").forEach { hex ->
+                    Box(
+                        Modifier.padding(end = 10.dp).size(32.dp).clip(CircleShape)
+                            .background(parseHexColor(hex, Color.White))
+                            .border(if (envelopeColorHex.equals(hex, true)) 3.dp else 1.dp, if (envelopeColorHex.equals(hex, true)) CangxiaAccentDark else CangxiaBorder, CircleShape)
+                            .clickable { envelopeColorHex = hex },
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                listOf(EnvelopeStyle.PLAIN, EnvelopeStyle.LACE, EnvelopeStyle.CARTOON, EnvelopeStyle.VINTAGE, EnvelopeStyle.CYBERPUNK).forEach { style ->
+                    TextButton(onClick = { envelopeStyle = style }) {
+                        Text(style.displayName(), color = if (envelopeStyle == style) CangxiaAccentDark else hintColor)
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

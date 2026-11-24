@@ -50,7 +50,7 @@ data class BackgroundOption(
 )
 
 /** Dark backgrounds, whose text must be light (paper #FBFAF6). */
-private val DarkBackgroundKeys = setOf("dark", "green", "navy")
+private val DarkBackgroundKeys = setOf("dark", "green", "navy", "blackgold", "code")
 
 /** All background options. Categories: "simple" / "classic" / "cute". */
 val BackgroundOptions: List<BackgroundOption> = listOf(
@@ -62,6 +62,10 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("dark", "墨色", "classic", Color(0xFF26251E)),
     BackgroundOption("green", "深绿", "classic", Color(0xFF2E4038)),
     BackgroundOption("navy", "藏青", "classic", Color(0xFF26324A)),
+    BackgroundOption("blackgold", "黑金信纸", "classic", Color(0xFF191714)),
+    BackgroundOption("silver", "银色信纸", "classic", Color(0xFFE2E4E6)),
+    BackgroundOption("vintagePaper", "复古纸感", "classic", Color(0xFFE9D9B8)),
+    BackgroundOption("code", "代码风格", "classic", Color(0xFF14231D)),
     BackgroundOption("pink", "粉红", "cute", Color(0xFFFBEFF3)),
     BackgroundOption("mint", "薄荷", "cute", Color(0xFFEAF6EF)),
     BackgroundOption("lavender", "薰衣草", "cute", Color(0xFFF0EAF7)),
@@ -76,7 +80,12 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
 fun backgroundColors(key: String): Pair<Color, Color> {
     val option = BackgroundOptions.firstOrNull { it.key == key }
     val background = option?.background ?: Color(0xFFFBFAF6)
-    val text = if (key in DarkBackgroundKeys) Color(0xFFFBFAF6) else Color(0xFF1F1E1D)
+    val text = when (key) {
+        "code" -> Color(0xFFB5E6C8)
+        "blackgold" -> Color(0xFFE3C980)
+        in DarkBackgroundKeys -> Color(0xFFFBFAF6)
+        else -> Color(0xFF1F1E1D)
+    }
     return background to text
 }
 

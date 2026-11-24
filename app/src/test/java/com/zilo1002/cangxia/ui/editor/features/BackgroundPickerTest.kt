@@ -1,0 +1,26 @@
+package com.zilo1002.cangxia.ui.editor.features
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackgroundPickerTest {
+    @Test
+    fun prdPaperStylesAreSelectable() {
+        val keys = BackgroundOptions.map { it.key }
+        assertTrue(keys.containsAll(listOf("blackgold", "silver", "vintagePaper", "code")))
+    }
+
+    @Test
+    fun darkPaperStylesUseReadableAccentInk() {
+        assertEquals(Color(0xFFE3C980), backgroundColors("blackgold").second)
+        assertEquals(Color(0xFFB5E6C8), backgroundColors("code").second)
+    }
+
+    @Test
+    fun silverPaperUsesDarkInk() {
+        assertEquals(Color(0xFFE2E4E6), backgroundColors("silver").first)
+        assertEquals(Color(0xFF1F1E1D), backgroundColors("silver").second)
+    }
+}

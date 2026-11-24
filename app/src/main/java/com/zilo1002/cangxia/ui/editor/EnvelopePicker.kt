@@ -53,6 +53,9 @@ import com.zilo1002.cangxia.ui.theme.CangxiaRoseLight
 enum class EnvelopeStyle(val key: String) {
     PLAIN("plain"),
     LACE("lace"),
+    CARTOON("cartoon"),
+    VINTAGE("vintage"),
+    CYBERPUNK("cyberpunk"),
     ;
 
     companion object {
@@ -64,6 +67,9 @@ enum class EnvelopeStyle(val key: String) {
 fun EnvelopeStyle.displayName(): String = when (this) {
     EnvelopeStyle.PLAIN -> "纯白"
     EnvelopeStyle.LACE -> "蕾丝白"
+    EnvelopeStyle.CARTOON -> "卡通"
+    EnvelopeStyle.VINTAGE -> "复古"
+    EnvelopeStyle.CYBERPUNK -> "赛博朋克"
 }
 
 /**
@@ -72,20 +78,26 @@ fun EnvelopeStyle.displayName(): String = when (this) {
  * Lace: the same card with a scalloped lace edge, a row of pearl beads
  * and a satin rose (concentric petals) in the middle.
  */
+private fun envelopeColor(hex: String): Color = runCatching {
+    Color(android.graphics.Color.parseColor(hex))
+}.getOrDefault(Color.White)
+
 @Composable
 fun EnvelopeArt(
     style: EnvelopeStyle,
     modifier: Modifier = Modifier,
+    colorHex: String = "#FFFFFF",
 ) {
+    val envelopeColor = envelopeColor(colorHex)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(CangxiaPaper)
-            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
+            .background(envelopeColor)
+            .border(1.dp, if (style == EnvelopeStyle.VINTAGE) Color(0xFF9A7752) else CangxiaBorder, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
         when (style) {
-            EnvelopeStyle.PLAIN -> {
+            EnvelopeStyle.PLAIN, EnvelopeStyle.CARTOON, EnvelopeStyle.VINTAGE, EnvelopeStyle.CYBERPUNK -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
@@ -94,9 +106,27 @@ fun EnvelopeArt(
                         lineTo(w / 2f, h * 0.55f)
                         lineTo(w, 0f)
                     }
-                    drawPath(flap, color = CangxiaBorder, style = Stroke(width = 2.dp.toPx()))
+                    val lineColor = when (style) {
+                        EnvelopeStyle.CARTOON -> Color(0xFF597A57)
+                        EnvelopeStyle.VINTAGE -> Color(0xFF8A6845)
+                        EnvelopeStyle.CYBERPUNK -> Color(0xFF00A9B7)
+                        else -> CangxiaBorder
+                    }
+                    drawPath(flap, color = lineColor, style = Stroke(width = 2.dp.toPx()))
+                    if (style == EnvelopeStyle.CYBERPUNK) {
+                        // Restrained neon corner marks make this variant distinct without reducing legibility.
+                        val accent = Color(0xFFB23DAA)
+                        drawLine(accent, Offset(w * .08f, h * .78f), Offset(w * .28f, h * .78f), 2.dp.toPx())
+                        drawLine(accent, Offset(w * .72f, h * .78f), Offset(w * .92f, h * .78f), 2.dp.toPx())
+                    } else if (style == EnvelopeStyle.VINTAGE) {
+                        drawCircle(Color(0xFFB18A5A), 3.dp.toPx(), Offset(w * .16f, h * .78f))
+                        drawCircle(Color(0xFFB18A5A), 3.dp.toPx(), Offset(w * .84f, h * .78f))
+                    } else if (style == EnvelopeStyle.CARTOON) {
+                        drawCircle(Color(0xFFFFB84D), 5.dp.toPx(), Offset(w * .2f, h * .76f))
+                        drawCircle(Color(0xFF78B9D0), 5.dp.toPx(), Offset(w * .8f, h * .76f))
+                    }
                     drawCircle(
-                        color = CangxiaAccent,
+                        color = if (style == EnvelopeStyle.CYBERPUNK) Color(0xFF00A9B7) else CangxiaAccent,
                         radius = 7.dp.toPx(),
                         center = Offset(w / 2f, h * 0.55f),
                     )

@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -47,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
@@ -93,6 +96,8 @@ fun HomeScreen(
     var query by remember { mutableStateOf("") }
     var viewMode by remember { mutableStateOf("list") }
     var oldestFirst by remember { mutableStateOf(false) }
+    var stackIndex by remember { mutableIntStateOf(0) }
+    var stackRevealed by remember { mutableStateOf(false) }
     val visibleNotes = notes
         .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
         .filter { note -> query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true) }
@@ -168,6 +173,7 @@ fun HomeScreen(
                         DropdownMenuItem(text = { Text("列表视图") }, onClick = { viewMode = "list"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("按标签分组") }, onClick = { viewMode = "tags"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("信封叠放") }, onClick = { viewMode = "stack"; stackRevealed = false; menuExpanded = false })
                         DropdownMenuItem(text = { Text("信封网格") }, onClick = { viewMode = "envelopes"; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { oldestFirst = !oldestFirst; menuExpanded = false })
                         DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
@@ -231,6 +237,48 @@ fun HomeScreen(
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text("没有匹配的记录", color = CangxiaMuted)
             }
+        } else if (viewMode == "stack") {
+            val index = stackIndex.coerceIn(0, visibleNotes.lastIndex)
+            val selected = visibleNotes[index]
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(24.dp))
+                Text("信桶 · ${visibleNotes.size} 封", style = MaterialTheme.typography.titleMedium, color = CangxiaMuted)
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(220.dp).clickable { stackRevealed = !stackRevealed },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    (2 downTo 1).forEach { depth ->
+                        Box(
+                            Modifier.fillMaxWidth(.84f).height(150.dp)
+                                .graphicsLayer { rotationZ = if (depth == 1) 4f else -4f; translationY = (depth * 10).dp.toPx() }
+                                .clip(RoundedCornerShape(14.dp)).background(if (depth == 1) Color(0xFFE8DFD0) else Color(0xFFD8CBB8))
+                                .border(1.dp, CangxiaBorder, RoundedCornerShape(14.dp)),
+                        )
+                    }
+                    EnvelopeArt(
+                        style = EnvelopeStyle.fromKey(selected.envelopeStyle),
+                        colorHex = selected.envelopeColorHex,
+                        modifier = Modifier.fillMaxWidth(.9f).height(160.dp),
+                    )
+                }
+                Text("点信封查看内容", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                if (stackRevealed) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(formatDateTime(selected.createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                    Text(selected.title.ifBlank { selected.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, style = MaterialTheme.typography.titleMedium, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(selected.body, style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    androidx.compose.material3.TextButton(onClick = { onNoteClick(selected) }) { Text("打开这封信") }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.TextButton(onClick = { stackIndex = (index - 1).coerceAtLeast(0); stackRevealed = false }, enabled = index > 0) { Text("较旧") }
+                    Text("${index + 1} / ${visibleNotes.size}", color = CangxiaMuted)
+                    androidx.compose.material3.TextButton(onClick = { stackIndex = (index + 1).coerceAtMost(visibleNotes.lastIndex); stackRevealed = false }, enabled = index < visibleNotes.lastIndex) { Text("较新") }
+                }
+            }
         } else if (viewMode == "envelopes") {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -244,7 +292,7 @@ fun HomeScreen(
                             .clickable { onNoteClick(note) }.padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp))
+                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex)
                         Spacer(Modifier.height(8.dp))
                         Text(note.title.ifBlank { note.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = CangxiaInk)
                         Text("点开查看", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)

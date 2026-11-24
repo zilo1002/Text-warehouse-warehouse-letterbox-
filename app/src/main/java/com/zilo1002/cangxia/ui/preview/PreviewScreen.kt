@@ -237,6 +237,7 @@ fun PreviewScreen(
             ) {
                 EnvelopeArt(
                     style = EnvelopeStyle.fromKey(current.envelopeStyle),
+                    colorHex = current.envelopeColorHex,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),
