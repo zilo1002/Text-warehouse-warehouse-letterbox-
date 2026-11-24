@@ -45,14 +45,12 @@ object BackupManager {
                             zip.closeEntry()
                         }
                     }
-                    val backgroundEntry = note.envelopeBackgroundPath.takeIf { it.isNotBlank() }?.let { "media/$it" }.orEmpty()
-                    if (backgroundEntry.isNotBlank()) {
-                        val backgroundFile = MediaFiles.file(context, note.envelopeBackgroundPath)
-                        if (backgroundFile.isFile && mediaWritten.add(backgroundEntry)) {
-                            zip.putNextEntry(ZipEntry(backgroundEntry))
-                            backgroundFile.inputStream().use { it.copyTo(zip) }
-                            zip.closeEntry()
-                        }
+                    val backgroundFile = note.envelopeBackgroundPath.takeIf { it.isNotBlank() }?.let { MediaFiles.file(context, it) }
+                    val backgroundEntry = if (backgroundFile?.isFile == true) "media/${note.envelopeBackgroundPath}" else ""
+                    if (backgroundEntry.isNotBlank() && mediaWritten.add(backgroundEntry)) {
+                        zip.putNextEntry(ZipEntry(backgroundEntry))
+                        backgroundFile!!.inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
                     }
                     manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments).put("envelopeBackgroundFileEntry", backgroundEntry))
                 }
@@ -72,6 +70,7 @@ object BackupManager {
             for (j in 0 until attachments.length()) {
                 if (attachments.getJSONObject(j).optString("fileEntry").isNotBlank()) media++
             }
+            if (notes.getJSONObject(i).optString("envelopeBackgroundFileEntry").isNotBlank()) media++
         }
         return Summary(manifest.getInt("formatVersion"), notes.length(), media)
     }

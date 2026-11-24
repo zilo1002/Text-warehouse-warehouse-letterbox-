@@ -121,6 +121,8 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** Attachments of a note, in display order, as a live stream. */
     val galleryAttachments: StateFlow<List<Attachment>> = repository.observeGalleryAttachments()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val allAttachments: StateFlow<List<Attachment>> = repository.observeAllAttachments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun observeAttachments(noteId: Long): Flow<List<Attachment>> =
         repository.observeAttachments(noteId)

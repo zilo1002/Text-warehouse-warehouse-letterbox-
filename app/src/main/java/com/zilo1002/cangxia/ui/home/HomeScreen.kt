@@ -102,6 +102,8 @@ fun HomeScreen(
 ) {
     val notes by viewModel.notes.collectAsState()
     val galleryAttachments by viewModel.galleryAttachments.collectAsState()
+    val allAttachments by viewModel.allAttachments.collectAsState()
+    val attachmentsByNote = remember(allAttachments) { allAttachments.groupBy { it.noteId } }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
@@ -353,7 +355,7 @@ fun HomeScreen(
                             item(key = "day-$day") {
                                 Text(day.format(DateTimeFormatter.ofPattern("yyyy年M月d日")), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                             }
-                            items(dayNotes, key = { it.id }) { note -> NoteCard(note = note, onClick = { onNoteClick(note) })
+                            items(dayNotes, key = { it.id }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
                                 Spacer(modifier = Modifier.height(12.dp)) }
                         }
                     "tags" -> {
@@ -366,12 +368,12 @@ fun HomeScreen(
                             item(key = "tag-$tag") {
                                 Text("我的记录  →  #$tag", style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                             }
-                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, onClick = { onNoteClick(note) })
+                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
                                 Spacer(modifier = Modifier.height(12.dp)) }
                         }
                     }
                     else -> items(visibleNotes, key = { it.id }) { note ->
-                        NoteCard(note = note, onClick = { onNoteClick(note) })
+                        NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
@@ -382,31 +384,43 @@ fun HomeScreen(
 }
 
 @Composable
+private fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
+        value = withContext(Dispatchers.IO) { loadAttachmentThumbnail(context, attachment) }
+    }
+    Box(Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)).background(CangxiaBackground).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            ?: Text(if (attachment.kind == "video") "▶" else "✎", color = CangxiaMuted, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+private fun loadAttachmentThumbnail(context: android.content.Context, attachment: Attachment): ImageBitmap? = runCatching {
+    val file = MediaFiles.file(context, attachment.path)
+    if (!file.isFile) return@runCatching null
+    val bitmap = if (attachment.kind == "video") {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        } finally {
+            retriever.release()
+        }
+    } else {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
+        BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+    bitmap?.asImageBitmap()
+}.getOrNull()
+
+@Composable
 private fun MediaTile(attachment: Attachment, onClick: () -> Unit) {
     val context = LocalContext.current
     val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val file = MediaFiles.file(context, attachment.path)
-                if (!file.isFile) return@runCatching null
-                val bitmap = if (attachment.kind == "video") {
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        retriever.setDataSource(file.absolutePath)
-                        retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    } finally {
-                        retriever.release()
-                    }
-                } else {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.absolutePath, bounds)
-                    var sample = 1
-                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
-                    BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
-                }
-                bitmap?.asImageBitmap()
-            }.getOrNull()
-        }
+        value = withContext(Dispatchers.IO) { loadAttachmentThumbnail(context, attachment) }
     }
     Column(
         modifier = Modifier.width(100.dp).clip(RoundedCornerShape(10.dp))
@@ -433,7 +447,7 @@ private fun tagsOf(note: Note): List<String> =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NoteCard(note: Note, onClick: () -> Unit) {
+private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -474,6 +488,23 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        val voices = attachments.filter { it.kind == "voice" }
+        val media = attachments.filter { it.kind in setOf("drawing", "photo", "video") }.take(3)
+        if (voices.isNotEmpty() || media.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                voices.forEach { voice ->
+                    val seconds = voice.extra.substringBefore("|xfm=").toIntOrNull() ?: 0
+                    Text("♫ ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                }
+                media.forEach { attachment ->
+                    MediaMiniThumbnail(attachment = attachment, onClick = onClick)
+                }
+                if (attachments.count { it.kind in setOf("drawing", "photo", "video") } > media.size) {
+                    Text("+${attachments.count { it.kind in setOf("drawing", "photo", "video") } - media.size}", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                }
+            }
+        }
         val tags = tagsOf(note)
         if (tags.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
