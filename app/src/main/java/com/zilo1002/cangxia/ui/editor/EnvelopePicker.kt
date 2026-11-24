@@ -223,8 +223,11 @@ fun EnvelopePickerScreen(
     onBack: () -> Unit,
 ) {
     val styles = listOf(
-        EnvelopeStyle.PLAIN to Pair(R.string.envelope_plain, R.string.envelope_plain_desc),
-        EnvelopeStyle.LACE to Pair(R.string.envelope_lace, R.string.envelope_lace_desc),
+        EnvelopeStyle.PLAIN to "纯白信封，线条简洁",
+        EnvelopeStyle.LACE to "蕾丝边、珍珠与缎面玫瑰",
+        EnvelopeStyle.CARTOON to "轻快的彩色装饰",
+        EnvelopeStyle.VINTAGE to "复古纸感与暖金细节",
+        EnvelopeStyle.CYBERPUNK to "克制的霓虹线条",
     )
     Scaffold(
         containerColor = CangxiaBackground,
@@ -256,7 +259,7 @@ fun EnvelopePickerScreen(
                 .padding(padding)
                 .padding(horizontal = 16.dp),
         ) {
-            items(styles) { (style, texts) ->
+            items(styles) { (style, description) ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -274,13 +277,13 @@ fun EnvelopePickerScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = stringResource(texts.first),
+                            text = style.displayName(),
                             style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                             color = CangxiaInk,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(texts.second),
+                            text = description,
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                             color = CangxiaMuted,
                         )
