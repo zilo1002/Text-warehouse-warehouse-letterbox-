@@ -11,6 +11,7 @@ import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Draft
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.NoteRepository
+import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.util.toDayEndMillis
 import com.zilo1002.cangxia.util.toDayStartMillis
@@ -126,6 +127,13 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun deleteAttachment(attachment: Attachment) =
         repository.deleteAttachment(attachment)
+
+    suspend fun deleteNote(id: Long): Boolean {
+        val files = repository.deleteNote(id) ?: return false
+        files.distinct().forEach { MediaFiles.delete(getApplication(), it) }
+        refreshDays()
+        return true
+    }
 
     /** A note together with its attachments, in display order. */
     suspend fun loadNoteWithAttachments(id: Long): Pair<Note?, List<Attachment>> =

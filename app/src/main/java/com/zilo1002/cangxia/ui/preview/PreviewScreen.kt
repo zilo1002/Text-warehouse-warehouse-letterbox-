@@ -23,12 +23,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -39,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -74,6 +79,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -115,11 +121,15 @@ fun PreviewScreen(
     viewModel: CangxiaViewModel,
     onBack: () -> Unit,
     onEdit: (envelopeStyleKey: String) -> Unit,
+    onDeleted: () -> Unit,
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(noteId) {
         val (loadedNote, loadedAttachments) = viewModel.loadNoteWithAttachments(noteId)
@@ -160,6 +170,29 @@ fun PreviewScreen(
         else -> TextAlign.Start
     }
     val fontSizeSp = current?.fontSizeSp ?: 18f
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("删除这封信？") },
+            text = { Text("这条记录及其本地附件会被删除，无法撤销。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    scope.launch {
+                        if (viewModel.deleteNote(noteId)) {
+                            Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                            onDeleted()
+                        } else {
+                            Toast.makeText(context, "这条记录已不存在", Toast.LENGTH_SHORT).show()
+                            onBack()
+                        }
+                    }
+                }) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("取消") } },
+        )
+    }
 
     Scaffold(
         containerColor = pageBackground,
@@ -210,6 +243,14 @@ fun PreviewScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = CangxiaAccentDark,
                     )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "更多操作", tint = CangxiaInk)
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("删除这封信") }, onClick = { menuExpanded = false; showDeleteDialog = true })
+                    }
                 }
             }
         },

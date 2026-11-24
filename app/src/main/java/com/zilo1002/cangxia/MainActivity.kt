@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
                                     "editor?noteId=$noteId&envelope=$envelopeStyle",
                                 )
                             },
+                            onDeleted = { navController.popBackStack("home", inclusive = false) },
                         )
                     }
                 }

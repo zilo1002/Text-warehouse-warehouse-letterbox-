@@ -155,6 +155,17 @@ class NoteRepository(private val db: AppDatabase) {
     suspend fun deleteAttachment(attachment: Attachment) =
         attachmentDao.delete(attachment)
 
+    /** Delete a saved note and its attachment rows atomically; return local files for cleanup. */
+    suspend fun deleteNote(noteId: Long): List<String>? {
+        val note = noteDao.getById(noteId) ?: return null
+        val attachments = attachmentDao.getByNote(noteId)
+        db.withTransaction {
+            attachmentDao.deleteByNote(noteId)
+            noteDao.delete(note)
+        }
+        return attachments.map { it.path } + listOf(note.envelopeBackgroundPath).filter { it.isNotBlank() }
+    }
+
     suspend fun deleteNoteAttachments(noteId: Long) =
         attachmentDao.deleteByNote(noteId)
 
