@@ -62,8 +62,8 @@ enum class EnvelopeStyle(val key: String) {
 }
 
 fun EnvelopeStyle.displayName(): String = when (this) {
-    PLAIN -> "纯白"
-    LACE -> "蕾丝白"
+    EnvelopeStyle.PLAIN -> "纯白"
+    EnvelopeStyle.LACE -> "蕾丝白"
 }
 
 /**
@@ -85,7 +85,7 @@ fun EnvelopeArt(
         contentAlignment = Alignment.Center,
     ) {
         when (style) {
-            PLAIN -> {
+            EnvelopeStyle.PLAIN -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
@@ -102,7 +102,7 @@ fun EnvelopeArt(
                     )
                 }
             }
-            LACE -> {
+            EnvelopeStyle.LACE -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height

@@ -37,6 +37,7 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
+import com.zilo1002.cangxia.ui.editor.displayName
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
