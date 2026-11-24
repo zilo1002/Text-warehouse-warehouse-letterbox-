@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 橙光白：暖纸底 + 陶土橙，像一页印好的信。 -->
+    <color name="cangxia_bg">#F0EEE6</color>
+    <color name="cangxia_paper">#FBFAF6</color>
+    <color name="cangxia_ink">#1F1E1D</color>
+    <color name="cangxia_muted">#6B675E</color>
+    <color name="cangxia_accent">#D97757</color>
+    <color name="cangxia_accent_dark">#9C4A2E</color>
+    <color name="cangxia_accent_soft">#F2C7B5</color>
+    <color name="cangxia_border">#E5E0D3</color>
+    <color name="cangxia_eye_bg">#F7ECD4</color>
+    <color name="ic_launcher_background">#F0EEE6</color>
+</resources>

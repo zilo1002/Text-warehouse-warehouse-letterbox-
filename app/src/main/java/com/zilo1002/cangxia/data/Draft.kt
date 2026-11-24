@@ -1,0 +1,35 @@
+package com.zilo1002.cangxia.data
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+
+/**
+ * A locally auto-saved draft of a letter being written.
+ * Key is "new" for a letter that has never been saved, or "note:<id>"
+ * while editing an existing letter. Drafts live only on this device and
+ * are deleted as soon as the letter is saved.
+ */
+@Entity(tableName = "drafts")
+data class Draft(
+    @PrimaryKey val key: String,
+    val title: String = "",
+    val body: String = "",
+    val envelopeStyle: String = "plain",
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@Dao
+interface DraftDao {
+    @Query("SELECT * FROM drafts WHERE `key` = :key")
+    suspend fun getByKey(key: String): Draft?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(draft: Draft)
+
+    @Query("DELETE FROM drafts WHERE `key` = :key")
+    suspend fun deleteByKey(key: String)
+}
