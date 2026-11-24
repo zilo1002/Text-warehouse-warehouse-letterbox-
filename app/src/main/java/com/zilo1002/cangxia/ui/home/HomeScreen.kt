@@ -139,18 +139,30 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { restoreSummary = null; restoreUri = null },
             title = { Text("恢复本地备份") },
-            text = { Text("格式 v${summary.formatVersion} · ${summary.noteCount} 条记录 · ${summary.mediaCount} 个媒体文件。相同编号的记录会跳过，不覆盖现有内容。") },
+            text = { Text("格式 v${summary.formatVersion} · ${summary.noteCount} 条记录 · ${summary.mediaCount} 个媒体文件 · ${summary.conflictCount} 条编号冲突。选择如何处理冲突记录。") },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    val uri = restoreUri
-                    restoreSummary = null
-                    restoreUri = null
-                    if (uri != null) scope.launch {
-                        runCatching { viewModel.restoreBackup(uri) }
-                            .onSuccess { result -> Toast.makeText(context, "已恢复 ${result.imported} 条，跳过 ${result.skipped} 条重复记录", Toast.LENGTH_LONG).show() }
-                            .onFailure { Toast.makeText(context, "恢复失败：${it.message ?: "备份无效"}", Toast.LENGTH_LONG).show() }
-                    }
-                }) { Text("恢复") }
+                Row {
+                    androidx.compose.material3.TextButton(onClick = {
+                        val uri = restoreUri
+                        restoreSummary = null
+                        restoreUri = null
+                        if (uri != null) scope.launch {
+                            runCatching { viewModel.restoreBackup(uri, false) }
+                                .onSuccess { result -> Toast.makeText(context, "已恢复 ${result.imported} 条，跳过 ${result.skipped} 条重复记录", Toast.LENGTH_LONG).show() }
+                                .onFailure { Toast.makeText(context, "恢复失败：${it.message ?: "备份无效"}", Toast.LENGTH_LONG).show() }
+                        }
+                    }) { Text("跳过重复项") }
+                    if (summary.conflictCount > 0) androidx.compose.material3.TextButton(onClick = {
+                        val uri = restoreUri
+                        restoreSummary = null
+                        restoreUri = null
+                        if (uri != null) scope.launch {
+                            runCatching { viewModel.restoreBackup(uri, true) }
+                                .onSuccess { result -> Toast.makeText(context, "已恢复 ${result.imported} 条，替换 ${result.replaced} 条，跳过 ${result.skipped} 条", Toast.LENGTH_LONG).show() }
+                                .onFailure { Toast.makeText(context, "恢复失败：${it.message ?: "备份无效"}", Toast.LENGTH_LONG).show() }
+                        }
+                    }) { Text("替换冲突项") }
+                }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { restoreSummary = null; restoreUri = null }) { Text("取消") } },
         )

@@ -14,8 +14,8 @@ import java.util.zip.ZipOutputStream
 
 /** Versioned, local-only archive for notes, attachment metadata and media bytes. */
 object BackupManager {
-    data class Summary(val formatVersion: Int, val noteCount: Int, val mediaCount: Int)
-    data class RestoreResult(val imported: Int, val skipped: Int)
+    data class Summary(val formatVersion: Int, val noteCount: Int, val mediaCount: Int, val conflictCount: Int)
+    data class RestoreResult(val imported: Int, val skipped: Int, val replaced: Int)
 
     suspend fun export(context: Context, db: AppDatabase, destination: Uri) {
         val resolver = context.contentResolver
@@ -61,7 +61,7 @@ object BackupManager {
         }
     }
 
-    suspend fun inspect(context: Context, source: Uri): Summary {
+    suspend fun inspect(context: Context, db: AppDatabase, source: Uri): Summary {
         val manifest = readManifest(context, source)
         val notes = manifest.getJSONArray("notes")
         var media = 0
@@ -72,16 +72,24 @@ object BackupManager {
             }
             if (notes.getJSONObject(i).optString("envelopeBackgroundFileEntry").isNotBlank()) media++
         }
-        return Summary(manifest.getInt("formatVersion"), notes.length(), media)
+        val existingIds = db.noteDao().getAllOnce().mapTo(mutableSetOf()) { it.id }
+        val archiveIds = mutableSetOf<Long>()
+        var conflicts = 0
+        for (i in 0 until notes.length()) {
+            val id = notes.getJSONObject(i).optLong("id", -1)
+            if (id > 0 && id in existingIds && archiveIds.add(id)) conflicts++
+        }
+        return Summary(manifest.getInt("formatVersion"), notes.length(), media, conflicts)
     }
 
-    suspend fun restore(context: Context, db: AppDatabase, source: Uri): RestoreResult {
+    suspend fun restore(context: Context, db: AppDatabase, source: Uri, replaceConflicts: Boolean = false): RestoreResult {
         val manifest = readManifest(context, source)
         require(manifest.optInt("formatVersion") == 1) { "不支持的备份版本" }
         val notes = manifest.getJSONArray("notes")
         val existing = db.noteDao().getAllOnce().map { it.id }.toHashSet()
         val importedIds = mutableSetOf<Long>()
         var skipped = 0
+        var replaced = 0
         val tempDir = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
         val mediaFiles = mutableMapOf<String, File>()
         try {
@@ -107,7 +115,12 @@ object BackupManager {
                 for (i in 0 until notes.length()) {
                     val item = notes.getJSONObject(i)
                     val originalId = item.getLong("id")
-                    if (originalId <= 0 || originalId in existing || originalId in importedIds) {
+                    if (originalId <= 0 || originalId in importedIds) {
+                        skipped++
+                        continue
+                    }
+                    val replacing = originalId in existing
+                    if (replacing && !replaceConflicts) {
                         skipped++
                         continue
                     }
@@ -120,12 +133,16 @@ object BackupManager {
                         name
                     } else ""
                     val note = item.toNote().copy(envelopeBackgroundPath = backgroundPath)
-                    val insertedId = db.noteDao().insert(note)
-                    if (insertedId <= 0) {
-                        skipped++
-                        continue
+                    val insertedId = if (replacing) {
+                        db.attachmentDao().deleteByNote(originalId)
+                        db.noteDao().update(note)
+                        replaced++
+                        originalId
+                    } else {
+                        db.noteDao().insert(note).also { if (it <= 0) skipped++ }
                     }
-                    importedIds.add(insertedId)
+                    if (insertedId <= 0) continue
+                    importedIds.add(originalId)
                     val attachments = item.optJSONArray("attachments") ?: JSONArray()
                     for (j in 0 until attachments.length()) {
                         val a = attachments.getJSONObject(j)
@@ -151,7 +168,7 @@ object BackupManager {
                     }
                 }
             }
-            return RestoreResult(importedIds.size, skipped)
+            return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } finally {
             tempDir.deleteRecursively()
         }

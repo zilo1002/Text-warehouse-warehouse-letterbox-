@@ -151,10 +151,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination)
 
     suspend fun inspectBackup(source: Uri): BackupManager.Summary =
-        BackupManager.inspect(getApplication(), source)
+        BackupManager.inspect(getApplication(), AppDatabase.get(getApplication()), source)
 
-    suspend fun restoreBackup(source: Uri): BackupManager.RestoreResult {
-        val result = BackupManager.restore(getApplication(), AppDatabase.get(getApplication()), source)
+    suspend fun restoreBackup(source: Uri, replaceConflicts: Boolean = false): BackupManager.RestoreResult {
+        val result = BackupManager.restore(getApplication(), AppDatabase.get(getApplication()), source, replaceConflicts)
         refreshDays()
         return result
     }
