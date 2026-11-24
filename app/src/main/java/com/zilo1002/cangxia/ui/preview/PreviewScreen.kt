@@ -8,11 +8,13 @@ import android.media.MediaMetadataRetriever
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import android.widget.VideoView
+import androidx.core.content.FileProvider
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -266,6 +268,11 @@ fun PreviewScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = "更多操作", tint = CangxiaInk)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("分享预览卡片") }, onClick = {
+                            menuExpanded = false
+                            note?.let { saved -> runCatching { shareNoteCard(context, saved, attachments) }
+                                .onFailure { Toast.makeText(context, "无法生成分享卡片：${it.message ?: "请稍后重试"}", Toast.LENGTH_LONG).show() } }
+                        })
                         DropdownMenuItem(text = { Text("保存为 PDF") }, onClick = {
                             menuExpanded = false
                             note?.let { saved ->
@@ -408,6 +415,69 @@ fun PreviewScreen(
             }
         }
     }
+}
+
+
+private fun shareNoteCard(context: Context, note: Note, attachments: List<Attachment>) {
+    val bitmap = Bitmap.createBitmap(1080, 1440, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawColor(android.graphics.Color.rgb(240, 238, 230))
+    val card = RectF(52f, 52f, 1028f, 1388f)
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(251, 250, 246) }
+    canvas.drawRoundRect(card, 28f, 28f, cardPaint)
+    val margin = 100f
+    var y = 126f
+    val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 48f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
+    val meta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 26f }
+    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 34f }
+    canvas.drawText("仓匣 · 我的记录", margin, y, eyebrow)
+    y += 58f
+    val title = note.title.ifBlank { "未命名" }
+    wrapPdfText(title, titlePaint, 880f).take(2).forEach { line -> canvas.drawText(line, margin, y + titlePaint.textSize, titlePaint); y += 60f }
+    y += 12f
+    val date = java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.SIMPLIFIED_CHINESE).format(java.util.Date(note.createdAt))
+    val mood = com.zilo1002.cangxia.ui.editor.features.moodEmoji(note.mood).let { if (it.isBlank()) "" else " · $it" }
+    canvas.drawText(date + mood, margin, y + meta.textSize, meta)
+    y += meta.textSize + 28f
+    val imageAttachment = attachments.firstOrNull { it.kind == "photo" || it.kind == "drawing" || it.kind == "video" }
+    val image = imageAttachment?.let { loadPdfAttachmentBitmap(context, it) }
+    if (image != null) {
+        val target = RectF(margin, y, 980f, y + 360f)
+        val scale = maxOf(target.width() / image.width, target.height() / image.height)
+        val width = image.width * scale
+        val height = image.height * scale
+        val src = RectF(
+            ((width - target.width()) / 2f / scale),
+            ((height - target.height()) / 2f / scale),
+            image.width - ((width - target.width()) / 2f / scale),
+            image.height - ((height - target.height()) / 2f / scale),
+        )
+        val rounded = android.graphics.Path().apply { addRoundRect(target, 18f, 18f, android.graphics.Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(rounded)
+        canvas.drawBitmap(image, android.graphics.Rect(src.left.toInt(), src.top.toInt(), src.right.toInt(), src.bottom.toInt()), target, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
+        image.recycle()
+        y += 392f
+    }
+    val availableLines = ((1320f - y) / 50f).toInt().coerceAtLeast(1)
+    val lines = wrapPdfText(note.body, body, 880f)
+    lines.take(availableLines).forEach { line -> canvas.drawText(line, margin, y + body.textSize, body); y += 50f }
+    if (lines.size > availableLines && y < 1340f) canvas.drawText("…", margin, y + body.textSize, meta)
+    val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }
+    if (tags.isNotEmpty() && y < 1330f) canvas.drawText(tags.take(4).joinToString("  ") { "#$it" }, margin, 1340f, meta)
+    val file = File(context.cacheDir, "shared/letter-${note.id}.png").apply { parentFile?.mkdirs() }
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bitmap.recycle()
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val share = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, "仓匣预览卡片", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(share, "分享这封信"))
 }
 
 private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>) {
