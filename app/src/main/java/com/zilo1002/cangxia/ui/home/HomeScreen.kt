@@ -112,6 +112,8 @@ fun HomeScreen(
     var query by remember { mutableStateOf("") }
     var viewMode by remember { mutableStateOf("list") }
     var oldestFirst by remember { mutableStateOf(false) }
+    var dateGrouping by remember { mutableStateOf("day") }
+    var mindMapGrouping by remember { mutableStateOf("tag") }
     var stackIndex by remember { mutableIntStateOf(0) }
     var stackRevealed by remember { mutableStateOf(false) }
     val visibleNotes = notes
@@ -188,7 +190,9 @@ fun HomeScreen(
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text("列表视图") }, onClick = { viewMode = "list"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("按标签分组") }, onClick = { viewMode = "tags"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { viewMode = "mindmap"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag"; viewMode = "mindmap"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("日期索引：${when(dateGrouping) { "year" -> "年"; "month" -> "月"; else -> "日" }}") }, onClick = { dateGrouping = when(dateGrouping) { "day" -> "month"; "month" -> "year"; else -> "day" }; menuExpanded = false })
                         DropdownMenuItem(text = { Text("信封叠放") }, onClick = { viewMode = "stack"; stackRevealed = false; menuExpanded = false })
                         DropdownMenuItem(text = { Text("信封网格") }, onClick = { viewMode = "envelopes"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("媒体视图") }, onClick = { viewMode = "media"; menuExpanded = false })
@@ -350,14 +354,20 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             ) {
                 when (viewMode) {
-                    "timeline" -> visibleNotes.groupBy { Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }
-                        .forEach { (day, dayNotes) ->
-                            item(key = "day-$day") {
-                                Text(day.format(DateTimeFormatter.ofPattern("yyyy年M月d日")), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
-                            }
-                            items(dayNotes, key = { it.id }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
-                                Spacer(modifier = Modifier.height(12.dp)) }
+                    "timeline" -> visibleNotes.groupBy { note ->
+                        val date = Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                        when (dateGrouping) {
+                            "year" -> date.format(DateTimeFormatter.ofPattern("yyyy年"))
+                            "month" -> date.format(DateTimeFormatter.ofPattern("yyyy年M月"))
+                            else -> date.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
                         }
+                    }.forEach { (period, periodNotes) ->
+                        item(key = "period-$period") {
+                            Text(period, style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                        }
+                        items(periodNotes, key = { it.id }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
+                            Spacer(modifier = Modifier.height(12.dp)) }
+                    }
                     "tags" -> {
                         val groups = linkedMapOf<String, MutableList<Note>>()
                         visibleNotes.forEach { note ->
@@ -370,6 +380,37 @@ fun HomeScreen(
                             }
                             items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
                                 Spacer(modifier = Modifier.height(12.dp)) }
+                        }
+                    }
+                    "mindmap" -> {
+                        val groups = linkedMapOf<String, MutableList<Note>>()
+                        visibleNotes.forEach { note ->
+                            val branches = if (mindMapGrouping == "tag") {
+                                tagsOf(note).ifEmpty { listOf("未分类") }.map { "#$it" }
+                            } else {
+                                val date = Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                                listOf(when (dateGrouping) {
+                                    "year" -> date.format(DateTimeFormatter.ofPattern("yyyy年"))
+                                    "month" -> date.format(DateTimeFormatter.ofPattern("yyyy年M月"))
+                                    else -> date.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
+                                })
+                            }
+                            branches.forEach { branch -> groups.getOrPut(branch) { mutableListOf() }.add(note) }
+                        }
+                        item(key = "mindmap-root") {
+                            Text("我的记录", style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.padding(vertical = 12.dp))
+                        }
+                        groups.forEach { (branch, branchNotes) ->
+                            item(key = "mindmap-branch-$branch") {
+                                Text("└  $branch", style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp))
+                            }
+                            items(branchNotes, key = { "branch-$branch-${it.id}" }) { note ->
+                                Row(modifier = Modifier.padding(start = 24.dp)) {
+                                    Text("✉", color = CangxiaAccent, modifier = Modifier.padding(end = 8.dp, top = 12.dp))
+                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty()) { onNoteClick(note) } }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                            }
                         }
                     }
                     else -> items(visibleNotes, key = { it.id }) { note ->
