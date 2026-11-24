@@ -36,6 +36,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -108,6 +113,9 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
     var backupMenuExpanded by remember { mutableStateOf(false) }
+    var tagBrowserOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var viewMode by remember { mutableStateOf("list") }
@@ -137,6 +145,56 @@ fun HomeScreen(
                 .onSuccess { summary -> restoreUri = uri; restoreSummary = summary }
                 .onFailure { Toast.makeText(context, "无法读取备份：${it.message ?: "文件格式无效"}", Toast.LENGTH_LONG).show() }
         }
+    }
+    val exportTextLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val text = notes.sortedByDescending { it.createdAt }.joinToString("\n\n────────────\n\n") { note ->
+                        buildString {
+                            append(formatDateTime(note.createdAt)).append("\n")
+                            if (note.title.isNotBlank()) append(note.title).append("\n")
+                            append(note.body)
+                            if (note.tags.isNotBlank()) append("\n\n标签：").append(note.tags)
+                        }
+                    }
+                    val output = context.contentResolver.openOutputStream(uri) ?: error("无法写入所选文件")
+                    output.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
+                }
+            }.onSuccess { Toast.makeText(context, "记录已另存为文本", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, "另存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    tagBrowserOpen.let { open ->
+        if (open) {
+            val tags = notes.flatMap(::tagsOf).distinct().sorted()
+            AlertDialog(
+                onDismissRequest = { tagBrowserOpen = false },
+                title = { Text("标签浏览") },
+                text = {
+                    if (tags.isEmpty()) Text("还没有添加标签。")
+                    else Column {
+                        Text("选择一个标签查看相关记录，或查看全部。", color = CangxiaMuted)
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            androidx.compose.material3.AssistChip(onClick = { query = ""; viewMode = "list"; tagBrowserOpen = false }, label = { Text("全部记录") })
+                            tags.forEach { tag ->
+                                androidx.compose.material3.AssistChip(onClick = { query = tag; searchOpen = true; viewMode = "list"; tagBrowserOpen = false }, label = { Text("#$tag") })
+                            }
+                        }
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { tagBrowserOpen = false }) { Text("完成") } },
+            )
+        }
+    }
+    if (settingsOpen) {
+        AlertDialog(
+            onDismissRequest = { settingsOpen = false },
+            title = { Text("关于仓匣") },
+            text = { Text("记录默认保存在此设备。备份文件由你选择保存位置；应用不会自动上传记录。") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { settingsOpen = false }) { Text("知道了") } },
+        )
     }
     restoreSummary?.let { summary ->
         AlertDialog(
@@ -171,6 +229,36 @@ fun HomeScreen(
         )
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
+                Text("仓匣 · 我的日记", style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
+                NavigationDrawerItem(label = { Text("全部记录") }, selected = viewMode == "list" && query.isBlank(), onClick = {
+                    viewMode = "list"; query = ""; searchOpen = false
+                    scope.launch { drawerState.close() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("日历") }, selected = false, onClick = {
+                    scope.launch { drawerState.close(); onCalendarClick() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("媒体") }, selected = viewMode == "media", onClick = {
+                    viewMode = "media"; scope.launch { drawerState.close() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("标签浏览") }, selected = false, onClick = {
+                    tagBrowserOpen = true; scope.launch { drawerState.close() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("备份与恢复") }, selected = false, onClick = {
+                    scope.launch { drawerState.close(); backupMenuExpanded = true }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("另存为文本文件") }, selected = false, onClick = {
+                    scope.launch { drawerState.close(); exportTextLauncher.launch("仓匣-记录.txt") }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("设置 / 关于") }, selected = false, onClick = {
+                    settingsOpen = true; scope.launch { drawerState.close() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+            }
+        },
+    ) {
     Scaffold(
         containerColor = CangxiaBackground,
         topBar = {
@@ -181,6 +269,9 @@ fun HomeScreen(
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                    Text("☰", color = CangxiaInk, fontSize = 22.sp)
+                }
                 Text(
                     text = stringResource(R.string.home_title),
                     style = MaterialTheme.typography.displaySmall,
@@ -486,6 +577,7 @@ fun HomeScreen(
                 item { Spacer(modifier = Modifier.height(80.dp)) }
             }
         }
+    }
     }
 }
 
