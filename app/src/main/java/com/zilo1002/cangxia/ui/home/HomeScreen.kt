@@ -140,6 +140,7 @@ fun HomeScreen(
     var mindMapGrouping by remember { mutableStateOf("tag") }
     var stackIndex by remember { mutableIntStateOf(0) }
     var stackRevealed by remember { mutableStateOf(false) }
+    var envelopePreviewNote by remember { mutableStateOf<Note?>(null) }
     val visibleNotes = notes
         .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
         .filter { note -> selectedTag == null || selectedTag in tagsOf(note) }
@@ -238,6 +239,34 @@ fun HomeScreen(
                 }) { Text("移除标签") }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { deleteTagTarget = null }) { Text("取消") } },
+        )
+    }
+    envelopePreviewNote?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { envelopePreviewNote = null },
+            title = { Text("信封预览") },
+            text = {
+                Column {
+                    EnvelopeArt(
+                        style = EnvelopeStyle.fromKey(selected.envelopeStyle),
+                        modifier = Modifier.fillMaxWidth().height(132.dp),
+                        colorHex = selected.envelopeColorHex,
+                        imageFileName = selected.envelopeBackgroundPath,
+                        cropX = selected.envelopeCropX,
+                        cropY = selected.envelopeCropY,
+                    )
+                    Text(formatDateTime(selected.createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp))
+                    Text(selected.title.ifBlank { selected.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(selected.body, style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    envelopePreviewNote = null
+                    onNoteClick(selected)
+                }) { Text("打开正文") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { envelopePreviewNote = null }) { Text("返回信桶") } },
         )
     }
     if (settingsOpen) {
@@ -540,7 +569,7 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(12.dp))
                             .background(CangxiaPaper).border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
-                            .clickable { onNoteClick(note) }.padding(10.dp),
+                            .clickable { envelopePreviewNote = note }.padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex, imageFileName = note.envelopeBackgroundPath, cropX = note.envelopeCropX, cropY = note.envelopeCropY)
