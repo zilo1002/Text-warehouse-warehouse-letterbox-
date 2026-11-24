@@ -84,6 +84,7 @@ import com.zilo1002.cangxia.ui.editor.features.DrawingPad
 import com.zilo1002.cangxia.ui.editor.features.EmojiPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.FoldDivider
 import com.zilo1002.cangxia.ui.editor.features.FoldPanel
+import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.FontPanel
 import com.zilo1002.cangxia.ui.editor.features.MediaPickerButton
 import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
@@ -97,6 +98,8 @@ import com.zilo1002.cangxia.ui.editor.features.VoiceRecorderSheet
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.bulletForLine
 import com.zilo1002.cangxia.ui.editor.features.foldPanels
+import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
+import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
@@ -248,6 +251,7 @@ fun EditorScreen(
     var fontColorHex by remember { mutableStateOf("#1F1E1D") }
     var textAlign by remember { mutableStateOf("left") }
     var fold by remember { mutableStateOf("none") }
+    var foldPaperSize by remember { mutableStateOf("a4") }
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
     var sheet by remember { mutableStateOf<String?>(null) }
     var drawMode by remember { mutableStateOf("sticker") }
@@ -277,6 +281,7 @@ fun EditorScreen(
                 fontColorHex = it.fontColorHex
                 textAlign = it.textAlign
                 fold = it.fold
+                foldPaperSize = it.foldPaperSize
                 envelopeColorHex = it.envelopeColorHex
                 envelopeBackgroundPath = it.envelopeBackgroundPath
                 envelopeCropX = it.envelopeCropX
@@ -304,6 +309,7 @@ fun EditorScreen(
                 fontColorHex = rich.optString("fontColorHex", fontColorHex)
                 textAlign = rich.optString("textAlign", textAlign)
                 fold = rich.optString("fold", fold)
+                foldPaperSize = rich.optString("foldPaperSize", foldPaperSize)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
                 envelopeBackgroundPath = rich.optString("envelopeBackgroundPath", envelopeBackgroundPath)
                 envelopeCropX = rich.optDouble("envelopeCropX", envelopeCropX.toDouble()).toFloat().coerceIn(0f, 1f)
@@ -331,7 +337,7 @@ fun EditorScreen(
 
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
         if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty()) {
@@ -339,7 +345,7 @@ fun EditorScreen(
                 .put("mood", mood).put("tags", tags.joinToString(","))
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
-                .put("textAlign", textAlign).put("fold", fold).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
+                .put("textAlign", textAlign).put("fold", fold).put("foldPaperSize", foldPaperSize).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
                 .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
@@ -493,6 +499,7 @@ fun EditorScreen(
                 fontColorHex = fontColorHex,
                 textAlign = textAlign,
                 fold = fold,
+                foldPaperSize = foldPaperSize,
                 envelopeColorHex = envelopeColorHex,
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX,
@@ -793,8 +800,9 @@ fun EditorScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(360.dp),
+                    .fillMaxWidth(foldPaperWidthFraction(foldPaperSize))
+                    .height(foldPaperHeightDp(foldPaperSize))
+                    .align(Alignment.CenterHorizontally),
             ) {
                 TextField(
                     value = bodyState,
@@ -814,8 +822,9 @@ fun EditorScreen(
                         textAlign = textAlignment,
                     ),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
                 )
+                if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
                 // Fold lines: a bi-fold splits the page in two, a tri-fold
                 // in three. The dashed dividers float over the body field;
                 // they take no input, so typing still reaches the field.
@@ -913,7 +922,7 @@ fun EditorScreen(
                 color = hintColor,
             )
             Spacer(modifier = Modifier.height(8.dp))
-            FoldPanel(selected = fold, onSelected = { fold = it })
+            FoldPanel(selected = fold, selectedPaperSize = foldPaperSize, onSelected = { fold = it }, onPaperSizeSelected = { foldPaperSize = it })
             Spacer(modifier = Modifier.height(16.dp))
         }
     }

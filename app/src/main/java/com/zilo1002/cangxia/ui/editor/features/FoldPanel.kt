@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -40,57 +42,85 @@ val FoldOptions: List<FoldOption> = listOf(
     FoldOption("tri", "三折叠", "一张纸分成三栏"),
 )
 
-/**
- * How many panels a fold makes: "none" -> 1, "bi" -> 2, "tri" -> 3.
- * Unknown values fall back to 1. Fold variants may be separate sizes;
- * this only reports the panel count.
- */
+data class FoldPaperSizeOption(val key: String, val label: String, val dimensions: String)
+
+/** Standard portrait sheet sizes; existing notes default to A4. */
+val FoldPaperSizes = listOf(
+    FoldPaperSizeOption("a4", "A4", "210 × 297 mm"),
+    FoldPaperSizeOption("a5", "A5", "148 × 210 mm"),
+    FoldPaperSizeOption("letter", "Letter", "216 × 279 mm"),
+)
+
+fun foldPaperHeightDp(size: String): Dp = when (size) {
+    "a5" -> 254.dp
+    "letter" -> 338.dp
+    else -> 360.dp
+}
+
+fun foldPaperWidthFraction(size: String): Float = when (size) {
+    "a5" -> 0.522f
+    "letter" -> 0.761f
+    else -> 0.74f
+}
+
+/** How many panels a fold makes: "none" -> 1, "bi" -> 2, "tri" -> 3. */
 fun foldPanels(fold: String): Int = when (fold) {
     "bi" -> 2
     "tri" -> 3
     else -> 1
 }
 
-/**
- * Three fold choices — none (不折叠), bi (二折叠, fold in the middle
- * once), tri (三折叠, one sheet divided into three sections).
- * The selected option is highlighted; tapping calls [onSelected].
- */
 @Composable
 fun FoldPanel(
     selected: String,
+    selectedPaperSize: String,
     onSelected: (String) -> Unit,
+    onPaperSizeSelected: (String) -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth()) {
-        for (option in FoldOptions) {
-            val isSelected = selected == option.key
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isSelected) CangxiaPaper else Color.Transparent)
-                    .border(
-                        width = if (isSelected) 2.dp else 1.dp,
-                        color = if (isSelected) CangxiaAccentDark else CangxiaBorder,
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    .clickable { onSelected(option.key) }
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    text = option.label,
-                    fontSize = 15.sp,
-                    color = CangxiaInk,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = option.description,
-                    fontSize = 12.sp,
-                    color = CangxiaMuted,
-                )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            for (option in FoldOptions) {
+                val isSelected = selected == option.key
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isSelected) CangxiaPaper else Color.Transparent)
+                        .border(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) CangxiaAccentDark else CangxiaBorder,
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        .clickable { onSelected(option.key) }
+                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                ) {
+                    Text(text = option.label, fontSize = 15.sp, color = CangxiaInk)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = option.description, fontSize = 12.sp, color = CangxiaMuted)
+                }
+                if (option != FoldOptions.last()) Spacer(modifier = Modifier.width(8.dp))
             }
-            if (option != FoldOptions.last()) {
-                Spacer(modifier = Modifier.width(8.dp))
+        }
+        if (selected != "none") {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text("折叠信纸尺寸", fontSize = 13.sp, color = CangxiaMuted)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FoldPaperSizes.forEach { size ->
+                    val chosen = size.key == selectedPaperSize
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (chosen) CangxiaPaper else Color.Transparent)
+                            .border(1.dp, if (chosen) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(10.dp))
+                            .clickable { onPaperSizeSelected(size.key) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        Text(size.label, fontSize = 14.sp, color = CangxiaInk)
+                        Text(size.dimensions, fontSize = 10.sp, color = CangxiaMuted)
+                    }
+                }
             }
         }
     }

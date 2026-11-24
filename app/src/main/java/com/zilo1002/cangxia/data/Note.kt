@@ -50,6 +50,9 @@ data class Note(
     /** "none" | "bi" (bi-fold) | "tri" (tri-fold). */
     @ColumnInfo(defaultValue = "'none'")
     val fold: String = "none",
+    /** Paper size key for folded sheets: a4, a5, or letter. */
+    @ColumnInfo(defaultValue = "'a4'")
+    val foldPaperSize: String = "a4",
     @ColumnInfo(defaultValue = "'#FFFFFF'")
     val envelopeColorHex: String = "#FFFFFF",
     @ColumnInfo(defaultValue = "''")

@@ -9,7 +9,13 @@ class BackgroundPickerTest {
     @Test
     fun prdPaperStylesAreSelectable() {
         val keys = BackgroundOptions.map { it.key }
-        assertTrue(keys.containsAll(listOf("blackgold", "silver", "vintagePaper", "code")))
+        assertTrue(keys.containsAll(listOf("blackgold", "silver", "vintagePaper", "code", "plantBorder")))
+    }
+
+    @Test
+    fun plantBorderPaperIsLightEnoughForDarkText() {
+        assertEquals(Color(0xFFF4F7EE), backgroundColors("plantBorder").first)
+        assertEquals(Color(0xFF1F1E1D), backgroundColors("plantBorder").second)
     }
 
     @Test

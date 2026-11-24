@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -77,8 +78,11 @@ import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeArt
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
 import com.zilo1002.cangxia.ui.editor.features.FoldDivider
+import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.foldPanels
+import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
+import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
@@ -369,9 +373,15 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(foldPaperWidthFraction(current.foldPaperSize))
+                        .heightIn(min = foldPaperHeightDp(current.foldPaperSize))
+                        .align(Alignment.CenterHorizontally),
+                ) {
                     Text(
                         text = current.body,
+                        modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
                         style = MaterialTheme.typography.bodyLarge.copy(
                             color = effectiveTextColor,
                             fontFamily = textFontFamily,
@@ -380,6 +390,7 @@ fun PreviewScreen(
                             textAlign = textAlignment,
                         ),
                     )
+                    if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
                     // Fold lines over the body, same as in the editor.
                     val panels = foldPanels(current.fold)
                     if (panels > 1) {

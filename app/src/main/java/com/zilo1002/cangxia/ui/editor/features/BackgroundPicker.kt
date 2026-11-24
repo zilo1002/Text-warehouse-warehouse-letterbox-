@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,7 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,6 +63,7 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("sage", "鼠尾草绿", "simple", Color(0xFFE4EBE0)),
     BackgroundOption("sky", "天空蓝", "simple", Color(0xFFE4EDF2)),
     BackgroundOption("rose", "玫瑰粉", "simple", Color(0xFFF6E8E8)),
+    BackgroundOption("plantBorder", "植物边饰", "simple", Color(0xFFF4F7EE)),
     BackgroundOption("dark", "墨色", "classic", Color(0xFF26251E)),
     BackgroundOption("green", "深绿", "classic", Color(0xFF2E4038)),
     BackgroundOption("navy", "藏青", "classic", Color(0xFF26324A)),
@@ -155,7 +160,9 @@ fun BackgroundPickerSheet(
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(option.background)
                                 .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
-                        )
+                        ) {
+                            if (option.key == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = option.label,
@@ -173,6 +180,46 @@ fun BackgroundPickerSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Decorative botanical border for the dedicated plant-paper template. */
+@Composable
+fun PlantBorderDecoration(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val tone = Color(0xFF82966F).copy(alpha = 0.78f)
+        val light = Color(0xFFADC09A).copy(alpha = 0.72f)
+        val inset = 14.dp.toPx()
+        val top = inset
+        val bottom = size.height - inset
+        val left = inset
+        val right = size.width - inset
+        // Fine stems around the edge leave a wide, clear writing area.
+        drawLine(tone, Offset(left, top), Offset(left, bottom), 1.2.dp.toPx())
+        drawLine(tone, Offset(right, top), Offset(right, bottom), 1.2.dp.toPx())
+        drawLine(tone, Offset(left, top), Offset(right, top), 1.2.dp.toPx())
+        drawLine(tone, Offset(left, bottom), Offset(right, bottom), 1.2.dp.toPx())
+        val step = 36.dp.toPx()
+        var y = top + step * 0.65f
+        while (y < bottom - step * 0.35f) {
+            rotate(-35f, pivot = Offset(left, y)) {
+                drawOval(light, Offset(left - 1.dp.toPx(), y - 8.dp.toPx()), Size(15.dp.toPx(), 7.dp.toPx()))
+            }
+            rotate(35f, pivot = Offset(right, y + step * 0.45f)) {
+                drawOval(light, Offset(right - 14.dp.toPx(), y + step * 0.45f - 3.dp.toPx()), Size(15.dp.toPx(), 7.dp.toPx()))
+            }
+            y += step
+        }
+        var x = left + step * 0.65f
+        while (x < right - step * 0.35f) {
+            rotate(25f, pivot = Offset(x, top)) {
+                drawOval(light, Offset(x - 3.dp.toPx(), top - 1.dp.toPx()), Size(7.dp.toPx(), 15.dp.toPx()))
+            }
+            rotate(-25f, pivot = Offset(x + step * 0.45f, bottom)) {
+                drawOval(light, Offset(x + step * 0.45f - 3.dp.toPx(), bottom - 14.dp.toPx()), Size(7.dp.toPx(), 15.dp.toPx()))
+            }
+            x += step
         }
     }
 }
