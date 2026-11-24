@@ -147,6 +147,8 @@ class NoteRepository(private val db: AppDatabase) {
     fun observeAttachments(noteId: Long): Flow<List<Attachment>> =
         attachmentDao.observeByNote(noteId)
 
+    fun observeGalleryAttachments(): Flow<List<Attachment>> = attachmentDao.observeGallery()
+
     suspend fun getAttachments(noteId: Long): List<Attachment> =
         attachmentDao.getByNote(noteId)
 

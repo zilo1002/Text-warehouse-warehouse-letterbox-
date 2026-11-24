@@ -15,10 +15,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,11 +51,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
@@ -60,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.Attachment
+import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
 import com.zilo1002.cangxia.ui.editor.EnvelopeArt
@@ -75,11 +85,14 @@ import com.zilo1002.cangxia.util.formatDateTime
 import android.net.Uri
 import android.widget.Toast
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Home list = the letter bucket. Newest first by creation time.
  * The orange + button starts a new letter from an envelope.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     viewModel: CangxiaViewModel,
@@ -88,6 +101,7 @@ fun HomeScreen(
     onCalendarClick: () -> Unit,
 ) {
     val notes by viewModel.notes.collectAsState()
+    val galleryAttachments by viewModel.galleryAttachments.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
@@ -175,6 +189,7 @@ fun HomeScreen(
                         DropdownMenuItem(text = { Text("按标签分组") }, onClick = { viewMode = "tags"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("信封叠放") }, onClick = { viewMode = "stack"; stackRevealed = false; menuExpanded = false })
                         DropdownMenuItem(text = { Text("信封网格") }, onClick = { viewMode = "envelopes"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("媒体视图") }, onClick = { viewMode = "media"; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { oldestFirst = !oldestFirst; menuExpanded = false })
                         DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
                             menuExpanded = false
@@ -236,6 +251,34 @@ fun HomeScreen(
         } else if (visibleNotes.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Text("没有匹配的记录", color = CangxiaMuted)
+            }
+        } else if (viewMode == "media") {
+            if (galleryAttachments.isEmpty()) {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    Text("还没有手绘、照片或视频", color = CangxiaMuted)
+                }
+            } else {
+                val groups = galleryAttachments.groupBy { attachment ->
+                    Instant.ofEpochMilli(attachment.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
+                }
+                LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+                    groups.forEach { (month, monthItems) ->
+                        item(key = "media-month-$month") {
+                            Text(month.format(DateTimeFormatter.ofPattern("yyyy年M月")), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                        }
+                        item(key = "media-grid-$month") {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                monthItems.forEach { attachment ->
+                                    MediaTile(attachment = attachment, onClick = {
+                                        notes.firstOrNull { it.id == attachment.noteId }?.let(onNoteClick)
+                                    })
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                        }
+                    }
+                    item { Spacer(Modifier.height(80.dp)) }
+                }
             }
         } else if (viewMode == "stack") {
             val index = stackIndex.coerceIn(0, visibleNotes.lastIndex)
@@ -335,6 +378,50 @@ fun HomeScreen(
                 item { Spacer(modifier = Modifier.height(80.dp)) }
             }
         }
+    }
+}
+
+@Composable
+private fun MediaTile(attachment: Attachment, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val file = MediaFiles.file(context, attachment.path)
+                if (!file.isFile) return@runCatching null
+                val bitmap = if (attachment.kind == "video") {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(file.absolutePath)
+                        retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    } finally {
+                        retriever.release()
+                    }
+                } else {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
+                    BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+                bitmap?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Column(
+        modifier = Modifier.width(100.dp).clip(RoundedCornerShape(10.dp))
+            .background(CangxiaPaper).border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(7.dp)).background(CangxiaBackground), contentAlignment = Alignment.Center) {
+            thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                ?: Text(if (attachment.kind == "video") "▶ 视频" else "手绘", color = CangxiaMuted)
+            if (attachment.kind == "video") {
+                Text("▶", color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+        }
+        Text(when (attachment.kind) { "photo" -> "照片"; "video" -> "视频"; else -> "手绘" }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
     }
 }
 

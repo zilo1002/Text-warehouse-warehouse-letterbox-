@@ -55,6 +55,9 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY position ASC")
     fun observeByNote(noteId: Long): Flow<List<Attachment>>
 
+    @Query("SELECT * FROM attachments WHERE kind IN ('drawing', 'photo', 'video') ORDER BY createdAt DESC")
+    fun observeGallery(): Flow<List<Attachment>>
+
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY position ASC")
     suspend fun getByNote(noteId: Long): List<Attachment>
 
