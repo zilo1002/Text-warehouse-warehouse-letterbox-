@@ -1,0 +1,158 @@
+package com.zilo1002.cangxia.data
+
+import android.content.Context
+import android.net.Uri
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BackupManagerRoundTripTest {
+    private lateinit var context: Context
+    private lateinit var sourceDb: AppDatabase
+    private lateinit var restoredDb: AppDatabase
+    private lateinit var workDir: File
+    private val createdMedia = mutableListOf<String>()
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        sourceDb = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        restoredDb = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries().build()
+        workDir = File(context.cacheDir, "backup-tests-${System.nanoTime()}").apply { mkdirs() }
+    }
+
+    @After
+    fun tearDown() {
+        sourceDb.close()
+        restoredDb.close()
+        workDir.deleteRecursively()
+        createdMedia.forEach { MediaFiles.delete(context, it) }
+    }
+
+    @Test
+    fun exportAndRestorePreservesNoteFieldsAttachmentMetadataAndMediaBytes() = runBlocking {
+        val backgroundBytes = byteArrayOf(0, 1, 2, 3, 4, -1)
+        val photoBytes = byteArrayOf(11, 22, 33, 44, 55)
+        val voiceBytes = byteArrayOf(90, 80, 70, 60)
+        val backgroundPath = MediaFiles.saveBytes(context, backgroundBytes, "png").also(createdMedia::add)
+        val photoPath = MediaFiles.saveBytes(context, photoBytes, "jpg").also(createdMedia::add)
+        val voicePath = MediaFiles.saveBytes(context, voiceBytes, "m4a").also(createdMedia::add)
+        val createdAt = 1_700_000_001_234L
+        val updatedAt = 1_700_000_009_876L
+        val note = Note(
+            id = 42,
+            title = "旧信标题",
+            body = "第一段\n第二段，含中文与 emoji 🌱",
+            envelopeStyle = "retro",
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            mood = "calm",
+            tags = "读书,旅行",
+            backgroundKey = "classic",
+            fontFamily = "serif",
+            fontSizeSp = 21.5f,
+            fontColorHex = "#334455",
+            textAlign = "center",
+            fold = "tri",
+            foldPaperSize = "letter",
+            envelopeColorHex = "#E8D4B8",
+            envelopeBackgroundPath = backgroundPath,
+            envelopeCropX = 0.23f,
+            envelopeCropY = 0.81f,
+        )
+        sourceDb.noteDao().insert(note)
+        sourceDb.attachmentDao().insert(
+            Attachment(noteId = note.id, kind = "photo", path = photoPath, extra = "portrait", position = 3, createdAt = 1_700_000_010_001L),
+        )
+        sourceDb.attachmentDao().insert(
+            Attachment(noteId = note.id, kind = "voice", path = voicePath, extra = "17", position = 7, createdAt = 1_700_000_010_002L),
+        )
+
+        val archive = File(workDir, "roundtrip.cangxia")
+        BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+        val summary = BackupManager.inspect(context, restoredDb, Uri.fromFile(archive))
+        assertEquals(1, summary.noteCount)
+        assertEquals(3, summary.mediaCount)
+
+        val result = BackupManager.restore(context, restoredDb, Uri.fromFile(archive))
+        assertEquals(1, result.imported)
+        assertEquals(0, result.skipped)
+        assertEquals(0, result.replaced)
+
+        val actual = restoredDb.noteDao().getById(note.id)
+        assertNotNull(actual)
+        assertEquals(note.copy(envelopeBackgroundPath = actual!!.envelopeBackgroundPath), actual)
+        val attachments = restoredDb.attachmentDao().getByNote(note.id)
+        assertEquals(2, attachments.size)
+        assertEquals(listOf("photo", "voice"), attachments.map { it.kind })
+        assertEquals(listOf(3, 7), attachments.map { it.position })
+        assertEquals(listOf("portrait", "17"), attachments.map { it.extra })
+        assertEquals(listOf(1_700_000_010_001L, 1_700_000_010_002L), attachments.map { it.createdAt })
+        createdMedia += actual.envelopeBackgroundPath
+        createdMedia += attachments.map { it.path }
+        assertArrayEquals(backgroundBytes, MediaFiles.file(context, actual.envelopeBackgroundPath).readBytes())
+        assertArrayEquals(photoBytes, MediaFiles.file(context, attachments[0].path).readBytes())
+        assertArrayEquals(voiceBytes, MediaFiles.file(context, attachments[1].path).readBytes())
+    }
+
+    @Test
+    fun invalidArchiveMissingReferencedMediaLeavesDatabaseAndFilesUnchanged() = runBlocking {
+        val existingMedia = MediaFiles.saveBytes(context, byteArrayOf(4, 3, 2, 1), "bin").also(createdMedia::add)
+        val existingNote = Note(id = 9, title = "保留", body = "不得改动", createdAt = 123L, updatedAt = 456L)
+        restoredDb.noteDao().insert(existingNote)
+        restoredDb.attachmentDao().insert(
+            Attachment(noteId = existingNote.id, kind = "photo", path = existingMedia, extra = "stay", position = 2, createdAt = 789L),
+        )
+        val beforeNotes = restoredDb.noteDao().getAllOnce()
+        val beforeAttachments = restoredDb.attachmentDao().getByNote(existingNote.id)
+        val beforeFiles = MediaFiles.dir(context).listFiles()!!.associate { it.name to it.readBytes() }
+
+        val manifest = JSONObject()
+            .put("formatVersion", 1)
+            .put("notes", JSONArray().put(
+                JSONObject()
+                    .put("id", 10).put("title", "坏档").put("body", "无效")
+                    .put("createdAt", 1000L).put("updatedAt", 1001L)
+                    .put("envelopeBackgroundFileEntry", "media/not-in-archive.png")
+                    .put("attachments", JSONArray()),
+            ))
+        val invalidArchive = File(workDir, "missing-media.zip")
+        ZipOutputStream(invalidArchive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+
+        val failure = runCatching {
+            BackupManager.restore(context, restoredDb, Uri.fromFile(invalidArchive), replaceConflicts = true)
+        }.exceptionOrNull()
+        assertNotNull("Archive with a missing referenced file must be rejected", failure)
+        assertTrue(failure!!.message.orEmpty().contains("缺少记录引用的媒体文件"))
+        assertEquals(beforeNotes, restoredDb.noteDao().getAllOnce())
+        assertEquals(beforeAttachments, restoredDb.attachmentDao().getByNote(existingNote.id))
+        val afterFiles = MediaFiles.dir(context).listFiles()!!.associate { it.name to it.readBytes() }
+        assertEquals(beforeFiles.keys, afterFiles.keys)
+        beforeFiles.forEach { (name, bytes) -> assertArrayEquals(bytes, afterFiles[name]) }
+        assertFalse("Invalid archive must not install the new note's media", afterFiles.keys.any { it.startsWith("restore_") })
+    }
+}
