@@ -82,7 +82,7 @@ class BackupManagerRoundTripTest {
         )
         sourceDb.noteDao().insert(note)
         sourceDb.attachmentDao().insert(
-            Attachment(noteId = note.id, kind = "photo", path = photoPath, extra = "portrait", position = 3, createdAt = 1_700_000_010_001L),
+            Attachment(noteId = note.id, kind = "photo", path = photoPath, extra = "portrait|xfm=1.25,13.0,22.0,-8.0", position = 3, createdAt = 1_700_000_010_001L),
         )
         sourceDb.attachmentDao().insert(
             Attachment(noteId = note.id, kind = "voice", path = voicePath, extra = "17", position = 7, createdAt = 1_700_000_010_002L),
@@ -106,7 +106,7 @@ class BackupManagerRoundTripTest {
         assertEquals(2, attachments.size)
         assertEquals(listOf("photo", "voice"), attachments.map { it.kind })
         assertEquals(listOf(3, 7), attachments.map { it.position })
-        assertEquals(listOf("portrait", "17"), attachments.map { it.extra })
+        assertEquals(listOf("portrait|xfm=1.25,13.0,22.0,-8.0", "17"), attachments.map { it.extra })
         assertEquals(listOf(1_700_000_010_001L, 1_700_000_010_002L), attachments.map { it.createdAt })
         createdMedia += actual.envelopeBackgroundPath
         createdMedia += attachments.map { it.path }
