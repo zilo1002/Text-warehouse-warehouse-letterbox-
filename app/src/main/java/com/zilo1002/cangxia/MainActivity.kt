@@ -1,8 +1,31 @@
 package com.zilo1002.cangxia
 
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -16,6 +39,7 @@ import com.zilo1002.cangxia.ui.editor.EnvelopePickerScreen
 import com.zilo1002.cangxia.ui.home.HomeScreen
 import com.zilo1002.cangxia.ui.preview.PreviewScreen
 import com.zilo1002.cangxia.ui.theme.CangxiaTheme
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 
 /**
  * 仓匣 V1.0 milestone 1 — skeleton.
@@ -26,7 +50,48 @@ import com.zilo1002.cangxia.ui.theme.CangxiaTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
         setContent {
+            var diaryLockEnabled by remember { mutableStateOf(preferences.getBoolean("diary_lock_enabled", false)) }
+            var unlocked by remember { mutableStateOf(!diaryLockEnabled) }
+            var promptRequested by remember { mutableStateOf(diaryLockEnabled) }
+            var promptInFlight by remember { mutableStateOf(false) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                promptInFlight = false
+                unlocked = result.resultCode == Activity.RESULT_OK
+            }
+            DisposableEffect(lifecycleOwner, diaryLockEnabled) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (diaryLockEnabled) {
+                        if (event == Lifecycle.Event.ON_STOP) unlocked = false
+                        if (event == Lifecycle.Event.ON_START && !unlocked && !promptInFlight) promptRequested = true
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            LaunchedEffect(promptRequested, diaryLockEnabled) {
+                if (promptRequested && diaryLockEnabled && !promptInFlight) {
+                    promptRequested = false
+                    val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                    if (!keyguard.isDeviceSecure) {
+                        diaryLockEnabled = false
+                        unlocked = true
+                        preferences.edit().putBoolean("diary_lock_enabled", false).apply()
+                        Toast.makeText(this@MainActivity, "设备屏幕锁已关闭，日记锁也已关闭。", Toast.LENGTH_LONG).show()
+                    } else {
+                        val intent = keyguard.createConfirmDeviceCredentialIntent("解锁仓匣", "请验证设备屏幕锁以查看日记")
+                        if (intent == null) {
+                            Toast.makeText(this@MainActivity, "无法启动系统解锁验证。", Toast.LENGTH_LONG).show()
+                        } else {
+                            promptInFlight = true
+                            unlockLauncher.launch(intent)
+                        }
+                    }
+                }
+            }
             CangxiaTheme {
                 val viewModel: CangxiaViewModel = viewModel()
                 val navController = rememberNavController()
@@ -37,6 +102,29 @@ class MainActivity : ComponentActivity() {
                             onCreateClick = { navController.navigate("envelope") },
                             onNoteClick = { note -> navController.navigate("preview/${note.id}") },
                             onCalendarClick = { navController.navigate("calendar") },
+                            onPaletteChange = { key ->
+                                preferences.edit().putString("interface_palette", key).apply()
+                                CangxiaPalettes.select(key)
+                            },
+                            diaryLockEnabled = diaryLockEnabled,
+                            onDiaryLockChange = { enabled ->
+                                if (enabled) {
+                                    val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                                    if (!keyguard.isDeviceSecure) {
+                                        Toast.makeText(this@MainActivity, "请先在系统设置中设置屏幕锁，再开启日记锁。", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        diaryLockEnabled = true
+                                        unlocked = false
+                                        promptRequested = true
+                                        preferences.edit().putBoolean("diary_lock_enabled", true).apply()
+                                    }
+                                } else {
+                                    diaryLockEnabled = false
+                                    unlocked = true
+                                    promptRequested = false
+                                    preferences.edit().putBoolean("diary_lock_enabled", false).apply()
+                                }
+                            },
                         )
                     }
                     composable("calendar") {
@@ -104,6 +192,20 @@ class MainActivity : ComponentActivity() {
                             },
                             onDeleted = { navController.popBackStack("home", inclusive = false) },
                         )
+                    }
+                }
+                if (diaryLockEnabled && !unlocked) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text("仓匣已锁定", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                            Button(onClick = { promptRequested = true }, enabled = !promptInFlight) {
+                                Text(if (promptInFlight) "等待系统验证…" else "使用设备屏幕锁解锁")
+                            }
+                        }
                     }
                 }
             }

@@ -44,6 +44,8 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
 import android.graphics.BitmapFactory
+import android.content.Intent
 import android.media.MediaMetadataRetriever
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -87,6 +90,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.util.formatDateTime
 import android.net.Uri
 import android.widget.Toast
@@ -105,6 +109,9 @@ fun HomeScreen(
     onCreateClick: () -> Unit,
     onNoteClick: (Note) -> Unit,
     onCalendarClick: () -> Unit,
+    onPaletteChange: (String) -> Unit,
+    diaryLockEnabled: Boolean,
+    onDiaryLockChange: (Boolean) -> Unit,
 ) {
     val notes by viewModel.notes.collectAsState()
     val galleryAttachments by viewModel.galleryAttachments.collectAsState()
@@ -116,6 +123,7 @@ fun HomeScreen(
     var backupMenuExpanded by remember { mutableStateOf(false) }
     var tagBrowserOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var settingsSection by remember { mutableStateOf("about") }
     var selectedTag by remember { mutableStateOf<String?>(null) }
     var renameTagSource by remember { mutableStateOf<String?>(null) }
     var renameTagInput by remember { mutableStateOf("") }
@@ -233,11 +241,38 @@ fun HomeScreen(
         )
     }
     if (settingsOpen) {
+        val selectedPalette = CangxiaPalettes.current.key
         AlertDialog(
             onDismissRequest = { settingsOpen = false },
-            title = { Text("关于仓匣") },
-            text = { Text("记录默认保存在此设备。备份文件由你选择保存位置；应用不会自动上传记录。") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { settingsOpen = false }) { Text("知道了") } },
+            title = { Text(when (settingsSection) { "appearance" -> "界面颜色"; "security" -> "日记锁"; else -> "关于仓匣" }) },
+            text = {
+                when (settingsSection) {
+                    "appearance" -> Column {
+                        Text("只更改应用界面，不会改动每封信的外观。")
+                        Spacer(Modifier.height(8.dp))
+                        CangxiaPalettes.options.forEach { palette ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
+                                Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(palette.accent).border(1.dp, palette.border, RoundedCornerShape(6.dp)))
+                                Text(palette.name, modifier = Modifier.padding(start = 10.dp))
+                            }
+                        }
+                    }
+                    "security" -> Column {
+                        Text("用设备的屏幕锁验证后才能查看日记；仓匣不会保存你的锁屏密码。")
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("启用日记锁", modifier = Modifier.weight(1f))
+                            Switch(checked = diaryLockEnabled, onCheckedChange = onDiaryLockChange)
+                        }
+                    }
+                    else -> Text("记录默认保存在此设备。备份文件由你选择保存位置；应用不会自动上传记录。")
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { settingsOpen = false }) { Text("完成") } },
         )
     }
     restoreSummary?.let { summary ->
@@ -288,6 +323,12 @@ fun HomeScreen(
                 NavigationDrawerItem(label = { Text("媒体") }, selected = viewMode == "media", onClick = {
                     viewMode = "media"; scope.launch { drawerState.close() }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("界面颜色") }, selected = false, onClick = {
+                    settingsSection = "appearance"; settingsOpen = true; scope.launch { drawerState.close() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("日记锁") }, selected = false, onClick = {
+                    settingsSection = "security"; settingsOpen = true; scope.launch { drawerState.close() }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text("标签管理") }, selected = false, onClick = {
                     tagBrowserOpen = true; scope.launch { drawerState.close() }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
@@ -297,8 +338,16 @@ fun HomeScreen(
                 NavigationDrawerItem(label = { Text("另存为文本文件") }, selected = false, onClick = {
                     scope.launch { drawerState.close(); exportTextLauncher.launch("仓匣-记录.txt") }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("分享应用程序") }, selected = false, onClick = {
+                    scope.launch { drawerState.close() }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "我在用「仓匣」记录和收藏文字：从信封开始写，把日记收进信桶里。")
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "分享仓匣"))
+                }, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text("设置 / 关于") }, selected = false, onClick = {
-                    settingsOpen = true; scope.launch { drawerState.close() }
+                    settingsSection = "about"; settingsOpen = true; scope.launch { drawerState.close() }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
             }
         },

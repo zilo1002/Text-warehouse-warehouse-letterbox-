@@ -1,37 +1,51 @@
 package com.zilo1002.cangxia.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
-private val CangxiaColorScheme = lightColorScheme(
-    primary = CangxiaAccent,
-    onPrimary = CangxiaInk,
-    primaryContainer = CangxiaAccentSoft,
-    onPrimaryContainer = CangxiaInk,
-    secondary = CangxiaAccentDark,
-    onSecondary = CangxiaPaper,
-    background = CangxiaBackground,
-    onBackground = CangxiaInk,
-    surface = CangxiaPaper,
-    onSurface = CangxiaInk,
-    surfaceVariant = CangxiaBackground,
-    onSurfaceVariant = CangxiaMuted,
-    outline = CangxiaBorder,
-    error = CangxiaAccentDark,
-    onError = CangxiaPaper,
-)
-
-/**
- * The one and only theme of 仓匣 V1.0: 橙光白.
- * Eye-protection is a background swap handled by the screens themselves
- * (CangxiaEyeProtectBackground), not a second theme.
- */
+/** The selected local palette is applied throughout the app. */
 @Composable
 fun CangxiaTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = CangxiaColorScheme,
-        typography = CangxiaTypography,
-        content = content,
-    )
+    val palette = CangxiaPalettes.current
+    val scheme = if (palette.isDark) {
+        darkColorScheme(
+            primary = palette.accent,
+            onPrimary = Color(0xFF211C12),
+            primaryContainer = palette.accentSoft,
+            onPrimaryContainer = palette.ink,
+            secondary = palette.accent,
+            onSecondary = Color(0xFF211C12),
+            background = palette.background,
+            onBackground = palette.ink,
+            surface = palette.paper,
+            onSurface = palette.ink,
+            surfaceVariant = palette.background,
+            onSurfaceVariant = palette.muted,
+            outline = palette.border,
+            error = Color(0xFFFFB4AB),
+            onError = Color(0xFF690005),
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.accent,
+            onPrimary = palette.ink,
+            primaryContainer = palette.accentSoft,
+            onPrimaryContainer = palette.ink,
+            secondary = palette.accentDark,
+            onSecondary = palette.paper,
+            background = palette.background,
+            onBackground = palette.ink,
+            surface = palette.paper,
+            onSurface = palette.ink,
+            surfaceVariant = palette.background,
+            onSurfaceVariant = palette.muted,
+            outline = palette.border,
+            error = palette.accentDark,
+            onError = palette.paper,
+        )
+    }
+    MaterialTheme(colorScheme = scheme, typography = CangxiaTypography, content = content)
 }
