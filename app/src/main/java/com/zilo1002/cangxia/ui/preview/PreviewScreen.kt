@@ -3,6 +3,8 @@ package com.zilo1002.cangxia.ui.preview
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
+import android.graphics.RectF
+import android.media.MediaMetadataRetriever
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.content.Context
@@ -139,7 +141,7 @@ fun PreviewScreen(
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val saved = note
         if (uri != null && saved != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved) } }
+            runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved, attachments) } }
                 .onSuccess { Toast.makeText(context, "PDF 已保存", Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, "PDF 保存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
         }
@@ -408,7 +410,7 @@ fun PreviewScreen(
     }
 }
 
-private fun writeNotePdf(context: Context, destination: Uri, note: Note) {
+private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>) {
     val pdf = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
@@ -417,15 +419,18 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note) {
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
     val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 11f }
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 12f }
     var pageNumber = 1
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
     var canvas = page.canvas
+    var pageOpen = true
     var y = margin
     fun newPage() {
-        pdf.finishPage(page)
+        if (pageOpen) pdf.finishPage(page)
         pageNumber++
         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page.canvas
+        pageOpen = true
         y = margin
     }
     try {
@@ -440,12 +445,80 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note) {
             if (line.isNotEmpty()) canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
             y += lineHeight
         }
+        attachments.forEachIndexed { index, attachment ->
+            newPage()
+            canvas.drawText("附件 ${index + 1} · ${attachmentLabel(attachment)}", margin, y + mediaPaint.textSize, mediaPaint)
+            y += mediaPaint.textSize + 18f
+            val bitmap = loadPdfAttachmentBitmap(context, attachment)
+            if (bitmap != null) {
+                try {
+                    val maxWidth = contentWidth
+                    val maxHeight = pageHeight - margin - y
+                    val scale = minOf(maxWidth / bitmap.width, maxHeight / bitmap.height)
+                    val drawWidth = bitmap.width * scale
+                    val drawHeight = bitmap.height * scale
+                    val left = margin + (contentWidth - drawWidth) / 2f
+                    canvas.drawBitmap(bitmap, null, RectF(left, y, left + drawWidth, y + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                } finally {
+                    bitmap.recycle()
+                }
+            } else {
+                val detail = when (attachment.kind) {
+                    "voice" -> "语音时长：${attachment.extra.substringBefore("|xfm=").toIntOrNull() ?: 0} 秒"
+                    "sticker" -> attachment.extra.substringBefore("|").ifBlank { "贴纸" }
+                    "video" -> "视频缩略图暂不可用，请在应用内播放原视频。"
+                    else -> "媒体文件暂不可读取，记录正文仍已导出。"
+                }
+                canvas.drawText(detail.take(70), margin, y + bodyPaint.textSize, bodyPaint)
+            }
+        }
+        pdf.finishPage(page)
+        pageOpen = false
         context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
             ?: error("无法创建 PDF 文件")
     } finally {
-        pdf.finishPage(page)
+        if (pageOpen) pdf.finishPage(page)
         pdf.close()
     }
+}
+
+private fun attachmentLabel(attachment: Attachment): String = when (attachment.kind) {
+    "photo" -> "照片"
+    "drawing" -> "手绘"
+    "video" -> "视频"
+    "voice" -> "语音"
+    "sticker" -> "贴纸"
+    else -> "媒体"
+}
+
+private fun loadPdfAttachmentBitmap(context: Context, attachment: Attachment): Bitmap? {
+    val file = File(context.filesDir, "media/${attachment.path}")
+    if (!file.isFile) return null
+    if (attachment.kind == "video") {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            if (android.os.Build.VERSION.SDK_INT >= 27) {
+                retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 600)
+            } else {
+                retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
+                    val scale = minOf(480f / frame.width, 600f / frame.height, 1f)
+                    if (scale < 1f) Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt(), (frame.height * scale).toInt(), true).also { frame.recycle() } else frame
+                }
+            }
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+    if (attachment.kind != "photo" && attachment.kind != "drawing") return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / sample > 1200 || bounds.outHeight / sample > 1600) sample *= 2
+    return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
 private fun wrapPdfText(text: String, paint: Paint, maxWidth: Float): List<String> {
