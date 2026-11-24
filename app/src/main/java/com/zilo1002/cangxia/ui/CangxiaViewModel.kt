@@ -95,6 +95,8 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         fold: String,
         envelopeColorHex: String,
         envelopeBackgroundPath: String,
+        envelopeCropX: Float,
+        envelopeCropY: Float,
         pendingAttachments: List<PendingAttachment>,
     ): Long {
         val savedId = repository.saveNoteFull(
@@ -112,6 +114,8 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             fold = fold,
             envelopeColorHex = envelopeColorHex,
             envelopeBackgroundPath = envelopeBackgroundPath,
+            envelopeCropX = envelopeCropX,
+            envelopeCropY = envelopeCropY,
             pendingAttachments = pendingAttachments,
         )
         refreshDays()

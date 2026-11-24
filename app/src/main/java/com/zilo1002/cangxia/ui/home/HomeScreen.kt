@@ -326,6 +326,7 @@ fun HomeScreen(
                         style = EnvelopeStyle.fromKey(selected.envelopeStyle),
                         colorHex = selected.envelopeColorHex,
                         imageFileName = selected.envelopeBackgroundPath,
+                        cropX = selected.envelopeCropX, cropY = selected.envelopeCropY,
                         modifier = Modifier.fillMaxWidth(.9f).height(160.dp),
                     )
                 }
@@ -357,7 +358,7 @@ fun HomeScreen(
                             .clickable { onNoteClick(note) }.padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex, imageFileName = note.envelopeBackgroundPath)
+                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex, imageFileName = note.envelopeBackgroundPath, cropX = note.envelopeCropX, cropY = note.envelopeCropY)
                         Spacer(Modifier.height(8.dp))
                         Text(note.title.ifBlank { note.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = CangxiaInk)
                         Text("点开查看", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)

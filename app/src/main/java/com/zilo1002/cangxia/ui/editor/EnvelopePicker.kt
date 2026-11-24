@@ -36,6 +36,7 @@ import com.zilo1002.cangxia.data.MediaFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -99,6 +100,8 @@ fun EnvelopeArt(
     modifier: Modifier = Modifier,
     colorHex: String = "#FFFFFF",
     imageFileName: String = "",
+    cropX: Float = 0.5f,
+    cropY: Float = 0.5f,
 ) {
     val context = LocalContext.current
     val envelopeColor = envelopeColor(colorHex)
@@ -129,6 +132,10 @@ fun EnvelopeArt(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
+                alignment = BiasAlignment(
+                    horizontalBias = (cropX.coerceIn(0f, 1f) * 2f) - 1f,
+                    verticalBias = (cropY.coerceIn(0f, 1f) * 2f) - 1f,
+                ),
             )
         }
         when (style) {

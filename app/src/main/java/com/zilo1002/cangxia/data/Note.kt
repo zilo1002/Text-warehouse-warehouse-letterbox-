@@ -54,4 +54,8 @@ data class Note(
     val envelopeColorHex: String = "#FFFFFF",
     @ColumnInfo(defaultValue = "''")
     val envelopeBackgroundPath: String = "",
+    @ColumnInfo(defaultValue = "0.5")
+    val envelopeCropX: Float = 0.5f,
+    @ColumnInfo(defaultValue = "0.5")
+    val envelopeCropY: Float = 0.5f,
 )

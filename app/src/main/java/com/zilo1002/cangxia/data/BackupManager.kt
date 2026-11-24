@@ -199,6 +199,7 @@ object BackupManager {
         .put("fontFamily", fontFamily).put("fontSizeSp", fontSizeSp)
         .put("fontColorHex", fontColorHex).put("textAlign", textAlign).put("fold", fold)
         .put("envelopeColorHex", envelopeColorHex)
+        .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -208,5 +209,7 @@ object BackupManager {
         fontFamily = optString("fontFamily", "default"), fontSizeSp = optDouble("fontSizeSp", 18.0).toFloat(),
         fontColorHex = optString("fontColorHex", "#1F1E1D"), textAlign = optString("textAlign", "left"),
         fold = optString("fold", "none"), envelopeColorHex = optString("envelopeColorHex", "#FFFFFF"),
+        envelopeCropX = optDouble("envelopeCropX", 0.5).toFloat().coerceIn(0f, 1f),
+        envelopeCropY = optDouble("envelopeCropY", 0.5).toFloat().coerceIn(0f, 1f),
     )
 }

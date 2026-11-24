@@ -80,6 +80,8 @@ class NoteRepository(private val db: AppDatabase) {
         fold: String,
         envelopeColorHex: String,
         envelopeBackgroundPath: String,
+        envelopeCropX: Float,
+        envelopeCropY: Float,
         pendingAttachments: List<PendingAttachment>,
     ): Long {
         val now = System.currentTimeMillis()
@@ -102,6 +104,8 @@ class NoteRepository(private val db: AppDatabase) {
                         fold = fold,
                         envelopeColorHex = envelopeColorHex,
                         envelopeBackgroundPath = envelopeBackgroundPath,
+                        envelopeCropX = envelopeCropX.coerceIn(0f, 1f),
+                        envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
                     ),
                 )
             } else {
@@ -122,6 +126,8 @@ class NoteRepository(private val db: AppDatabase) {
                         fold = fold,
                         envelopeColorHex = envelopeColorHex,
                         envelopeBackgroundPath = envelopeBackgroundPath,
+                        envelopeCropX = envelopeCropX.coerceIn(0f, 1f),
+                        envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
                     ),
                 )
                 id

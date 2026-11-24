@@ -311,6 +311,8 @@ fun PreviewScreen(
                     style = EnvelopeStyle.fromKey(current.envelopeStyle),
                     colorHex = current.envelopeColorHex,
                     imageFileName = current.envelopeBackgroundPath,
+                    cropX = current.envelopeCropX,
+                    cropY = current.envelopeCropY,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),

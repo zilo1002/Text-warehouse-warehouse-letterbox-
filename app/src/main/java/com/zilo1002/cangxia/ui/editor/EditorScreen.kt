@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -231,6 +232,8 @@ fun EditorScreen(
     var envelopeStyle by remember { mutableStateOf(EnvelopeStyle.fromKey(envelopeStyleKey)) }
     var envelopeColorHex by remember { mutableStateOf("#FFFFFF") }
     var envelopeBackgroundPath by remember { mutableStateOf("") }
+    var envelopeCropX by remember { mutableStateOf(0.5f) }
+    var envelopeCropY by remember { mutableStateOf(0.5f) }
     var createdAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var loaded by remember { mutableStateOf(false) }
     var draftSaved by remember { mutableStateOf(false) }
@@ -276,6 +279,8 @@ fun EditorScreen(
                 fold = it.fold
                 envelopeColorHex = it.envelopeColorHex
                 envelopeBackgroundPath = it.envelopeBackgroundPath
+                envelopeCropX = it.envelopeCropX
+                envelopeCropY = it.envelopeCropY
                 attachments.clear()
                 attachments.addAll(savedAttachments.map(EditorAttachment::fromAttachment))
                 if (draft == null) {
@@ -301,6 +306,8 @@ fun EditorScreen(
                 fold = rich.optString("fold", fold)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
                 envelopeBackgroundPath = rich.optString("envelopeBackgroundPath", envelopeBackgroundPath)
+                envelopeCropX = rich.optDouble("envelopeCropX", envelopeCropX.toDouble()).toFloat().coerceIn(0f, 1f)
+                envelopeCropY = rich.optDouble("envelopeCropY", envelopeCropY.toDouble()).toFloat().coerceIn(0f, 1f)
                 val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
                 val entries = rich.optJSONArray("attachments") ?: JSONArray()
                 attachments.clear()
@@ -324,7 +331,7 @@ fun EditorScreen(
 
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
         if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty()) {
@@ -333,6 +340,7 @@ fun EditorScreen(
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
                 .put("textAlign", textAlign).put("fold", fold).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
+                .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -487,6 +495,8 @@ fun EditorScreen(
                 fold = fold,
                 envelopeColorHex = envelopeColorHex,
                 envelopeBackgroundPath = envelopeBackgroundPath,
+                envelopeCropX = envelopeCropX,
+                envelopeCropY = envelopeCropY,
                 pendingAttachments = attachments.mapIndexed { index, item ->
                     item.toPending(index)
                 },
@@ -686,10 +696,23 @@ fun EditorScreen(
                 modifier = Modifier.fillMaxWidth().height(120.dp),
                 colorHex = envelopeColorHex,
                 imageFileName = envelopeBackgroundPath,
+                cropX = envelopeCropX,
+                cropY = envelopeCropY,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.TextButton(onClick = { envelopeImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("选择封面图片", color = CangxiaAccentDark) }
                 if (envelopeBackgroundPath.isNotBlank()) androidx.compose.material3.TextButton(onClick = { envelopeBackgroundPath = "" }) { Text("移除图片", color = hintColor) }
+            }
+            if (envelopeBackgroundPath.isNotBlank()) {
+                Text("调整封面显示区域", style = MaterialTheme.typography.labelMedium, color = hintColor)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("左右", style = MaterialTheme.typography.labelSmall, color = hintColor, modifier = Modifier.width(40.dp))
+                    androidx.compose.material3.Slider(value = envelopeCropX, onValueChange = { envelopeCropX = it }, modifier = Modifier.weight(1f))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("上下", style = MaterialTheme.typography.labelSmall, color = hintColor, modifier = Modifier.width(40.dp))
+                    androidx.compose.material3.Slider(value = envelopeCropY, onValueChange = { envelopeCropY = it }, modifier = Modifier.weight(1f))
+                }
             }
             Text("信封颜色", style = MaterialTheme.typography.labelMedium, color = hintColor)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
