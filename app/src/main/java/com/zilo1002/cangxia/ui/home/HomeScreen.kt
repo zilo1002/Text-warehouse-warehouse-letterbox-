@@ -113,6 +113,9 @@ fun HomeScreen(
     var viewMode by remember { mutableStateOf("list") }
     var oldestFirst by remember { mutableStateOf(false) }
     var dateGrouping by remember { mutableStateOf("day") }
+    var timelineYear by remember { mutableStateOf<Int?>(null) }
+    var timelineMonth by remember { mutableStateOf<Int?>(null) }
+    var timelineDay by remember { mutableStateOf<Int?>(null) }
     var mindMapGrouping by remember { mutableStateOf("tag") }
     var stackIndex by remember { mutableIntStateOf(0) }
     var stackRevealed by remember { mutableStateOf(false) }
@@ -201,7 +204,7 @@ fun HomeScreen(
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text("列表视图") }, onClick = { viewMode = "list"; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; timelineYear = null; timelineMonth = null; timelineDay = null; menuExpanded = false })
                         DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { viewMode = "mindmap"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag"; viewMode = "mindmap"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("日期索引：${when(dateGrouping) { "year" -> "年"; "month" -> "月"; else -> "日" }}") }, onClick = { dateGrouping = when(dateGrouping) { "day" -> "month"; "month" -> "year"; else -> "day" }; menuExpanded = false })
@@ -366,19 +369,55 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             ) {
                 when (viewMode) {
-                    "timeline" -> visibleNotes.groupBy { note ->
-                        val date = Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
-                        when (dateGrouping) {
-                            "year" -> date.format(DateTimeFormatter.ofPattern("yyyy年"))
-                            "month" -> date.format(DateTimeFormatter.ofPattern("yyyy年M月"))
-                            else -> date.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
+                    "timeline" -> {
+                        val datedNotes = visibleNotes.mapNotNull { note ->
+                            runCatching { note to Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
+                        }.filter { (_, date) ->
+                            (timelineYear == null || date.year == timelineYear) &&
+                                (timelineMonth == null || date.monthValue == timelineMonth) &&
+                                (timelineDay == null || date.dayOfMonth == timelineDay)
                         }
-                    }.forEach { (period, periodNotes) ->
-                        item(key = "period-$period") {
-                            Text(period, style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                        item(key = "timeline-breadcrumb") {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                                androidx.compose.material3.TextButton(onClick = { timelineYear = null; timelineMonth = null; timelineDay = null }) { Text("全部年份") }
+                                timelineYear?.let { year ->
+                                    Text("›", color = CangxiaMuted)
+                                    androidx.compose.material3.TextButton(onClick = { timelineMonth = null; timelineDay = null }) { Text("${year}年") }
+                                }
+                                timelineMonth?.let { month ->
+                                    Text("›", color = CangxiaMuted)
+                                    androidx.compose.material3.TextButton(onClick = { timelineDay = null }) { Text("${month}月") }
+                                }
+                                timelineDay?.let { day -> Text("› ${day}日", color = CangxiaMuted) }
+                            }
                         }
-                        items(periodNotes, key = { it.id }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
-                            Spacer(modifier = Modifier.height(12.dp)) }
+                        when {
+                            timelineYear == null -> datedNotes.groupBy { it.second.year }.forEach { (year, yearNotes) ->
+                                item(key = "timeline-year-$year") {
+                                    androidx.compose.material3.TextButton(onClick = { timelineYear = year }) {
+                                        Text("${year}年 · ${yearNotes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+                                    }
+                                }
+                            }
+                            timelineMonth == null -> datedNotes.groupBy { it.second.monthValue }.forEach { (month, monthNotes) ->
+                                item(key = "timeline-month-$month") {
+                                    androidx.compose.material3.TextButton(onClick = { timelineMonth = month }) {
+                                        Text("${timelineYear}年${month}月 · ${monthNotes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+                                    }
+                                }
+                            }
+                            timelineDay == null -> datedNotes.groupBy { it.second.dayOfMonth }.forEach { (day, dayNotes) ->
+                                item(key = "timeline-day-$day") {
+                                    androidx.compose.material3.TextButton(onClick = { timelineDay = day }) {
+                                        Text("${timelineYear}年${timelineMonth}月${day}日 · ${dayNotes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+                                    }
+                                }
+                            }
+                            else -> items(datedNotes.map { it.first }, key = { it.id }) { note ->
+                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        }
                     }
                     "tags" -> {
                         val groups = linkedMapOf<String, MutableList<Note>>()
