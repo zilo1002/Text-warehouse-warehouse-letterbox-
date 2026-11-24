@@ -151,6 +151,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun deleteDraft(key: String) = repository.deleteDraft(key)
 
+    suspend fun renameTag(oldTag: String, newTag: String) = repository.renameTag(oldTag, newTag)
+
+    suspend fun deleteTag(tag: String) = repository.deleteTag(tag)
+
     suspend fun exportBackup(destination: Uri) =
         BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination)
 

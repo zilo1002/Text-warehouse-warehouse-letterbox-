@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -115,6 +116,10 @@ fun HomeScreen(
     var backupMenuExpanded by remember { mutableStateOf(false) }
     var tagBrowserOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    var selectedTag by remember { mutableStateOf<String?>(null) }
+    var renameTagSource by remember { mutableStateOf<String?>(null) }
+    var renameTagInput by remember { mutableStateOf("") }
+    var deleteTagTarget by remember { mutableStateOf<String?>(null) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -129,6 +134,7 @@ fun HomeScreen(
     var stackRevealed by remember { mutableStateOf(false) }
     val visibleNotes = notes
         .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
+        .filter { note -> selectedTag == null || selectedTag in tagsOf(note) }
         .filter { note -> query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true) }
     var restoreSummary by remember { mutableStateOf<BackupManager.Summary?>(null) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
@@ -165,28 +171,66 @@ fun HomeScreen(
                 .onFailure { Toast.makeText(context, "另存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
         }
     }
-    tagBrowserOpen.let { open ->
-        if (open) {
-            val tags = notes.flatMap(::tagsOf).distinct().sorted()
-            AlertDialog(
-                onDismissRequest = { tagBrowserOpen = false },
-                title = { Text("标签浏览") },
-                text = {
-                    if (tags.isEmpty()) Text("还没有添加标签。")
-                    else Column {
-                        Text("选择一个标签查看相关记录，或查看全部。", color = CangxiaMuted)
-                        Spacer(Modifier.height(10.dp))
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            androidx.compose.material3.AssistChip(onClick = { query = ""; viewMode = "list"; tagBrowserOpen = false }, label = { Text("全部记录") })
-                            tags.forEach { tag ->
-                                androidx.compose.material3.AssistChip(onClick = { query = tag; searchOpen = true; viewMode = "list"; tagBrowserOpen = false }, label = { Text("#$tag") })
+    if (tagBrowserOpen) {
+        val tags = notes.flatMap(::tagsOf).distinct().sorted()
+        AlertDialog(
+            onDismissRequest = { tagBrowserOpen = false },
+            title = { Text("标签管理") },
+            text = {
+                if (tags.isEmpty()) Text("还没有添加标签。")
+                else Column {
+                    Text("重命名或移除标签；移除标签不会删除记录。", color = CangxiaMuted)
+                    Spacer(Modifier.height(10.dp))
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(tags, key = { it }) { tag ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { selectedTag = tag; query = ""; searchOpen = false; viewMode = "list"; tagBrowserOpen = false },
+                                    modifier = Modifier.weight(1f),
+                                ) { Text("#$tag · ${tagsOf(notes.filter { tag in tagsOf(it) }.firstOrNull() ?: return@TextButton).size}") }
+                                androidx.compose.material3.TextButton(onClick = { renameTagSource = tag; renameTagInput = tag }) { Text("改名") }
+                                androidx.compose.material3.TextButton(onClick = { deleteTagTarget = tag }) { Text("移除") }
                             }
                         }
                     }
-                },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { tagBrowserOpen = false }) { Text("完成") } },
-            )
-        }
+                }
+            },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { tagBrowserOpen = false }) { Text("完成") } },
+        )
+    }
+    renameTagSource?.let { oldTag ->
+        AlertDialog(
+            onDismissRequest = { renameTagSource = null },
+            title = { Text("重命名标签") },
+            text = { OutlinedTextField(value = renameTagInput, onValueChange = { renameTagInput = it }, singleLine = true, label = { Text("新标签名") }) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    enabled = renameTagInput.trim().removePrefix("#").isNotBlank() && ',' !in renameTagInput,
+                    onClick = {
+                        val newTag = renameTagInput.trim().removePrefix("#")
+                        scope.launch { runCatching { viewModel.renameTag(oldTag, newTag) }.onFailure { Toast.makeText(context, "标签未能更新", Toast.LENGTH_LONG).show() } }
+                        if (selectedTag == oldTag) selectedTag = newTag
+                        renameTagSource = null
+                    },
+                ) { Text("保存") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { renameTagSource = null }) { Text("取消") } },
+        )
+    }
+    deleteTagTarget?.let { tag ->
+        AlertDialog(
+            onDismissRequest = { deleteTagTarget = null },
+            title = { Text("移除 #$tag？") },
+            text = { Text("只会从记录中移除这个标签，记录内容不会删除。") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    scope.launch { runCatching { viewModel.deleteTag(tag) }.onFailure { Toast.makeText(context, "标签未能移除", Toast.LENGTH_LONG).show() } }
+                    if (selectedTag == tag) selectedTag = null
+                    deleteTagTarget = null
+                }) { Text("移除标签") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleteTagTarget = null }) { Text("取消") } },
+        )
     }
     if (settingsOpen) {
         AlertDialog(
@@ -235,7 +279,7 @@ fun HomeScreen(
             ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
                 Text("仓匣 · 我的日记", style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
                 NavigationDrawerItem(label = { Text("全部记录") }, selected = viewMode == "list" && query.isBlank(), onClick = {
-                    viewMode = "list"; query = ""; searchOpen = false
+                    viewMode = "list"; query = ""; selectedTag = null; searchOpen = false
                     scope.launch { drawerState.close() }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text("日历") }, selected = false, onClick = {
@@ -244,7 +288,7 @@ fun HomeScreen(
                 NavigationDrawerItem(label = { Text("媒体") }, selected = viewMode == "media", onClick = {
                     viewMode = "media"; scope.launch { drawerState.close() }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
-                NavigationDrawerItem(label = { Text("标签浏览") }, selected = false, onClick = {
+                NavigationDrawerItem(label = { Text("标签管理") }, selected = false, onClick = {
                     tagBrowserOpen = true; scope.launch { drawerState.close() }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text("备份与恢复") }, selected = false, onClick = {

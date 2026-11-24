@@ -183,6 +183,36 @@ class NoteRepository(private val db: AppDatabase) {
             .map { it.trim().removePrefix("#") }
             .filter { it.isNotEmpty() }
 
+    /** Rename one exact tag across all notes, preserving each note's creation time and content. */
+    suspend fun renameTag(oldTag: String, newTag: String) {
+        val old = oldTag.trim().removePrefix("#")
+        val new = newTag.trim().removePrefix("#")
+        require(old.isNotBlank() && new.isNotBlank() && ',' !in new)
+        db.withTransaction {
+            noteDao.getAllOnce().forEach { note ->
+                val tags = tagsList(note)
+                if (old in tags) {
+                    val updated = tags.map { if (it == old) new else it }.distinct().joinToString(",")
+                    noteDao.update(note.copy(tags = updated, updatedAt = System.currentTimeMillis()))
+                }
+            }
+        }
+    }
+
+    /** Remove one exact tag from every note without deleting any records. */
+    suspend fun deleteTag(tag: String) {
+        val target = tag.trim().removePrefix("#")
+        if (target.isBlank()) return
+        db.withTransaction {
+            noteDao.getAllOnce().forEach { note ->
+                val tags = tagsList(note)
+                if (target in tags) {
+                    noteDao.update(note.copy(tags = tags.filterNot { it == target }.joinToString(","), updatedAt = System.currentTimeMillis()))
+                }
+            }
+        }
+    }
+
     suspend fun loadDraft(key: String): Draft? = draftDao.getByKey(key)
     suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String, richJson: String = "{}") {
         draftDao.save(
