@@ -204,6 +204,7 @@ fun HomeScreen(
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text("列表视图") }, onClick = { viewMode = "list"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("网格视图") }, onClick = { viewMode = "grid"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; timelineYear = null; timelineMonth = null; timelineDay = null; menuExpanded = false })
                         DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { viewMode = "mindmap"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag"; viewMode = "mindmap"; menuExpanded = false })
@@ -362,6 +363,18 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(note.title.ifBlank { note.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = CangxiaInk)
                         Text("点开查看", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                    }
+                }
+            }
+        } else if (viewMode == "grid") {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 10.dp),
+            ) {
+                items(visibleNotes.size, key = { visibleNotes[it].id }) { index ->
+                    val note = visibleNotes[index]
+                    Box(Modifier.padding(5.dp)) {
+                        NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
                     }
                 }
             }
