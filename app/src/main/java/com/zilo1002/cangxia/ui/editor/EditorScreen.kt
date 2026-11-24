@@ -6,6 +6,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
@@ -229,6 +230,7 @@ fun EditorScreen(
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
     var envelopeStyle by remember { mutableStateOf(EnvelopeStyle.fromKey(envelopeStyleKey)) }
     var envelopeColorHex by remember { mutableStateOf("#FFFFFF") }
+    var envelopeBackgroundPath by remember { mutableStateOf("") }
     var createdAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var loaded by remember { mutableStateOf(false) }
     var draftSaved by remember { mutableStateOf(false) }
@@ -246,6 +248,13 @@ fun EditorScreen(
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
     var sheet by remember { mutableStateOf<String?>(null) }
     var drawMode by remember { mutableStateOf("sticker") }
+    val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
+            if (copied != null) envelopeBackgroundPath = copied
+                else Toast.makeText(context, "无法读取这张图片", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     // Load the letter being edited, or a locally auto-saved draft if one
     // exists (a draft wins for title/body/envelope: it is the newest text
@@ -266,6 +275,7 @@ fun EditorScreen(
                 textAlign = it.textAlign
                 fold = it.fold
                 envelopeColorHex = it.envelopeColorHex
+                envelopeBackgroundPath = it.envelopeBackgroundPath
                 attachments.clear()
                 attachments.addAll(savedAttachments.map(EditorAttachment::fromAttachment))
                 if (draft == null) {
@@ -290,6 +300,7 @@ fun EditorScreen(
                 textAlign = rich.optString("textAlign", textAlign)
                 fold = rich.optString("fold", fold)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
+                envelopeBackgroundPath = rich.optString("envelopeBackgroundPath", envelopeBackgroundPath)
                 val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
                 val entries = rich.optJSONArray("attachments") ?: JSONArray()
                 attachments.clear()
@@ -313,7 +324,7 @@ fun EditorScreen(
 
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
         if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty()) {
@@ -321,7 +332,7 @@ fun EditorScreen(
                 .put("mood", mood).put("tags", tags.joinToString(","))
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
-                .put("textAlign", textAlign).put("fold", fold).put("envelopeColorHex", envelopeColorHex)
+                .put("textAlign", textAlign).put("fold", fold).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -475,6 +486,7 @@ fun EditorScreen(
                 textAlign = textAlign,
                 fold = fold,
                 envelopeColorHex = envelopeColorHex,
+                envelopeBackgroundPath = envelopeBackgroundPath,
                 pendingAttachments = attachments.mapIndexed { index, item ->
                     item.toPending(index)
                 },
@@ -673,7 +685,12 @@ fun EditorScreen(
                 style = envelopeStyle,
                 modifier = Modifier.fillMaxWidth().height(120.dp),
                 colorHex = envelopeColorHex,
+                imageFileName = envelopeBackgroundPath,
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.TextButton(onClick = { envelopeImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("选择封面图片", color = CangxiaAccentDark) }
+                if (envelopeBackgroundPath.isNotBlank()) androidx.compose.material3.TextButton(onClick = { envelopeBackgroundPath = "" }) { Text("移除图片", color = hintColor) }
+            }
             Text("信封颜色", style = MaterialTheme.typography.labelMedium, color = hintColor)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 listOf("#FFFFFF", "#E7D1A8", "#D8A18F", "#A9C7B5", "#9BB9D2", "#30343B", "#C6C7C9").forEach { hex ->

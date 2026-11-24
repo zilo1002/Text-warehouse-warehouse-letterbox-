@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import android.graphics.BitmapFactory
+import com.zilo1002.cangxia.data.MediaFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -87,8 +98,24 @@ fun EnvelopeArt(
     style: EnvelopeStyle,
     modifier: Modifier = Modifier,
     colorHex: String = "#FFFFFF",
+    imageFileName: String = "",
 ) {
+    val context = LocalContext.current
     val envelopeColor = envelopeColor(colorHex)
+    val backgroundImage by produceState<ImageBitmap?>(initialValue = null, imageFileName) {
+        value = withContext(Dispatchers.IO) {
+            if (imageFileName.isBlank()) null else runCatching {
+                val file = MediaFiles.file(context, imageFileName)
+                if (!file.isFile) return@runCatching null
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
+                val sampleSize = if (maxDimension > 1200) (maxDimension / 1200).coerceAtLeast(1) else 1
+                val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -96,6 +123,14 @@ fun EnvelopeArt(
             .border(1.dp, if (style == EnvelopeStyle.VINTAGE) Color(0xFF9A7752) else CangxiaBorder, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
     ) {
+        backgroundImage?.let { bitmap ->
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        }
         when (style) {
             EnvelopeStyle.PLAIN, EnvelopeStyle.CARTOON, EnvelopeStyle.VINTAGE, EnvelopeStyle.CYBERPUNK -> {
                 Canvas(modifier = Modifier.fillMaxSize()) {

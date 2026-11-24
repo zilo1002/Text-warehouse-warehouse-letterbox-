@@ -45,7 +45,16 @@ object BackupManager {
                             zip.closeEntry()
                         }
                     }
-                    manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments))
+                    val backgroundEntry = note.envelopeBackgroundPath.takeIf { it.isNotBlank() }?.let { "media/$it" }.orEmpty()
+                    if (backgroundEntry.isNotBlank()) {
+                        val backgroundFile = MediaFiles.file(context, note.envelopeBackgroundPath)
+                        if (backgroundFile.isFile && mediaWritten.add(backgroundEntry)) {
+                            zip.putNextEntry(ZipEntry(backgroundEntry))
+                            backgroundFile.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
+                    manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments).put("envelopeBackgroundFileEntry", backgroundEntry))
                 }
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
@@ -103,7 +112,15 @@ object BackupManager {
                         skipped++
                         continue
                     }
-                    val note = item.toNote()
+                    val backgroundEntry = item.optString("envelopeBackgroundFileEntry")
+                    val backgroundTemp = mediaFiles[backgroundEntry]
+                    val backgroundPath = if (backgroundTemp != null && backgroundTemp.isFile) {
+                        val extension = backgroundEntry.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
+                        val name = "restore_${UUID.randomUUID()}" + if (extension.isNotBlank()) ".$extension" else ""
+                        backgroundTemp.copyTo(MediaFiles.file(context, name), overwrite = false)
+                        name
+                    } else ""
+                    val note = item.toNote().copy(envelopeBackgroundPath = backgroundPath)
                     val insertedId = db.noteDao().insert(note)
                     if (insertedId <= 0) {
                         skipped++

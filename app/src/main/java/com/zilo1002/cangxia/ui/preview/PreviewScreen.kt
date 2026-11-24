@@ -238,6 +238,7 @@ fun PreviewScreen(
                 EnvelopeArt(
                     style = EnvelopeStyle.fromKey(current.envelopeStyle),
                     colorHex = current.envelopeColorHex,
+                    imageFileName = current.envelopeBackgroundPath,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),

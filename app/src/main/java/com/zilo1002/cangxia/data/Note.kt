@@ -52,4 +52,6 @@ data class Note(
     val fold: String = "none",
     @ColumnInfo(defaultValue = "'#FFFFFF'")
     val envelopeColorHex: String = "#FFFFFF",
+    @ColumnInfo(defaultValue = "''")
+    val envelopeBackgroundPath: String = "",
 )
