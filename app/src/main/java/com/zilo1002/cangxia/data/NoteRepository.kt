@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -9,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 class NoteRepository(private val db: AppDatabase) {
     private val noteDao = db.noteDao()
     private val draftDao = db.draftDao()
+    private val attachmentDao = db.attachmentDao()
 
     fun observeAllNotes(): Flow<List<Note>> = noteDao.observeAll()
 
@@ -55,8 +57,106 @@ class NoteRepository(private val db: AppDatabase) {
         }
     }
 
-    suspend fun loadDraft(key: String): Draft? = draftDao.getByKey(key)
+    /**
+     * Save a letter with all milestone-2 fields and its attachments.
+     * New letters get a fresh createdAt; editing an existing letter keeps
+     * its original createdAt (and therefore its sort order), exactly like
+     * [saveNote]. The note and its attachments are written in one
+     * transaction: the note's old attachments are replaced wholesale with
+     * [pendingAttachments]. Returns the note id.
+     */
+    suspend fun saveNoteFull(
+        id: Long?,
+        title: String,
+        body: String,
+        envelopeStyle: String,
+        mood: String,
+        tags: String,
+        backgroundKey: String,
+        fontFamily: String,
+        fontSizeSp: Float,
+        fontColorHex: String,
+        textAlign: String,
+        fold: String,
+        pendingAttachments: List<PendingAttachment>,
+    ): Long {
+        val now = System.currentTimeMillis()
+        return db.withTransaction {
+            val noteId = if (id == null || id <= 0) {
+                noteDao.insert(
+                    Note(
+                        title = title,
+                        body = body,
+                        envelopeStyle = envelopeStyle,
+                        createdAt = now,
+                        updatedAt = now,
+                        mood = mood,
+                        tags = tags,
+                        backgroundKey = backgroundKey,
+                        fontFamily = fontFamily,
+                        fontSizeSp = fontSizeSp,
+                        fontColorHex = fontColorHex,
+                        textAlign = textAlign,
+                        fold = fold,
+                    ),
+                )
+            } else {
+                val old = noteDao.getById(id)
+                noteDao.update(
+                    (old ?: Note(id = id)).copy(
+                        title = title,
+                        body = body,
+                        envelopeStyle = envelopeStyle,
+                        updatedAt = now,
+                        mood = mood,
+                        tags = tags,
+                        backgroundKey = backgroundKey,
+                        fontFamily = fontFamily,
+                        fontSizeSp = fontSizeSp,
+                        fontColorHex = fontColorHex,
+                        textAlign = textAlign,
+                        fold = fold,
+                    ),
+                )
+                id
+            }
+            attachmentDao.deleteByNote(noteId)
+            pendingAttachments.forEach { pending ->
+                attachmentDao.insert(
+                    Attachment(
+                        noteId = noteId,
+                        kind = pending.kind,
+                        path = pending.path,
+                        extra = pending.extra,
+                        position = pending.position,
+                        createdAt = now,
+                    ),
+                )
+            }
+            noteId
+        }
+    }
 
+    /** Attachments of a note, in display order, as a live stream. */
+    fun observeAttachments(noteId: Long): Flow<List<Attachment>> =
+        attachmentDao.observeByNote(noteId)
+
+    suspend fun getAttachments(noteId: Long): List<Attachment> =
+        attachmentDao.getByNote(noteId)
+
+    suspend fun deleteAttachment(attachment: Attachment) =
+        attachmentDao.delete(attachment)
+
+    suspend fun deleteNoteAttachments(noteId: Long) =
+        attachmentDao.deleteByNote(noteId)
+
+    /** Split a note's comma-joined tags into a clean list (no '#', no blanks). */
+    fun tagsList(note: Note): List<String> =
+        note.tags.split(",")
+            .map { it.trim().removePrefix("#") }
+            .filter { it.isNotEmpty() }
+
+    suspend fun loadDraft(key: String): Draft? = draftDao.getByKey(key)
     suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String) {
         draftDao.save(
             Draft(

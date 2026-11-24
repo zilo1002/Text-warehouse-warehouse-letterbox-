@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Local-first app: no network permissions at all in V1.0. -->
+    <!-- RECORD_AUDIO is only for in-app voice recording; photos/videos
+         come from the system Photo Picker, which needs no permission. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"

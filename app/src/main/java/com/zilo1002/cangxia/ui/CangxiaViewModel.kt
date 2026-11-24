@@ -5,9 +5,11 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zilo1002.cangxia.data.AppDatabase
+import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Draft
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.NoteRepository
+import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.util.toDayEndMillis
 import com.zilo1002.cangxia.util.toDayStartMillis
 import java.time.LocalDate
@@ -73,6 +75,52 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun loadDraft(key: String): Draft? = repository.loadDraft(key)
+
+    /** Saves a letter with all milestone-2 fields and its attachments. */
+    suspend fun saveNoteFull(
+        id: Long?,
+        title: String,
+        body: String,
+        envelopeStyle: String,
+        mood: String,
+        tags: String,
+        backgroundKey: String,
+        fontFamily: String,
+        fontSizeSp: Float,
+        fontColorHex: String,
+        textAlign: String,
+        fold: String,
+        pendingAttachments: List<PendingAttachment>,
+    ): Long {
+        val savedId = repository.saveNoteFull(
+            id = id,
+            title = title,
+            body = body,
+            envelopeStyle = envelopeStyle,
+            mood = mood,
+            tags = tags,
+            backgroundKey = backgroundKey,
+            fontFamily = fontFamily,
+            fontSizeSp = fontSizeSp,
+            fontColorHex = fontColorHex,
+            textAlign = textAlign,
+            fold = fold,
+            pendingAttachments = pendingAttachments,
+        )
+        refreshDays()
+        return savedId
+    }
+
+    /** Attachments of a note, in display order, as a live stream. */
+    fun observeAttachments(noteId: Long): Flow<List<Attachment>> =
+        repository.observeAttachments(noteId)
+
+    suspend fun deleteAttachment(attachment: Attachment) =
+        repository.deleteAttachment(attachment)
+
+    /** A note together with its attachments, in display order. */
+    suspend fun loadNoteWithAttachments(id: Long): Pair<Note?, List<Attachment>> =
+        repository.getNote(id) to repository.getAttachments(id)
 
     suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String) {
         repository.saveDraft(key, title, body, envelopeStyle)

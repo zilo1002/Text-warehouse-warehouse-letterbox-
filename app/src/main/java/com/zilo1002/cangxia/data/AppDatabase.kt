@@ -4,11 +4,50 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Note::class, Draft::class], version = 1, exportSchema = false)
+/**
+ * Version 1 -> 2: the milestone-2 letter fields land on [Note], and the
+ * [Attachment] table is created. Every new column has a DEFAULT, so
+ * existing letters migrate with their data intact — no destructive fallback.
+ */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN mood TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE notes ADD COLUMN backgroundKey TEXT NOT NULL DEFAULT 'paper'")
+        db.execSQL("ALTER TABLE notes ADD COLUMN fontFamily TEXT NOT NULL DEFAULT 'default'")
+        db.execSQL("ALTER TABLE notes ADD COLUMN fontSizeSp REAL NOT NULL DEFAULT 18.0")
+        db.execSQL("ALTER TABLE notes ADD COLUMN fontColorHex TEXT NOT NULL DEFAULT '#1F1E1D'")
+        db.execSQL("ALTER TABLE notes ADD COLUMN textAlign TEXT NOT NULL DEFAULT 'left'")
+        db.execSQL("ALTER TABLE notes ADD COLUMN fold TEXT NOT NULL DEFAULT 'none'")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `attachments` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`noteId` INTEGER NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`path` TEXT NOT NULL, " +
+                "`extra` TEXT NOT NULL DEFAULT '', " +
+                "`position` INTEGER NOT NULL DEFAULT 0, " +
+                "`createdAt` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_attachments_noteId` " +
+                "ON `attachments` (`noteId`)",
+        )
+    }
+}
+
+@Database(
+    entities = [Note::class, Draft::class, Attachment::class],
+    version = 2,
+    exportSchema = false,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun draftDao(): DraftDao
+    abstract fun attachmentDao(): AttachmentDao
 
     companion object {
         @Volatile
@@ -20,7 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "cangxia.db",
-                ).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
             }
         }
     }

@@ -1,0 +1,131 @@
+package com.zilo1002.cangxia.ui.editor.features
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+
+/**
+ * Tag editor: a "#" input row (TextField + add button) above a FlowRow
+ * of tag chips, each with a delete ✕.
+ *
+ * Adding strips a leading "#" and surrounding blanks, ignores empty
+ * input and drops duplicates. Tags are stored without the "#"; chips
+ * render them with it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TagEditor(
+    tags: List<String>,
+    onTagsChange: (List<String>) -> Unit,
+) {
+    var input by remember { mutableStateOf("") }
+
+    fun addTag() {
+        val cleaned = input.trim().removePrefix("#").trim()
+        if (cleaned.isNotEmpty() && cleaned !in tags) {
+            onTagsChange(tags + cleaned)
+        }
+        input = ""
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextField(
+                value = input,
+                onValueChange = { input = it },
+                placeholder = { Text(text = stringResource(R.string.m2_tag_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { addTag() }),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = CangxiaPaper,
+                    unfocusedContainerColor = CangxiaPaper,
+                    focusedIndicatorColor = CangxiaAccentDark,
+                    unfocusedIndicatorColor = CangxiaBorder,
+                    cursorColor = CangxiaAccentDark,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(onClick = { addTag() }) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = stringResource(R.string.m2_tag_add),
+                    tint = CangxiaInk,
+                )
+            }
+        }
+        if (tags.isNotEmpty()) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (tag in tags) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = CangxiaPaper,
+                        modifier = Modifier.border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = "#$tag", fontSize = 14.sp, color = CangxiaInk)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "✕",
+                                fontSize = 12.sp,
+                                color = CangxiaMuted,
+                                modifier = Modifier.clickable {
+                                    onTagsChange(tags - tag)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

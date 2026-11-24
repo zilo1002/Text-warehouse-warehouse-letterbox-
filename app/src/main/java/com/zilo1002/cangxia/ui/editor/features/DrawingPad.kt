@@ -1,0 +1,550 @@
+package com.zilo1002.cangxia.ui.editor.features
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint as AndroidPaint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+
+/** Drawing tools. */
+enum class DrawTool {
+    MARKER,
+    HIGHLIGHTER,
+    PENCIL,
+    ERASER,
+}
+
+/** Stroke line styles. */
+enum class DashStyle {
+    SOLID,
+    DASHED,
+    DOTTED,
+}
+
+/** One pen stroke: the points the finger travelled, in canvas pixels. */
+data class Stroke(
+    val points: List<Offset>,
+    val color: Color,
+    val widthPx: Float,
+    val tool: DrawTool,
+    val dashStyle: DashStyle,
+)
+
+/** Palette shown above the canvas. Terracotta here is a drawing colour, never text. */
+val DrawingPalette: List<Pair<String, Color>> = listOf(
+    "墨色" to Color(0xFF1F1E1D),
+    "陶土" to Color(0xFFD97757),
+    "鼠尾草" to Color(0xFF5F7A61),
+    "天空蓝" to Color(0xFF6E9FAE),
+    "玫瑰" to Color(0xFFA8576B),
+    "金色" to Color(0xFFC9A227),
+    "白色" to Color(0xFFFFFFFF),
+)
+
+private fun defaultBrushDp(tool: DrawTool): Float = when (tool) {
+    DrawTool.MARKER -> 10f
+    DrawTool.HIGHLIGHTER -> 22f
+    DrawTool.PENCIL -> 3f
+    DrawTool.ERASER -> 24f
+}
+
+private fun strokePathEffect(dashStyle: DashStyle): PathEffect? = when (dashStyle) {
+    DashStyle.SOLID -> null
+    DashStyle.DASHED -> PathEffect.dashPathEffect(floatArrayOf(28f, 16f), 0f)
+    DashStyle.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(2f, 14f), 0f)
+}
+
+/** Writes [bitmap] as a PNG into filesDir/media and returns the file name. */
+private fun savePngToMedia(context: Context, bitmap: Bitmap, mode: String): String {
+    val dir = File(context.filesDir, "media").apply { if (!exists()) mkdirs() }
+    val name = "drawing_${mode}_${System.currentTimeMillis()}.png"
+    FileOutputStream(File(dir, name)).use { out ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+    }
+    return name
+}
+
+/**
+ * A small drawing pad with two modes:
+ * - "sticker" (画一张贴纸): strokes render on a white background.
+ * - "picture" (画一张图): strokes render on a transparent background.
+ *
+ * Tools: marker, highlighter (wide, semi-transparent), pencil (thin),
+ * eraser. Brush size slider, solid / dashed / dotted lines, undo + redo.
+ * Saving renders the strokes to a Bitmap (white for sticker, transparent
+ * for picture) and writes a PNG into filesDir/media, then calls
+ * [onDrawingSaved] with the file name and the mode in effect.
+ */
+@Composable
+fun DrawingPad(
+    initialMode: String,
+    onDrawingSaved: (fileName: String, mode: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+
+    var mode by remember { mutableStateOf(if (initialMode == "picture") "picture" else "sticker") }
+    val strokes = remember { mutableStateListOf<Stroke>() }
+    val redoStack = remember { mutableStateListOf<Stroke>() }
+    var currentStroke by remember { mutableStateOf<Stroke?>(null) }
+    var selectedColor by remember { mutableStateOf(Color(0xFF1F1E1D)) }
+    var selectedTool by remember { mutableStateOf(DrawTool.MARKER) }
+    var brushSizeDp by remember { mutableFloatStateOf(defaultBrushDp(DrawTool.MARKER)) }
+    var dashStyle by remember { mutableStateOf(DashStyle.SOLID) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    var saving by remember { mutableStateOf(false) }
+
+    val brushPx = with(density) { brushSizeDp.dp.toPx() }
+    val isSticker = mode == "sticker"
+
+    fun selectTool(tool: DrawTool) {
+        selectedTool = tool
+        brushSizeDp = defaultBrushDp(tool)
+    }
+
+    fun saveDrawing() {
+        if (saving) return
+        val width = canvasSize.width.takeIf { it > 0 } ?: 800
+        val height = canvasSize.height.takeIf { it > 0 } ?: 600
+        val snapshot = strokes.toList()
+        val saveMode = mode
+        saving = true
+        scope.launch {
+            val name = withContext(Dispatchers.IO) {
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val androidCanvas = AndroidCanvas(bitmap)
+                if (saveMode == "sticker") {
+                    androidCanvas.drawColor(android.graphics.Color.WHITE)
+                }
+                for (stroke in snapshot) {
+                    drawStrokeOnBitmap(androidCanvas, stroke)
+                }
+                try {
+                    savePngToMedia(context, bitmap, saveMode)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            saving = false
+            onDrawingSaved(name, saveMode)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CangxiaPaper)
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (isSticker) {
+                    stringResource(R.string.m2_draw_sticker)
+                } else {
+                    stringResource(R.string.m2_draw_picture)
+                },
+                fontSize = 18.sp,
+                color = CangxiaInk,
+                modifier = Modifier.weight(1f),
+            )
+            // Mode switch: sticker <-> picture.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
+            ) {
+                for ((key, labelRes) in listOf(
+                    "sticker" to R.string.m2_draw_sticker,
+                    "picture" to R.string.m2_draw_picture,
+                )) {
+                    Text(
+                        text = stringResource(labelRes),
+                        fontSize = 12.sp,
+                        color = if (mode == key) CangxiaPaper else CangxiaInk,
+                        modifier = Modifier
+                            .background(
+                                if (mode == key) CangxiaAccentDark else Color.Transparent,
+                            )
+                            .clickable { mode = key }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.m2_cancel), tint = CangxiaInk)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Canvas. Eraser strokes use BlendMode.Clear inside a saveLayer so
+        // they punch through to the pad background instead of the screen.
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(320.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (isSticker) Color.White else CangxiaPaper)
+                .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
+                .onSizeChanged { canvasSize = it }
+                .pointerInput(selectedColor, selectedTool, brushPx, dashStyle) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            currentStroke = Stroke(
+                                points = listOf(offset),
+                                color = selectedColor,
+                                widthPx = brushPx,
+                                tool = selectedTool,
+                                dashStyle = dashStyle,
+                            )
+                        },
+                        onDrag = { change, _ ->
+                            val stroke = currentStroke ?: return@detectDragGestures
+                            currentStroke = stroke.copy(points = stroke.points + change.position)
+                        },
+                        onDragEnd = {
+                            currentStroke?.let { strokes.add(it) }
+                            currentStroke = null
+                            redoStack.clear()
+                        },
+                        onDragCancel = { currentStroke = null },
+                    )
+                },
+        ) {
+            if (!isSticker) {
+                // Checkerboard so the transparent background reads as transparent.
+                val cell = 24.dp.toPx()
+                var row = 0
+                var y = 0f
+                while (y < size.height) {
+                    var x = 0f
+                    var col = 0
+                    while (x < size.width) {
+                        if ((row + col) % 2 == 0) {
+                            drawRect(
+                                color = Color(0xFFF0EEE6),
+                                topLeft = Offset(x, y),
+                                size = Size(cell, cell),
+                            )
+                        }
+                        x += cell
+                        col++
+                    }
+                    y += cell
+                    row++
+                }
+            }
+            drawContext.canvas.saveLayer(Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
+            val all = strokes + listOfNotNull(currentStroke)
+            for (stroke in all) {
+                drawStroke(stroke)
+            }
+            drawContext.canvas.restore()
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Colour palette.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for ((name, color) in DrawingPalette) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .border(
+                            width = if (selectedColor == color) 2.dp else 1.dp,
+                            color = if (selectedColor == color) CangxiaAccentDark else CangxiaBorder,
+                            shape = CircleShape,
+                        )
+                        .clickable { selectedColor = color },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selectedColor == color) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = name,
+                            tint = if (color == Color.White) CangxiaInk else Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Tools.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for ((tool, labelRes) in listOf(
+                DrawTool.MARKER to R.string.m2_draw_marker,
+                DrawTool.HIGHLIGHTER to R.string.m2_draw_highlighter,
+                DrawTool.PENCIL to R.string.m2_draw_pencil,
+                DrawTool.ERASER to R.string.m2_draw_eraser,
+            )) {
+                Text(
+                    text = stringResource(labelRes),
+                    fontSize = 13.sp,
+                    color = if (selectedTool == tool) CangxiaPaper else CangxiaInk,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (selectedTool == tool) CangxiaAccentDark else Color.Transparent,
+                        )
+                        .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
+                        .clickable { selectTool(tool) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Brush size.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.m2_draw_brush_size),
+                fontSize = 14.sp,
+                color = CangxiaInk,
+            )
+            Slider(
+                value = brushSizeDp,
+                onValueChange = { brushSizeDp = it },
+                valueRange = 2f..32f,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${brushSizeDp.toInt()}",
+                fontSize = 14.sp,
+                color = CangxiaMuted,
+            )
+        }
+
+        // Stroke style: solid / dashed / dotted.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for ((style, labelRes) in listOf(
+                DashStyle.SOLID to R.string.m2_draw_style_solid,
+                DashStyle.DASHED to R.string.m2_draw_style_dashed,
+                DashStyle.DOTTED to R.string.m2_draw_style_dotted,
+            )) {
+                Text(
+                    text = stringResource(labelRes),
+                    fontSize = 13.sp,
+                    color = if (dashStyle == style) CangxiaPaper else CangxiaInk,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (dashStyle == style) CangxiaAccentDark else Color.Transparent,
+                        )
+                        .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
+                        .clickable { dashStyle = style }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            IconButton(
+                onClick = {
+                    if (strokes.isNotEmpty()) {
+                        redoStack.add(strokes.removeAt(strokes.lastIndex))
+                    }
+                },
+                enabled = strokes.isNotEmpty(),
+            ) {
+                Icon(
+                    Icons.Default.Undo,
+                    contentDescription = stringResource(R.string.m2_draw_undo),
+                    tint = CangxiaInk,
+                )
+            }
+            IconButton(
+                onClick = {
+                    if (redoStack.isNotEmpty()) {
+                        strokes.add(redoStack.removeAt(redoStack.lastIndex))
+                    }
+                },
+                enabled = redoStack.isNotEmpty(),
+            ) {
+                Icon(
+                    Icons.Default.Redo,
+                    contentDescription = stringResource(R.string.m2_draw_redo),
+                    tint = CangxiaInk,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.m2_cancel), color = CangxiaAccentDark)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = { saveDrawing() },
+                enabled = !saving && strokes.isNotEmpty(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CangxiaAccent,
+                    contentColor = CangxiaInk,
+                ),
+            ) {
+                Text(text = stringResource(R.string.m2_draw_save))
+            }
+        }
+    }
+}
+
+/** Draws one stroke in the Compose canvas. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStroke(stroke: Stroke) {
+    if (stroke.points.isEmpty()) return
+    if (stroke.points.size == 1) {
+        drawCircle(
+            color = stroke.color,
+            radius = stroke.widthPx / 2f,
+            center = stroke.points.first(),
+            alpha = if (stroke.tool == DrawTool.HIGHLIGHTER) 0.4f else 1f,
+            blendMode = if (stroke.tool == DrawTool.ERASER) BlendMode.Clear else BlendMode.SrcOver,
+        )
+        return
+    }
+    val path = Path().apply {
+        moveTo(stroke.points.first().x, stroke.points.first().y)
+        for (point in stroke.points.drop(1)) {
+            lineTo(point.x, point.y)
+        }
+    }
+    drawPath(
+        path = path,
+        color = stroke.color,
+        style = Stroke(
+            width = stroke.widthPx,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+            pathEffect = strokePathEffect(stroke.dashStyle),
+        ),
+        alpha = if (stroke.tool == DrawTool.HIGHLIGHTER) 0.4f else 1f,
+        blendMode = if (stroke.tool == DrawTool.ERASER) BlendMode.Clear else BlendMode.SrcOver,
+    )
+}
+
+/** Draws one stroke onto the export bitmap's android canvas. */
+private fun drawStrokeOnBitmap(canvas: AndroidCanvas, stroke: Stroke) {
+    if (stroke.points.isEmpty()) return
+    val paint = AndroidPaint().apply {
+        isAntiAlias = true
+        style = AndroidPaint.Style.STROKE
+        strokeWidth = stroke.widthPx
+        strokeCap = AndroidPaint.Cap.ROUND
+        strokeJoin = AndroidPaint.Join.ROUND
+        color = stroke.color.toArgb()
+        alpha = if (stroke.tool == DrawTool.HIGHLIGHTER) 110 else 255
+        pathEffect = when (stroke.dashStyle) {
+            DashStyle.SOLID -> null
+            DashStyle.DASHED -> DashPathEffect(floatArrayOf(28f, 16f), 0f)
+            DashStyle.DOTTED -> DashPathEffect(floatArrayOf(2f, 14f), 0f)
+        }
+        if (stroke.tool == DrawTool.ERASER) {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+    }
+    if (stroke.points.size == 1) {
+        val point = stroke.points.first()
+        canvas.drawCircle(point.x, point.y, stroke.widthPx / 2f, paint)
+        return
+    }
+    val path = android.graphics.Path().apply {
+        moveTo(stroke.points.first().x, stroke.points.first().y)
+        for (point in stroke.points.drop(1)) {
+            lineTo(point.x, point.y)
+        }
+    }
+    canvas.drawPath(path, paint)
+}

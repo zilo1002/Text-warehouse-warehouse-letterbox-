@@ -1,18 +1,30 @@
 package com.zilo1002.cangxia.ui.preview
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.widget.Toast
+import android.widget.VideoView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
@@ -22,33 +34,80 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeArt
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
+import com.zilo1002.cangxia.ui.editor.features.FoldDivider
+import com.zilo1002.cangxia.ui.editor.features.backgroundColors
+import com.zilo1002.cangxia.ui.editor.features.foldPanels
+import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
+import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Parses "#RRGGBB" / "#AARRGGBB" (or the same without "#"); [fallback] on bad input. */
+private fun parseHexColor(hex: String, fallback: Color): Color {
+    return try {
+        val clean = hex.trim().removePrefix("#")
+        val argb = when (clean.length) {
+            6 -> "FF$clean"
+            8 -> clean
+            else -> return fallback
+        }
+        Color(argb.toLong(16))
+    } catch (_: Exception) {
+        fallback
+    }
+}
+
+/** Split a note's comma-joined tags into a clean list (no '#', no blanks). */
+private fun tagsOf(note: Note): List<String> =
+    note.tags.split(",")
+        .map { it.trim().removePrefix("#") }
+        .filter { it.isNotEmpty() }
 
 /**
  * Preview is the LAST step of the flow and is read-only.
+ * It renders the saved note faithfully: its background, font, mood,
+ * tags, attachments (in position order) and fold panels.
  * The eye icon toggles eye protection: a warm beige background.
+ *
+ * Background precedence (same rule as the editor): an explicitly chosen
+ * background (any key other than "paper") wins over eye protection;
+ * eye protection only recolors the default paper background.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PreviewScreen(
     noteId: Long,
@@ -57,17 +116,52 @@ fun PreviewScreen(
     onEdit: (envelopeStyleKey: String) -> Unit,
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
+    var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val context = LocalContext.current
 
     LaunchedEffect(noteId) {
-        note = viewModel.getNote(noteId)
+        val (loadedNote, loadedAttachments) = viewModel.loadNoteWithAttachments(noteId)
+        note = loadedNote
+        attachments = loadedAttachments
     }
 
-    val background = if (eyeProtection) CangxiaEyeProtectBackground else CangxiaPaper
+    val current = note
+    val backgroundKey = current?.backgroundKey ?: "paper"
+    val (backgroundColor, backgroundTextColor) = backgroundColors(backgroundKey)
+    val pageBackground = when {
+        backgroundKey != "paper" -> backgroundColor
+        eyeProtection -> CangxiaEyeProtectBackground
+        else -> backgroundColor
+    }
+    val fontColorHex = current?.fontColorHex ?: "#1F1E1D"
+    val fontColor = parseHexColor(fontColorHex, backgroundTextColor)
+    // Same rule as the editor: on a dark background the default ink is
+    // unreadable, so fall back to the background's light text colour
+    // unless the user picked a font colour.
+    val effectiveTextColor =
+        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
+            backgroundTextColor != CangxiaInk
+        ) {
+            backgroundTextColor
+        } else {
+            fontColor
+        }
+    val hintColor = if (backgroundTextColor != CangxiaInk) {
+        backgroundTextColor.copy(alpha = 0.6f)
+    } else {
+        CangxiaMuted
+    }
+    val (textFontFamily, textFontWeight) = fontFamilyFor(current?.fontFamily ?: "default")
+    val textAlignment = when (current?.textAlign) {
+        "center" -> TextAlign.Center
+        "right" -> TextAlign.End
+        else -> TextAlign.Start
+    }
+    val fontSizeSp = current?.fontSizeSp ?: 18f
 
     Scaffold(
-        containerColor = background,
+        containerColor = pageBackground,
         topBar = {
             Row(
                 modifier = Modifier
@@ -119,7 +213,6 @@ fun PreviewScreen(
             }
         },
     ) { padding ->
-        val current = note
         if (current == null) {
             Box(
                 modifier = Modifier
@@ -148,24 +241,247 @@ fun PreviewScreen(
                         .height(140.dp),
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = current.title.ifBlank { stringResource(R.string.untitled) },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = CangxiaInk,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = current.title.ifBlank { stringResource(R.string.untitled) },
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = effectiveTextColor,
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
+                            fontSize = (fontSizeSp + 4).sp,
+                            textAlign = textAlignment,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    val moodIcon = moodEmoji(current.mood)
+                    if (moodIcon.isNotEmpty()) {
+                        Text(
+                            text = moodIcon,
+                            fontSize = 28.sp,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = formatDate(current.createdAt),
                     style = MaterialTheme.typography.labelMedium,
+                    color = hintColor,
+                )
+                val tags = tagsOf(current)
+                if (tags.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (tag in tags) {
+                            Box(
+                                modifier = Modifier
+                                    .border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "#$tag",
+                                    fontSize = 14.sp,
+                                    color = effectiveTextColor,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = current.body,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = effectiveTextColor,
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
+                            fontSize = fontSizeSp.sp,
+                            textAlign = textAlignment,
+                        ),
+                    )
+                    // Fold lines over the body, same as in the editor.
+                    val panels = foldPanels(current.fold)
+                    if (panels > 1) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            for (i in 1 until panels) {
+                                Spacer(modifier = Modifier.weight(1f))
+                                FoldDivider()
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (attachments.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    for (attachment in attachments) {
+                        when (attachment.kind) {
+                            // VoicePlayer / PhotoBlock / VideoBlock always
+                            // show a delete button, so preview uses
+                            // read-only renderings instead (voice is a
+                            // plain text line; photos/videos have no delete).
+                            "voice" -> Text(
+                                text = stringResource(
+                                    R.string.m2_voice_preview,
+                                    attachment.extra.toIntOrNull() ?: 0,
+                                ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = effectiveTextColor,
+                            )
+                            "drawing", "photo" -> ReadOnlyPhotoBlock(fileName = attachment.path)
+                            "video" -> ReadOnlyVideoBlock(fileName = attachment.path)
+                            "sticker" -> Text(
+                                text = attachment.extra.substringBefore("|"),
+                                fontSize = 48.sp,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Read-only image from filesDir/media, downsampled so the longest side
+ * is at most 1024px. Same decoding as PhotoBlock, without its delete button.
+ */
+@Composable
+private fun ReadOnlyPhotoBlock(fileName: String) {
+    val context = LocalContext.current
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var missing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(fileName) {
+        bitmap = withContext(Dispatchers.IO) {
+            val file = File(context.filesDir, "media/$fileName")
+            if (!file.exists()) {
+                missing = true
+                return@withContext null
+            }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) {
+                sample *= 2
+            }
+            BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply { inSampleSize = sample },
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp)),
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap!!.asImageBitmap(),
+                contentDescription = fileName,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .background(CangxiaPaper),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (missing) "图片找不到了" else "加载中……",
+                    fontSize = 14.sp,
                     color = CangxiaMuted,
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = current.body,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = CangxiaInk,
+            }
+        }
+    }
+}
+
+/** Read-only video from filesDir/media with a play/pause overlay, no delete. */
+@Composable
+private fun ReadOnlyVideoBlock(fileName: String) {
+    val context = LocalContext.current
+    val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var isPlaying by remember { mutableStateOf(false) }
+
+    val currentVideoView by rememberUpdatedState(videoView)
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                currentVideoView?.stopPlayback()
+            } catch (ignored: Exception) {
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp)),
+    ) {
+        if (!file.exists()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .background(CangxiaPaper),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = "视频找不到了", fontSize = 14.sp, color = CangxiaMuted)
+            }
+        } else {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        setVideoPath(file.absolutePath)
+                        setOnPreparedListener { it.isLooping = false }
+                        setOnCompletionListener { isPlaying = false }
+                        setOnErrorListener { _, _, _ -> true }
+                        videoView = this
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .background(CangxiaBorder),
+            )
+            IconButton(
+                onClick = {
+                    val view = videoView ?: return@IconButton
+                    if (view.isPlaying) {
+                        view.pause()
+                        isPlaying = false
+                    } else {
+                        view.start()
+                        isPlaying = true
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(56.dp)
+                    .background(CangxiaPaper, androidx.compose.foundation.shape.CircleShape),
+            ) {
+                Icon(
+                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (isPlaying) {
+                        stringResource(R.string.m2_media_pause)
+                    } else {
+                        stringResource(R.string.m2_media_play)
+                    },
+                    tint = CangxiaInk,
+                    modifier = Modifier.size(32.dp),
                 )
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }

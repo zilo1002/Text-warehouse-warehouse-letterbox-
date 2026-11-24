@@ -3,8 +3,11 @@ package com.zilo1002.cangxia.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
 import com.zilo1002.cangxia.ui.editor.displayName
+import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
@@ -140,6 +145,13 @@ fun HomeScreen(
     }
 }
 
+/** Split a note's comma-joined tags into a clean list (no '#', no blanks). */
+private fun tagsOf(note: Note): List<String> =
+    note.tags.split(",")
+        .map { it.trim().removePrefix("#") }
+        .filter { it.isNotEmpty() }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NoteCard(note: Note, onClick: () -> Unit) {
     Column(
@@ -151,11 +163,21 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(16.dp),
     ) {
-        Text(
-            text = formatDateTime(note.createdAt),
-            style = MaterialTheme.typography.labelMedium,
-            color = CangxiaMuted,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = formatDateTime(note.createdAt),
+                style = MaterialTheme.typography.labelMedium,
+                color = CangxiaMuted,
+                modifier = Modifier.weight(1f),
+            )
+            val moodIcon = moodEmoji(note.mood)
+            if (moodIcon.isNotEmpty()) {
+                Text(
+                    text = moodIcon,
+                    fontSize = 20.sp,
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = note.title.ifBlank { stringResource(R.string.untitled) },
@@ -172,6 +194,29 @@ private fun NoteCard(note: Note, onClick: () -> Unit) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        val tags = tagsOf(note)
+        if (tags.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (tag in tags) {
+                    Box(
+                        modifier = Modifier
+                            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "#$tag",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CangxiaMuted,
+                        )
+                    }
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(

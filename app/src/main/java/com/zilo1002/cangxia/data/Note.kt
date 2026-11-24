@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -9,6 +10,10 @@ import androidx.room.PrimaryKey
  * createdAt is set once when the letter is first saved and NEVER changes,
  * not even when the letter is edited later — editing must not change the
  * creation time or the sort order (newest first by createdAt).
+ *
+ * The @ColumnInfo(defaultValue = ...) annotations mirror the DEFAULTs in
+ * MIGRATION_1_2 exactly, so Room's schema check passes for both a fresh
+ * install and a database migrated from version 1.
  */
 @Entity(tableName = "notes")
 data class Note(
@@ -19,4 +24,30 @@ data class Note(
     val envelopeStyle: String = "plain",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    /** Emoji key for the mood, e.g. "happy". Empty means no mood set. */
+    @ColumnInfo(defaultValue = "''")
+    val mood: String = "",
+    /** Tag texts joined with commas, without a leading '#'. */
+    @ColumnInfo(defaultValue = "''")
+    val tags: String = "",
+    /** Background key, e.g. "paper". */
+    @ColumnInfo(defaultValue = "'paper'")
+    val backgroundKey: String = "paper",
+    /** "default" | "bold" | "serif" | "monospace". */
+    @ColumnInfo(defaultValue = "'default'")
+    val fontFamily: String = "default",
+    @ColumnInfo(defaultValue = "18.0")
+    val fontSizeSp: Float = 18f,
+    /**
+     * Hex ink colour of the body text. Defaults to Ink #1F1E1D.
+     * Terracotta #D97757 is NEVER body text (only 2.99:1 on paper).
+     */
+    @ColumnInfo(defaultValue = "'#1F1E1D'")
+    val fontColorHex: String = "#1F1E1D",
+    /** "left" | "center" | "right". */
+    @ColumnInfo(defaultValue = "'left'")
+    val textAlign: String = "left",
+    /** "none" | "bi" (bi-fold) | "tri" (tri-fold). */
+    @ColumnInfo(defaultValue = "'none'")
+    val fold: String = "none",
 )
