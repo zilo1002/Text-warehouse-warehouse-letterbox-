@@ -62,7 +62,7 @@ object BackupManager {
     }
 
     suspend fun inspect(context: Context, db: AppDatabase, source: Uri): Summary {
-        val manifest = readManifest(context, source)
+        val manifest = readAndValidateArchive(context, source)
         val notes = manifest.getJSONArray("notes")
         var media = 0
         for (i in 0 until notes.length()) {
@@ -83,8 +83,7 @@ object BackupManager {
     }
 
     suspend fun restore(context: Context, db: AppDatabase, source: Uri, replaceConflicts: Boolean = false): RestoreResult {
-        val manifest = readManifest(context, source)
-        require(manifest.optInt("formatVersion") == 1) { "不支持的备份版本" }
+        val manifest = readAndValidateArchive(context, source)
         val notes = manifest.getJSONArray("notes")
         val existing = db.noteDao().getAllOnce().map { it.id }.toHashSet()
         val importedIds = mutableSetOf<Long>()
@@ -92,6 +91,7 @@ object BackupManager {
         var replaced = 0
         val tempDir = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
         val mediaFiles = mutableMapOf<String, File>()
+        val installedFiles = mutableListOf<File>()
         try {
             // Extract only safe media entries into a private temporary directory.
             context.contentResolver.openInputStream(source)?.use { input ->
@@ -129,7 +129,8 @@ object BackupManager {
                     val backgroundPath = if (backgroundTemp != null && backgroundTemp.isFile) {
                         val extension = backgroundEntry.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
                         val name = "restore_${UUID.randomUUID()}" + if (extension.isNotBlank()) ".$extension" else ""
-                        backgroundTemp.copyTo(MediaFiles.file(context, name), overwrite = false)
+                        val installed = backgroundTemp.copyTo(MediaFiles.file(context, name), overwrite = false)
+                        installedFiles += installed
                         name
                     } else ""
                     val note = item.toNote().copy(envelopeBackgroundPath = backgroundPath)
@@ -152,7 +153,8 @@ object BackupManager {
                             val rawExtension = a.optString("path").substringAfterLast('.', "")
                             val extension = rawExtension.takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
                             val name = "restore_${UUID.randomUUID()}" + if (extension.isNotBlank()) ".$extension" else ""
-                            temp.copyTo(MediaFiles.file(context, name), overwrite = false)
+                            val installed = temp.copyTo(MediaFiles.file(context, name), overwrite = false)
+                            installedFiles += installed
                             name
                         } else "missing_${UUID.randomUUID()}"
                         db.attachmentDao().insert(
@@ -169,28 +171,81 @@ object BackupManager {
                 }
             }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
+        } catch (failure: Throwable) {
+            // Room rolls back database rows, but filesystem writes are outside its transaction.
+            // Remove any copied media so a failed restore leaves no partial files behind.
+            installedFiles.forEach { runCatching { it.delete() } }
+            throw failure
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
-    private fun readManifest(context: Context, uri: Uri): JSONObject {
+    /**
+     * Read and fully validate a backup before the user can confirm restore.
+     * In particular, a manifest that references an absent media entry is
+     * rejected instead of importing rows that point at missing files.
+     */
+    private fun readAndValidateArchive(context: Context, uri: Uri): JSONObject {
         val input = context.contentResolver.openInputStream(uri) ?: error("无法读取备份文件")
+        val entries = mutableSetOf<String>()
+        var manifestText: String? = null
         input.use { raw ->
             ZipInputStream(raw).use { zip ->
+                val buffer = ByteArray(16 * 1024)
                 var entry = zip.nextEntry
                 while (entry != null) {
-                    if (entry.name == "manifest.json" && !entry.isDirectory) {
-                        val text = zip.bufferedReader(Charsets.UTF_8).readText()
-                        return JSONObject(text)
+                    val name = entry.name
+                    require(name.isNotBlank() && !name.startsWith("/") && ".." !in name.split('/')) { "备份包含不安全的文件路径" }
+                    if (!entry.isDirectory) {
+                        require(entries.add(name)) { "备份中有重复文件条目" }
+                        val isManifest = name == "manifest.json"
+                        val captured = if (isManifest) java.io.ByteArrayOutputStream() else null
+                        var size = 0
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            if (captured != null) {
+                                size += count
+                                require(size <= MAX_MANIFEST_BYTES) { "备份索引文件过大" }
+                                captured.write(buffer, 0, count)
+                            }
+                        }
+                        if (captured != null) {
+                            require(manifestText == null) { "备份中有多个索引文件" }
+                            manifestText = captured.toString(Charsets.UTF_8.name())
+                        }
                     }
-                    zip.closeEntry()
+                    zip.closeEntry() // also checks each entry's CRC
                     entry = zip.nextEntry
                 }
             }
         }
-        error("备份中缺少 manifest.json")
+        val manifest = JSONObject(manifestText ?: error("备份中缺少 manifest.json"))
+        require(manifest.optInt("formatVersion") == SUPPORTED_FORMAT_VERSION) { "不支持的备份版本" }
+        val notes = manifest.optJSONArray("notes") ?: error("备份索引缺少记录列表")
+        val ids = mutableSetOf<Long>()
+        for (i in 0 until notes.length()) {
+            val note = notes.optJSONObject(i) ?: error("备份中的记录格式无效")
+            val id = note.optLong("id", -1)
+            require(id > 0 && ids.add(id)) { "备份中的记录编号无效或重复" }
+            require(note.has("body") && note.has("createdAt")) { "备份记录缺少正文或创建时间" }
+            note.getString("body")
+            note.getLong("createdAt")
+            validateArchiveMediaReference(note.optString("envelopeBackgroundFileEntry"), entries)
+            val attachments = note.optJSONArray("attachments") ?: JSONArray()
+            for (j in 0 until attachments.length()) {
+                val attachment = attachments.optJSONObject(j) ?: error("备份中的附件信息无效")
+                require(attachment.optString("kind") in ALLOWED_ATTACHMENT_KINDS) { "备份中含不支持的附件类型" }
+                validateArchiveMediaReference(attachment.optString("fileEntry"), entries)
+            }
+        }
+        return manifest
     }
+
+    private const val SUPPORTED_FORMAT_VERSION = 1
+    private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
+    private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "sticker")
 
     private fun Note.toJson() = JSONObject()
         .put("id", id).put("title", title).put("body", body)
@@ -212,4 +267,12 @@ object BackupManager {
         envelopeCropX = optDouble("envelopeCropX", 0.5).toFloat().coerceIn(0f, 1f),
         envelopeCropY = optDouble("envelopeCropY", 0.5).toFloat().coerceIn(0f, 1f),
     )
+}
+
+
+/** Validates a referenced archive media entry; blank references preserve legacy text-only backups. */
+internal fun validateArchiveMediaReference(path: String, entries: Set<String>) {
+    if (path.isBlank()) return
+    require(path.matches(Regex("media/[A-Za-z0-9_.-]{1,180}"))) { "备份中的媒体路径无效" }
+    require(path in entries) { "备份缺少记录引用的媒体文件" }
 }

@@ -862,9 +862,7 @@ fun EditorScreen(
                                 )
                             },
                             onDelete = { removeAttachment(index) },
-                            // MovableBlock takes no initial transform, so a
-                            // restored sticker always starts untransformed:
-                            // transforms live only for this editing session.
+                            // Restore the saved transform so a sticker keeps its placement.
                             initialScale = item.scale,
                             initialRotation = item.rotation,
                             initialOffsetX = item.offsetX,
