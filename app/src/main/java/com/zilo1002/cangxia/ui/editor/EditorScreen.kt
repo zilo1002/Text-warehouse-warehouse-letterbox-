@@ -208,8 +208,8 @@ private fun nextBulletForLine(line: String): String? {
 
 /**
  * Rich editor (milestone 2).
- * Title optional, body required. Drafts auto-save locally while typing
- * (title/body only). Saving goes to preview as the LAST step — never
+ * Title optional, body required. Rich drafts auto-save locally while typing,
+ * including styling and attachment placement. Saving goes to preview as the LAST step — never
  * straight back to home. Editing never changes createdAt.
  *
  * Background precedence: an explicitly chosen background (any key other
@@ -264,9 +264,9 @@ fun EditorScreen(
     }
 
     // Load the letter being edited, or a locally auto-saved draft if one
-    // exists (a draft wins for title/body/envelope: it is the newest text
-    // the user typed). Rich fields and attachments always come from the
-    // saved note — drafts never stored them.
+    // exists (a draft wins for the newest edits). Rich draft fields and
+    // attachment placement are restored from richJson; saved media files
+    // remain referenced from the existing note rows.
     LaunchedEffect(noteId) {
         val draft = viewModel.loadDraft(key)
         if (noteId != null && noteId > 0) {

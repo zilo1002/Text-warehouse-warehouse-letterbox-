@@ -516,8 +516,11 @@ fun HomeScreen(
                 }
             }
         } else if (viewMode == "stack") {
-            val index = stackIndex.coerceIn(0, visibleNotes.lastIndex)
-            val selected = visibleNotes[index]
+            // Keep the stack in chronological order regardless of the list's sort toggle:
+            // index 0 is newest, so Older moves forward and Newer moves backward.
+            val stackNotes = visibleNotes.sortedByDescending { it.createdAt }
+            val index = stackIndex.coerceIn(0, stackNotes.lastIndex)
+            val selected = stackNotes[index]
             Column(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -554,9 +557,9 @@ fun HomeScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.TextButton(onClick = { stackIndex = (index - 1).coerceAtLeast(0); stackRevealed = false }, enabled = index > 0) { Text("较旧") }
-                    Text("${index + 1} / ${visibleNotes.size}", color = CangxiaMuted)
-                    androidx.compose.material3.TextButton(onClick = { stackIndex = (index + 1).coerceAtMost(visibleNotes.lastIndex); stackRevealed = false }, enabled = index < visibleNotes.lastIndex) { Text("较新") }
+                    androidx.compose.material3.TextButton(onClick = { stackIndex = stackIndexTowardOlder(index, stackNotes.size); stackRevealed = false }, enabled = index < stackNotes.lastIndex) { Text("较旧") }
+                    Text("${index + 1} / ${stackNotes.size}", color = CangxiaMuted)
+                    androidx.compose.material3.TextButton(onClick = { stackIndex = stackIndexTowardNewer(index); stackRevealed = false }, enabled = index > 0) { Text("较新") }
                 }
             }
         } else if (viewMode == "envelopes") {
@@ -702,6 +705,13 @@ fun HomeScreen(
     }
     }
 }
+
+/** Stack entries are newest-first: advancing the index reveals an older letter. */
+internal fun stackIndexTowardOlder(index: Int, size: Int): Int =
+    if (size <= 0) 0 else (index + 1).coerceAtMost(size - 1)
+
+/** Stack entries are newest-first: decreasing the index reveals a newer letter. */
+internal fun stackIndexTowardNewer(index: Int): Int = (index - 1).coerceAtLeast(0)
 
 @Composable
 private fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {
