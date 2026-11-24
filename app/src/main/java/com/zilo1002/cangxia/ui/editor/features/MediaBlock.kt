@@ -283,10 +283,14 @@ fun MovableBlock(
     content: @Composable () -> Unit,
     onDelete: () -> Unit,
     onTransformChange: (scale: Float, rotation: Float, offsetX: Float, offsetY: Float) -> Unit,
+    initialScale: Float = 1f,
+    initialRotation: Float = 0f,
+    initialOffsetX: Float = 0f,
+    initialOffsetY: Float = 0f,
 ) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var rotation by remember { mutableFloatStateOf(0f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
+    var scale by remember { mutableFloatStateOf(initialScale) }
+    var rotation by remember { mutableFloatStateOf(initialRotation) }
+    var offset by remember { mutableStateOf(Offset(initialOffsetX, initialOffsetY)) }
 
     Box {
         Box(

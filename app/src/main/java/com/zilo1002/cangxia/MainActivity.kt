@@ -35,22 +35,14 @@ class MainActivity : ComponentActivity() {
                         HomeScreen(
                             viewModel = viewModel,
                             onCreateClick = { navController.navigate("envelope") },
-                            onNoteClick = { note ->
-                                navController.navigate(
-                                    "editor?noteId=${note.id}&envelope=${note.envelopeStyle}",
-                                )
-                            },
+                            onNoteClick = { note -> navController.navigate("preview/${note.id}") },
                             onCalendarClick = { navController.navigate("calendar") },
                         )
                     }
                     composable("calendar") {
                         CalendarScreen(
                             viewModel = viewModel,
-                            onNoteClick = { note ->
-                                navController.navigate(
-                                    "editor?noteId=${note.id}&envelope=${note.envelopeStyle}",
-                                )
-                            },
+                            onNoteClick = { note -> navController.navigate("preview/${note.id}") },
                             onBack = { navController.popBackStack() },
                         )
                     }

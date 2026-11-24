@@ -2,9 +2,11 @@ package com.zilo1002.cangxia.ui
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zilo1002.cangxia.data.AppDatabase
+import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Draft
 import com.zilo1002.cangxia.data.Note
@@ -122,9 +124,21 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     suspend fun loadNoteWithAttachments(id: Long): Pair<Note?, List<Attachment>> =
         repository.getNote(id) to repository.getAttachments(id)
 
-    suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String) {
-        repository.saveDraft(key, title, body, envelopeStyle)
+    suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String, richJson: String) {
+        repository.saveDraft(key, title, body, envelopeStyle, richJson)
     }
 
     suspend fun deleteDraft(key: String) = repository.deleteDraft(key)
+
+    suspend fun exportBackup(destination: Uri) =
+        BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination)
+
+    suspend fun inspectBackup(source: Uri): BackupManager.Summary =
+        BackupManager.inspect(getApplication(), source)
+
+    suspend fun restoreBackup(source: Uri): BackupManager.RestoreResult {
+        val result = BackupManager.restore(getApplication(), AppDatabase.get(getApplication()), source)
+        refreshDays()
+        return result
+    }
 }

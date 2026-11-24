@@ -65,6 +65,7 @@ import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.foldPanels
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
+import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
@@ -319,17 +320,12 @@ fun PreviewScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     for (attachment in attachments) {
                         when (attachment.kind) {
-                            // VoicePlayer / PhotoBlock / VideoBlock always
-                            // show a delete button, so preview uses
-                            // read-only renderings instead (voice is a
-                            // plain text line; photos/videos have no delete).
-                            "voice" -> Text(
-                                text = stringResource(
-                                    R.string.m2_voice_preview,
-                                    attachment.extra.toIntOrNull() ?: 0,
-                                ),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = effectiveTextColor,
+                            // Preview is read-only: voice playback is enabled,
+                            // but its editor-only delete action is hidden.
+                            "voice" -> VoicePlayer(
+                                fileName = attachment.path,
+                                durationSec = attachment.extra.substringBefore("|xfm=").toIntOrNull() ?: 0,
+                                onDelete = null,
                             )
                             "drawing", "photo" -> ReadOnlyPhotoBlock(fileName = attachment.path)
                             "video" -> ReadOnlyVideoBlock(fileName = attachment.path)

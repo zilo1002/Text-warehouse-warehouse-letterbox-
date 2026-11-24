@@ -309,7 +309,7 @@ fun VoiceRecorderSheet(
 fun VoicePlayer(
     fileName: String,
     durationSec: Int,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
@@ -441,20 +441,24 @@ fun VoicePlayer(
                 }
             }
         }
-        IconButton(onClick = {
-            try {
-                player?.release()
-            } catch (ignored: Exception) {
+        if (onDelete != null) {
+            IconButton(onClick = {
+                try {
+                    player?.release()
+                } catch (ignored: Exception) {
+                }
+                player = null
+                isPlaying = false
+                onDelete()
+            }) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = stringResource(R.string.m2_voice_delete),
+                    tint = CangxiaMuted,
+                )
             }
-            player = null
-            isPlaying = false
-            onDelete()
-        }) {
-            Icon(
-                Icons.Default.Delete,
-                contentDescription = stringResource(R.string.m2_voice_delete),
-                tint = CangxiaMuted,
-            )
+        } else {
+            Spacer(modifier = Modifier.size(48.dp))
         }
     }
 }

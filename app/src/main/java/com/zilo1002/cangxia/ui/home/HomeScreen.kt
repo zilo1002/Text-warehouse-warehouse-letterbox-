@@ -16,31 +16,50 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
+import com.zilo1002.cangxia.ui.editor.EnvelopeArt
 import com.zilo1002.cangxia.ui.editor.displayName
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
@@ -50,6 +69,9 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDateTime
+import android.net.Uri
+import android.widget.Toast
+import kotlinx.coroutines.launch
 
 /**
  * Home list = the letter bucket. Newest first by creation time.
@@ -63,16 +85,64 @@ fun HomeScreen(
     onCalendarClick: () -> Unit,
 ) {
     val notes by viewModel.notes.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var menuExpanded by remember { mutableStateOf(false) }
+    var backupMenuExpanded by remember { mutableStateOf(false) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var viewMode by remember { mutableStateOf("list") }
+    var oldestFirst by remember { mutableStateOf(false) }
+    val visibleNotes = notes
+        .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
+        .filter { note -> query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true) }
+    var restoreSummary by remember { mutableStateOf<BackupManager.Summary?>(null) }
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.exportBackup(uri) }
+                .onSuccess { Toast.makeText(context, "备份已导出", Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, "导出失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.inspectBackup(uri) }
+                .onSuccess { summary -> restoreUri = uri; restoreSummary = summary }
+                .onFailure { Toast.makeText(context, "无法读取备份：${it.message ?: "文件格式无效"}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    restoreSummary?.let { summary ->
+        AlertDialog(
+            onDismissRequest = { restoreSummary = null; restoreUri = null },
+            title = { Text("恢复本地备份") },
+            text = { Text("格式 v${summary.formatVersion} · ${summary.noteCount} 条记录 · ${summary.mediaCount} 个媒体文件。相同编号的记录会跳过，不覆盖现有内容。") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val uri = restoreUri
+                    restoreSummary = null
+                    restoreUri = null
+                    if (uri != null) scope.launch {
+                        runCatching { viewModel.restoreBackup(uri) }
+                            .onSuccess { result -> Toast.makeText(context, "已恢复 ${result.imported} 条，跳过 ${result.skipped} 条重复记录", Toast.LENGTH_LONG).show() }
+                            .onFailure { Toast.makeText(context, "恢复失败：${it.message ?: "备份无效"}", Toast.LENGTH_LONG).show() }
+                    }
+                }) { Text("恢复") }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { restoreSummary = null; restoreUri = null }) { Text("取消") } },
+        )
+    }
 
     Scaffold(
         containerColor = CangxiaBackground,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 Text(
                     text = stringResource(R.string.home_title),
                     style = MaterialTheme.typography.displaySmall,
@@ -80,11 +150,50 @@ fun HomeScreen(
                     modifier = Modifier.padding(start = 8.dp),
                 )
                 Spacer(modifier = Modifier.weight(1f))
+                IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) query = "" }) {
+                    Text("⌕", color = CangxiaInk, fontSize = 24.sp)
+                }
                 IconButton(onClick = onCalendarClick) {
                     Icon(
                         Icons.Default.CalendarMonth,
                         contentDescription = stringResource(R.string.calendar_title),
                         tint = CangxiaInk,
+                    )
+                }
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Text("⋮", color = CangxiaInk, fontSize = 24.sp)
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("列表视图") }, onClick = { viewMode = "list"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("按标签分组") }, onClick = { viewMode = "tags"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("信封网格") }, onClick = { viewMode = "envelopes"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { oldestFirst = !oldestFirst; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
+                            menuExpanded = false
+                            backupMenuExpanded = true
+                        })
+                    }
+                    DropdownMenu(expanded = backupMenuExpanded, onDismissRequest = { backupMenuExpanded = false }) {
+                        DropdownMenuItem(text = { Text("导出备份") }, onClick = {
+                            backupMenuExpanded = false
+                            exportLauncher.launch("cangxia-backup.zip")
+                        })
+                        DropdownMenuItem(text = { Text("恢复备份") }, onClick = {
+                            backupMenuExpanded = false
+                            importLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                        })
+                    }
+                }
+                }
+                if (searchOpen) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        singleLine = true,
+                        label = { Text("搜索标题、正文或标签") },
                     )
                 }
             }
@@ -106,38 +215,73 @@ fun HomeScreen(
     ) { padding ->
         if (notes.isEmpty()) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
+                modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.home_empty_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = CangxiaInk,
-                    )
+                    Text(text = stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.home_empty_body),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = CangxiaMuted,
-                    )
+                    Text(text = stringResource(R.string.home_empty_body), style = MaterialTheme.typography.bodyLarge, color = CangxiaMuted)
+                }
+            }
+        } else if (visibleNotes.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("没有匹配的记录", color = CangxiaMuted)
+            }
+        } else if (viewMode == "envelopes") {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp),
+            ) {
+                items(visibleNotes.size, key = { visibleNotes[it].id }) { index ->
+                    val note = visibleNotes[index]
+                    Column(
+                        modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(12.dp))
+                            .background(CangxiaPaper).border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
+                            .clickable { onNoteClick(note) }.padding(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(note.title.ifBlank { note.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = CangxiaInk)
+                        Text("点开查看", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                    }
                 }
             }
         } else {
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             ) {
-                items(notes, key = { it.id }) { note ->
-                    NoteCard(note = note, onClick = { onNoteClick(note) })
-                    Spacer(modifier = Modifier.height(12.dp))
+                when (viewMode) {
+                    "timeline" -> visibleNotes.groupBy { Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }
+                        .forEach { (day, dayNotes) ->
+                            item(key = "day-$day") {
+                                Text(day.format(DateTimeFormatter.ofPattern("yyyy年M月d日")), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                            }
+                            items(dayNotes, key = { it.id }) { note -> NoteCard(note = note, onClick = { onNoteClick(note) })
+                                Spacer(modifier = Modifier.height(12.dp)) }
+                        }
+                    "tags" -> {
+                        val groups = linkedMapOf<String, MutableList<Note>>()
+                        visibleNotes.forEach { note ->
+                            val tags = tagsOf(note).ifEmpty { listOf("未分类") }
+                            tags.forEach { tag -> groups.getOrPut(tag) { mutableListOf() }.add(note) }
+                        }
+                        groups.forEach { (tag, taggedNotes) ->
+                            item(key = "tag-$tag") {
+                                Text("我的记录  →  #$tag", style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                            }
+                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, onClick = { onNoteClick(note) })
+                                Spacer(modifier = Modifier.height(12.dp)) }
+                        }
+                    }
+                    else -> items(visibleNotes, key = { it.id }) { note ->
+                        NoteCard(note = note, onClick = { onNoteClick(note) })
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                 }
                 item { Spacer(modifier = Modifier.height(80.dp)) }
             }

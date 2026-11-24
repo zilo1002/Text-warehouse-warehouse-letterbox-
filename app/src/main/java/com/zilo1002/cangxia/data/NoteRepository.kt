@@ -157,7 +157,7 @@ class NoteRepository(private val db: AppDatabase) {
             .filter { it.isNotEmpty() }
 
     suspend fun loadDraft(key: String): Draft? = draftDao.getByKey(key)
-    suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String) {
+    suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String, richJson: String = "{}") {
         draftDao.save(
             Draft(
                 key = key,
@@ -165,6 +165,7 @@ class NoteRepository(private val db: AppDatabase) {
                 body = body,
                 envelopeStyle = envelopeStyle,
                 updatedAt = System.currentTimeMillis(),
+                richJson = richJson,
             ),
         )
     }

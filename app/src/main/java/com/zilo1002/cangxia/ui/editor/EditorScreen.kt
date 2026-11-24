@@ -103,6 +103,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
 import kotlinx.coroutines.Dispatchers
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -120,32 +122,35 @@ private data class EditorAttachment(
     val extra: String = "",
     val stickerEmoji: String = "",
     val saved: Attachment? = null,
+    val scale: Float = 1f,
+    val rotation: Float = 0f,
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
 ) {
-    fun toPending(position: Int): PendingAttachment =
-        PendingAttachment(
-            kind = kind,
-            path = path,
-            extra = if (kind == "sticker") stickerEmoji else extra,
-            position = position,
-        )
+    fun toPending(position: Int): PendingAttachment {
+        val base = if (kind == "sticker") stickerEmoji else extra.substringBefore("|xfm=")
+        val metadata = if (kind == "voice") base else "$base|xfm=$scale,$rotation,$offsetX,$offsetY"
+        return PendingAttachment(kind = kind, path = path, extra = metadata, position = position)
+    }
 
     companion object {
-        fun fromAttachment(attachment: Attachment): EditorAttachment =
-            if (attachment.kind == "sticker") {
-                EditorAttachment(
-                    kind = "sticker",
-                    path = "",
-                    stickerEmoji = attachment.extra.substringBefore("|"),
-                    saved = attachment,
-                )
-            } else {
-                EditorAttachment(
-                    kind = attachment.kind,
-                    path = attachment.path,
-                    extra = attachment.extra,
-                    saved = attachment,
-                )
-            }
+        fun fromAttachment(attachment: Attachment): EditorAttachment {
+            val pieces = attachment.extra.split("|xfm=", limit = 2)
+            val base = pieces.first()
+            val values = pieces.getOrNull(1)?.split(",")?.mapNotNull { it.toFloatOrNull() }.orEmpty()
+            val transformed = attachment.kind != "voice" && values.size == 4
+            return EditorAttachment(
+                kind = attachment.kind,
+                path = attachment.path,
+                extra = base,
+                stickerEmoji = if (attachment.kind == "sticker") base.substringBefore("|") else "",
+                saved = attachment,
+                scale = if (transformed) values[0].coerceIn(0.5f, 3f) else 1f,
+                rotation = if (transformed) values[1] else 0f,
+                offsetX = if (transformed) values[2] else 0f,
+                offsetY = if (transformed) values[3] else 0f,
+            )
+        }
     }
 }
 
@@ -269,16 +274,57 @@ fun EditorScreen(
             title = draft.title
             bodyState = TextFieldValue(draft.body)
             envelopeStyle = EnvelopeStyle.fromKey(draft.envelopeStyle)
+            runCatching {
+                val rich = JSONObject(draft.richJson)
+                mood = rich.optString("mood", mood)
+                tags = parseTags(rich.optString("tags", tags.joinToString(",")))
+                backgroundKey = rich.optString("backgroundKey", backgroundKey)
+                fontFamily = rich.optString("fontFamily", fontFamily)
+                fontSizeSp = rich.optDouble("fontSizeSp", fontSizeSp.toDouble()).toFloat()
+                fontColorHex = rich.optString("fontColorHex", fontColorHex)
+                textAlign = rich.optString("textAlign", textAlign)
+                fold = rich.optString("fold", fold)
+                val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
+                val entries = rich.optJSONArray("attachments") ?: JSONArray()
+                attachments.clear()
+                for (i in 0 until entries.length()) {
+                    val entry = entries.getJSONObject(i)
+                    val item = EditorAttachment(
+                        kind = entry.optString("kind"), path = entry.optString("path"),
+                        extra = entry.optString("extra"), stickerEmoji = entry.optString("stickerEmoji"),
+                        scale = entry.optDouble("scale", 1.0).toFloat(),
+                        rotation = entry.optDouble("rotation", 0.0).toFloat(),
+                        offsetX = entry.optDouble("offsetX", 0.0).toFloat(),
+                        offsetY = entry.optDouble("offsetY", 0.0).toFloat(),
+                        saved = savedAttachments.firstOrNull { saved -> saved.kind == entry.optString("kind") && saved.path == entry.optString("path") && (saved.kind != "sticker" || saved.extra.substringBefore("|") == entry.optString("stickerEmoji")) },
+                    )
+                    attachments.add(item)
+                }
+            }
         }
         loaded = true
     }
 
-    // Local draft auto-save, 600 ms after the last keystroke (title/body only).
-    LaunchedEffect(title, bodyState.text, envelopeStyle) {
+    // Rich local draft auto-save, including metadata and media placement.
+    val attachmentSnapshot = attachments.toList()
+    LaunchedEffect(title, bodyState.text, envelopeStyle, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
-        if (title.isNotBlank() || bodyState.text.isNotBlank()) {
-            viewModel.saveDraft(key, title, bodyState.text, envelopeStyle.key)
+        if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty()) {
+            val rich = JSONObject()
+                .put("mood", mood).put("tags", tags.joinToString(","))
+                .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
+                .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
+                .put("textAlign", textAlign).put("fold", fold)
+            val attachmentJson = JSONArray()
+            attachmentSnapshot.forEach { item ->
+                attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
+                    .put("extra", item.extra).put("stickerEmoji", item.stickerEmoji)
+                    .put("scale", item.scale).put("rotation", item.rotation)
+                    .put("offsetX", item.offsetX).put("offsetY", item.offsetY))
+            }
+            rich.put("attachments", attachmentJson)
+            viewModel.saveDraft(key, title, bodyState.text, envelopeStyle.key, rich.toString())
             draftSaved = true
         }
     }
@@ -346,11 +392,8 @@ fun EditorScreen(
     fun removeAttachment(index: Int) {
         val item = attachments.getOrNull(index) ?: return
         attachments.removeAt(index)
-        scope.launch {
-            item.saved?.let { viewModel.deleteAttachment(it) }
-            if (item.path.isNotBlank()) {
-                withContext(Dispatchers.IO) { MediaFiles.delete(context, item.path) }
-            }
+        if (item.saved == null && item.path.isNotBlank()) {
+            scope.launch { withContext(Dispatchers.IO) { MediaFiles.delete(context, item.path) } }
         }
     }
 
@@ -758,7 +801,13 @@ fun EditorScreen(
                             // MovableBlock takes no initial transform, so a
                             // restored sticker always starts untransformed:
                             // transforms live only for this editing session.
-                            onTransformChange = { _, _, _, _ -> },
+                            initialScale = item.scale,
+                            initialRotation = item.rotation,
+                            initialOffsetX = item.offsetX,
+                            initialOffsetY = item.offsetY,
+                            onTransformChange = { scale, rotation, x, y ->
+                                attachments[index] = item.copy(scale = scale, rotation = rotation, offsetX = x, offsetY = y)
+                            },
                         )
                         "drawing", "photo", "video" -> MovableBlock(
                             content = {
@@ -783,7 +832,13 @@ fun EditorScreen(
                                 }
                             },
                             onDelete = { removeAttachment(index) },
-                            onTransformChange = { _, _, _, _ -> },
+                            initialScale = item.scale,
+                            initialRotation = item.rotation,
+                            initialOffsetX = item.offsetX,
+                            initialOffsetY = item.offsetY,
+                            onTransformChange = { scale, rotation, x, y ->
+                                attachments[index] = item.copy(scale = scale, rotation = rotation, offsetX = x, offsetY = y)
+                            },
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))

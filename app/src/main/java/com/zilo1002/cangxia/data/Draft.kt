@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -20,6 +21,8 @@ data class Draft(
     val body: String = "",
     val envelopeStyle: String = "plain",
     val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "'{}'")
+    val richJson: String = "{}",
 )
 
 @Dao

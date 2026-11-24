@@ -18,6 +18,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :id")
     suspend fun getById(id: Long): Note?
 
+    @Query("SELECT * FROM notes ORDER BY createdAt DESC")
+    suspend fun getAllOnce(): List<Note>
+
     @Query("SELECT DISTINCT date(createdAt / 1000, 'unixepoch', 'localtime') FROM notes")
     suspend fun getDaysWithNotes(): List<String>
 
