@@ -17,6 +17,7 @@ import android.widget.VideoView
 import androidx.core.content.FileProvider
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -74,6 +79,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.NoteRevision
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeArt
@@ -95,6 +101,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
+import com.zilo1002.cangxia.util.formatDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,6 +162,9 @@ fun PreviewScreen(
         }
     }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showHistoryDialog by remember { mutableStateOf(false) }
+    var revisions by remember { mutableStateOf<List<NoteRevision>>(emptyList()) }
+    var selectedRevision by remember { mutableStateOf<NoteRevision?>(null) }
 
     LaunchedEffect(noteId) {
         val (loadedNote, loadedAttachments) = viewModel.loadNoteWithAttachments(noteId)
@@ -223,6 +233,51 @@ fun PreviewScreen(
         )
     }
 
+    if (showHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showHistoryDialog = false },
+            title = { Text("历史版本（${revisions.size}）") },
+            text = {
+                if (revisions.isEmpty()) Text("还没有可查看的版本。")
+                else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(revisions, key = { it.id }) { revision ->
+                        Column(Modifier.fillMaxWidth().clickable { selectedRevision = revision; showHistoryDialog = false }.padding(vertical = 10.dp)) {
+                            Text(revision.title.ifBlank { "未命名" }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+                            Text(formatDateTime(revision.savedAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                            Text(revision.body.take(100), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = CangxiaMuted)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHistoryDialog = false }) { Text("关闭") } },
+        )
+    }
+    selectedRevision?.let { revision ->
+        AlertDialog(
+            onDismissRequest = { selectedRevision = null },
+            title = { Text(revision.title.ifBlank { "未命名版本" }) },
+            text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                Text("保存于 ${formatDateTime(revision.savedAt)}", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                Spacer(Modifier.height(12.dp))
+                Text(revision.body, color = CangxiaInk)
+            } },
+            confirmButton = { TextButton(onClick = {
+                scope.launch {
+                    val restored = viewModel.restoreRevision(noteId, revision.id)
+                    if (restored) {
+                        val loaded = viewModel.loadNoteWithAttachments(noteId)
+                        note = loaded.first
+                        attachments = loaded.second
+                        revisions = viewModel.noteRevisions(noteId)
+                        Toast.makeText(context, "已恢复这个版本", Toast.LENGTH_SHORT).show()
+                    }
+                    selectedRevision = null
+                }
+            }) { Text("恢复此版本") } },
+            dismissButton = { TextButton(onClick = { selectedRevision = null }) { Text("返回") } },
+        )
+    }
+
     Scaffold(
         containerColor = pageBackground,
         topBar = {
@@ -262,16 +317,16 @@ fun PreviewScreen(
                         tint = CangxiaInk,
                     )
                 }
-                TextButton(
-                    onClick = {
-                        note?.let { onEdit(it.envelopeStyle) }
-                    },
-                ) {
-                    Text(
-                        text = stringResource(R.string.edit),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CangxiaAccentDark,
-                    )
+                IconButton(onClick = {
+                    scope.launch {
+                        revisions = viewModel.noteRevisions(noteId)
+                        showHistoryDialog = true
+                    }
+                }) {
+                    Icon(Icons.Default.History, contentDescription = "历史版本", tint = CangxiaInk)
+                }
+                IconButton(onClick = { note?.let { onEdit(it.envelopeStyle) } }) {
+                    Icon(Icons.Default.Edit, contentDescription = "继续编辑", tint = CangxiaAccentDark)
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
@@ -351,11 +406,8 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = formatDate(current.createdAt),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = hintColor,
-                )
+                Text("创建：${formatDateTime(current.createdAt)}", style = MaterialTheme.typography.labelMedium, color = hintColor)
+                Text("最后修改：${formatDateTime(current.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = hintColor)
                 val tags = tagsOf(current)
                 if (tags.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))

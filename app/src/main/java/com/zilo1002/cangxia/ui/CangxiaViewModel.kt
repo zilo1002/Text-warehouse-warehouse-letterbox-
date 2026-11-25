@@ -10,6 +10,7 @@ import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Draft
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.NoteRevision
 import com.zilo1002.cangxia.data.NoteRepository
 import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.data.PendingAttachment
@@ -150,6 +151,14 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** A note together with its attachments, in display order. */
     suspend fun loadNoteWithAttachments(id: Long): Pair<Note?, List<Attachment>> =
         repository.getNote(id) to repository.getAttachments(id)
+
+    suspend fun noteRevisions(id: Long): List<NoteRevision> = repository.noteRevisions(id)
+
+    suspend fun restoreRevision(noteId: Long, revisionId: Long): Boolean {
+        val restored = repository.restoreRevision(noteId, revisionId)
+        if (restored) refreshDays()
+        return restored
+    }
 
     suspend fun saveDraft(key: String, title: String, body: String, envelopeStyle: String, richJson: String) {
         repository.saveDraft(key, title, body, envelopeStyle, richJson)

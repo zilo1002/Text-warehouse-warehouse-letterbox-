@@ -113,6 +113,13 @@ class BackupManagerRoundTripTest {
         assertArrayEquals(backgroundBytes, MediaFiles.file(context, actual.envelopeBackgroundPath).readBytes())
         assertArrayEquals(photoBytes, MediaFiles.file(context, attachments[0].path).readBytes())
         assertArrayEquals(voiceBytes, MediaFiles.file(context, attachments[1].path).readBytes())
+        val restoredRevisions = restoredDb.noteRevisionDao().forNote(note.id)
+        assertEquals(1, restoredRevisions.size)
+        val (historicalNote, historicalAttachments) = NoteRevisionSnapshot.decode(restoredRevisions.single().snapshotJson)
+        assertEquals(note.title, historicalNote.title)
+        assertEquals(note.body, historicalNote.body)
+        assertEquals(listOf("photo", "voice"), historicalAttachments.map { it.kind })
+        assertTrue(MediaFiles.file(context, historicalAttachments[0].path).isFile)
     }
 
     @Test

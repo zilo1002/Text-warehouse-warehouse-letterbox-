@@ -11,6 +11,7 @@ class NoteRepository(private val db: AppDatabase) {
     private val noteDao = db.noteDao()
     private val draftDao = db.draftDao()
     private val attachmentDao = db.attachmentDao()
+    private val revisionDao = db.noteRevisionDao()
 
     fun observeAllNotes(): Flow<List<Note>> = noteDao.observeAll()
 
@@ -33,27 +34,25 @@ class NoteRepository(private val db: AppDatabase) {
         envelopeStyle: String,
     ): Long {
         val now = System.currentTimeMillis()
-        return if (id == null || id <= 0) {
-            noteDao.insert(
-                Note(
-                    title = title,
-                    body = body,
-                    envelopeStyle = envelopeStyle,
-                    createdAt = now,
-                    updatedAt = now,
-                ),
-            )
-        } else {
-            val old = noteDao.getById(id)
-            noteDao.update(
-                (old ?: Note(id = id)).copy(
-                    title = title,
-                    body = body,
-                    envelopeStyle = envelopeStyle,
-                    updatedAt = now,
-                ),
-            )
-            id
+        return db.withTransaction {
+            if (id == null || id <= 0) {
+                val noteId = noteDao.insert(Note(title = title, body = body, envelopeStyle = envelopeStyle, createdAt = now, updatedAt = now))
+                val note = noteDao.getById(noteId)!!
+                addRevision(note, emptyList(), now)
+                noteId
+            } else {
+                val old = noteDao.getById(id)
+                if (old == null) {
+                    val inserted = Note(id = id, title = title, body = body, envelopeStyle = envelopeStyle, createdAt = now, updatedAt = now)
+                    noteDao.insert(inserted)
+                    addRevision(inserted, emptyList(), now)
+                } else if (old.title != title || old.body != body || old.envelopeStyle != envelopeStyle) {
+                    ensureBaseline(old)
+                    addRevision(old, attachmentDao.getByNote(id), now)
+                    noteDao.update(old.copy(title = title, body = body, envelopeStyle = envelopeStyle, updatedAt = now))
+                }
+                id
+            }
         }
     }
 
@@ -89,72 +88,51 @@ class NoteRepository(private val db: AppDatabase) {
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
-            val noteId = if (id == null || id <= 0) {
+            val old = id?.takeIf { it > 0 }?.let { noteDao.getById(it) }
+            val noteId = if (id == null || id <= 0 || old == null) {
                 noteDao.insert(
                     Note(
-                        title = title,
-                        body = body,
-                        envelopeStyle = envelopeStyle,
-                        createdAt = createdAt ?: now,
-                        updatedAt = now,
-                        mood = mood,
-                        tags = tags,
-                        backgroundKey = backgroundKey,
-                        fontFamily = fontFamily,
-                        fontSizeSp = fontSizeSp,
-                        fontColorHex = fontColorHex,
-                        textAlign = textAlign,
-                        fold = fold,
-                        foldPaperSize = foldPaperSize,
-                        envelopeColorHex = envelopeColorHex,
+                        id = id?.takeIf { it > 0 } ?: 0,
+                        title = title, body = body, envelopeStyle = envelopeStyle,
+                        createdAt = createdAt ?: now, updatedAt = now, mood = mood, tags = tags,
+                        backgroundKey = backgroundKey, fontFamily = fontFamily, fontSizeSp = fontSizeSp,
+                        fontColorHex = fontColorHex, textAlign = textAlign, fold = fold,
+                        foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                         envelopeBackgroundPath = envelopeBackgroundPath,
-                        envelopeCropX = envelopeCropX.coerceIn(0f, 1f),
-                        envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
+                        envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
                         envelopePatternKey = envelopePatternKey,
                     ),
                 )
-            } else {
-                val old = noteDao.getById(id)
-                noteDao.update(
-                    (old ?: Note(id = id)).copy(
-                        title = title,
-                        body = body,
-                        envelopeStyle = envelopeStyle,
-                        createdAt = createdAt ?: old?.createdAt ?: now,
-                        updatedAt = now,
-                        mood = mood,
-                        tags = tags,
-                        backgroundKey = backgroundKey,
-                        fontFamily = fontFamily,
-                        fontSizeSp = fontSizeSp,
-                        fontColorHex = fontColorHex,
-                        textAlign = textAlign,
-                        fold = fold,
-                        foldPaperSize = foldPaperSize,
-                        envelopeColorHex = envelopeColorHex,
-                        envelopeBackgroundPath = envelopeBackgroundPath,
-                        envelopeCropX = envelopeCropX.coerceIn(0f, 1f),
-                        envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                        envelopePatternKey = envelopePatternKey,
-                    ),
-                )
-                id
+            } else id
+
+            val previousAttachments = if (old != null) attachmentDao.getByNote(noteId) else emptyList()
+            val nextNote = (old ?: Note(id = noteId, createdAt = createdAt ?: now)).copy(
+                title = title, body = body, envelopeStyle = envelopeStyle,
+                createdAt = createdAt ?: old?.createdAt ?: now, updatedAt = now,
+                mood = mood, tags = tags, backgroundKey = backgroundKey, fontFamily = fontFamily,
+                fontSizeSp = fontSizeSp, fontColorHex = fontColorHex, textAlign = textAlign,
+                fold = fold, foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
+                envelopeBackgroundPath = envelopeBackgroundPath,
+                envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
+                envelopePatternKey = envelopePatternKey,
+            )
+            if (old != null) {
+                ensureBaseline(old, previousAttachments)
+                val changed = old.copy(updatedAt = nextNote.updatedAt) != nextNote ||
+                    previousAttachments.map { listOf(it.kind, it.path, it.extra, it.position) } !=
+                    pendingAttachments.map { listOf(it.kind, it.path, it.extra, it.position) }
+                if (changed) addRevision(old, previousAttachments, now)
+                noteDao.update(nextNote)
             }
             attachmentDao.deleteByNote(noteId)
             pendingAttachments.forEach { pending ->
-                attachmentDao.insert(
-                    Attachment(
-                        noteId = noteId,
-                        kind = pending.kind,
-                        path = pending.path,
-                        extra = pending.extra,
-                        position = pending.position,
-                        createdAt = now,
-                    ),
-                )
+                attachmentDao.insert(Attachment(noteId = noteId, kind = pending.kind, path = pending.path,
+                    extra = pending.extra, position = pending.position, createdAt = now))
             }
+            if (old == null) addRevision(nextNote, pendingAttachments.map { Attachment(noteId = noteId, kind = it.kind, path = it.path, extra = it.extra, position = it.position, createdAt = now) }, now)
             noteId
         }
+
     }
 
     /** Attachments of a note, in display order, as a live stream. */
@@ -175,11 +153,51 @@ class NoteRepository(private val db: AppDatabase) {
     suspend fun deleteNote(noteId: Long): List<String>? {
         val note = noteDao.getById(noteId) ?: return null
         val attachments = attachmentDao.getByNote(noteId)
+        val revisions = revisionDao.forNote(noteId)
+        val historicalPaths = revisions.flatMap { revision ->
+            runCatching {
+                val root = org.json.JSONObject(revision.snapshotJson)
+                val attachmentPaths = NoteRevisionSnapshot.decode(revision.snapshotJson).second.map { it.path }
+                attachmentPaths + root.optJSONObject("note")?.optString("envelopeBackgroundPath").orEmpty()
+            }.getOrDefault(emptyList())
+        }
         db.withTransaction {
             attachmentDao.deleteByNote(noteId)
+            revisionDao.deleteForNote(noteId)
             noteDao.delete(note)
         }
-        return attachments.map { it.path } + listOf(note.envelopeBackgroundPath).filter { it.isNotBlank() }
+        return (attachments.map { it.path } + historicalPaths + listOf(note.envelopeBackgroundPath)).filter { it.isNotBlank() }.distinct()
+    }
+
+    suspend fun noteRevisions(noteId: Long): List<NoteRevision> = db.withTransaction {
+        val note = noteDao.getById(noteId) ?: return@withTransaction emptyList()
+        ensureBaseline(note, attachmentDao.getByNote(noteId))
+        revisionDao.forNote(noteId)
+    }
+
+    suspend fun restoreRevision(noteId: Long, revisionId: Long): Boolean = db.withTransaction {
+        val current = noteDao.getById(noteId) ?: return@withTransaction false
+        val revision = revisionDao.get(noteId, revisionId) ?: return@withTransaction false
+        val currentAttachments = attachmentDao.getByNote(noteId)
+        val (restored, restoredAttachments) = NoteRevisionSnapshot.decode(revision.snapshotJson)
+        val now = System.currentTimeMillis()
+        addRevision(current, currentAttachments, now)
+        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now))
+        attachmentDao.deleteByNote(noteId)
+        restoredAttachments.forEachIndexed { index, item ->
+            attachmentDao.insert(Attachment(noteId = noteId, kind = item.kind, path = item.path,
+                extra = item.extra, position = index, createdAt = now))
+        }
+        true
+    }
+
+    private suspend fun ensureBaseline(note: Note, attachments: List<Attachment>? = null) {
+        if (revisionDao.forNote(note.id).isEmpty()) addRevision(note, attachments ?: attachmentDao.getByNote(note.id), note.updatedAt)
+    }
+
+    private suspend fun addRevision(note: Note, attachments: List<Attachment>, savedAt: Long) {
+        revisionDao.insert(NoteRevision(noteId = note.id, savedAt = savedAt, title = note.title,
+            body = note.body, snapshotJson = NoteRevisionSnapshot.encode(note, attachments)))
     }
 
     suspend fun deleteNoteAttachments(noteId: Long) =
@@ -201,7 +219,10 @@ class NoteRepository(private val db: AppDatabase) {
                 val tags = tagsList(note)
                 if (old in tags) {
                     val updated = tags.map { if (it == old) new else it }.distinct().joinToString(",")
-                    noteDao.update(note.copy(tags = updated, updatedAt = System.currentTimeMillis()))
+                    val now = System.currentTimeMillis()
+                    ensureBaseline(note)
+                    addRevision(note, attachmentDao.getByNote(note.id), now)
+                    noteDao.update(note.copy(tags = updated, updatedAt = now))
                 }
             }
         }
@@ -215,7 +236,10 @@ class NoteRepository(private val db: AppDatabase) {
             noteDao.getAllOnce().forEach { note ->
                 val tags = tagsList(note)
                 if (target in tags) {
-                    noteDao.update(note.copy(tags = tags.filterNot { it == target }.joinToString(","), updatedAt = System.currentTimeMillis()))
+                    val now = System.currentTimeMillis()
+                    ensureBaseline(note)
+                    addRevision(note, attachmentDao.getByNote(note.id), now)
+                    noteDao.update(note.copy(tags = tags.filterNot { it == target }.joinToString(","), updatedAt = now))
                 }
             }
         }

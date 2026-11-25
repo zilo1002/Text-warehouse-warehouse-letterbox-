@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Pause
@@ -39,6 +40,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
@@ -72,19 +75,16 @@ fun MediaPickerButton(onPicked: (uris: List<Uri>) -> Unit) {
     ) { uris ->
         if (uris.isNotEmpty()) onPicked(uris)
     }
-    Button(
+    IconButton(
         onClick = {
-            launcher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
-            )
+            launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         },
-        colors = ButtonDefaults.buttonColors(
-            containerColor = CangxiaAccent,
-            contentColor = CangxiaInk,
-        ),
+        modifier = Modifier.size(48.dp).semantics { contentDescription = "添加图片或视频" },
     ) {
-        Icon(Icons.Default.Add, contentDescription = null)
-        Text(text = stringResource(R.string.m2_media_add))
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Collections, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
+            Icon(Icons.Default.Videocam, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
+        }
     }
 }
 

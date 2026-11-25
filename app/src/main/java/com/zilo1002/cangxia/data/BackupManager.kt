@@ -24,7 +24,7 @@ object BackupManager {
         output.use { raw ->
             ZipOutputStream(raw).use { zip ->
                 val notes = db.noteDao().getAllOnce()
-                val manifest = JSONObject().put("formatVersion", 1).put("notes", JSONArray())
+                val manifest = JSONObject().put("formatVersion", 2).put("notes", JSONArray())
                 val mediaWritten = mutableSetOf<String>()
                 for (note in notes) {
                     val attachments = JSONArray()
@@ -52,7 +52,37 @@ object BackupManager {
                         backgroundFile!!.inputStream().use { it.copyTo(zip) }
                         zip.closeEntry()
                     }
-                    manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments).put("envelopeBackgroundFileEntry", backgroundEntry))
+                    var revisions = db.noteRevisionDao().forNote(note.id)
+                    if (revisions.isEmpty()) {
+                        val currentAttachments = db.attachmentDao().getByNote(note.id)
+                        db.noteRevisionDao().insert(NoteRevision(noteId = note.id, savedAt = note.updatedAt,
+                            title = note.title, body = note.body, snapshotJson = NoteRevisionSnapshot.encode(note, currentAttachments)))
+                        revisions = db.noteRevisionDao().forNote(note.id)
+                    }
+                    val revisionArray = JSONArray()
+                    for (revision in revisions) {
+                        val snapshot = JSONObject(revision.snapshotJson)
+                        val revisionNote = snapshot.optJSONObject("note")
+                        val paths = mutableSetOf<String>()
+                        revisionNote?.optString("envelopeBackgroundPath")?.takeIf { it.isNotBlank() }?.let(paths::add)
+                        val revisionAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
+                        for (index in 0 until revisionAttachments.length()) {
+                            revisionAttachments.optJSONObject(index)?.optString("path")?.takeIf { it.isNotBlank() }?.let(paths::add)
+                        }
+                        for (path in paths) {
+                            val entryName = "media/${path.substringAfterLast('/')}"
+                            val file = MediaFiles.file(context, path)
+                            if (file.isFile && mediaWritten.add(entryName)) {
+                                zip.putNextEntry(ZipEntry(entryName))
+                                file.inputStream().use { it.copyTo(zip) }
+                                zip.closeEntry()
+                            }
+                        }
+                        revisionArray.put(JSONObject().put("savedAt", revision.savedAt).put("title", revision.title)
+                            .put("body", revision.body).put("snapshotJson", revision.snapshotJson))
+                    }
+                    manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments)
+                        .put("envelopeBackgroundFileEntry", backgroundEntry).put("revisions", revisionArray))
                 }
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
@@ -92,6 +122,18 @@ object BackupManager {
         val tempDir = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
         val mediaFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
+        val installedPaths = mutableMapOf<String, String>()
+        fun installMedia(entryName: String, originalName: String): String {
+            installedPaths[entryName]?.let { return it }
+            val temp = mediaFiles[entryName] ?: return "missing_${UUID.randomUUID()}"
+            if (!temp.isFile) return "missing_${UUID.randomUUID()}"
+            val ext = originalName.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
+            val stored = "restore_${UUID.randomUUID()}" + if (ext.isNotBlank()) ".$ext" else ""
+            val installed = temp.copyTo(MediaFiles.file(context, stored), overwrite = false)
+            installedFiles += installed
+            installedPaths[entryName] = stored
+            return stored
+        }
         try {
             // Extract only safe media entries into a private temporary directory.
             context.contentResolver.openInputStream(source)?.use { input ->
@@ -125,17 +167,11 @@ object BackupManager {
                         continue
                     }
                     val backgroundEntry = item.optString("envelopeBackgroundFileEntry")
-                    val backgroundTemp = mediaFiles[backgroundEntry]
-                    val backgroundPath = if (backgroundTemp != null && backgroundTemp.isFile) {
-                        val extension = backgroundEntry.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
-                        val name = "restore_${UUID.randomUUID()}" + if (extension.isNotBlank()) ".$extension" else ""
-                        val installed = backgroundTemp.copyTo(MediaFiles.file(context, name), overwrite = false)
-                        installedFiles += installed
-                        name
-                    } else ""
+                    val backgroundPath = if (backgroundEntry.isNotBlank()) installMedia(backgroundEntry, backgroundEntry) else ""
                     val note = item.toNote().copy(envelopeBackgroundPath = backgroundPath)
                     val insertedId = if (replacing) {
                         db.attachmentDao().deleteByNote(originalId)
+                        db.noteRevisionDao().deleteForNote(originalId)
                         db.noteDao().update(note)
                         replaced++
                         originalId
@@ -148,15 +184,8 @@ object BackupManager {
                     for (j in 0 until attachments.length()) {
                         val a = attachments.getJSONObject(j)
                         val archivePath = a.optString("fileEntry")
-                        val temp = mediaFiles[archivePath]
-                        val storedName = if (temp != null && temp.isFile) {
-                            val rawExtension = a.optString("path").substringAfterLast('.', "")
-                            val extension = rawExtension.takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
-                            val name = "restore_${UUID.randomUUID()}" + if (extension.isNotBlank()) ".$extension" else ""
-                            val installed = temp.copyTo(MediaFiles.file(context, name), overwrite = false)
-                            installedFiles += installed
-                            name
-                        } else "missing_${UUID.randomUUID()}"
+                        val storedName = if (archivePath.isNotBlank()) installMedia(archivePath, a.optString("path"))
+                            else "missing_${UUID.randomUUID()}"
                         db.attachmentDao().insert(
                             Attachment(
                                 noteId = insertedId,
@@ -167,6 +196,24 @@ object BackupManager {
                                 createdAt = a.optLong("createdAt", note.createdAt),
                             ),
                         )
+                    }
+                    val revisions = item.optJSONArray("revisions") ?: JSONArray()
+                    for (j in 0 until revisions.length()) {
+                        val rev = revisions.optJSONObject(j) ?: continue
+                        val snapshot = runCatching { JSONObject(rev.getString("snapshotJson")) }.getOrNull() ?: continue
+                        val snapNote = snapshot.optJSONObject("note") ?: continue
+                        val oldBackground = snapNote.optString("envelopeBackgroundPath")
+                        if (oldBackground.isNotBlank()) snapNote.put("envelopeBackgroundPath", installMedia("media/${oldBackground.substringAfterLast('/')}" , oldBackground))
+                        val snapAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
+                        for (k in 0 until snapAttachments.length()) {
+                            val historicalAttachment = snapAttachments.optJSONObject(k) ?: continue
+                            val oldPath = historicalAttachment.optString("path")
+                            if (oldPath.isNotBlank()) {
+                                historicalAttachment.put("path", installMedia("media/${oldPath.substringAfterLast('/')}" , oldPath))
+                            }
+                        }
+                        db.noteRevisionDao().insert(NoteRevision(noteId = insertedId, savedAt = rev.optLong("savedAt", note.updatedAt),
+                            title = rev.optString("title", note.title), body = rev.optString("body", note.body), snapshotJson = snapshot.toString()))
                     }
                 }
             }
@@ -222,7 +269,7 @@ object BackupManager {
             }
         }
         val manifest = JSONObject(manifestText ?: error("备份中缺少 manifest.json"))
-        require(manifest.optInt("formatVersion") == SUPPORTED_FORMAT_VERSION) { "不支持的备份版本" }
+        require(manifest.optInt("formatVersion") in 1..SUPPORTED_FORMAT_VERSION) { "不支持的备份版本" }
         val notes = manifest.optJSONArray("notes") ?: error("备份索引缺少记录列表")
         val ids = mutableSetOf<Long>()
         for (i in 0 until notes.length()) {
@@ -239,11 +286,24 @@ object BackupManager {
                 require(attachment.optString("kind") in ALLOWED_ATTACHMENT_KINDS) { "备份中含不支持的附件类型" }
                 validateArchiveMediaReference(attachment.optString("fileEntry"), entries)
             }
+            val revisions = note.optJSONArray("revisions") ?: JSONArray()
+            for (j in 0 until revisions.length()) {
+                val revision = revisions.optJSONObject(j) ?: error("备份中的历史版本格式无效")
+                val snapshot = JSONObject(revision.optString("snapshotJson"))
+                val snapNote = snapshot.optJSONObject("note") ?: error("历史版本缺少记录内容")
+                val background = snapNote.optString("envelopeBackgroundPath")
+                if (background.isNotBlank()) validateArchiveMediaReference("media/${background.substringAfterLast('/')}", entries)
+                val revisionAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
+                for (k in 0 until revisionAttachments.length()) {
+                    val path = revisionAttachments.optJSONObject(k)?.optString("path").orEmpty()
+                    if (path.isNotBlank() && !path.startsWith("missing_")) validateArchiveMediaReference("media/${path.substringAfterLast('/')}", entries)
+                }
+            }
         }
         return manifest
     }
 
-    private const val SUPPORTED_FORMAT_VERSION = 1
+    private const val SUPPORTED_FORMAT_VERSION = 2
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "sticker")
 

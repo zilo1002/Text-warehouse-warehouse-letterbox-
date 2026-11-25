@@ -257,89 +257,17 @@ fun HomeScreen(
         )
     }
     envelopePreviewNote?.let { selected ->
-        Dialog(
-            onDismissRequest = { envelopePreviewNote = null; envelopeOpenStage = 0 },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF28241F)).clickable {
-                    if (envelopeOpenStage < 2) envelopeOpenStage += 1
-                    else {
-                        envelopePreviewNote = null
-                        envelopeOpenStage = 0
-                        onNoteClick(selected)
-                    }
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (envelopeOpenStage < 2) {
-                    // A dimmed stack stays behind the selected envelope as it floats forward.
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        repeat(3) { i ->
-                            Box(
-                                Modifier.fillMaxWidth(.78f).height(22.dp)
-                                    .graphicsLayer { rotationZ = (i - 1) * 1.4f }
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(listOf(Color(0xFF8E7960), Color(0xFFA99070), Color(0xFF75644F))[i])
-                            )
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(.88f).padding(horizontal = 18.dp)
-                            .shadow(28.dp, RoundedCornerShape(18.dp))
-                            .clip(RoundedCornerShape(18.dp)).background(CangxiaPaper)
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (envelopeOpenStage == 1) {
-                            Box(Modifier.fillMaxWidth(.83f).height(180.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFFFFCF5)).padding(16.dp)) {
-                                Column {
-                                    Text(formatDateTime(selected.createdAt), color = CangxiaMuted, style = MaterialTheme.typography.labelSmall)
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(selected.title.ifBlank { "一封信" }, color = CangxiaInk, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(selected.body, color = CangxiaInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
-                        EnvelopeArt(
-                            style = EnvelopeStyle.fromKey(selected.envelopeStyle),
-                            modifier = Modifier.fillMaxWidth().height(if (envelopeOpenStage == 0) 188.dp else 145.dp),
-                            colorHex = selected.envelopeColorHex,
-                            imageFileName = selected.envelopeBackgroundPath,
-                            cropX = selected.envelopeCropX,
-                            cropY = selected.envelopeCropY,
-                            patternKey = selected.envelopePatternKey,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(if (envelopeOpenStage == 0) "信封已浮起 · 再点一下打开" else "信封半开 · 再点一下展开", color = CangxiaMuted, style = MaterialTheme.typography.labelMedium)
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxSize().background(Color(0xFFFFFCF5)).clickable(enabled = false) { }.padding(horizontal = 24.dp, vertical = 32.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("信", style = MaterialTheme.typography.labelLarge, color = CangxiaMuted, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { envelopePreviewNote = null; envelopeOpenStage = 0 }) {
-                                Icon(Icons.Default.Close, contentDescription = "关闭", tint = CangxiaInk)
-                            }
-                        }
-                        Text(formatDateTime(selected.createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
-                        Spacer(Modifier.height(18.dp))
-                        Text(selected.title.ifBlank { "未命名" }, style = MaterialTheme.typography.headlineSmall, color = CangxiaInk)
-                        Spacer(Modifier.height(18.dp))
-                        androidx.compose.foundation.lazy.LazyColumn(modifier = Modifier.weight(1f)) {
-                            item { Text(selected.body, style = MaterialTheme.typography.bodyLarge, color = CangxiaInk) }
-                        }
-                        Text("点一下进入完整阅读页", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
-                    }
-                }
-                if (envelopeOpenStage < 2) {
-                    IconButton(onClick = { envelopePreviewNote = null; envelopeOpenStage = 0 }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "返回信桶", tint = Color.White)
-                    }
-                }
-            }
-        }
+        EnvelopeOpeningDialog(
+            note = selected,
+            stage = envelopeOpenStage,
+            onStageChange = { envelopeOpenStage = it },
+            onClose = { envelopePreviewNote = null; envelopeOpenStage = 0 },
+            onRead = {
+                envelopePreviewNote = null
+                envelopeOpenStage = 0
+                onNoteClick(selected)
+            },
+        )
     }
 
     if (settingsOpen) {
@@ -877,12 +805,10 @@ private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> U
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = formatDateTime(note.createdAt),
-                style = MaterialTheme.typography.labelMedium,
-                color = CangxiaMuted,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text("创建：${formatDateTime(note.createdAt)}", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                Text("修改：${formatDateTime(note.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+            }
             val moodIcon = moodEmoji(note.mood)
             if (moodIcon.isNotEmpty()) {
                 Text(
