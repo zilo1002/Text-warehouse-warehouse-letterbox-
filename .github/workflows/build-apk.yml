@@ -38,7 +38,8 @@ jobs:
       - name: Build debug APK for CI validation only
         run: ./gradlew :app:assembleDebug
 
-      - name: Prepare the existing compatible signing key
+      # This is the new signing baseline; future releases use this same key for in-place updates.
+      - name: Prepare the stable release signing key
         id: signing
         env:
           CANGXIA_KEYSTORE_BASE64: ${{ secrets.CANGXIA_KEYSTORE_BASE64 }}
@@ -56,7 +57,7 @@ jobs:
           echo "path=$key_path" >> "$GITHUB_OUTPUT"
           echo "available=true" >> "$GITHUB_OUTPUT"
 
-      - name: Build signed compatible APK
+      - name: Build APK signed with the stable release key
         if: steps.signing.outputs.available == 'true'
         env:
           CANGXIA_KEYSTORE_PATH: ${{ steps.signing.outputs.path }}
@@ -65,23 +66,23 @@ jobs:
           CANGXIA_KEY_PASSWORD: ${{ secrets.CANGXIA_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease
 
-      - name: Verify original update-signing certificate
+      - name: Verify stable update-signing certificate
         if: steps.signing.outputs.available == 'true'
         env:
-          EXPECTED_CERT_SHA256: 61879df7a46b7dd6d0bc62fd4fa273d739652e15388eb96f8f5d674e3b6170e3
+          EXPECTED_CERT_SHA256: a1fb85fb5ecb3a62dac8d3b3d582e805df7c11b034ddce86113e9364686c2b68
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           ACTUAL_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
-            echo "Refusing APK artifact: signing certificate does not match the installed app."
+            echo "Refusing APK artifact: signing certificate does not match the stable release key."
             exit 1
           fi
-          echo "APK signature matches the existing installation certificate."
+          echo "APK signature matches the stable release key for future in-place updates."
 
-      - name: Upload signed compatible APK
+      - name: Upload stable-signed APK
         if: steps.signing.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: cangxia-compatible-apk
+          name: cangxia-latest-apk
           path: app/build/outputs/apk/release/app-release.apk

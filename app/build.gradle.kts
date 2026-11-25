@@ -27,8 +27,8 @@ android {
 
     buildTypes {
         release {
-            // A compatible sideload update must use the original signing key.
-            // Never silently publish a differently signed release APK.
+            // Releases from this baseline onward use the stable signing key configured in CI.
+            // Never silently publish an unsigned or differently signed release APK.
             if (cangxiaSigningConfigured) {
                 signingConfig = signingConfigs.create("cangxiaRelease").apply {
                     storeFile = file(cangxiaSigningStore!!)
