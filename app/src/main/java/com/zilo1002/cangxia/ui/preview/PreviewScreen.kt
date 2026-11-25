@@ -479,9 +479,9 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
     val blocks = buildShareCardBlocks(note.body, attachments)
     val estimatedContent = blocks.sumOf { block ->
         when (block) {
-            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).size * 50f
-            is ShareCardBlock.Media -> if (block.attachment.kind in listOf("photo", "drawing", "video")) 282f else 164f
-            is ShareCardBlock.MissingMedia -> 144f
+            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).size * SHARE_CARD_TEXT_LINE_HEIGHT
+            is ShareCardBlock.Media -> shareCardMediaHeight(block.attachment.kind)
+            is ShareCardBlock.MissingMedia -> SHARE_CARD_MISSING_MEDIA_HEIGHT
         }.toDouble()
     }.toFloat()
     val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }
@@ -550,22 +550,26 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
             image.recycle()
         } else when (attachment.kind) {
             "voice" -> {
-                val centerY = tile.centerY()
-                val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(217, 119, 87) }
-                canvas.drawCircle(tile.left + 56f, centerY, 30f, playPaint)
-                val triangle = android.graphics.Path().apply {
-                    moveTo(tile.left + 49f, centerY - 13f); lineTo(tile.left + 49f, centerY + 13f)
-                    lineTo(tile.left + 70f, centerY); close()
+                if (!File(context.filesDir, "media/${attachment.path}").isFile) {
+                    drawFallbackTile("语音文件暂不可读取", tile)
+                } else {
+                    val centerY = tile.centerY()
+                    val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(217, 119, 87) }
+                    canvas.drawCircle(tile.left + 56f, centerY, 30f, playPaint)
+                    val triangle = android.graphics.Path().apply {
+                        moveTo(tile.left + 49f, centerY - 13f); lineTo(tile.left + 49f, centerY + 13f)
+                        lineTo(tile.left + 70f, centerY); close()
+                    }
+                    canvas.drawPath(triangle, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+                    val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(156, 74, 46); strokeWidth = 5f; strokeCap = Paint.Cap.ROUND }
+                    for (i in 0 until 34) {
+                        val x = tile.left + 112f + i * 18f
+                        val amplitude = 10f + ((i * 17 + attachment.id.toInt()) % 31)
+                        canvas.drawLine(x, centerY - amplitude, x, centerY + amplitude, wavePaint)
+                    }
+                    val seconds = InlineMediaAnchors.semanticExtra(attachment.extra).toIntOrNull()
+                    if (seconds != null) canvas.drawText("${seconds}秒", tile.right - 90f, centerY + 10f, fallbackPaint)
                 }
-                canvas.drawPath(triangle, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
-                val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(156, 74, 46); strokeWidth = 5f; strokeCap = Paint.Cap.ROUND }
-                for (i in 0 until 34) {
-                    val x = tile.left + 112f + i * 18f
-                    val amplitude = 10f + ((i * 17 + attachment.id.toInt()) % 31)
-                    canvas.drawLine(x, centerY - amplitude, x, centerY + amplitude, wavePaint)
-                }
-                val seconds = InlineMediaAnchors.semanticExtra(attachment.extra).toIntOrNull()
-                if (seconds != null) canvas.drawText("${seconds}秒", tile.right - 90f, centerY + 10f, fallbackPaint)
             }
             "sticker" -> {
                 val sticker = InlineMediaAnchors.semanticExtra(attachment.extra).takeIf { it.isNotBlank() }
@@ -576,23 +580,36 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
         y += tileHeight + 24f
     }
 
+    val availableContentHeight = (contentBottom - y).coerceAtLeast(0f)
+    val overflowExpected = estimatedContent > availableContentHeight
     for (block in blocks) {
-        val needed = when (block) {
-            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).size * 50f
-            is ShareCardBlock.Media -> (if (block.attachment.kind in listOf("photo", "drawing", "video")) 282f else 164f)
-            is ShareCardBlock.MissingMedia -> 144f
-        }
-        if (y + needed > contentBottom) {
-            truncated = true
-            break
-        }
+        val available = (contentBottom - y).coerceAtLeast(0f)
         when (block) {
-            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).forEach { line ->
-                canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
-                y += 50f
+            is ShareCardBlock.Text -> {
+                val lines = wrapPdfText(block.value, bodyPaint, 880f)
+                val fit = fitShareCardTextLines(lines, available, reserveEllipsis = overflowExpected)
+                fit.lines.forEach { line ->
+                    canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
+                    y += SHARE_CARD_TEXT_LINE_HEIGHT
+                }
+                if (fit.truncated) {
+                    truncated = true
+                    break
+                }
             }
-            is ShareCardBlock.Media -> drawMedia(block.attachment)
+            is ShareCardBlock.Media -> {
+                val needed = shareCardMediaHeight(block.attachment.kind)
+                if (needed + (if (overflowExpected) SHARE_CARD_ELLIPSIS_RESERVE else 0f) > available) {
+                    truncated = true
+                    break
+                }
+                drawMedia(block.attachment)
+            }
             is ShareCardBlock.MissingMedia -> {
+                if (SHARE_CARD_MISSING_MEDIA_HEIGHT + (if (overflowExpected) SHARE_CARD_ELLIPSIS_RESERVE else 0f) > available) {
+                    truncated = true
+                    break
+                }
                 canvas.drawText("媒体", margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
                 y += mediaLabelPaint.textSize + 10f
                 val tile = RectF(margin, y, 980f, y + 96f)
@@ -602,7 +619,7 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
         }
     }
     if (truncated) {
-        canvas.drawText("…", margin, minOf(contentBottom, y + bodyPaint.textSize), meta)
+        canvas.drawText("…", margin, y + bodyPaint.textSize, meta)
     } else if (tags.isNotEmpty() && y + 36f <= contentBottom) {
         canvas.drawText(tags.take(4).joinToString("  ") { "#$it" }, margin, y + meta.textSize, meta)
     }

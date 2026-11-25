@@ -50,4 +50,33 @@ class ShareCardContentTest {
         assertEquals("旧记录正文", (blocks.first() as ShareCardBlock.Text).value)
         assertEquals(listOf(first, second), blocks.drop(1).map { (it as ShareCardBlock.Media).attachment })
     }
+
+    @Test
+    fun oversizedTextKeepsWholeLinesAndReservesRoomForVisibleEllipsis() {
+        val lines = (1..10).map { "第 $it 行" }
+
+        val fit = fitShareCardTextLines(lines, availableHeight = 150f, reserveEllipsis = true)
+
+        assertEquals(lines.take(2), fit.lines)
+        assertTrue(fit.truncated)
+        assertTrue(fit.lines.size * SHARE_CARD_TEXT_LINE_HEIGHT + SHARE_CARD_ELLIPSIS_RESERVE <= 150f)
+    }
+
+    @Test
+    fun textThatFitsIsNotMarkedTruncated() {
+        val lines = listOf("第一行", "第二行", "第三行")
+
+        val fit = fitShareCardTextLines(lines, availableHeight = 150f)
+
+        assertEquals(lines, fit.lines)
+        assertTrue(!fit.truncated)
+    }
+
+    @Test
+    fun shareCardGeometryMatchesDrawnMediaTiles() {
+        assertEquals(278f, shareCardMediaHeight("photo"), 0.001f)
+        assertEquals(278f, shareCardMediaHeight("video"), 0.001f)
+        assertEquals(170f, shareCardMediaHeight("voice"), 0.001f)
+        assertEquals(154f, SHARE_CARD_MISSING_MEDIA_HEIGHT, 0.001f)
+    }
 }
