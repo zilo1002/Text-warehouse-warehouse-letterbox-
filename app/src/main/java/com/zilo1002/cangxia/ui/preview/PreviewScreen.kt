@@ -465,60 +465,148 @@ fun PreviewScreen(
 
 
 private fun shareNoteCard(context: Context, note: Note, attachments: List<Attachment>) {
-    val bitmap = Bitmap.createBitmap(1080, 1440, Bitmap.Config.ARGB_8888)
+    val margin = 100f
+    val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(31, 30, 29); textSize = 48f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val meta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 26f }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 34f }
+    val blocks = buildShareCardBlocks(note.body, attachments)
+    val estimatedContent = blocks.sumOf { block ->
+        when (block) {
+            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).size * 50f
+            is ShareCardBlock.Media -> if (block.attachment.kind in listOf("photo", "drawing", "video")) 282f else 164f
+            is ShareCardBlock.MissingMedia -> 144f
+        }.toDouble()
+    }.toFloat()
+    val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }
+    val height = (490f + estimatedContent + if (tags.isNotEmpty()) 70f else 0f).toInt().coerceIn(1440, 6000)
+    val bitmap = Bitmap.createBitmap(1080, height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawColor(android.graphics.Color.rgb(240, 238, 230))
-    val card = RectF(52f, 52f, 1028f, 1388f)
+    val card = RectF(52f, 52f, 1028f, height - 52f)
     val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(251, 250, 246) }
     canvas.drawRoundRect(card, 28f, 28f, cardPaint)
-    val margin = 100f
     var y = 126f
-    val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 48f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val meta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 26f }
-    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 34f }
     canvas.drawText("仓匣 · 我的记录", margin, y, eyebrow)
     y += 58f
-    val title = note.title.ifBlank { "未命名" }
-    wrapPdfText(title, titlePaint, 880f).take(2).forEach { line -> canvas.drawText(line, margin, y + titlePaint.textSize, titlePaint); y += 60f }
+    wrapPdfText(note.title.ifBlank { "未命名" }, titlePaint, 880f).take(2).forEach { line ->
+        canvas.drawText(line, margin, y + titlePaint.textSize, titlePaint)
+        y += 60f
+    }
     y += 12f
     val date = java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.SIMPLIFIED_CHINESE).format(java.util.Date(note.createdAt))
     val mood = com.zilo1002.cangxia.ui.editor.features.moodEmoji(note.mood).let { if (it.isBlank()) "" else " · $it" }
     canvas.drawText(date + mood, margin, y + meta.textSize, meta)
-    y += meta.textSize + 28f
-    val imageAttachment = attachments.firstOrNull { it.kind == "photo" || it.kind == "drawing" || it.kind == "video" }
-    val image = imageAttachment?.let { loadPdfAttachmentBitmap(context, it) }
-    if (image != null) {
-        val target = RectF(margin, y, 980f, y + 360f)
-        val scale = maxOf(target.width() / image.width, target.height() / image.height)
-        val width = image.width * scale
-        val height = image.height * scale
-        val src = RectF(
-            ((width - target.width()) / 2f / scale),
-            ((height - target.height()) / 2f / scale),
-            image.width - ((width - target.width()) / 2f / scale),
-            image.height - ((height - target.height()) / 2f / scale),
-        )
-        val rounded = android.graphics.Path().apply { addRoundRect(target, 18f, 18f, android.graphics.Path.Direction.CW) }
-        canvas.save()
-        canvas.clipPath(rounded)
-        canvas.drawBitmap(image, android.graphics.Rect(src.left.toInt(), src.top.toInt(), src.right.toInt(), src.bottom.toInt()), target, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        canvas.restore()
-        image.recycle()
-        y += 392f
+    y += meta.textSize + 32f
+
+    val mediaLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(105, 101, 94); textSize = 24f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
-    val anchored = attachments.mapNotNull { attachment ->
-        InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
-    }.toMap()
-    val bodyText = InlineMediaAnchors.parse(note.body).joinToString("") { segment ->
-        segment.text ?: anchored[segment.anchorId]?.let { "[${attachmentLabel(it)}]" } ?: segment.token.orEmpty()
+    val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(240, 238, 230) }
+    val fallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 28f }
+    val contentBottom = height - 112f
+    var truncated = false
+
+    fun drawFallbackTile(label: String, tile: RectF, glyph: String? = null) {
+        canvas.drawRoundRect(tile, 18f, 18f, tilePaint)
+        if (glyph != null) {
+            val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 76f }
+            canvas.drawText(glyph, tile.left + 28f, tile.centerY() + 26f, glyphPaint)
+            canvas.drawText(label, tile.left + 140f, tile.centerY() + fallbackPaint.textSize / 2f, fallbackPaint)
+        } else {
+            canvas.drawText(label, tile.left + 28f, tile.centerY() + fallbackPaint.textSize / 2f, fallbackPaint)
+        }
     }
-    val availableLines = ((1320f - y) / 50f).toInt().coerceAtLeast(1)
-    val lines = wrapPdfText(bodyText, body, 880f)
-    lines.take(availableLines).forEach { line -> canvas.drawText(line, margin, y + body.textSize, body); y += 50f }
-    if (lines.size > availableLines && y < 1340f) canvas.drawText("…", margin, y + body.textSize, meta)
-    val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }
-    if (tags.isNotEmpty() && y < 1330f) canvas.drawText(tags.take(4).joinToString("  ") { "#$it" }, margin, 1340f, meta)
+
+    fun drawMedia(attachment: Attachment) {
+        val label = attachmentLabel(attachment)
+        canvas.drawText(label, margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
+        y += mediaLabelPaint.textSize + 10f
+        val visual = attachment.kind in listOf("photo", "drawing", "video")
+        val tileHeight = if (visual) 220f else 112f
+        val tile = RectF(margin, y, 980f, y + tileHeight)
+        canvas.drawRoundRect(tile, 18f, 18f, tilePaint)
+        val image = if (visual) loadPdfAttachmentBitmap(context, attachment) else null
+        if (image != null) {
+            val scale = minOf(tile.width() / image.width, tile.height() / image.height)
+            val drawWidth = image.width * scale
+            val drawHeight = image.height * scale
+            val destination = RectF(
+                tile.centerX() - drawWidth / 2f, tile.centerY() - drawHeight / 2f,
+                tile.centerX() + drawWidth / 2f, tile.centerY() + drawHeight / 2f,
+            )
+            val rounded = android.graphics.Path().apply { addRoundRect(tile, 18f, 18f, android.graphics.Path.Direction.CW) }
+            canvas.save()
+            canvas.clipPath(rounded)
+            canvas.drawBitmap(image, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            canvas.restore()
+            image.recycle()
+        } else when (attachment.kind) {
+            "voice" -> {
+                val centerY = tile.centerY()
+                val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(217, 119, 87) }
+                canvas.drawCircle(tile.left + 56f, centerY, 30f, playPaint)
+                val triangle = android.graphics.Path().apply {
+                    moveTo(tile.left + 49f, centerY - 13f); lineTo(tile.left + 49f, centerY + 13f)
+                    lineTo(tile.left + 70f, centerY); close()
+                }
+                canvas.drawPath(triangle, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+                val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(156, 74, 46); strokeWidth = 5f; strokeCap = Paint.Cap.ROUND }
+                for (i in 0 until 34) {
+                    val x = tile.left + 112f + i * 18f
+                    val amplitude = 10f + ((i * 17 + attachment.id.toInt()) % 31)
+                    canvas.drawLine(x, centerY - amplitude, x, centerY + amplitude, wavePaint)
+                }
+                val seconds = InlineMediaAnchors.semanticExtra(attachment.extra).toIntOrNull()
+                if (seconds != null) canvas.drawText("${seconds}秒", tile.right - 90f, centerY + 10f, fallbackPaint)
+            }
+            "sticker" -> {
+                val sticker = InlineMediaAnchors.semanticExtra(attachment.extra).takeIf { it.isNotBlank() }
+                drawFallbackTile(if (sticker == null) "贴纸内容暂不可读" else "贴纸", tile, sticker)
+            }
+            else -> drawFallbackTile("${label}文件暂不可读取", tile)
+        }
+        y += tileHeight + 24f
+    }
+
+    for (block in blocks) {
+        val needed = when (block) {
+            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).size * 50f
+            is ShareCardBlock.Media -> (if (block.attachment.kind in listOf("photo", "drawing", "video")) 282f else 164f)
+            is ShareCardBlock.MissingMedia -> 144f
+        }
+        if (y + needed > contentBottom) {
+            truncated = true
+            break
+        }
+        when (block) {
+            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).forEach { line ->
+                canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
+                y += 50f
+            }
+            is ShareCardBlock.Media -> drawMedia(block.attachment)
+            is ShareCardBlock.MissingMedia -> {
+                canvas.drawText("媒体", margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
+                y += mediaLabelPaint.textSize + 10f
+                val tile = RectF(margin, y, 980f, y + 96f)
+                drawFallbackTile("对应媒体文件不可用", tile)
+                y += 120f
+            }
+        }
+    }
+    if (truncated) {
+        canvas.drawText("…", margin, minOf(contentBottom, y + bodyPaint.textSize), meta)
+    } else if (tags.isNotEmpty() && y + 36f <= contentBottom) {
+        canvas.drawText(tags.take(4).joinToString("  ") { "#$it" }, margin, y + meta.textSize, meta)
+    }
+
     val file = File(context.cacheDir, "shared/letter-${note.id}.png").apply { parentFile?.mkdirs() }
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     bitmap.recycle()
