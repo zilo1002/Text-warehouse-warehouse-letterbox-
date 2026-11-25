@@ -84,13 +84,14 @@ import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.draftKey
 import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
+import com.zilo1002.cangxia.ui.editor.EnvelopeTexturePickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletStyles
 import com.zilo1002.cangxia.ui.editor.features.DrawingPad
 import com.zilo1002.cangxia.ui.editor.features.EmojiPickerSheet
-import com.zilo1002.cangxia.ui.editor.features.FoldDivider
 import com.zilo1002.cangxia.ui.editor.features.FoldPanel
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
+import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.FontPanel
 import com.zilo1002.cangxia.ui.editor.features.MediaPickerButton
 import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
@@ -103,9 +104,6 @@ import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.editor.features.VoiceRecorderSheet
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.bulletForLine
-import com.zilo1002.cangxia.ui.editor.features.foldPanels
-import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
-import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
@@ -296,6 +294,7 @@ fun EditorScreen(
     var envelopeBackgroundPath by remember { mutableStateOf("") }
     var envelopeCropX by remember { mutableStateOf(0.5f) }
     var envelopeCropY by remember { mutableStateOf(0.5f) }
+    var envelopePatternKey by remember { mutableStateOf("none") }
     var createdAt by remember { mutableStateOf(System.currentTimeMillis()) }
     var timestampEdited by remember { mutableStateOf(false) }
     var showCreatedDatePicker by remember { mutableStateOf(false) }
@@ -328,12 +327,6 @@ fun EditorScreen(
         }
     }
 
-    LaunchedEffect(envelopeBackgroundPath) {
-        envelopeColorHex = if (envelopeBackgroundPath.isBlank()) "#FFFFFF" else withContext(Dispatchers.IO) {
-            sampleEnvelopeColor(context, envelopeBackgroundPath)
-        } ?: "#FFFFFF"
-    }
-
     // Load the letter being edited, or a locally auto-saved draft if one
     // exists (a draft wins for the newest edits). Rich draft fields and
     // attachment placement are restored from richJson; saved media files
@@ -358,6 +351,7 @@ fun EditorScreen(
                 envelopeBackgroundPath = it.envelopeBackgroundPath
                 envelopeCropX = it.envelopeCropX
                 envelopeCropY = it.envelopeCropY
+                envelopePatternKey = it.envelopePatternKey
                 attachments.clear()
                 attachments.addAll(savedAttachments.map(EditorAttachment::fromAttachment))
                 if (draft == null) {
@@ -388,6 +382,7 @@ fun EditorScreen(
                 timestampEdited = rich.optBoolean("timestampEdited", false)
                 envelopeCropX = rich.optDouble("envelopeCropX", envelopeCropX.toDouble()).toFloat().coerceIn(0f, 1f)
                 envelopeCropY = rich.optDouble("envelopeCropY", envelopeCropY.toDouble()).toFloat().coerceIn(0f, 1f)
+                envelopePatternKey = rich.optString("envelopePatternKey", envelopePatternKey)
                 val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
                 val entries = rich.optJSONArray("attachments") ?: JSONArray()
                 attachments.clear()
@@ -412,7 +407,7 @@ fun EditorScreen(
 
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
         if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty() || timestampEdited) {
@@ -422,6 +417,7 @@ fun EditorScreen(
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
                 .put("textAlign", textAlign).put("fold", fold).put("foldPaperSize", foldPaperSize).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
                 .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
+                .put("envelopePatternKey", envelopePatternKey)
                 .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
@@ -577,9 +573,7 @@ fun EditorScreen(
             return
         }
         scope.launch {
-            val savedEnvelopeColor = if (envelopeBackgroundPath.isBlank()) "#FFFFFF" else withContext(Dispatchers.IO) {
-                sampleEnvelopeColor(context, envelopeBackgroundPath)
-            } ?: "#FFFFFF"
+            val savedEnvelopeColor = envelopeColorHex
             val id = viewModel.saveNoteFull(
                 id = noteId?.takeIf { it > 0 },
                 title = title.trim(),
@@ -598,6 +592,7 @@ fun EditorScreen(
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX,
                 envelopeCropY = envelopeCropY,
+                envelopePatternKey = envelopePatternKey,
                 pendingAttachments = attachments.mapIndexed { index, item ->
                     item.toPending(index)
                 },
@@ -761,8 +756,18 @@ fun EditorScreen(
                     MediaPickerButton(onPicked = ::onMediaPicked)
                     EditorToolButton(
                         icon = Icons.Default.Palette,
-                        label = stringResource(R.string.m2_tool_background),
-                        onClick = { sheet = "background" },
+                        label = "质感",
+                        onClick = { sheet = "envelopeTexture" },
+                    )
+                    EditorToolButton(
+                        icon = Icons.Default.TextFields,
+                        label = "纸张",
+                        onClick = { sheet = "paper" },
+                    )
+                    EditorToolButton(
+                        icon = Icons.Default.Star,
+                        label = "折叠",
+                        onClick = { sheet = "fold" },
                     )
                     EditorToolButton(
                         icon = Icons.Default.FormatListBulleted,
@@ -800,41 +805,6 @@ fun EditorScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            EnvelopeArt(
-                style = envelopeStyle,
-                modifier = Modifier.fillMaxWidth().height(120.dp),
-                colorHex = envelopeColorHex,
-                imageFileName = envelopeBackgroundPath,
-                cropX = envelopeCropX,
-                cropY = envelopeCropY,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.TextButton(onClick = { envelopeImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("选择封面图片", color = CangxiaAccentDark) }
-                if (envelopeBackgroundPath.isNotBlank()) androidx.compose.material3.TextButton(onClick = { envelopeBackgroundPath = "" }) { Text("移除图片", color = hintColor) }
-            }
-            if (envelopeBackgroundPath.isNotBlank()) {
-                Text("调整封面显示区域", style = MaterialTheme.typography.labelMedium, color = hintColor)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("左右", style = MaterialTheme.typography.labelSmall, color = hintColor, modifier = Modifier.width(40.dp))
-                    androidx.compose.material3.Slider(value = envelopeCropX, onValueChange = { envelopeCropX = it }, modifier = Modifier.weight(1f))
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("上下", style = MaterialTheme.typography.labelSmall, color = hintColor, modifier = Modifier.width(40.dp))
-                    androidx.compose.material3.Slider(value = envelopeCropY, onValueChange = { envelopeCropY = it }, modifier = Modifier.weight(1f))
-                }
-            }
-            Text(
-                if (envelopeBackgroundPath.isBlank()) "信封默认白色；选择背景图后自动取图中主色。" else "信封色已随背景图自动匹配。",
-                style = MaterialTheme.typography.labelMedium,
-                color = hintColor,
-            )
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                listOf(EnvelopeStyle.PLAIN, EnvelopeStyle.LACE, EnvelopeStyle.CARTOON, EnvelopeStyle.VINTAGE, EnvelopeStyle.CYBERPUNK).forEach { style ->
-                    TextButton(onClick = { envelopeStyle = style }) {
-                        Text(style.displayName(), color = if (envelopeStyle == style) CangxiaAccentDark else hintColor)
-                    }
-                }
-            }
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { showCreatedDatePicker = true }) {
@@ -903,10 +873,10 @@ fun EditorScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(foldPaperWidthFraction(foldPaperSize))
-                    .height(foldPaperHeightDp(foldPaperSize))
-                    .align(Alignment.CenterHorizontally),
+                    .fillMaxWidth()
+                    .height(640.dp),
             ) {
+                PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                 if (!hasRenderableInlineMedia) {
                     TextField(
                         value = bodyState,
@@ -998,19 +968,7 @@ fun EditorScreen(
                     }
                 }
                 if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
-                // Fold lines: a bi-fold splits the page in two, a tri-fold
-                // in three. The dashed dividers float over the body field;
-                // they take no input, so typing still reaches the field.
-                val panels = foldPanels(fold)
-                if (panels > 1) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        for (i in 1 until panels) {
-                            Spacer(modifier = Modifier.weight(1f))
-                            FoldDivider()
-                        }
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
+
             }
             if (showBodyError) {
                 Text(
@@ -1042,15 +1000,6 @@ fun EditorScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = stringResource(R.string.m2_editor_fold_title),
-                style = MaterialTheme.typography.labelMedium,
-                color = hintColor,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            FoldPanel(selected = fold, selectedPaperSize = foldPaperSize, onSelected = { fold = it }, onPaperSizeSelected = { foldPaperSize = it })
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
@@ -1175,14 +1124,32 @@ fun EditorScreen(
                 onDismiss = { sheet = null },
             )
         }
-        "background" -> BackgroundPickerSheet(
+        "paper" -> BackgroundPickerSheet(
             selectedKey = backgroundKey,
-            onSelected = {
-                backgroundKey = it
-                sheet = null
-            },
+            selectedPaperSize = foldPaperSize,
+            onSelected = { backgroundKey = it },
+            onPaperSizeSelected = { foldPaperSize = it },
             onDismiss = { sheet = null },
         )
+        "envelopeTexture" -> EnvelopeTexturePickerSheet(
+            colorHex = envelopeColorHex,
+            patternKey = envelopePatternKey,
+            imageSelected = envelopeBackgroundPath.isNotBlank(),
+            onColorChanged = { envelopeColorHex = it },
+            onPatternChanged = { envelopePatternKey = it },
+            onUploadImage = {
+                sheet = null
+                envelopeImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onRemoveImage = { envelopeBackgroundPath = "" },
+            onDismiss = { sheet = null },
+        )
+        "fold" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
+            FoldPanel(
+                selected = fold,
+                onSelected = { fold = it },
+            )
+        }
         "bullet" -> BulletPickerSheet(
             onPicked = { insertBullet(it) },
             onDismiss = { sheet = null },

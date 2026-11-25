@@ -83,6 +83,7 @@ class NoteRepository(private val db: AppDatabase) {
         envelopeBackgroundPath: String,
         envelopeCropX: Float,
         envelopeCropY: Float,
+        envelopePatternKey: String = "none",
         pendingAttachments: List<PendingAttachment>,
         createdAt: Long? = null,
     ): Long {
@@ -109,6 +110,7 @@ class NoteRepository(private val db: AppDatabase) {
                         envelopeBackgroundPath = envelopeBackgroundPath,
                         envelopeCropX = envelopeCropX.coerceIn(0f, 1f),
                         envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
+                        envelopePatternKey = envelopePatternKey,
                     ),
                 )
             } else {
@@ -133,6 +135,7 @@ class NoteRepository(private val db: AppDatabase) {
                         envelopeBackgroundPath = envelopeBackgroundPath,
                         envelopeCropX = envelopeCropX.coerceIn(0f, 1f),
                         envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
+                        envelopePatternKey = envelopePatternKey,
                     ),
                 )
                 id

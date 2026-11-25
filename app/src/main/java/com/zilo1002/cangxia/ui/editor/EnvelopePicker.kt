@@ -102,6 +102,7 @@ fun EnvelopeArt(
     imageFileName: String = "",
     cropX: Float = 0.5f,
     cropY: Float = 0.5f,
+    patternKey: String = "none",
 ) {
     val context = LocalContext.current
     val envelopeColor = envelopeColor(colorHex)
@@ -137,6 +138,60 @@ fun EnvelopeArt(
                     verticalBias = (cropY.coerceIn(0f, 1f) * 2f) - 1f,
                 ),
             )
+        }
+        if (patternKey != "none") {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val ink = if (patternKey == "gold") Color(0xFFC3A35B).copy(alpha = 0.48f) else Color.Black.copy(alpha = 0.13f)
+                val step = 18.dp.toPx()
+                when (patternKey) {
+                    "dots", "floral", "gold" -> {
+                        var y = step / 2f
+                        while (y < size.height) {
+                            var x = step / 2f
+                            while (x < size.width) {
+                                drawCircle(ink, radius = if (patternKey == "floral") 2.dp.toPx() else 1.2.dp.toPx(), center = Offset(x, y))
+                                if (patternKey == "floral") {
+                                    drawCircle(ink.copy(alpha = 0.55f), radius = 3.dp.toPx(), center = Offset(x + 3.dp.toPx(), y - 2.dp.toPx()))
+                                }
+                                x += step
+                            }
+                            y += step
+                        }
+                    }
+                    "grid", "linen" -> {
+                        var p = 0f
+                        while (p <= size.width) { drawLine(ink, Offset(p, 0f), Offset(p, size.height), 0.7.dp.toPx()); p += step }
+                        p = 0f
+                        while (p <= size.height) { drawLine(ink, Offset(0f, p), Offset(size.width, p), 0.7.dp.toPx()); p += step }
+                    }
+                    "waves" -> {
+                        var y = step
+                        while (y < size.height) {
+                            var x = 0f
+                            var last = Offset(0f, y)
+                            while (x <= size.width) {
+                                val point = Offset(x, y + kotlin.math.sin(x / step) * 3.dp.toPx())
+                                drawLine(ink, last, point, 1.dp.toPx())
+                                last = point
+                                x += 2.dp.toPx()
+                            }
+                            y += step
+                        }
+                    }
+                    "stars" -> {
+                        var y = step / 2f
+                        while (y < size.height) {
+                            var x = step / 2f
+                            while (x < size.width) {
+                                drawLine(ink, Offset(x - 3.dp.toPx(), y), Offset(x + 3.dp.toPx(), y), 1.dp.toPx())
+                                drawLine(ink, Offset(x, y - 3.dp.toPx()), Offset(x, y + 3.dp.toPx()), 1.dp.toPx())
+                                x += step * 1.5f
+                            }
+                            y += step * 1.5f
+                        }
+                    }
+                }
+            }
         }
         when (style) {
             EnvelopeStyle.PLAIN, EnvelopeStyle.CARTOON, EnvelopeStyle.VINTAGE, EnvelopeStyle.CYBERPUNK -> {

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -54,7 +56,7 @@ data class BackgroundOption(
 )
 
 /** Dark backgrounds, whose text must be light (paper #FBFAF6). */
-private val DarkBackgroundKeys = setOf("dark", "green", "navy", "blackgold", "code")
+private val DarkBackgroundKeys = setOf("dark", "green", "navy", "blackgold", "code", "blueprint", "starry")
 
 /** All background options. Categories: "simple" / "classic" / "cute". */
 val BackgroundOptions: List<BackgroundOption> = listOf(
@@ -75,6 +77,15 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("mint", "薄荷", "cute", Color(0xFFEAF6EF)),
     BackgroundOption("lavender", "薰衣草", "cute", Color(0xFFF0EAF7)),
     BackgroundOption("lemon", "柠檬黄", "cute", Color(0xFFFBF6DF)),
+    BackgroundOption("lined", "横线纸", "simple", Color(0xFFFFFEFA)),
+    BackgroundOption("gridPaper", "方格纸", "simple", Color(0xFFF7FAFC)),
+    BackgroundOption("dottedPaper", "点阵纸", "simple", Color(0xFFFFFEFA)),
+    BackgroundOption("kraft", "牛皮纸", "classic", Color(0xFFE6D0AD)),
+    BackgroundOption("watercolor", "水彩晕染", "classic", Color(0xFFF4EDE3)),
+    BackgroundOption("marble", "浅纹大理石", "classic", Color(0xFFF0F0EC)),
+    BackgroundOption("blueprint", "蓝图纸", "classic", Color(0xFF243B59)),
+    BackgroundOption("starry", "星夜纸", "classic", Color(0xFF26304A)),
+    BackgroundOption("floralPaper", "花枝纸", "cute", Color(0xFFF8F1EA)),
 )
 
 /**
@@ -103,7 +114,9 @@ fun backgroundColors(key: String): Pair<Color, Color> {
 @Composable
 fun BackgroundPickerSheet(
     selectedKey: String,
+    selectedPaperSize: String = "a4",
     onSelected: (key: String) -> Unit,
+    onPaperSizeSelected: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
@@ -130,6 +143,24 @@ fun BackgroundPickerSheet(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
+            Text("打开阅读时的纸张大小", fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                FoldPaperSizes.forEach { size ->
+                    val selected = selectedPaperSize == size.key
+                    Text(
+                        text = size.label,
+                        color = if (selected) Color.White else CangxiaInk,
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) CangxiaAccentDark else Color.Transparent)
+                            .border(1.dp, if (selected) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(16.dp))
+                            .clickable { onPaperSizeSelected(size.key) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                    )
+                }
+            }
             TabRow(selectedTabIndex = tab) {
                 tabs.forEachIndexed { index, (labelRes, _) ->
                     Tab(
@@ -162,6 +193,7 @@ fun BackgroundPickerSheet(
                                 .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
                         ) {
                             if (option.key == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
+            PaperPatternDecoration(option.key, Modifier.matchParentSize())
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
@@ -179,6 +211,51 @@ fun BackgroundPickerSheet(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Low-contrast printable-style texture for paper and envelope previews. */
+@Composable
+fun PaperPatternDecoration(key: String, modifier: Modifier = Modifier) {
+    if (key !in setOf("lined", "gridPaper", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper")) return
+    Canvas(modifier = modifier) {
+        val tone = when (key) {
+            "blueprint", "starry" -> Color.White.copy(alpha = 0.16f)
+            "kraft" -> Color(0xFF805B37).copy(alpha = 0.16f)
+            else -> Color(0xFF65766D).copy(alpha = 0.13f)
+        }
+        val step = 22.dp.toPx()
+        when (key) {
+            "lined" -> {
+                var y = step
+                while (y < size.height) { drawLine(tone, Offset(0f, y), Offset(size.width, y), 0.8.dp.toPx()); y += step }
+            }
+            "gridPaper", "blueprint" -> {
+                var x = 0f
+                while (x < size.width) { drawLine(tone, Offset(x, 0f), Offset(x, size.height), 0.7.dp.toPx()); x += step }
+                var y = 0f
+                while (y < size.height) { drawLine(tone, Offset(0f, y), Offset(size.width, y), 0.7.dp.toPx()); y += step }
+            }
+            "dottedPaper", "starry", "floralPaper", "watercolor", "marble" -> {
+                var y = step / 2
+                while (y < size.height) {
+                    var x = step / 2
+                    while (x < size.width) {
+                        val radius = when (key) { "starry" -> 1.5.dp.toPx(); "floralPaper" -> 2.dp.toPx(); else -> 1.dp.toPx() }
+                        drawCircle(tone, radius, Offset(x, y))
+                        if (key == "floralPaper") {
+                            drawLine(tone, Offset(x, y), Offset(x + 4.dp.toPx(), y - 4.dp.toPx()), 1.dp.toPx())
+                        }
+                        x += step
+                    }
+                    y += step
+                }
+            }
+            "kraft" -> {
+                var y = 0f
+                while (y < size.height) { drawLine(tone, Offset(0f, y), Offset(size.width, y), 0.5.dp.toPx()); y += step * 1.5f }
             }
         }
     }

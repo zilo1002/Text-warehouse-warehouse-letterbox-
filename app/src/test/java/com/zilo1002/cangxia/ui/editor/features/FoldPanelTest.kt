@@ -6,8 +6,8 @@ import org.junit.Test
 
 class FoldPanelTest {
     @Test fun exposesDistinctStandardSheetSizes() {
-        assertEquals(listOf("a4", "a5", "letter"), FoldPaperSizes.map { it.key })
-        assertTrue(FoldPaperSizes.all { it.dimensions.contains("mm") })
+        assertEquals(listOf("a3", "a4", "a5", "letter", "legal", "square", "long"), FoldPaperSizes.map { it.key })
+        assertTrue(FoldPaperSizes.take(5).all { it.dimensions.contains("mm") })
     }
 
     @Test fun sizesChangeTheRenderedFoldedSheet() {

@@ -46,20 +46,29 @@ data class FoldPaperSizeOption(val key: String, val label: String, val dimension
 
 /** Standard portrait sheet sizes; existing notes default to A4. */
 val FoldPaperSizes = listOf(
+    FoldPaperSizeOption("a3", "A3", "297 × 420 mm"),
     FoldPaperSizeOption("a4", "A4", "210 × 297 mm"),
     FoldPaperSizeOption("a5", "A5", "148 × 210 mm"),
     FoldPaperSizeOption("letter", "Letter", "216 × 279 mm"),
+    FoldPaperSizeOption("legal", "Legal", "216 × 356 mm"),
+    FoldPaperSizeOption("square", "方形", "正方比例"),
+    FoldPaperSizeOption("long", "长页", "加长比例"),
 )
 
 fun foldPaperHeightDp(size: String): Dp = when (size) {
-    "a5" -> 254.dp
-    "letter" -> 338.dp
+    "a3" -> 440.dp
+    "a5" -> 300.dp
+    "legal" -> 410.dp
+    "square" -> 340.dp
+    "long" -> 480.dp
     else -> 360.dp
 }
 
 fun foldPaperWidthFraction(size: String): Float = when (size) {
-    "a5" -> 0.522f
-    "letter" -> 0.761f
+    "a3" -> 0.92f
+    "a5" -> 0.62f
+    "letter", "legal" -> 0.78f
+    "square" -> 0.78f
     else -> 0.74f
 }
 
@@ -73,9 +82,7 @@ fun foldPanels(fold: String): Int = when (fold) {
 @Composable
 fun FoldPanel(
     selected: String,
-    selectedPaperSize: String,
     onSelected: (String) -> Unit,
-    onPaperSizeSelected: (String) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -101,28 +108,7 @@ fun FoldPanel(
                 if (option != FoldOptions.last()) Spacer(modifier = Modifier.width(8.dp))
             }
         }
-        if (selected != "none") {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text("折叠信纸尺寸", fontSize = 13.sp, color = CangxiaMuted)
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FoldPaperSizes.forEach { size ->
-                    val chosen = size.key == selectedPaperSize
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (chosen) CangxiaPaper else Color.Transparent)
-                            .border(1.dp, if (chosen) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(10.dp))
-                            .clickable { onPaperSizeSelected(size.key) }
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                    ) {
-                        Text(size.label, fontSize = 14.sp, color = CangxiaInk)
-                        Text(size.dimensions, fontSize = 10.sp, color = CangxiaMuted)
-                    }
-                }
-            }
-        }
+
     }
 }
 

@@ -5,6 +5,7 @@
     <!-- RECORD_AUDIO is only for in-app voice recording; photos/videos
          come from the system Photo Picker, which needs no permission. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="false"
@@ -23,6 +24,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <receiver
+            android:name=".UpdateInstallResultReceiver"
+            android:exported="false" />
 
         <activity
             android:name=".MainActivity"

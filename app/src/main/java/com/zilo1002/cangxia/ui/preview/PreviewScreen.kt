@@ -84,6 +84,7 @@ import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.foldPanels
 import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
 import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
+import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
@@ -318,6 +319,7 @@ fun PreviewScreen(
                     imageFileName = current.envelopeBackgroundPath,
                     cropX = current.envelopeCropX,
                     cropY = current.envelopeCropY,
+                    patternKey = current.envelopePatternKey,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),
@@ -385,6 +387,7 @@ fun PreviewScreen(
                         .heightIn(min = foldPaperHeightDp(current.foldPaperSize))
                         .align(Alignment.CenterHorizontally),
                 ) {
+                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                     Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)) {
                         for (segment in inlineSegments) {
                             if (segment.anchorId == null) {

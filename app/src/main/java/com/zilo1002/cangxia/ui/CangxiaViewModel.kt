@@ -98,6 +98,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         envelopeBackgroundPath: String,
         envelopeCropX: Float,
         envelopeCropY: Float,
+        envelopePatternKey: String = "none",
         pendingAttachments: List<PendingAttachment>,
         createdAt: Long? = null,
     ): Long {
@@ -119,6 +120,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             envelopeBackgroundPath = envelopeBackgroundPath,
             envelopeCropX = envelopeCropX,
             envelopeCropY = envelopeCropY,
+            envelopePatternKey = envelopePatternKey,
             pendingAttachments = pendingAttachments,
             createdAt = createdAt,
         )

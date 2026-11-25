@@ -53,10 +53,12 @@ val FontColors: List<Pair<String, Color>> = listOf(
 
 /** Font choices: key, label, and the family/weight [fontFamilyFor] returns. */
 val FontChoices: List<Pair<String, String>> = listOf(
-    "default" to "默认",
-    "bold" to "粗体",
-    "serif" to "衬线",
-    "monospace" to "等宽",
+    "default" to "系统默认",
+    "sans" to "清爽无衬线",
+    "serif" to "典雅衬线",
+    "cursive" to "手写风格",
+    "monospace" to "代码等宽",
+    "bold" to "醒目粗体",
 )
 
 /**
@@ -70,7 +72,9 @@ val FontChoices: List<Pair<String, String>> = listOf(
  */
 fun fontFamilyFor(key: String): Pair<FontFamily, FontWeight> = when (key) {
     "bold" -> FontFamily.Default to FontWeight.Bold
+    "sans" -> FontFamily.SansSerif to FontWeight.Normal
     "serif" -> FontFamily.Serif to FontWeight.Normal
+    "cursive" -> FontFamily.Cursive to FontWeight.Normal
     "monospace" -> FontFamily.Monospace to FontWeight.Normal
     else -> FontFamily.Default to FontWeight.Normal
 }
@@ -207,7 +211,7 @@ fun FontPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "仓匣 · 写一封信",
+                    text = "仓匣 · 你好 · Hello · नमस्ते",
                     fontFamily = family,
                     fontWeight = weight,
                     fontSize = 18.sp,

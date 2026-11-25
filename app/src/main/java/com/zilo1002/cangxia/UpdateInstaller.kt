@@ -1,0 +1,91 @@
+package com.zilo1002.cangxia
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.content.pm.PackageInstaller
+import android.os.Build
+import android.provider.DocumentsContract
+import android.widget.Toast
+
+/** Installs a user-selected compatible APK through Android's verified installer. */
+object UpdateInstaller {
+    private const val ACTION_INSTALL_STATUS = "com.zilo1002.cangxia.UPDATE_INSTALL_STATUS"
+
+    fun installSelected(context: Context, apkUri: Uri) {
+        // Persist only grants the provider actually offers; deletion is attempted only after success.
+        runCatching { context.contentResolver.takePersistableUriPermission(apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        runCatching { context.contentResolver.takePersistableUriPermission(apkUri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            throw SecurityException("请先在系统设置中允许仓匣安装外部更新包，再重新选择 APK。")
+        }
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
+        }
+        val installer = context.packageManager.packageInstaller
+        val sessionId = installer.createSession(params)
+        val session = installer.openSession(sessionId)
+        try {
+            val input = context.contentResolver.openInputStream(apkUri)
+                ?: error("无法读取所选 APK")
+            input.use { source ->
+                session.openWrite("cangxia-update.apk", 0, -1).use { target ->
+                    source.copyTo(target)
+                    session.fsync(target)
+                }
+            }
+            val callback = Intent(context, UpdateInstallResultReceiver::class.java)
+                .setAction(ACTION_INSTALL_STATUS)
+                .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId)
+                .putExtra("selected_apk_uri", apkUri.toString())
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                callback,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+            )
+            session.commit(pendingIntent.intentSender)
+        } catch (error: Throwable) {
+            runCatching { session.abandon() }
+            throw error
+        } finally {
+            session.close()
+        }
+    }
+
+    internal fun deleteSelectedApk(resolver: ContentResolver, uri: Uri): Boolean {
+        val documentDeleted = runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false)
+        if (documentDeleted) return true
+        return runCatching { resolver.delete(uri, null, null) > 0 }.getOrDefault(false)
+    }
+}
+
+class UpdateInstallResultReceiver : BroadcastReceiver() {
+    @Suppress("DEPRECATION")
+    private fun getConfirmationIntent(intent: Intent): Intent? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+        else intent.getParcelableExtra(Intent.EXTRA_INTENT)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val source = intent.getStringExtra("selected_apk_uri")?.let(Uri::parse)
+        when (status) {
+            PackageInstaller.STATUS_SUCCESS -> {
+                val removed = source?.let { UpdateInstaller.deleteSelectedApk(context.contentResolver, it) } ?: false
+                val message = if (removed) "更新安装成功，原安装包已清理。" else "更新安装成功，但原安装包未能自动删除。"
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirm = getConfirmationIntent(intent)
+                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { context.startActivity(it) }
+            }
+            else -> {
+                val details = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
+                Toast.makeText(context, "更新没有安装${if (details.isBlank()) "" else "：$details"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}

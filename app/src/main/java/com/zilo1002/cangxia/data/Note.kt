@@ -61,4 +61,6 @@ data class Note(
     val envelopeCropX: Float = 0.5f,
     @ColumnInfo(defaultValue = "0.5")
     val envelopeCropY: Float = 0.5f,
+    @ColumnInfo(defaultValue = "'none'")
+    val envelopePatternKey: String = "none",
 )

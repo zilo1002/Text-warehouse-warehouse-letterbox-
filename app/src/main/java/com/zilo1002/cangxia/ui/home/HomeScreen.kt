@@ -62,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
 import android.graphics.BitmapFactory
 import android.content.Intent
+import android.provider.Settings
+import com.zilo1002.cangxia.UpdateInstaller
 import android.media.MediaMetadataRetriever
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -180,6 +182,14 @@ fun HomeScreen(
                 .onFailure { Toast.makeText(context, "另存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
         }
     }
+    val updateApkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { UpdateInstaller.installSelected(context, uri) } }
+                .onFailure { Toast.makeText(context, it.message ?: "无法启动更新安装", Toast.LENGTH_LONG).show() }
+        }
+    }
+
     if (tagBrowserOpen) {
         val tags = notes.flatMap(::tagsOf).distinct().sorted()
         AlertDialog(
@@ -254,6 +264,7 @@ fun HomeScreen(
                         imageFileName = selected.envelopeBackgroundPath,
                         cropX = selected.envelopeCropX,
                         cropY = selected.envelopeCropY,
+                        patternKey = selected.envelopePatternKey,
                     )
                     Text(formatDateTime(selected.createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp))
                     Text(selected.title.ifBlank { selected.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -366,6 +377,21 @@ fun HomeScreen(
                 }, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text("另存为文本文件") }, selected = false, onClick = {
                     scope.launch { drawerState.close(); exportTextLauncher.launch("仓匣-记录.txt") }
+                }, modifier = Modifier.padding(horizontal = 12.dp))
+                NavigationDrawerItem(label = { Text("安装更新包") }, selected = false, onClick = {
+                    scope.launch { drawerState.close() }
+                    if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                        Toast.makeText(context, "请允许仓匣安装外部更新包，返回后再选择 APK。", Toast.LENGTH_LONG).show()
+                        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+                    } else {
+                        updateApkLauncher.launch(
+                            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/vnd.android.package-archive"
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                            },
+                        )
+                    }
                 }, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text("分享应用程序") }, selected = false, onClick = {
                     scope.launch { drawerState.close() }
@@ -544,6 +570,7 @@ fun HomeScreen(
                         colorHex = selected.envelopeColorHex,
                         imageFileName = selected.envelopeBackgroundPath,
                         cropX = selected.envelopeCropX, cropY = selected.envelopeCropY,
+                        patternKey = selected.envelopePatternKey,
                         modifier = Modifier.fillMaxWidth(.9f).height(160.dp),
                     )
                 }
@@ -575,7 +602,7 @@ fun HomeScreen(
                             .clickable { envelopePreviewNote = note }.padding(10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex, imageFileName = note.envelopeBackgroundPath, cropX = note.envelopeCropX, cropY = note.envelopeCropY)
+                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex, imageFileName = note.envelopeBackgroundPath, cropX = note.envelopeCropX, cropY = note.envelopeCropY, patternKey = note.envelopePatternKey)
                         Spacer(Modifier.height(8.dp))
                         Text(note.title.ifBlank { note.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = CangxiaInk)
                         Text("点开查看", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)

@@ -256,6 +256,7 @@ object BackupManager {
         .put("foldPaperSize", foldPaperSize)
         .put("envelopeColorHex", envelopeColorHex)
         .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
+        .put("envelopePatternKey", envelopePatternKey)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -268,6 +269,7 @@ object BackupManager {
         envelopeColorHex = optString("envelopeColorHex", "#FFFFFF"),
         envelopeCropX = optDouble("envelopeCropX", 0.5).toFloat().coerceIn(0f, 1f),
         envelopeCropY = optDouble("envelopeCropY", 0.5).toFloat().coerceIn(0f, 1f),
+        envelopePatternKey = optString("envelopePatternKey", "none"),
     )
 }
 
