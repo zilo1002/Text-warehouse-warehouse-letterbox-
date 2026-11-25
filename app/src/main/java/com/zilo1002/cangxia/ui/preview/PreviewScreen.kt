@@ -74,6 +74,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeArt
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
@@ -373,23 +374,52 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+                val inlineSegments = InlineMediaAnchors.parse(current.body)
+                val inlineAttachments = attachments.mapNotNull { attachment ->
+                    InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
+                }.toMap()
+                val referencedAnchorIds = inlineSegments.mapNotNull { it.anchorId }.toSet()
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(foldPaperWidthFraction(current.foldPaperSize))
                         .heightIn(min = foldPaperHeightDp(current.foldPaperSize))
                         .align(Alignment.CenterHorizontally),
                 ) {
-                    Text(
-                        text = current.body,
-                        modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = effectiveTextColor,
-                            fontFamily = textFontFamily,
-                            fontWeight = textFontWeight,
-                            fontSize = fontSizeSp.sp,
-                            textAlign = textAlignment,
-                        ),
-                    )
+                    Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)) {
+                        for (segment in inlineSegments) {
+                            if (segment.anchorId == null) {
+                                val text = segment.text.orEmpty()
+                                if (text.isNotEmpty()) Text(
+                                    text = text,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        color = effectiveTextColor,
+                                        fontFamily = textFontFamily,
+                                        fontWeight = textFontWeight,
+                                        fontSize = fontSizeSp.sp,
+                                        textAlign = textAlignment,
+                                    ),
+                                )
+                            } else {
+                                val attachment = inlineAttachments[segment.anchorId]
+                                if (attachment == null) {
+                                    Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                } else {
+                                    when (attachment.kind) {
+                                        "voice" -> VoicePlayer(
+                                            fileName = attachment.path,
+                                            durationSec = attachment.extra.substringBefore("|anchor=").substringBefore("|xfm=").toIntOrNull() ?: 0,
+                                            onDelete = null,
+                                        )
+                                        "drawing", "photo" -> ReadOnlyPhotoBlock(fileName = attachment.path)
+                                        "video" -> ReadOnlyVideoBlock(fileName = attachment.path)
+                                        "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
+                                        else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                            }
+                        }
+                    }
                     if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
                     // Fold lines over the body, same as in the editor.
                     val panels = foldPanels(current.fold)
@@ -403,9 +433,12 @@ fun PreviewScreen(
                         }
                     }
                 }
-                if (attachments.isNotEmpty()) {
+                val unanchoredAttachments = attachments.filter { attachment ->
+                    InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it !in referencedAnchorIds } ?: true
+                }
+                if (unanchoredAttachments.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    for (attachment in attachments) {
+                    for (attachment in unanchoredAttachments) {
                         when (attachment.kind) {
                             // Preview is read-only: voice playback is enabled,
                             // but its editor-only delete action is hidden.
@@ -474,8 +507,14 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
         image.recycle()
         y += 392f
     }
+    val anchored = attachments.mapNotNull { attachment ->
+        InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
+    }.toMap()
+    val bodyText = InlineMediaAnchors.parse(note.body).joinToString("") { segment ->
+        segment.text ?: anchored[segment.anchorId]?.let { "[${attachmentLabel(it)}]" } ?: segment.token.orEmpty()
+    }
     val availableLines = ((1320f - y) / 50f).toInt().coerceAtLeast(1)
-    val lines = wrapPdfText(note.body, body, 880f)
+    val lines = wrapPdfText(bodyText, body, 880f)
     lines.take(availableLines).forEach { line -> canvas.drawText(line, margin, y + body.textSize, body); y += 50f }
     if (lines.size > availableLines && y < 1340f) canvas.drawText("…", margin, y + body.textSize, meta)
     val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }
@@ -521,38 +560,73 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         y += titlePaint.textSize + 12f
         canvas.drawText(java.text.SimpleDateFormat("yyyy年M月d日 HH:mm", java.util.Locale.SIMPLIFIED_CHINESE).format(java.util.Date(note.createdAt)), margin, y + metaPaint.textSize, metaPaint)
         y += metaPaint.textSize + 24f
-        val lines = wrapPdfText(note.body, bodyPaint, contentWidth)
+        val anchored = attachments.mapNotNull { attachment ->
+            InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
+        }.toMap()
+        val rendered = mutableSetOf<Long>()
         val lineHeight = bodyPaint.textSize * 1.65f
-        lines.forEach { line ->
-            if (y + lineHeight > pageHeight - margin) newPage()
-            if (line.isNotEmpty()) canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
-            y += lineHeight
+        fun drawTextChunk(text: String) {
+            wrapPdfText(text, bodyPaint, contentWidth).forEach { line ->
+                if (y + lineHeight > pageHeight - margin) newPage()
+                if (line.isNotEmpty()) canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
+                y += lineHeight
+            }
         }
-        attachments.forEachIndexed { index, attachment ->
-            newPage()
-            canvas.drawText("附件 ${index + 1} · ${attachmentLabel(attachment)}", margin, y + mediaPaint.textSize, mediaPaint)
-            y += mediaPaint.textSize + 18f
+        fun drawMedia(attachment: Attachment) {
+            if (y + 42f > pageHeight - margin) newPage()
+            canvas.drawText(attachmentLabel(attachment), margin, y + mediaPaint.textSize, mediaPaint)
+            y += mediaPaint.textSize + 8f
             val bitmap = loadPdfAttachmentBitmap(context, attachment)
             if (bitmap != null) {
                 try {
                     val maxWidth = contentWidth
-                    val maxHeight = pageHeight - margin - y
+                    var maxHeight = minOf(250f, pageHeight - margin - y)
+                    if (maxHeight < 48f) {
+                        newPage()
+                        maxHeight = minOf(250f, pageHeight - margin - y)
+                    }
                     val scale = minOf(maxWidth / bitmap.width, maxHeight / bitmap.height)
                     val drawWidth = bitmap.width * scale
                     val drawHeight = bitmap.height * scale
+                    if (y + drawHeight > pageHeight - margin) newPage()
                     val left = margin + (contentWidth - drawWidth) / 2f
                     canvas.drawBitmap(bitmap, null, RectF(left, y, left + drawWidth, y + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    y += drawHeight + 14f
                 } finally {
                     bitmap.recycle()
                 }
             } else {
                 val detail = when (attachment.kind) {
-                    "voice" -> "语音时长：${attachment.extra.substringBefore("|xfm=").toIntOrNull() ?: 0} 秒"
+                    "voice" -> "语音时长：${attachment.extra.substringBefore("|anchor=").substringBefore("|xfm=").toIntOrNull() ?: 0} 秒"
                     "sticker" -> attachment.extra.substringBefore("|").ifBlank { "贴纸" }
                     "video" -> "视频缩略图暂不可用，请在应用内播放原视频。"
                     else -> "媒体文件暂不可读取，记录正文仍已导出。"
                 }
                 canvas.drawText(detail.take(70), margin, y + bodyPaint.textSize, bodyPaint)
+                y += lineHeight + 10f
+            }
+        }
+        for (segment in InlineMediaAnchors.parse(note.body)) {
+            if (segment.anchorId == null) {
+                drawTextChunk(segment.text.orEmpty())
+            } else {
+                val attachment = anchored[segment.anchorId]
+                if (attachment == null) drawTextChunk(segment.token.orEmpty())
+                else {
+                    drawMedia(attachment)
+                    rendered += attachment.id
+                }
+            }
+        }
+        attachments.filter { attachment ->
+            val anchor = InlineMediaAnchors.anchorIdFromExtra(attachment.extra)
+            anchor == null || anchor !in InlineMediaAnchors.parse(note.body).mapNotNull { it.anchorId }.toSet()
+        }.forEachIndexed { index, attachment ->
+            if (attachment.id !in rendered) {
+                if (y + 42f > pageHeight - margin) newPage()
+                canvas.drawText("附件 ${index + 1} · ", margin, y + mediaPaint.textSize, mediaPaint)
+                y += 4f
+                drawMedia(attachment)
             }
         }
         pdf.finishPage(page)

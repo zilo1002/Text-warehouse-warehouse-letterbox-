@@ -75,6 +75,7 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.data.PendingAttachment
+import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.draftKey
 import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
@@ -115,6 +116,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.UUID
 import kotlinx.coroutines.withContext
 
 /**
@@ -130,22 +132,24 @@ private data class EditorAttachment(
     val extra: String = "",
     val stickerEmoji: String = "",
     val saved: Attachment? = null,
+    val anchorId: String? = null,
     val scale: Float = 1f,
     val rotation: Float = 0f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
 ) {
     fun toPending(position: Int): PendingAttachment {
-        val base = if (kind == "sticker") stickerEmoji else extra.substringBefore("|xfm=")
-        val metadata = if (kind == "voice") base else "$base|xfm=$scale,$rotation,$offsetX,$offsetY"
+        val base = if (kind == "sticker") stickerEmoji else InlineMediaAnchors.semanticExtra(extra)
+        val anchored = anchorId?.let { "$base|anchor=$it" } ?: base
+        val metadata = if (kind == "voice") anchored else "$anchored|xfm=$scale,$rotation,$offsetX,$offsetY"
         return PendingAttachment(kind = kind, path = path, extra = metadata, position = position)
     }
 
     companion object {
         fun fromAttachment(attachment: Attachment): EditorAttachment {
-            val pieces = attachment.extra.split("|xfm=", limit = 2)
-            val base = pieces.first()
-            val values = pieces.getOrNull(1)?.split(",")?.mapNotNull { it.toFloatOrNull() }.orEmpty()
+            val base = InlineMediaAnchors.semanticExtra(attachment.extra)
+            val transform = attachment.extra.substringAfter("|xfm=", "")
+            val values = transform.takeIf { it.isNotBlank() }?.split(",")?.mapNotNull { it.toFloatOrNull() }.orEmpty()
             val transformed = attachment.kind != "voice" && values.size == 4
             return EditorAttachment(
                 kind = attachment.kind,
@@ -153,6 +157,7 @@ private data class EditorAttachment(
                 extra = base,
                 stickerEmoji = if (attachment.kind == "sticker") base.substringBefore("|") else "",
                 saved = attachment,
+                anchorId = InlineMediaAnchors.anchorIdFromExtra(attachment.extra),
                 scale = if (transformed) values[0].coerceIn(0.5f, 3f) else 1f,
                 rotation = if (transformed) values[1] else 0f,
                 offsetX = if (transformed) values[2] else 0f,
@@ -322,6 +327,7 @@ fun EditorScreen(
                     val item = EditorAttachment(
                         kind = entry.optString("kind"), path = entry.optString("path"),
                         extra = entry.optString("extra"), stickerEmoji = entry.optString("stickerEmoji"),
+                        anchorId = entry.optString("anchorId").takeIf { it.isNotBlank() },
                         scale = entry.optDouble("scale", 1.0).toFloat(),
                         rotation = entry.optDouble("rotation", 0.0).toFloat(),
                         offsetX = entry.optDouble("offsetX", 0.0).toFloat(),
@@ -351,6 +357,7 @@ fun EditorScreen(
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
                     .put("extra", item.extra).put("stickerEmoji", item.stickerEmoji)
+                    .put("anchorId", item.anchorId ?: "")
                     .put("scale", item.scale).put("rotation", item.rotation)
                     .put("offsetX", item.offsetX).put("offsetY", item.offsetY))
             }
@@ -369,6 +376,16 @@ fun EditorScreen(
             .coerceIn(0, cur.text.length)
         val newText = cur.text.substring(0, start) + insert + cur.text.substring(end)
         bodyState = TextFieldValue(newText, TextRange(start + insert.length))
+    }
+
+    /** Place a durable, editable anchor in the body at the current cursor. */
+    fun insertInlineAttachment(item: EditorAttachment) {
+        var anchorId: String
+        do {
+            anchorId = UUID.randomUUID().toString().replace("-", "").take(12)
+        } while (attachments.any { it.anchorId == anchorId })
+        insertAtCursor(InlineMediaAnchors.token(item.kind, anchorId))
+        attachments.add(item.copy(anchorId = anchorId))
     }
 
     /**
@@ -422,6 +439,10 @@ fun EditorScreen(
     /** Remove an attachment: drop it from the editor, delete the stored row and the file. */
     fun removeAttachment(index: Int) {
         val item = attachments.getOrNull(index) ?: return
+        item.anchorId?.let { anchor ->
+            val text = InlineMediaAnchors.remove(bodyState.text, anchor)
+            bodyState = bodyState.copy(text = text, selection = TextRange(bodyState.selection.start.coerceAtMost(text.length), bodyState.selection.end.coerceAtMost(text.length)))
+        }
         attachments.removeAt(index)
         if (item.saved == null && item.path.isNotBlank()) {
             scope.launch { withContext(Dispatchers.IO) { MediaFiles.delete(context, item.path) } }
@@ -439,7 +460,7 @@ fun EditorScreen(
                     failed++
                     continue
                 }
-                attachments.add(
+                insertInlineAttachment(
                     EditorAttachment(
                         kind = if (mime.startsWith("video")) "video" else "photo",
                         path = name,
@@ -850,6 +871,12 @@ fun EditorScreen(
             if (attachments.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
+                    text = "媒体锚点会随正文一起移动；〔媒体:类型:编号〕是可编辑占位标记，预览中会显示实际媒体。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = hintColor,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
                     text = stringResource(R.string.m2_editor_attachments),
                     style = MaterialTheme.typography.labelMedium,
                     color = hintColor,
@@ -930,7 +957,7 @@ fun EditorScreen(
     when (sheet) {
         "voice" -> VoiceRecorderSheet(
             onVoiceSaved = { fileName, durationSec ->
-                attachments.add(
+                insertInlineAttachment(
                     EditorAttachment(
                         kind = "voice",
                         path = fileName,
@@ -987,7 +1014,7 @@ fun EditorScreen(
             DrawingPad(
                 initialMode = drawMode,
                 onDrawingSaved = { fileName, mode ->
-                    attachments.add(
+                    insertInlineAttachment(
                         EditorAttachment(kind = "drawing", path = fileName, extra = mode),
                     )
                     sheet = null
@@ -1028,7 +1055,7 @@ fun EditorScreen(
         }
         "sticker" -> StickerPickerSheet(
             onPicked = { sticker, _ ->
-                attachments.add(
+                insertInlineAttachment(
                     EditorAttachment(kind = "sticker", path = "", stickerEmoji = sticker),
                 )
                 sheet = null
