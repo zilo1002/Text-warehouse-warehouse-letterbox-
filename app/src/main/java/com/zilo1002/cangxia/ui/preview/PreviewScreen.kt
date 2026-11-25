@@ -165,11 +165,15 @@ fun PreviewScreen(
     val current = note
     val backgroundKey = current?.backgroundKey ?: "paper"
     val (backgroundColor, backgroundTextColor) = backgroundColors(backgroundKey)
-    val pageBackground = when {
-        backgroundKey != "paper" -> backgroundColor
-        eyeProtection -> CangxiaEyeProtectBackground
-        else -> backgroundColor
-    }
+    // Keep the selected paper while applying the warm eye-protection tint to every background.
+    val pageBackground = if (eyeProtection) {
+        Color(
+            red = backgroundColor.red * 0.64f + CangxiaEyeProtectBackground.red * 0.36f,
+            green = backgroundColor.green * 0.64f + CangxiaEyeProtectBackground.green * 0.36f,
+            blue = backgroundColor.blue * 0.64f + CangxiaEyeProtectBackground.blue * 0.36f,
+            alpha = backgroundColor.alpha,
+        )
+    } else backgroundColor
     val fontColorHex = current?.fontColorHex ?: "#1F1E1D"
     val fontColor = parseHexColor(fontColorHex, backgroundTextColor)
     // Same rule as the editor: on a dark background the default ink is

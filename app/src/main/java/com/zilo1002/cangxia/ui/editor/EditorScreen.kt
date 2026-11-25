@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -599,11 +600,16 @@ fun EditorScreen(
 
     // Page background + text colour (see the precedence note above).
     val (backgroundColor, backgroundTextColor) = backgroundColors(backgroundKey)
-    val pageBackground = when {
-        backgroundKey != "paper" -> backgroundColor
-        eyeProtection -> CangxiaEyeProtectBackground
-        else -> backgroundColor
-    }
+    // Eye protection applies to every selected paper, not just the default one.
+    // Blend a warm paper tone underneath the chosen color so its texture and identity remain visible.
+    val pageBackground = if (eyeProtection) {
+        Color(
+            red = backgroundColor.red * 0.64f + CangxiaEyeProtectBackground.red * 0.36f,
+            green = backgroundColor.green * 0.64f + CangxiaEyeProtectBackground.green * 0.36f,
+            blue = backgroundColor.blue * 0.64f + CangxiaEyeProtectBackground.blue * 0.36f,
+            alpha = backgroundColor.alpha,
+        )
+    } else backgroundColor
     val fontColor = parseHexColor(fontColorHex, CangxiaInk)
     // On a dark background the default ink is unreadable, so fall back to
     // the background's own light text colour — unless the user picked a
@@ -740,7 +746,7 @@ fun EditorScreen(
                         onClick = { sheet = "envelopeTexture" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.TextFields,
+                        icon = Icons.Default.Description,
                         label = "纸张",
                         onClick = { sheet = "paper" },
                     )
