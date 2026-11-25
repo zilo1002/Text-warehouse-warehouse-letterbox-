@@ -58,6 +58,27 @@ val BulletStyles: List<BulletStyle> = listOf(
 fun bulletForLine(symbol: String, index: Int): String =
     if (symbol == "123") "${index + 1}." else symbol
 
+/** Numbered-list choices are intentionally icon-only; other symbols keep their captions. */
+fun shouldShowBulletStyleLabel(symbol: String): Boolean = symbol != "123"
+
+/** Return the marker to append after Enter, or null when the line is not a list item. */
+fun nextBulletForLine(line: String): String? {
+    val trimmed = line.trimStart()
+    val bare = line.trim()
+    for (style in BulletStyles) {
+        if (style.symbol == "123") {
+            val number = Regex("^(\\d+)\\.").find(trimmed)
+                ?.groupValues?.getOrNull(1)?.toIntOrNull()
+            if (number != null) {
+                return if (bare.matches(Regex("\\d+\\."))) "" else "${number + 1}. "
+            }
+        } else if (trimmed.startsWith(style.symbol)) {
+            return if (bare == style.symbol) "" else style.symbol + " "
+        }
+    }
+    return null
+}
+
 /**
  * Bottom sheet with a grid of bullet styles. Tapping one calls [onPicked]
  * with its symbol; the caller inserts it at the cursor.
@@ -99,12 +120,14 @@ fun BulletPickerSheet(
                             fontSize = 28.sp,
                             textAlign = TextAlign.Center,
                         )
-                        Text(
-                            text = style.label,
-                            fontSize = 12.sp,
-                            color = CangxiaMuted,
-                            textAlign = TextAlign.Center,
-                        )
+                        if (shouldShowBulletStyleLabel(style.symbol)) {
+                            Text(
+                                text = style.label,
+                                fontSize = 12.sp,
+                                color = CangxiaMuted,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
             }

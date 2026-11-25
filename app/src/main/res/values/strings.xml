@@ -40,6 +40,9 @@
     <string name="m2_draw_sticker">画一张贴纸</string>
     <string name="m2_draw_picture">画一张图</string>
     <string name="m2_draw_save">保存画作</string>
+    <string name="m2_draw_save_sticker">保存贴纸</string>
+    <string name="m2_draw_save_picture">保存画作</string>
+    <string name="m2_saving">保存中…</string>
     <string name="m2_draw_undo">撤销</string>
     <string name="m2_draw_redo">重做</string>
     <string name="m2_draw_marker">记号笔</string>

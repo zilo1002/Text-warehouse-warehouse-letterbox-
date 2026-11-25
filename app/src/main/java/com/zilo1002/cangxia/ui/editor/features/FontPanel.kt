@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import android.graphics.Typeface as AndroidTypeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,8 +56,14 @@ val FontColors: List<Pair<String, Color>> = listOf(
 val FontChoices: List<Pair<String, String>> = listOf(
     "default" to "系统默认",
     "sans" to "清爽无衬线",
+    "sansLight" to "轻盈细黑体",
+    "sansMedium" to "圆润中黑体",
+    "sansCondensed" to "紧凑窄黑体",
+    "sansBlack" to "厚重黑体",
     "serif" to "典雅衬线",
+    "serifMono" to "衬线等宽",
     "cursive" to "手写风格",
+    "casual" to "随性手写",
     "monospace" to "代码等宽",
     "bold" to "醒目粗体",
 )
@@ -71,6 +78,14 @@ val FontChoices: List<Pair<String, String>> = listOf(
  * Unknown keys fall back to default.
  */
 fun fontFamilyFor(key: String): Pair<FontFamily, FontWeight> = when (key) {
+    // These Android system families stay lightweight and use the platform's
+    // glyph fallback for scripts not present in the selected Latin typeface.
+    "sansLight" -> FontFamily(AndroidTypeface.create("sans-serif-light", AndroidTypeface.NORMAL)) to FontWeight.Normal
+    "sansMedium" -> FontFamily(AndroidTypeface.create("sans-serif-medium", AndroidTypeface.NORMAL)) to FontWeight.Normal
+    "sansCondensed" -> FontFamily(AndroidTypeface.create("sans-serif-condensed", AndroidTypeface.NORMAL)) to FontWeight.Normal
+    "sansBlack" -> FontFamily(AndroidTypeface.create("sans-serif-black", AndroidTypeface.NORMAL)) to FontWeight.Normal
+    "serifMono" -> FontFamily(AndroidTypeface.create("serif-monospace", AndroidTypeface.NORMAL)) to FontWeight.Normal
+    "casual" -> FontFamily(AndroidTypeface.create("casual", AndroidTypeface.NORMAL)) to FontWeight.Normal
     "bold" -> FontFamily.Default to FontWeight.Bold
     "sans" -> FontFamily.SansSerif to FontWeight.Normal
     "serif" -> FontFamily.Serif to FontWeight.Normal
@@ -211,7 +226,7 @@ fun FontPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "仓匣 · 你好 · Hello · नमस्ते",
+                    text = "仓匣 · 你好 · Hello · नमस्ते · こんにちは · مرحباً",
                     fontFamily = family,
                     fontWeight = weight,
                     fontSize = 18.sp,

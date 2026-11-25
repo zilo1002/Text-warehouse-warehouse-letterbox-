@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -87,6 +88,7 @@ import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.EnvelopeTexturePickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletStyles
+import com.zilo1002.cangxia.ui.editor.features.nextBulletForLine
 import com.zilo1002.cangxia.ui.editor.features.DrawingPad
 import com.zilo1002.cangxia.ui.editor.features.EmojiPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.FoldPanel
@@ -239,29 +241,6 @@ private fun parseTags(tags: String): List<String> =
     tags.split(",")
         .map { it.trim().removePrefix("#") }
         .filter { it.isNotEmpty() }
-
-/**
- * Bullet to continue on the next line after [line]:
- * the next bullet ("2. " / "★ "), "" to drop an empty bullet line
- * (the user pressed Enter on a line holding only a bullet), or null
- * when [line] is not a bulleted line at all.
- */
-private fun nextBulletForLine(line: String): String? {
-    val trimmed = line.trimStart()
-    val bare = line.trim()
-    for (style in BulletStyles) {
-        if (style.symbol == "123") {
-            val number = Regex("^(\\d+)\\.").find(trimmed)
-                ?.groupValues?.getOrNull(1)?.toIntOrNull()
-            if (number != null) {
-                return if (bare.matches(Regex("\\d+\\."))) "" else "${number + 1}. "
-            }
-        } else if (trimmed.startsWith(style.symbol)) {
-            return if (bare == style.symbol) "" else style.symbol + " "
-        }
-    }
-    return null
-}
 
 /**
  * Rich editor (milestone 2).
@@ -726,7 +705,8 @@ fun EditorScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(CangxiaPaper),
+                    .background(CangxiaPaper)
+                    .imePadding(),
             ) {
                 Box(
                     modifier = Modifier

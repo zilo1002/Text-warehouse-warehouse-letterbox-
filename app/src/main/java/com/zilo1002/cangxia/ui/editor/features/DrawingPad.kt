@@ -22,12 +22,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -463,20 +465,27 @@ fun DrawingPad(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onDismiss) {
                 Text(text = stringResource(R.string.m2_cancel), color = CangxiaAccentDark)
             }
             Spacer(modifier = Modifier.width(8.dp))
+            val saveLabel = stringResource(
+                if (isSticker) R.string.m2_draw_save_sticker else R.string.m2_draw_save_picture,
+            )
             Button(
                 onClick = { saveDrawing() },
                 enabled = !saving && strokes.isNotEmpty(),
+                modifier = Modifier.widthIn(min = 144.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CangxiaAccent,
                     contentColor = CangxiaInk,
                 ),
             ) {
-                Text(text = stringResource(R.string.m2_draw_save))
+                Icon(Icons.Default.Save, contentDescription = saveLabel)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = if (saving) stringResource(R.string.m2_saving) else saveLabel)
             }
         }
     }
