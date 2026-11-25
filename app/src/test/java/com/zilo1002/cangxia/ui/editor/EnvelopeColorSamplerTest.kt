@@ -13,6 +13,15 @@ class EnvelopeColorSamplerTest {
     }
 
     @Test
+    fun envelopeUsesExactSelectedPaperColorForEveryBackgroundPreset() {
+        assertEquals("#FBFAF6", envelopeTintForBackground("paper"))
+        assertEquals("#F7ECD4", envelopeTintForBackground("cream"))
+        assertEquals("#26324A", envelopeTintForBackground("navy"))
+        assertEquals("#FFFFFF", envelopeTintForBackground("unknown"))
+    }
+
+
+    @Test
     fun transparentPixelsDoNotSetEnvelopeColor() {
         assertEquals("#3B6ED4", dominantEnvelopeHex(intArrayOf(0x003366CC, 0xFF3366CC.toInt())))
         assertNull(dominantEnvelopeHex(intArrayOf(0x003366CC)))

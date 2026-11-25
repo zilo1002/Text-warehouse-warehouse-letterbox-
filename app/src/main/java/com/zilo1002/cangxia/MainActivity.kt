@@ -37,6 +37,7 @@ import com.zilo1002.cangxia.ui.calendar.CalendarScreen
 import com.zilo1002.cangxia.ui.editor.EditorScreen
 import com.zilo1002.cangxia.ui.editor.EnvelopePickerScreen
 import com.zilo1002.cangxia.ui.home.HomeScreen
+import com.zilo1002.cangxia.ui.home.editorSaveReturnDestination
 import com.zilo1002.cangxia.ui.preview.PreviewScreen
 import com.zilo1002.cangxia.ui.theme.CangxiaTheme
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
@@ -100,7 +101,8 @@ class MainActivity : ComponentActivity() {
                         HomeScreen(
                             viewModel = viewModel,
                             onCreateClick = { navController.navigate("envelope") },
-                            onNoteClick = { note -> navController.navigate("preview/${note.id}") },
+                            onNoteClick = { note -> navController.navigate("preview/${note.id}?originView=home") },
+                            onStackNoteClick = { note -> navController.navigate("preview/${note.id}?originView=home") },
                             onCalendarClick = { navController.navigate("calendar") },
                             onPaletteChange = { key ->
                                 preferences.edit().putString("interface_palette", key).apply()
@@ -130,7 +132,7 @@ class MainActivity : ComponentActivity() {
                     composable("calendar") {
                         CalendarScreen(
                             viewModel = viewModel,
-                            onNoteClick = { note -> navController.navigate("preview/${note.id}") },
+                            onNoteClick = { note -> navController.navigate("preview/${note.id}?originView=calendar") },
                             onBack = { navController.popBackStack() },
                         )
                     }
@@ -145,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(
-                        route = "editor?noteId={noteId}&envelope={envelope}",
+                        route = "editor?noteId={noteId}&envelope={envelope}&returnView={returnView}",
                         arguments = listOf(
                             navArgument("noteId") {
                                 type = NavType.LongType
@@ -155,39 +157,50 @@ class MainActivity : ComponentActivity() {
                                 type = NavType.StringType
                                 defaultValue = "plain"
                             },
+                            navArgument("returnView") {
+                                type = NavType.StringType
+                                defaultValue = "preview"
+                            },
                         ),
                     ) { backStackEntry ->
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
                         val envelope =
                             backStackEntry.arguments?.getString("envelope") ?: "plain"
+                        val returnView = backStackEntry.arguments?.getString("returnView") ?: "preview"
                         EditorScreen(
                             noteId = noteId.takeIf { it > 0 },
                             envelopeStyleKey = envelope,
                             viewModel = viewModel,
                             onSaved = { id ->
-                                // Preview is the last step: drop the editor
-                                // from the back stack, land on preview.
-                                navController.navigate("preview/$id") {
-                                    popUpTo("home")
+                                val returnDestination = editorSaveReturnDestination(returnView)
+                                if (returnDestination != null) {
+                                    // Keep the originating fixed view, including its saveable selection and scroll.
+                                    navController.popBackStack(returnDestination, inclusive = false)
+                                } else {
+                                    navController.navigate("preview/$id") {
+                                        popUpTo("home")
+                                    }
                                 }
                             },
                             onBack = { navController.popBackStack() },
                         )
                     }
                     composable(
-                        route = "preview/{noteId}",
+                        route = "preview/{noteId}?originView={originView}",
                         arguments = listOf(
                             navArgument("noteId") { type = NavType.LongType },
+                            navArgument("originView") { type = NavType.StringType; defaultValue = "preview" },
                         ),
                     ) { backStackEntry ->
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
+                        val originView = backStackEntry.arguments?.getString("originView") ?: "preview"
                         PreviewScreen(
                             noteId = noteId,
                             viewModel = viewModel,
                             onBack = { navController.popBackStack() },
                             onEdit = { envelopeStyle ->
                                 navController.navigate(
-                                    "editor?noteId=$noteId&envelope=$envelopeStyle",
+                                    "editor?noteId=$noteId&envelope=$envelopeStyle&returnView=$originView",
                                 )
                             },
                             onDeleted = { navController.popBackStack("home", inclusive = false) },

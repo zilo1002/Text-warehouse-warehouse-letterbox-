@@ -3,6 +3,7 @@ package com.zilo1002.cangxia.ui.editor
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.zilo1002.cangxia.data.MediaFiles
+import com.zilo1002.cangxia.ui.editor.features.BackgroundOptions
 import java.util.Locale
 
 /** Samples a representative dominant color for the selected envelope cover. */
@@ -42,5 +43,26 @@ fun dominantEnvelopeHex(pixels: IntArray): String? {
     val red = ((key ushr 8 and 0xF) * 17 + 8).coerceAtMost(255)
     val green = ((key ushr 4 and 0xF) * 17 + 8).coerceAtMost(255)
     val blue = ((key and 0xF) * 17 + 8).coerceAtMost(255)
+    return "#%02X%02X%02X".format(Locale.ROOT, red, green, blue)
+}
+
+/** Mutes a photo's dominant color into a light envelope tint while retaining its hue. */
+fun restrainedEnvelopeTint(hex: String, whiteMix: Float = 0.72f): String {
+    val digits = hex.removePrefix("#")
+    require(digits.length == 6)
+    val mix = whiteMix.coerceIn(0f, 1f)
+    fun channel(offset: Int): Int {
+        val source = digits.substring(offset, offset + 2).toInt(16)
+        return (source + (255 - source) * mix).toInt().coerceIn(0, 255)
+    }
+    return "#%02X%02X%02X".format(Locale.ROOT, channel(0), channel(2), channel(4))
+}
+
+/** Uses the exact selected paper color, so every view shows the same envelope tint. */
+fun envelopeTintForBackground(backgroundKey: String): String {
+    val color = BackgroundOptions.firstOrNull { it.key == backgroundKey }?.background ?: return "#FFFFFF"
+    val red = (color.red * 255f).toInt().coerceIn(0, 255)
+    val green = (color.green * 255f).toInt().coerceIn(0, 255)
+    val blue = (color.blue * 255f).toInt().coerceIn(0, 255)
     return "#%02X%02X%02X".format(Locale.ROOT, red, green, blue)
 }

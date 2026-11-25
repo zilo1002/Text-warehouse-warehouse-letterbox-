@@ -40,8 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.data.Note
-import com.zilo1002.cangxia.ui.editor.EnvelopeArt
-import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
@@ -54,6 +52,7 @@ fun EnvelopeOpeningDialog(note: Note, stage: Int, onStageChange: (Int) -> Unit, 
     val paperLift by animateFloatAsState(if (stage == 0) 46f else if (stage == 1) -36f else -190f, tween(560), label = "letter-lift")
     val flapAngle by animateFloatAsState(if (stage == 0) 0f else if (stage == 1) -112f else -178f, tween(560), label = "flap-open")
     val pageReveal by animateFloatAsState(if (stage == 2) 1f else 0f, tween(650), label = "page-reveal")
+    val envelopeTint = rememberEnvelopeStackTint(note)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().background(Color(0xEE28241F))) {
             if (stage < 2) {
@@ -74,14 +73,9 @@ fun EnvelopeOpeningDialog(note: Note, stage: Int, onStageChange: (Int) -> Unit, 
                         }
                     }
                     Box(Modifier.fillMaxWidth().height(205.dp)) {
-                        EnvelopeArt(
-                            style = EnvelopeStyle.fromKey(note.envelopeStyle),
+                        StackEnvelopeArt(
+                            tintHex = envelopeTint,
                             modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)),
-                            colorHex = note.envelopeColorHex,
-                            imageFileName = note.envelopeBackgroundPath,
-                            cropX = note.envelopeCropX,
-                            cropY = note.envelopeCropY,
-                            patternKey = note.envelopePatternKey,
                         )
                         // The raised triangular flap visibly rotates open on the second tap.
                         Canvas(Modifier.fillMaxWidth().height(112.dp).align(Alignment.TopCenter).graphicsLayer {
@@ -89,7 +83,7 @@ fun EnvelopeOpeningDialog(note: Note, stage: Int, onStageChange: (Int) -> Unit, 
                             transformOrigin = TransformOrigin(.5f, 0f)
                         }) {
                             val flap = Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height * .92f); close() }
-                            drawPath(flap, color = runCatching { Color(android.graphics.Color.parseColor(note.envelopeColorHex)) }.getOrDefault(CangxiaPaper), style = Fill)
+                            drawPath(flap, color = envelopeStackColor(envelopeTint), style = Fill)
                             drawLine(Color(0x887D6B55), Offset(0f, 0f), Offset(size.width / 2f, size.height * .92f), 2.dp.toPx())
                             drawLine(Color(0x887D6B55), Offset(size.width, 0f), Offset(size.width / 2f, size.height * .92f), 2.dp.toPx())
                         }

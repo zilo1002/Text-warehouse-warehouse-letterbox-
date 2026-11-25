@@ -1,25 +1,36 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.data.Note
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StackNavigationTest {
     @Test
-    fun olderMovesForwardInNewestFirstStack() {
-        assertEquals(1, stackIndexTowardOlder(index = 0, size = 3))
-        assertEquals(2, stackIndexTowardOlder(index = 1, size = 3))
-        assertEquals(2, stackIndexTowardOlder(index = 2, size = 3))
+    fun envelopesAreNewestFirstAndEveryNoteRemainsSelectableByItsPosition() {
+        val notes = listOf(
+            Note(id = 10, title = "older", createdAt = 100),
+            Note(id = 20, title = "newest", createdAt = 300),
+            Note(id = 30, title = "middle", createdAt = 200),
+        )
+
+        val stack = envelopeStackNotes(notes)
+
+        assertEquals(listOf(20L, 30L, 10L), stack.map { it.id })
+        assertEquals("middle", stack[1].title)
+        assertEquals("older", stack[2].title)
+        assertEquals(10L, selectEnvelopeStackNote(stack, 10L)?.id)
+        assertEquals(null, selectEnvelopeStackNote(stack, 999L))
     }
 
     @Test
-    fun newerMovesBackwardAndStopsAtNewest() {
-        assertEquals(0, stackIndexTowardNewer(index = 0))
-        assertEquals(0, stackIndexTowardNewer(index = 1))
-        assertEquals(1, stackIndexTowardNewer(index = 2))
+    fun emptyStackHasNoEnvelopes() {
+        assertEquals(emptyList<Note>(), envelopeStackNotes(emptyList()))
     }
 
     @Test
-    fun emptyStackHasSafeIndex() {
-        assertEquals(0, stackIndexTowardOlder(index = 0, size = 0))
+    fun savingAnEditReturnsToItsOriginatingFixedView() {
+        assertEquals("home", editorSaveReturnDestination("home"))
+        assertEquals("calendar", editorSaveReturnDestination("calendar"))
+        assertEquals(null, editorSaveReturnDestination("preview"))
     }
 }

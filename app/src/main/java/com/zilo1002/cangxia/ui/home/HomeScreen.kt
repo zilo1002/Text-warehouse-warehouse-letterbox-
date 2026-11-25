@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -57,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,6 +117,7 @@ fun HomeScreen(
     viewModel: CangxiaViewModel,
     onCreateClick: () -> Unit,
     onNoteClick: (Note) -> Unit,
+    onStackNoteClick: (Note) -> Unit,
     onCalendarClick: () -> Unit,
     onPaletteChange: (String) -> Unit,
     diaryLockEnabled: Boolean,
@@ -137,16 +141,16 @@ fun HomeScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var viewMode by remember { mutableStateOf("list") }
+    var viewMode by rememberSaveable { mutableStateOf("list") }
     var oldestFirst by remember { mutableStateOf(false) }
     var dateGrouping by remember { mutableStateOf("day") }
     var timelineYear by remember { mutableStateOf<Int?>(null) }
     var timelineMonth by remember { mutableStateOf<Int?>(null) }
     var timelineDay by remember { mutableStateOf<Int?>(null) }
     var mindMapGrouping by remember { mutableStateOf("tag") }
-    var stackIndex by remember { mutableIntStateOf(0) }
-    var stackRevealed by remember { mutableStateOf(false) }
     var envelopePreviewNote by remember { mutableStateOf<Note?>(null) }
+    var selectedStackNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val envelopeStackListState = rememberLazyListState()
     var envelopeOpenStage by remember { mutableIntStateOf(0) }
     val visibleNotes = notes
         .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
@@ -265,7 +269,7 @@ fun HomeScreen(
             onRead = {
                 envelopePreviewNote = null
                 envelopeOpenStage = 0
-                onNoteClick(selected)
+                onStackNoteClick(selected)
             },
         )
     }
@@ -438,8 +442,7 @@ fun HomeScreen(
                         DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { viewMode = "mindmap"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag"; viewMode = "mindmap"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("日期索引：${when(dateGrouping) { "year" -> "年"; "month" -> "月"; else -> "日" }}") }, onClick = { dateGrouping = when(dateGrouping) { "day" -> "month"; "month" -> "year"; else -> "day" }; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("信封叠放") }, onClick = { viewMode = "stack"; stackRevealed = false; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("信封网格") }, onClick = { viewMode = "envelopes"; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("信封叠放") }, onClick = { viewMode = "stack"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("媒体视图") }, onClick = { viewMode = "media"; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { oldestFirst = !oldestFirst; menuExpanded = false })
                         DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
@@ -532,70 +535,36 @@ fun HomeScreen(
                 }
             }
         } else if (viewMode == "stack") {
-            // Keep the stack in chronological order regardless of the list's sort toggle:
-            // index 0 is newest, so Older moves forward and Newer moves backward.
-            val stackNotes = visibleNotes.sortedByDescending { it.createdAt }
-            val index = stackIndex.coerceIn(0, stackNotes.lastIndex)
-            val selected = stackNotes[index]
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(24.dp))
-                Text("信桶 · ${visibleNotes.size} 封", style = MaterialTheme.typography.titleMedium, color = CangxiaMuted)
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(220.dp).clickable { stackRevealed = !stackRevealed },
-                    contentAlignment = Alignment.Center,
+            // A side-aligned pile of individually selectable envelopes, matching the reference.
+            // Tapping any envelope opens that exact note in the staged centered opening animation.
+            val stackNotes = envelopeStackNotes(visibleNotes)
+            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                LazyColumn(
+                    state = envelopeStackListState,
+                    modifier = Modifier.fillMaxWidth(.62f).fillMaxHeight()
+                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy((-62).dp),
                 ) {
-                    (2 downTo 1).forEach { depth ->
+                    items(stackNotes, key = { it.id }) { note ->
+                        val isSelected = selectedStackNoteId == note.id
                         Box(
-                            Modifier.fillMaxWidth(.84f).height(150.dp)
-                                .graphicsLayer { rotationZ = if (depth == 1) 4f else -4f; translationY = (depth * 10).dp.toPx() }
-                                .clip(RoundedCornerShape(14.dp)).background(if (depth == 1) Color(0xFFE8DFD0) else Color(0xFFD8CBB8))
-                                .border(1.dp, CangxiaBorder, RoundedCornerShape(14.dp)),
-                        )
-                    }
-                    EnvelopeArt(
-                        style = EnvelopeStyle.fromKey(selected.envelopeStyle),
-                        colorHex = selected.envelopeColorHex,
-                        imageFileName = selected.envelopeBackgroundPath,
-                        cropX = selected.envelopeCropX, cropY = selected.envelopeCropY,
-                        patternKey = selected.envelopePatternKey,
-                        modifier = Modifier.fillMaxWidth(.9f).height(160.dp),
-                    )
-                }
-                Text("点信封查看内容", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
-                if (stackRevealed) {
-                    Spacer(Modifier.height(12.dp))
-                    Text(formatDateTime(selected.createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
-                    Text(selected.title.ifBlank { selected.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, style = MaterialTheme.typography.titleMedium, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(selected.body, style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    androidx.compose.material3.TextButton(onClick = { onNoteClick(selected) }) { Text("打开这封信") }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.TextButton(onClick = { stackIndex = stackIndexTowardOlder(index, stackNotes.size); stackRevealed = false }, enabled = index < stackNotes.lastIndex) { Text("较旧") }
-                    Text("${index + 1} / ${stackNotes.size}", color = CangxiaMuted)
-                    androidx.compose.material3.TextButton(onClick = { stackIndex = stackIndexTowardNewer(index); stackRevealed = false }, enabled = index > 0) { Text("较新") }
-                }
-            }
-        } else if (viewMode == "envelopes") {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp),
-            ) {
-                items(visibleNotes.size, key = { visibleNotes[it].id }) { index ->
-                    val note = visibleNotes[index]
-                    Column(
-                        modifier = Modifier.padding(6.dp).clip(RoundedCornerShape(12.dp))
-                            .background(CangxiaPaper).border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
-                            .clickable { envelopePreviewNote = note; envelopeOpenStage = 0 }.padding(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        EnvelopeArt(style = EnvelopeStyle.fromKey(note.envelopeStyle), modifier = Modifier.fillMaxWidth().height(110.dp), colorHex = note.envelopeColorHex, imageFileName = note.envelopeBackgroundPath, cropX = note.envelopeCropX, cropY = note.envelopeCropY, patternKey = note.envelopePatternKey)
-                        Spacer(Modifier.height(8.dp))
-                        Text(note.title.ifBlank { note.body.lineSequence().firstOrNull().orEmpty() }.ifBlank { "未命名" }, maxLines = 1, overflow = TextOverflow.Ellipsis, color = CangxiaInk)
-                        Text("点开查看", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                            modifier = Modifier.fillMaxWidth().height(132.dp)
+                                .clickable {
+                                    selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
+                                        selectedStackNoteId = selected.id
+                                        envelopePreviewNote = selected
+                                        envelopeOpenStage = 0
+                                    }
+                                }
+                                .padding(horizontal = 4.dp, vertical = 1.dp)
+                                .then(if (isSelected) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier),
+                        ) {
+                            StackEnvelopeArt(
+                                tintHex = rememberEnvelopeStackTint(note),
+                                modifier = Modifier.fillMaxWidth().height(130.dp)
+                                    .graphicsLayer { translationX = ((note.id % 3L) * 4L).toFloat().dp.toPx() },
+                            )
+                        }
                     }
                 }
             }
@@ -723,12 +692,11 @@ fun HomeScreen(
     }
 }
 
-/** Stack entries are newest-first: advancing the index reveals an older letter. */
-internal fun stackIndexTowardOlder(index: Int, size: Int): Int =
-    if (size <= 0) 0 else (index + 1).coerceAtMost(size - 1)
+/** The physical envelope pile stays newest-first while each envelope remains independently tappable. */
+internal fun envelopeStackNotes(notes: List<Note>): List<Note> = notes.sortedByDescending { it.createdAt }
 
-/** Stack entries are newest-first: decreasing the index reveals a newer letter. */
-internal fun stackIndexTowardNewer(index: Int): Int = (index - 1).coerceAtLeast(0)
+internal fun selectEnvelopeStackNote(notes: List<Note>, noteId: Long): Note? =
+    notes.firstOrNull { it.id == noteId }
 
 @Composable
 private fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {
