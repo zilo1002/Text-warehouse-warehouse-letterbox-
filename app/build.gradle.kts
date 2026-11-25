@@ -5,6 +5,14 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val cangxiaSigningStore = providers.environmentVariable("CANGXIA_KEYSTORE_PATH").orNull
+val cangxiaSigningStorePassword = providers.environmentVariable("CANGXIA_KEYSTORE_PASSWORD").orNull
+val cangxiaSigningAlias = providers.environmentVariable("CANGXIA_KEY_ALIAS").orNull
+val cangxiaSigningKeyPassword = providers.environmentVariable("CANGXIA_KEY_PASSWORD").orNull
+val cangxiaSigningConfigured = listOf(
+    cangxiaSigningStore, cangxiaSigningStorePassword, cangxiaSigningAlias, cangxiaSigningKeyPassword,
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.zilo1002.cangxia"
     compileSdk = 34
@@ -13,13 +21,22 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.3.13"
+        versionCode = 30
+        versionName = "1.4.4"
     }
 
     buildTypes {
         release {
-            // Personal-use sideloaded app: keep the release build simple.
+            // A compatible sideload update must use the original signing key.
+            // Never silently publish a differently signed release APK.
+            if (cangxiaSigningConfigured) {
+                signingConfig = signingConfigs.create("cangxiaRelease").apply {
+                    storeFile = file(cangxiaSigningStore!!)
+                    storePassword = cangxiaSigningStorePassword
+                    keyAlias = cangxiaSigningAlias
+                    keyPassword = cangxiaSigningKeyPassword
+                }
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

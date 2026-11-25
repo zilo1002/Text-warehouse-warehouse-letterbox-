@@ -99,6 +99,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         envelopeCropX: Float,
         envelopeCropY: Float,
         pendingAttachments: List<PendingAttachment>,
+        createdAt: Long? = null,
     ): Long {
         val savedId = repository.saveNoteFull(
             id = id,
@@ -119,6 +120,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             envelopeCropX = envelopeCropX,
             envelopeCropY = envelopeCropY,
             pendingAttachments = pendingAttachments,
+            createdAt = createdAt,
         )
         refreshDays()
         return savedId

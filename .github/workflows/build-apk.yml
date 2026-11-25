@@ -35,11 +35,53 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest
 
-      - name: Build debug APK
+      - name: Build debug APK for CI validation only
         run: ./gradlew :app:assembleDebug
 
-      - name: Upload APK
+      - name: Prepare the existing compatible signing key
+        id: signing
+        env:
+          CANGXIA_KEYSTORE_BASE64: ${{ secrets.CANGXIA_KEYSTORE_BASE64 }}
+          CANGXIA_KEYSTORE_PASSWORD: ${{ secrets.CANGXIA_KEYSTORE_PASSWORD }}
+          CANGXIA_KEY_ALIAS: ${{ secrets.CANGXIA_KEY_ALIAS }}
+          CANGXIA_KEY_PASSWORD: ${{ secrets.CANGXIA_KEY_PASSWORD }}
+        run: |
+          if [ -z "$CANGXIA_KEYSTORE_BASE64" ] || [ -z "$CANGXIA_KEYSTORE_PASSWORD" ] || [ -z "$CANGXIA_KEY_ALIAS" ] || [ -z "$CANGXIA_KEY_PASSWORD" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Compatible release APK artifact skipped: original signing key is not configured."
+            exit 0
+          fi
+          key_path="$RUNNER_TEMP/cangxia-original-signing-key.jks"
+          printf '%s' "$CANGXIA_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+          echo "path=$key_path" >> "$GITHUB_OUTPUT"
+          echo "available=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed compatible APK
+        if: steps.signing.outputs.available == 'true'
+        env:
+          CANGXIA_KEYSTORE_PATH: ${{ steps.signing.outputs.path }}
+          CANGXIA_KEYSTORE_PASSWORD: ${{ secrets.CANGXIA_KEYSTORE_PASSWORD }}
+          CANGXIA_KEY_ALIAS: ${{ secrets.CANGXIA_KEY_ALIAS }}
+          CANGXIA_KEY_PASSWORD: ${{ secrets.CANGXIA_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
+
+      - name: Verify original update-signing certificate
+        if: steps.signing.outputs.available == 'true'
+        env:
+          EXPECTED_CERT_SHA256: 61879df7a46b7dd6d0bc62fd4fa273d739652e15388eb96f8f5d674e3b6170e3
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          ACTUAL_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          if [ "$ACTUAL_CERT_SHA256" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "Refusing APK artifact: signing certificate does not match the installed app."
+            exit 1
+          fi
+          echo "APK signature matches the existing installation certificate."
+
+      - name: Upload signed compatible APK
+        if: steps.signing.outputs.available == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: cangxia-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: cangxia-compatible-apk
+          path: app/build/outputs/apk/release/app-release.apk

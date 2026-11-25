@@ -39,6 +39,9 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +69,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,12 +116,19 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
+import com.zilo1002.cangxia.util.applyClockTime
 import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.withContext
 
 /**
@@ -285,6 +297,12 @@ fun EditorScreen(
     var envelopeCropX by remember { mutableStateOf(0.5f) }
     var envelopeCropY by remember { mutableStateOf(0.5f) }
     var createdAt by remember { mutableStateOf(System.currentTimeMillis()) }
+    var timestampEdited by remember { mutableStateOf(false) }
+    var showCreatedDatePicker by remember { mutableStateOf(false) }
+    var showCreatedTimeDialog by remember { mutableStateOf(false) }
+    var timeInput by remember { mutableStateOf("") }
+    var timeInputError by remember { mutableStateOf(false) }
+    val localZone = remember { ZoneId.systemDefault() }
     var loaded by remember { mutableStateOf(false) }
     var draftSaved by remember { mutableStateOf(false) }
     var showBodyError by remember { mutableStateOf(false) }
@@ -310,6 +328,12 @@ fun EditorScreen(
         }
     }
 
+    LaunchedEffect(envelopeBackgroundPath) {
+        envelopeColorHex = if (envelopeBackgroundPath.isBlank()) "#FFFFFF" else withContext(Dispatchers.IO) {
+            sampleEnvelopeColor(context, envelopeBackgroundPath)
+        } ?: "#FFFFFF"
+    }
+
     // Load the letter being edited, or a locally auto-saved draft if one
     // exists (a draft wins for the newest edits). Rich draft fields and
     // attachment placement are restored from richJson; saved media files
@@ -320,6 +344,7 @@ fun EditorScreen(
             val (note, savedAttachments) = viewModel.loadNoteWithAttachments(noteId)
             note?.let {
                 createdAt = it.createdAt
+                timestampEdited = false
                 mood = it.mood
                 tags = parseTags(it.tags)
                 backgroundKey = it.backgroundKey
@@ -359,6 +384,8 @@ fun EditorScreen(
                 foldPaperSize = rich.optString("foldPaperSize", foldPaperSize)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
                 envelopeBackgroundPath = rich.optString("envelopeBackgroundPath", envelopeBackgroundPath)
+                createdAt = rich.optLong("createdAt", createdAt)
+                timestampEdited = rich.optBoolean("timestampEdited", false)
                 envelopeCropX = rich.optDouble("envelopeCropX", envelopeCropX.toDouble()).toFloat().coerceIn(0f, 1f)
                 envelopeCropY = rich.optDouble("envelopeCropY", envelopeCropY.toDouble()).toFloat().coerceIn(0f, 1f)
                 val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
@@ -385,16 +412,17 @@ fun EditorScreen(
 
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
         if (!loaded) return@LaunchedEffect
         delay(600)
-        if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty()) {
+        if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty() || timestampEdited) {
             val rich = JSONObject()
                 .put("mood", mood).put("tags", tags.joinToString(","))
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
                 .put("textAlign", textAlign).put("fold", fold).put("foldPaperSize", foldPaperSize).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
                 .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
+                .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -549,6 +577,9 @@ fun EditorScreen(
             return
         }
         scope.launch {
+            val savedEnvelopeColor = if (envelopeBackgroundPath.isBlank()) "#FFFFFF" else withContext(Dispatchers.IO) {
+                sampleEnvelopeColor(context, envelopeBackgroundPath)
+            } ?: "#FFFFFF"
             val id = viewModel.saveNoteFull(
                 id = noteId?.takeIf { it > 0 },
                 title = title.trim(),
@@ -563,13 +594,14 @@ fun EditorScreen(
                 textAlign = textAlign,
                 fold = fold,
                 foldPaperSize = foldPaperSize,
-                envelopeColorHex = envelopeColorHex,
+                envelopeColorHex = savedEnvelopeColor,
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX,
                 envelopeCropY = envelopeCropY,
                 pendingAttachments = attachments.mapIndexed { index, item ->
                     item.toPending(index)
                 },
+                createdAt = if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt,
             )
             viewModel.deleteDraft(key)
             onSaved(id)
@@ -791,17 +823,11 @@ fun EditorScreen(
                     androidx.compose.material3.Slider(value = envelopeCropY, onValueChange = { envelopeCropY = it }, modifier = Modifier.weight(1f))
                 }
             }
-            Text("信封颜色", style = MaterialTheme.typography.labelMedium, color = hintColor)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                listOf("#FFFFFF", "#E7D1A8", "#D8A18F", "#A9C7B5", "#9BB9D2", "#30343B", "#C6C7C9").forEach { hex ->
-                    Box(
-                        Modifier.padding(end = 10.dp).size(32.dp).clip(CircleShape)
-                            .background(parseHexColor(hex, Color.White))
-                            .border(if (envelopeColorHex.equals(hex, true)) 3.dp else 1.dp, if (envelopeColorHex.equals(hex, true)) CangxiaAccentDark else CangxiaBorder, CircleShape)
-                            .clickable { envelopeColorHex = hex },
-                    )
-                }
-            }
+            Text(
+                if (envelopeBackgroundPath.isBlank()) "信封默认白色；选择背景图后自动取图中主色。" else "信封色已随背景图自动匹配。",
+                style = MaterialTheme.typography.labelMedium,
+                color = hintColor,
+            )
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 listOf(EnvelopeStyle.PLAIN, EnvelopeStyle.LACE, EnvelopeStyle.CARTOON, EnvelopeStyle.VINTAGE, EnvelopeStyle.CYBERPUNK).forEach { style ->
                     TextButton(onClick = { envelopeStyle = style }) {
@@ -811,11 +837,18 @@ fun EditorScreen(
             }
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = formatDate(createdAt),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = hintColor,
-                )
+                TextButton(onClick = { showCreatedDatePicker = true }) {
+                    Text(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaAccentDark)
+                }
+                TextButton(onClick = {
+                    timeInput = java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT))
+                    timeInputError = false
+                    showCreatedTimeDialog = true
+                }) {
+                    Text(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)), style = MaterialTheme.typography.labelMedium, color = CangxiaAccentDark)
+                }
                 Spacer(modifier = Modifier.weight(1f))
                 if (draftSaved) {
                     Text(
@@ -1019,6 +1052,59 @@ fun EditorScreen(
             FoldPanel(selected = fold, selectedPaperSize = foldPaperSize, onSelected = { fold = it }, onPaperSizeSelected = { foldPaperSize = it })
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showCreatedDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = Instant.ofEpochMilli(createdAt).atZone(ZoneOffset.UTC)
+                .toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showCreatedDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { selectedMillis ->
+                        val selectedDate = Instant.ofEpochMilli(selectedMillis).atZone(ZoneOffset.UTC).toLocalDate()
+                        val localTime = Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
+                        createdAt = LocalDateTime.of(selectedDate, localTime).atZone(localZone).toInstant().toEpochMilli()
+                        timestampEdited = true
+                    }
+                    showCreatedDatePicker = false
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton(onClick = { showCreatedDatePicker = false }) { Text("取消") } },
+        ) { DatePicker(state = datePickerState) }
+    }
+    if (showCreatedTimeDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showCreatedTimeDialog = false },
+            title = { Text("记录时间") },
+            text = {
+                Column {
+                    Text("使用 24 小时制，格式为 时:分。")
+                    TextField(
+                        value = timeInput,
+                        onValueChange = { timeInput = it.take(5); timeInputError = false },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                        isError = timeInputError,
+                        placeholder = { Text("例如 09:30") },
+                    )
+                    if (timeInputError) Text("请输入有效时间，例如 09:30。", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updated = applyClockTime(timeInput, createdAt, localZone)
+                    if (updated == null) timeInputError = true else {
+                        createdAt = updated
+                        timestampEdited = true
+                        showCreatedTimeDialog = false
+                    }
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton(onClick = { showCreatedTimeDialog = false }) { Text("取消") } },
+        )
     }
 
     when (sheet) {

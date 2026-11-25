@@ -84,6 +84,7 @@ class NoteRepository(private val db: AppDatabase) {
         envelopeCropX: Float,
         envelopeCropY: Float,
         pendingAttachments: List<PendingAttachment>,
+        createdAt: Long? = null,
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
@@ -93,7 +94,7 @@ class NoteRepository(private val db: AppDatabase) {
                         title = title,
                         body = body,
                         envelopeStyle = envelopeStyle,
-                        createdAt = now,
+                        createdAt = createdAt ?: now,
                         updatedAt = now,
                         mood = mood,
                         tags = tags,
@@ -117,6 +118,7 @@ class NoteRepository(private val db: AppDatabase) {
                         title = title,
                         body = body,
                         envelopeStyle = envelopeStyle,
+                        createdAt = createdAt ?: old?.createdAt ?: now,
                         updatedAt = now,
                         mood = mood,
                         tags = tags,
