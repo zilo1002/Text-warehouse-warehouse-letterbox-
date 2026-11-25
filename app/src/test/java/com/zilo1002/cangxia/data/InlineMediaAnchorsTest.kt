@@ -23,6 +23,17 @@ class InlineMediaAnchorsTest {
     }
 
     @Test
+    fun parsedSegmentsKeepSourceRangesAndEmptyEditableBoundaries() {
+        val photo = InlineMediaAnchors.token("photo", "abc123def456")
+        val voice = InlineMediaAnchors.token("voice", "123456abcdef")
+        val body = "$photo$voice end"
+        val parts = InlineMediaAnchors.parse(body)
+        assertEquals(listOf("", photo, "", voice, " end"), parts.map { it.text ?: it.token })
+        assertEquals(listOf(0, 0, photo.length, photo.length, photo.length + voice.length), parts.map { it.start })
+        assertEquals(listOf(0, photo.length, photo.length, photo.length + voice.length, body.length), parts.map { it.endExclusive })
+    }
+
+    @Test
     fun attachmentMetadataRemainsCompatibleWithLegacyExtras() {
         assertEquals("abcdef123456", InlineMediaAnchors.anchorIdFromExtra("5|anchor=abcdef123456|xfm=1.2,0,2,3"))
         assertEquals("5", InlineMediaAnchors.semanticExtra("5|anchor=abcdef123456|xfm=1.2,0,2,3"))

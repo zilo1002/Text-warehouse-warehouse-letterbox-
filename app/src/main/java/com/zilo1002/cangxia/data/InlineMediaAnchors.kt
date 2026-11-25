@@ -5,12 +5,15 @@ import java.util.Locale
 /**
  * Stable, text-backed anchors let media travel with ordinary body edits without
  * changing the Room schema. Older notes have no anchors and remain valid.
- * The visible token is an intentional editable placeholder in the plain-text editor.
+ * The token is persisted in the plain-text body while the editor renders a matching
+ * attachment as a real block between editable text segments.
  */
 data class InlineMediaSegment(
     val text: String? = null,
     val anchorId: String? = null,
     val token: String? = null,
+    val start: Int = 0,
+    val endExclusive: Int = 0,
 )
 
 object InlineMediaAnchors {
@@ -32,17 +35,26 @@ object InlineMediaAnchors {
         val result = mutableListOf<InlineMediaSegment>()
         var cursor = 0
         for (match in tokenPattern.findAll(body)) {
-            if (match.range.first > cursor) {
-                result += InlineMediaSegment(text = body.substring(cursor, match.range.first))
+            // Keep empty text segments at boundaries: they provide a place to continue
+            // typing before/after a media block, including when a token is at either edge.
+            if (match.range.first > cursor || result.isEmpty() || result.last().anchorId != null) {
+                result += InlineMediaSegment(
+                    text = body.substring(cursor, match.range.first),
+                    start = cursor,
+                    endExclusive = match.range.first,
+                )
             }
             result += InlineMediaSegment(
                 anchorId = match.groupValues[2].lowercase(Locale.ROOT),
                 token = match.value,
+                start = match.range.first,
+                endExclusive = match.range.last + 1,
             )
             cursor = match.range.last + 1
         }
-        if (cursor < body.length) result += InlineMediaSegment(text = body.substring(cursor))
-        if (result.isEmpty()) result += InlineMediaSegment(text = body)
+        if (cursor < body.length || result.isEmpty() || result.last().anchorId != null) {
+            result += InlineMediaSegment(text = body.substring(cursor), start = cursor, endExclusive = body.length)
+        }
         return result
     }
 

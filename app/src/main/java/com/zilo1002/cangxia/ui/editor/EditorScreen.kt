@@ -167,6 +167,48 @@ private data class EditorAttachment(
     }
 }
 
+@Composable
+private fun EditorAttachmentBlock(
+    item: EditorAttachment,
+    onDelete: () -> Unit,
+    onTransformChange: (scale: Float, rotation: Float, offsetX: Float, offsetY: Float) -> Unit,
+) {
+    when (item.kind) {
+        "voice" -> VoicePlayer(
+            fileName = item.path,
+            durationSec = item.extra.toIntOrNull() ?: 0,
+            onDelete = onDelete,
+        )
+        "sticker" -> MovableBlock(
+            content = {
+                Text(text = item.stickerEmoji, fontSize = 48.sp, modifier = Modifier.padding(8.dp))
+            },
+            onDelete = onDelete,
+            initialScale = item.scale,
+            initialRotation = item.rotation,
+            initialOffsetX = item.offsetX,
+            initialOffsetY = item.offsetY,
+            onTransformChange = onTransformChange,
+        )
+        "drawing", "photo", "video" -> MovableBlock(
+            content = {
+                Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {
+                    when (item.kind) {
+                        "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = onDelete)
+                        else -> VideoBlock(fileName = item.path, onDelete = onDelete)
+                    }
+                }
+            },
+            onDelete = onDelete,
+            initialScale = item.scale,
+            initialRotation = item.rotation,
+            initialOffsetX = item.offsetX,
+            initialOffsetY = item.offsetY,
+            onTransformChange = onTransformChange,
+        )
+    }
+}
+
 /** Parses "#RRGGBB" / "#AARRGGBB" (or the same without "#"); [fallback] on bad input. */
 private fun parseHexColor(hex: String, fallback: Color): Color {
     return try {
@@ -541,6 +583,13 @@ fun EditorScreen(
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
     )
+    val bodySegments = remember(bodyState.text) { InlineMediaAnchors.parse(bodyState.text) }
+    val attachmentsByAnchor = attachments.mapNotNull { item -> item.anchorId?.let { it to item } }.toMap()
+    val inlineAttachmentIndexes = bodySegments.mapNotNull { segment ->
+        segment.anchorId?.let { id -> attachments.indexOfFirst { it.anchorId == id }.takeIf { it >= 0 } }
+    }.toSet()
+    val fallbackAttachmentIndexes = attachments.indices.filterNot { it in inlineAttachmentIndexes }
+    val hasRenderableInlineMedia = inlineAttachmentIndexes.isNotEmpty()
 
     // Page background + text colour (see the precedence note above).
     val (backgroundColor, backgroundTextColor) = backgroundColors(backgroundKey)
@@ -825,26 +874,96 @@ fun EditorScreen(
                     .height(foldPaperHeightDp(foldPaperSize))
                     .align(Alignment.CenterHorizontally),
             ) {
-                TextField(
-                    value = bodyState,
-                    onValueChange = { onBodyChange(it) },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.editor_body_hint),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = hintColor,
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = effectiveTextColor,
-                        fontFamily = textFontFamily,
-                        fontWeight = textFontWeight,
-                        fontSize = fontSizeSp.sp,
-                        textAlign = textAlignment,
-                    ),
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxSize().padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
-                )
+                if (!hasRenderableInlineMedia) {
+                    TextField(
+                        value = bodyState,
+                        onValueChange = { onBodyChange(it) },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.editor_body_hint),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = hintColor,
+                            )
+                        },
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = effectiveTextColor,
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
+                            fontSize = fontSizeSp.sp,
+                            textAlign = textAlignment,
+                        ),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxSize().padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        bodySegments.forEachIndexed { segmentIndex, segment ->
+                            val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
+                            if (inlineItem != null) {
+                                val attachmentIndex = attachments.indexOfFirst { it.anchorId == inlineItem.anchorId }
+                                EditorAttachmentBlock(
+                                    item = inlineItem,
+                                    onDelete = { removeAttachment(attachmentIndex) },
+                                    onTransformChange = { scale, rotation, x, y ->
+                                        attachments.getOrNull(attachmentIndex)?.let { current ->
+                                            attachments[attachmentIndex] = current.copy(
+                                                scale = scale, rotation = rotation, offsetX = x, offsetY = y,
+                                            )
+                                        }
+                                    },
+                                )
+                            } else {
+                                val shownText = segment.text ?: segment.token.orEmpty()
+                                val sourceStart = segment.start.coerceIn(0, bodyState.text.length)
+                                val sourceEnd = segment.endExclusive.coerceIn(sourceStart, bodyState.text.length)
+                                val globalSelection = bodyState.selection
+                                val localStart = (globalSelection.start - sourceStart).coerceIn(0, shownText.length)
+                                val localEnd = (globalSelection.end - sourceStart).coerceIn(0, shownText.length)
+                                val fieldKey = "text-${bodySegments.take(segmentIndex).lastOrNull { it.anchorId != null }?.anchorId.orEmpty()}-${bodySegments.drop(segmentIndex + 1).firstOrNull { it.anchorId != null }?.anchorId.orEmpty()}-$segmentIndex"
+                                androidx.compose.runtime.key(fieldKey) {
+                                    TextField(
+                                        value = TextFieldValue(
+                                            text = shownText,
+                                            selection = TextRange(localStart, localEnd),
+                                        ),
+                                        onValueChange = { localValue ->
+                                            val raw = bodyState.text
+                                            val updated = raw.substring(0, sourceStart) + localValue.text + raw.substring(sourceEnd)
+                                            val selection = TextRange(
+                                                (sourceStart + localValue.selection.start).coerceIn(0, updated.length),
+                                                (sourceStart + localValue.selection.end).coerceIn(0, updated.length),
+                                            )
+                                            val composition = localValue.composition?.let { range ->
+                                                TextRange(
+                                                    (sourceStart + range.start).coerceIn(0, updated.length),
+                                                    (sourceStart + range.end).coerceIn(0, updated.length),
+                                                )
+                                            }
+                                            onBodyChange(TextFieldValue(updated, selection, composition))
+                                        },
+                                        placeholder = if (segmentIndex == 0 && shownText.isEmpty()) {
+                                            { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge, color = hintColor) }
+                                        } else null,
+                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                            color = effectiveTextColor,
+                                            fontFamily = textFontFamily,
+                                            fontWeight = textFontWeight,
+                                            fontSize = fontSizeSp.sp,
+                                            textAlign = textAlignment,
+                                        ),
+                                        colors = fieldColors,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
                 // Fold lines: a bi-fold splits the page in two, a tri-fold
                 // in three. The dashed dividers float over the body field;
@@ -868,77 +987,25 @@ fun EditorScreen(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-            if (attachments.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
+            if (fallbackAttachmentIndexes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "媒体锚点会随正文一起移动；〔媒体:类型:编号〕是可编辑占位标记，预览中会显示实际媒体。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = hintColor,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.m2_editor_attachments),
+                    text = "未放入正文锚点的附件",
                     style = MaterialTheme.typography.labelMedium,
                     color = hintColor,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                for ((index, item) in attachments.withIndex()) {
-                    when (item.kind) {
-                        "voice" -> VoicePlayer(
-                            fileName = item.path,
-                            durationSec = item.extra.toIntOrNull() ?: 0,
-                            onDelete = { removeAttachment(index) },
-                        )
-                        "sticker" -> MovableBlock(
-                            content = {
-                                Text(
-                                    text = item.stickerEmoji,
-                                    fontSize = 48.sp,
-                                    modifier = Modifier.padding(8.dp),
-                                )
-                            },
-                            onDelete = { removeAttachment(index) },
-                            // Restore the saved transform so a sticker keeps its placement.
-                            initialScale = item.scale,
-                            initialRotation = item.rotation,
-                            initialOffsetX = item.offsetX,
-                            initialOffsetY = item.offsetY,
-                            onTransformChange = { scale, rotation, x, y ->
-                                attachments[index] = item.copy(scale = scale, rotation = rotation, offsetX = x, offsetY = y)
-                            },
-                        )
-                        "drawing", "photo", "video" -> MovableBlock(
-                            content = {
-                                // Top padding keeps the block's own delete
-                                // button below MovableBlock's delete button
-                                // instead of stacked on top of it.
-                                Box(
-                                    modifier = Modifier
-                                        .padding(top = 40.dp)
-                                        .fillMaxWidth(),
-                                ) {
-                                    when (item.kind) {
-                                        "drawing", "photo" -> PhotoBlock(
-                                            fileName = item.path,
-                                            onDelete = { removeAttachment(index) },
-                                        )
-                                        else -> VideoBlock(
-                                            fileName = item.path,
-                                            onDelete = { removeAttachment(index) },
-                                        )
-                                    }
-                                }
-                            },
-                            onDelete = { removeAttachment(index) },
-                            initialScale = item.scale,
-                            initialRotation = item.rotation,
-                            initialOffsetX = item.offsetX,
-                            initialOffsetY = item.offsetY,
-                            onTransformChange = { scale, rotation, x, y ->
-                                attachments[index] = item.copy(scale = scale, rotation = rotation, offsetX = x, offsetY = y)
-                            },
-                        )
-                    }
+                for (index in fallbackAttachmentIndexes) {
+                    val item = attachments[index]
+                    EditorAttachmentBlock(
+                        item = item,
+                        onDelete = { removeAttachment(index) },
+                        onTransformChange = { scale, rotation, x, y ->
+                            attachments.getOrNull(index)?.let { current ->
+                                attachments[index] = current.copy(scale = scale, rotation = rotation, offsetX = x, offsetY = y)
+                            }
+                        },
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
