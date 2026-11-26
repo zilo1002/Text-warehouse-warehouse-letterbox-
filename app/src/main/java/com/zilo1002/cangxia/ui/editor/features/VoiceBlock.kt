@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.media.AudioAttributes
 import android.media.MediaExtractor
 import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
@@ -95,6 +96,8 @@ private fun isPlayableRecording(file: File): Boolean {
     return hasAudioTrack && durationMs > 0L
 }
 
+internal fun hasCapturedAudioSignal(samples: Iterable<Int>): Boolean = samples.any { it > 0 }
+
 private fun formatMmSs(totalSec: Int): String =
     "%02d:%02d".format(totalSec / 60, totalSec % 60)
 
@@ -126,6 +129,7 @@ fun VoiceRecorderSheet(
     var isReadyToSave by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
+    var capturedAudioSignal by remember { mutableStateOf(false) }
     val levels = remember { mutableStateListOf<Float>() }
 
     // Latest values for the dispose block: stop + release the recorder and
@@ -161,6 +165,7 @@ fun VoiceRecorderSheet(
             } catch (ignored: Exception) {
                 0
             }
+            if (hasCapturedAudioSignal(listOf(amplitude))) capturedAudioSignal = true
             levels.add((amplitude / 32767f).coerceIn(0f, 1f))
             if (levels.size > 28) levels.removeAt(0)
         }
@@ -194,6 +199,7 @@ fun VoiceRecorderSheet(
         recorder = rec
         elapsedMs = 0L
         levels.clear()
+        capturedAudioSignal = false
         error = null
         isRecording = true
     }
@@ -215,13 +221,15 @@ fun VoiceRecorderSheet(
             isRecording = false
         }
         val file = tempFile
-        if (finalized && file != null && isPlayableRecording(file)) {
+        if (finalized && file != null && isPlayableRecording(file) && capturedAudioSignal) {
             isReadyToSave = true
         } else {
             file?.let { MediaFiles.delete(context, it.name) }
             tempFile = null
             isReadyToSave = false
-            error = context.getString(R.string.m2_voice_failed)
+            error = if (finalized && file != null && isPlayableRecording(file) && !capturedAudioSignal)
+                "没有检测到声音，这段录音未保存；请检查麦克风后重试。"
+            else context.getString(R.string.m2_voice_failed)
         }
     }
 
@@ -319,11 +327,11 @@ fun VoiceRecorderSheet(
                         Button(
                             onClick = {
                                 val file = tempFile ?: return@Button
-                                if (!isPlayableRecording(file)) {
+                                if (!isPlayableRecording(file) || !capturedAudioSignal) {
                                     MediaFiles.delete(context, file.name)
                                     tempFile = null
                                     isReadyToSave = false
-                                    error = context.getString(R.string.m2_voice_failed)
+                                    error = if (!capturedAudioSignal) "没有检测到声音，这段录音未保存；请检查麦克风后重试。" else context.getString(R.string.m2_voice_failed)
                                     return@Button
                                 }
                                 saved = true
@@ -439,12 +447,22 @@ fun VoicePlayer(
                 } else {
                     try {
                         val p = player ?: MediaPlayer().apply {
+                            setAudioAttributes(AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build())
                             setDataSource(file.absolutePath)
                             setOnCompletionListener {
                                 isPlaying = false
                                 positionMs = 0
                             }
+                            setOnErrorListener { _, _, _ ->
+                                isPlaying = false
+                                failed = true
+                                true
+                            }
                             prepare()
+                            setVolume(1f, 1f)
                         }
                         player = p
                         p.seekTo(positionMs)

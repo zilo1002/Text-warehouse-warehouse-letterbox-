@@ -3,6 +3,8 @@ package com.zilo1002.cangxia.ui.calendar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +23,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +48,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.ui.home.toggleSelectedNote
+import com.zilo1002.cangxia.ui.home.selectAllNotes
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -60,6 +71,7 @@ import java.time.YearMonth
  * Calendar view: month grid, today highlighted, tap a date to list
  * that day's letters. Days with letters get a small dot.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CalendarScreen(
     viewModel: CangxiaViewModel,
@@ -70,6 +82,22 @@ fun CalendarScreen(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val daysWithNotes by viewModel.daysWithNotes.collectAsState()
     val dayNotes by viewModel.notesOnDay(selectedDate).collectAsState(initial = emptyList())
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("删除所选记录？") },
+        text = { Text("将永久删除 ${selectedIds.size} 条记录及其附件，无法撤销。") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            val ids = selectedIds.toList(); confirmDelete = false
+            scope.launch { ids.forEach { viewModel.deleteNote(it) }; selectedIds = emptySet(); selectionMode = false
+                Toast.makeText(context, "已删除 ${ids.size} 条记录", Toast.LENGTH_SHORT).show() }
+        }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
+    )
 
     val today = LocalDate.now()
     val firstDay = month.atDay(1)
@@ -95,10 +123,18 @@ fun CalendarScreen(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.calendar_title),
+                    text = if (selectionMode) "已选 ${selectedIds.size} 条" else stringResource(R.string.calendar_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = CangxiaInk,
+                    modifier = Modifier.weight(1f),
                 )
+                if (selectionMode) {
+                    androidx.compose.material3.TextButton(onClick = {
+                        selectedIds = if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) emptySet() else selectAllNotes(dayNotes.map { it.id })
+                    }) { Text(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) "取消全选" else "全选") }
+                    IconButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }) { Icon(Icons.Default.Delete, "删除所选", tint = MaterialTheme.colorScheme.error) }
+                    IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) { Icon(Icons.Default.Close, "退出选择") }
+                }
             }
         },
     ) { padding ->
@@ -239,8 +275,10 @@ fun CalendarScreen(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(CangxiaPaper)
-                            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
-                            .clickable { onNoteClick(note) }
+                            .border(if (note.id in selectedIds) 2.dp else 1.dp, if (note.id in selectedIds) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
+                            .combinedClickable(onClick = {
+                                if (selectionMode) selectedIds = toggleSelectedNote(selectedIds, note.id) else onNoteClick(note)
+                            }, onLongClick = { selectionMode = true; selectedIds = toggleSelectedNote(selectedIds, note.id) })
                             .padding(16.dp),
                     ) {
                         Text(

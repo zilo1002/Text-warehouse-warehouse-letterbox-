@@ -3,6 +3,8 @@ package com.zilo1002.cangxia.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
@@ -34,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -111,7 +111,7 @@ import kotlinx.coroutines.withContext
  * Home list = the letter bucket. Newest first by creation time.
  * The orange + button starts a new letter from an envelope.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: CangxiaViewModel,
@@ -144,9 +144,10 @@ fun HomeScreen(
     var viewMode by rememberSaveable { mutableStateOf("list") }
     var oldestFirst by remember { mutableStateOf(false) }
     var dateGrouping by remember { mutableStateOf("day") }
-    var timelineYear by remember { mutableStateOf<Int?>(null) }
-    var timelineMonth by remember { mutableStateOf<Int?>(null) }
-    var timelineDay by remember { mutableStateOf<Int?>(null) }
+    var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedNoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var deleteSelectionOpen by remember { mutableStateOf(false) }
     var mindMapGrouping by remember { mutableStateOf("tag") }
     var envelopePreviewNote by remember { mutableStateOf<Note?>(null) }
     var selectedStackNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -156,6 +157,20 @@ fun HomeScreen(
         .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
         .filter { note -> selectedTag == null || selectedTag in tagsOf(note) }
         .filter { note -> query.isBlank() || note.title.contains(query, true) || note.body.contains(query, true) || note.tags.contains(query, true) }
+    val selectionCandidates = remember(viewMode, visibleNotes, galleryAttachments) {
+        if (viewMode == "media") {
+            val ids = galleryAttachments.map { it.noteId }.toSet()
+            visibleNotes.filter { it.id in ids }
+        } else visibleNotes
+    }
+    fun startSelection(noteId: Long) {
+        selectionMode = true
+        selectedNoteIds = toggleSelectedNote(selectedNoteIds, noteId)
+    }
+    fun handleNoteClick(note: Note) {
+        if (selectionMode) selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
+        else onNoteClick(note)
+    }
     var restoreSummary by remember { mutableStateOf<BackupManager.Summary?>(null) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -197,6 +212,25 @@ fun HomeScreen(
             runCatching { withContext(Dispatchers.IO) { UpdateInstaller.installSelected(context, uri) } }
                 .onFailure { Toast.makeText(context, it.message ?: "无法启动更新安装", Toast.LENGTH_LONG).show() }
         }
+    }
+    if (deleteSelectionOpen) {
+        AlertDialog(
+            onDismissRequest = { deleteSelectionOpen = false },
+            title = { Text("删除所选记录？") },
+            text = { Text("将永久删除 ${selectedNoteIds.size} 条记录及其附件，无法撤销。") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val ids = selectedNoteIds.toList()
+                    deleteSelectionOpen = false
+                    scope.launch {
+                        ids.forEach { viewModel.deleteNote(it) }
+                        selectedNoteIds = emptySet(); selectionMode = false
+                        Toast.makeText(context, "已删除 ${ids.size} 条记录", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleteSelectionOpen = false }) { Text("取消") } },
+        )
     }
 
     if (tagBrowserOpen) {
@@ -437,11 +471,9 @@ fun HomeScreen(
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text("列表视图") }, onClick = { viewMode = "list"; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("网格视图") }, onClick = { viewMode = "grid"; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("按日期时间轴") }, onClick = { viewMode = "timeline"; timelineYear = null; timelineMonth = null; timelineDay = null; menuExpanded = false })
+                        DropdownMenuItem(text = { Text("时间轴视图") }, onClick = { viewMode = "timeline"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { viewMode = "mindmap"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag"; viewMode = "mindmap"; menuExpanded = false })
-                        DropdownMenuItem(text = { Text("日期索引：${when(dateGrouping) { "year" -> "年"; "month" -> "月"; else -> "日" }}") }, onClick = { dateGrouping = when(dateGrouping) { "day" -> "month"; "month" -> "year"; else -> "day" }; menuExpanded = false })
                         DropdownMenuItem(text = { Text("信封叠放") }, onClick = { viewMode = "stack"; menuExpanded = false })
                         DropdownMenuItem(text = { Text("媒体视图") }, onClick = { viewMode = "media"; menuExpanded = false })
                         DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { oldestFirst = !oldestFirst; menuExpanded = false })
@@ -470,6 +502,21 @@ fun HomeScreen(
                         singleLine = true,
                         label = { Text("搜索标题、正文或标签") },
                     )
+                }
+                if (selectionMode) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { selectionMode = false; selectedNoteIds = emptySet() }) {
+                            Icon(Icons.Default.Close, contentDescription = "退出选择")
+                        }
+                        Text("已选 ${selectedNoteIds.size} 条", modifier = Modifier.weight(1f), color = CangxiaInk)
+                        androidx.compose.material3.TextButton(onClick = {
+                            val ids = selectionCandidates.map { it.id }
+                            selectedNoteIds = if (ids.all { it in selectedNoteIds }) emptySet() else selectAllNotes(ids)
+                        }) { Text(if (selectionCandidates.isNotEmpty() && selectionCandidates.all { it.id in selectedNoteIds }) "取消全选" else "全选") }
+                        IconButton(onClick = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true }) {
+                            Icon(Icons.Default.Delete, contentDescription = "删除所选", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
         },
@@ -507,12 +554,14 @@ fun HomeScreen(
                 Text("没有匹配的记录", color = CangxiaMuted)
             }
         } else if (viewMode == "media") {
-            if (galleryAttachments.isEmpty()) {
+            val visibleNoteIds = visibleNotes.map { it.id }.toSet()
+            val visibleGalleryAttachments = galleryAttachments.filter { it.noteId in visibleNoteIds }
+            if (visibleGalleryAttachments.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Text("还没有手绘、照片或视频", color = CangxiaMuted)
                 }
             } else {
-                val groups = galleryAttachments.groupBy { attachment ->
+                val groups = visibleGalleryAttachments.groupBy { attachment ->
                     Instant.ofEpochMilli(attachment.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
                 }
                 LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
@@ -523,8 +572,10 @@ fun HomeScreen(
                         item(key = "media-grid-$month") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 monthItems.forEach { attachment ->
-                                    MediaTile(attachment = attachment, onClick = {
-                                        notes.firstOrNull { it.id == attachment.noteId }?.let(onNoteClick)
+                                    MediaTile(attachment = attachment, isSelected = attachment.noteId in selectedNoteIds, onLongClick = {
+                                        notes.firstOrNull { it.id == attachment.noteId }?.let { startSelection(it.id) }
+                                    }, onClick = {
+                                        notes.firstOrNull { it.id == attachment.noteId }?.let(::handleNoteClick)
                                     })
                                 }
                             }
@@ -549,15 +600,14 @@ fun HomeScreen(
                         val isSelected = selectedStackNoteId == note.id
                         Box(
                             modifier = Modifier.fillMaxWidth().height(132.dp)
-                                .clickable {
-                                    selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
-                                        selectedStackNoteId = selected.id
-                                        envelopePreviewNote = selected
-                                        envelopeOpenStage = 0
+                                .combinedClickable(onClick = {
+                                    if (selectionMode) selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
+                                    else selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
+                                        selectedStackNoteId = selected.id; envelopePreviewNote = selected; envelopeOpenStage = 0
                                     }
-                                }
+                                }, onLongClick = { startSelection(note.id) })
                                 .padding(horizontal = 4.dp, vertical = 1.dp)
-                                .then(if (isSelected) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier),
+                                .then(if (isSelected || note.id in selectedNoteIds) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier),
                         ) {
                             StackEnvelopeArt(
                                 tintHex = rememberEnvelopeStackTint(note),
@@ -568,69 +618,29 @@ fun HomeScreen(
                     }
                 }
             }
-        } else if (viewMode == "grid") {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 10.dp),
-            ) {
-                items(visibleNotes.size, key = { visibleNotes[it].id }) { index ->
-                    val note = visibleNotes[index]
-                    Box(Modifier.padding(5.dp)) {
-                        NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
-                    }
-                }
-            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
             ) {
                 when (viewMode) {
                     "timeline" -> {
-                        val datedNotes = visibleNotes.mapNotNull { note ->
-                            runCatching { note to Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull()
-                        }.filter { (_, date) ->
-                            (timelineYear == null || date.year == timelineYear) &&
-                                (timelineMonth == null || date.monthValue == timelineMonth) &&
-                                (timelineDay == null || date.dayOfMonth == timelineDay)
-                        }
-                        item(key = "timeline-breadcrumb") {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
-                                androidx.compose.material3.TextButton(onClick = { timelineYear = null; timelineMonth = null; timelineDay = null }) { Text("全部年份") }
-                                timelineYear?.let { year ->
-                                    Text("›", color = CangxiaMuted)
-                                    androidx.compose.material3.TextButton(onClick = { timelineMonth = null; timelineDay = null }) { Text("${year}年") }
+                        item(key = "timeline-granularity") {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TimelineGranularity.values().forEach { option ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = timelineGranularity == option,
+                                        onClick = { timelineGranularity = option },
+                                        label = { Text("按${option.label}") },
+                                    )
                                 }
-                                timelineMonth?.let { month ->
-                                    Text("›", color = CangxiaMuted)
-                                    androidx.compose.material3.TextButton(onClick = { timelineDay = null }) { Text("${month}月") }
-                                }
-                                timelineDay?.let { day -> Text("› ${day}日", color = CangxiaMuted) }
                             }
                         }
-                        when {
-                            timelineYear == null -> datedNotes.groupBy { it.second.year }.forEach { (year, yearNotes) ->
-                                item(key = "timeline-year-$year") {
-                                    androidx.compose.material3.TextButton(onClick = { timelineYear = year }) {
-                                        Text("${year}年 · ${yearNotes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
-                                    }
-                                }
+                        timelineGroups(visibleNotes, timelineGranularity).forEach { group ->
+                            item(key = "timeline-head-${group.key}") {
+                                Text("${group.label} · ${group.notes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                             }
-                            timelineMonth == null -> datedNotes.groupBy { it.second.monthValue }.forEach { (month, monthNotes) ->
-                                item(key = "timeline-month-$month") {
-                                    androidx.compose.material3.TextButton(onClick = { timelineMonth = month }) {
-                                        Text("${timelineYear}年${month}月 · ${monthNotes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
-                                    }
-                                }
-                            }
-                            timelineDay == null -> datedNotes.groupBy { it.second.dayOfMonth }.forEach { (day, dayNotes) ->
-                                item(key = "timeline-day-$day") {
-                                    androidx.compose.material3.TextButton(onClick = { timelineDay = day }) {
-                                        Text("${timelineYear}年${timelineMonth}月${day}日 · ${dayNotes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
-                                    }
-                                }
-                            }
-                            else -> items(datedNotes.map { it.first }, key = { it.id }) { note ->
-                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
+                            items(group.notes, key = { "timeline-${group.key}-${it.id}" }) { note ->
+                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds)
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                         }
@@ -645,7 +655,7 @@ fun HomeScreen(
                             item(key = "tag-$tag") {
                                 Text("我的记录  →  #$tag", style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                             }
-                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
+                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds)
                                 Spacer(modifier = Modifier.height(12.dp)) }
                         }
                     }
@@ -674,14 +684,14 @@ fun HomeScreen(
                             items(branchNotes, key = { "branch-$branch-${it.id}" }) { note ->
                                 Row(modifier = Modifier.padding(start = 24.dp)) {
                                     Text("✉", color = CangxiaAccent, modifier = Modifier.padding(end = 8.dp, top = 12.dp))
-                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty()) { onNoteClick(note) } }
+                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds) }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
                         }
                     }
                     else -> items(visibleNotes, key = { it.id }) { note ->
-                        NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { onNoteClick(note) })
+                        NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds)
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
@@ -732,15 +742,16 @@ private fun loadAttachmentThumbnail(context: android.content.Context, attachment
 }.getOrNull()
 
 @Composable
-private fun MediaTile(attachment: Attachment, onClick: () -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick: () -> Unit, isSelected: Boolean) {
     val context = LocalContext.current
     val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
         value = withContext(Dispatchers.IO) { loadAttachmentThumbnail(context, attachment) }
     }
     Column(
         modifier = Modifier.width(100.dp).clip(RoundedCornerShape(10.dp))
-            .background(CangxiaPaper).border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick).padding(4.dp),
+            .background(CangxiaPaper).border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(10.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(7.dp)).background(CangxiaBackground), contentAlignment = Alignment.Center) {
@@ -760,16 +771,16 @@ private fun tagsOf(note: Note): List<String> =
         .map { it.trim().removePrefix("#") }
         .filter { it.isNotEmpty() }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
-private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> Unit) {
+private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> Unit, onLongClick: () -> Unit = {}, isSelected: Boolean = false) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(CangxiaPaper)
-            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -72,19 +74,18 @@ import java.io.File
 fun MediaPickerButton(onPicked: (uris: List<Uri>) -> Unit) {
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
-    ) { uris ->
-        if (uris.isNotEmpty()) onPicked(uris)
-    }
-    IconButton(
-        onClick = {
-            launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-        },
-        modifier = Modifier.size(48.dp).semantics { contentDescription = "添加图片或视频" },
-    ) {
-        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Collections, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
-            Icon(Icons.Default.Videocam, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
+    ) { uris -> if (uris.isNotEmpty()) onPicked(uris) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        IconButton(
+            onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+            modifier = Modifier.size(48.dp).semantics { contentDescription = "媒体库" },
+        ) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Collections, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
+                Icon(Icons.Default.Videocam, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
+            }
         }
+        Text("媒体库", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
     }
 }
 
