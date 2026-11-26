@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -54,6 +55,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -87,6 +90,7 @@ import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.draftKey
 import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.EnvelopeTexturePickerSheet
+import com.zilo1002.cangxia.ui.editor.NoteBackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletStyles
 import com.zilo1002.cangxia.ui.editor.features.nextBulletForLine
@@ -106,6 +110,7 @@ import com.zilo1002.cangxia.ui.editor.features.VideoBlock
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.editor.features.VoiceRecorderSheet
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
+import com.zilo1002.cangxia.util.formatDateTime
 import com.zilo1002.cangxia.ui.editor.features.bulletForLine
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
@@ -202,6 +207,9 @@ private fun EditorAttachmentBlock(
             initialOffsetX = item.offsetX,
             initialOffsetY = item.offsetY,
             onTransformChange = onTransformChange,
+            allowPan = false,
+            allowRotation = false,
+            nudgeControls = true,
         )
         "drawing", "photo", "video" -> MovableBlock(
             content = {
@@ -212,12 +220,22 @@ private fun EditorAttachmentBlock(
                     }
                 }
             },
+            fullScreenContent = {
+                when (item.kind) {
+                    "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = onDelete, fullScreen = true)
+                    else -> VideoBlock(fileName = item.path, onDelete = onDelete, fullScreen = true)
+                }
+            },
             onDelete = onDelete,
             initialScale = item.scale,
             initialRotation = item.rotation,
             initialOffsetX = item.offsetX,
             initialOffsetY = item.offsetY,
             onTransformChange = onTransformChange,
+            allowPan = false,
+            allowRotation = false,
+            mediaControls = item.kind == "photo" || item.kind == "video",
+            nudgeControls = item.kind == "drawing",
         )
     }
 }
@@ -285,6 +303,7 @@ fun EditorScreen(
     var loaded by remember { mutableStateOf(false) }
     var draftSaved by remember { mutableStateOf(false) }
     var showBodyError by remember { mutableStateOf(false) }
+    var showDraftPreview by remember { mutableStateOf(false) }
 
     var mood by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -302,8 +321,10 @@ fun EditorScreen(
     val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
-            if (copied != null) envelopeBackgroundPath = copied
-                else Toast.makeText(context, "无法读取这张图片", Toast.LENGTH_SHORT).show()
+            if (copied != null) {
+                envelopeBackgroundPath = copied
+                backgroundKey = "photo"
+            } else Toast.makeText(context, "无法读取这张图片", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -681,6 +702,9 @@ fun EditorScreen(
                         )
                     }
                 }
+                IconButton(onClick = { showDraftPreview = true }) {
+                    Icon(Icons.Default.Visibility, contentDescription = "预览保存后的效果", tint = CangxiaInk)
+                }
                 IconButton(
                     onClick = {
                         viewModel.toggleEyeProtection()
@@ -742,8 +766,8 @@ fun EditorScreen(
                     MediaPickerButton(onPicked = ::onMediaPicked)
                     EditorToolButton(
                         icon = Icons.Default.Palette,
-                        label = "质感",
-                        onClick = { sheet = "envelopeTexture" },
+                        label = "背景",
+                        onClick = { sheet = "noteBackground" },
                     )
                     EditorToolButton(
                         icon = Icons.Default.Description,
@@ -860,9 +884,15 @@ fun EditorScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(640.dp),
+                    .height(640.dp)
+                    .background(backgroundColors(backgroundKey).first),
             ) {
-                PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
+                if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) {
+                    NoteBackgroundImage(envelopeBackgroundPath, Modifier.matchParentSize())
+                }
+                if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
+                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
+                }
                 if (!hasRenderableInlineMedia) {
                     TextField(
                         value = bodyState,
@@ -984,6 +1014,36 @@ fun EditorScreen(
                         },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+
+    if (showDraftPreview) {
+        Dialog(onDismissRequest = { showDraftPreview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(pageBackground)) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("预览 · 保存后的样子", style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showDraftPreview = false }) { Text("返回编辑") }
+                }
+                Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(backgroundColors(backgroundKey).first)) {
+                    if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) NoteBackgroundImage(envelopeBackgroundPath, Modifier.fillMaxSize())
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+                        Text(title.ifBlank { "未命名" }, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
+                        Text("创建：${formatDateTime(createdAt)}", style = MaterialTheme.typography.labelMedium, color = hintColor)
+                        Spacer(Modifier.height(16.dp))
+                        Text(bodyState.text, style = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment))
+                        Spacer(Modifier.height(16.dp))
+                        attachments.forEach { item ->
+                            when (item.kind) {
+                                "voice" -> Text("♫ 录音 · ${item.extra} 秒", color = effectiveTextColor)
+                                "sticker" -> Text(item.stickerEmoji, fontSize = 48.sp)
+                                "photo", "drawing" -> PhotoBlock(fileName = item.path, onDelete = {})
+                                "video" -> Text("▶ 视频附件", color = effectiveTextColor)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
                 }
             }
         }
@@ -1117,17 +1177,20 @@ fun EditorScreen(
             onPaperSizeSelected = { foldPaperSize = it },
             onDismiss = { sheet = null },
         )
-        "envelopeTexture" -> EnvelopeTexturePickerSheet(
-            colorHex = envelopeColorHex,
-            patternKey = envelopePatternKey,
-            imageSelected = envelopeBackgroundPath.isNotBlank(),
-            onColorChanged = { envelopeColorHex = it },
-            onPatternChanged = { envelopePatternKey = it },
+        "noteBackground" -> NoteBackgroundPickerSheet(
+            colorHex = runCatching { android.graphics.Color.parseColor(backgroundKey.removePrefix("custom:")) }.fold(
+                onSuccess = { "#%06X".format(it and 0xFFFFFF) }, onFailure = { "#FBFAF6" },
+            ),
+            imageSelected = backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank(),
+            onColorChanged = { backgroundKey = "custom:$it" },
             onUploadImage = {
                 sheet = null
                 envelopeImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onRemoveImage = { envelopeBackgroundPath = "" },
+            onRemoveImage = {
+                envelopeBackgroundPath = ""
+                backgroundKey = "paper"
+            },
             onDismiss = { sheet = null },
         )
         "fold" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {

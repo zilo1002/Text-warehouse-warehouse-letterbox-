@@ -4,5 +4,5 @@ package com.zilo1002.cangxia.ui.home
 internal fun editorSaveReturnDestination(originView: String): String? = when (originView) {
     "home" -> "home"
     "calendar" -> "calendar"
-    else -> null
+    else -> "home"
 }

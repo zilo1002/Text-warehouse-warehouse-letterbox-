@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.editor
 
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 
 private val TextureChoices = listOf(
     "none" to "素面", "linen" to "亚麻", "dots" to "细点", "floral" to "花朵",
@@ -101,6 +103,55 @@ fun EnvelopeTexturePickerSheet(
             }
             Spacer(Modifier.height(8.dp))
             Text("底色、纹样和图片会一起呈现在信封上。", fontSize = 12.sp, color = CangxiaInk)
+        }
+    }
+}
+
+/** Free HSV color picker and note-background photo selector (not envelope decoration). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoteBackgroundPickerSheet(
+    colorHex: String,
+    imageSelected: Boolean,
+    onColorChanged: (String) -> Unit,
+    onUploadImage: () -> Unit,
+    onRemoveImage: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val hsv = remember(colorHex) {
+        val values = FloatArray(3)
+        runCatching { AndroidColor.colorToHSV(AndroidColor.parseColor(colorHex), values) }
+        values
+    }
+    var hue by remember(colorHex) { mutableFloatStateOf(hsv[0]) }
+    var saturation by remember(colorHex) { mutableFloatStateOf(hsv[1]) }
+    var brightness by remember(colorHex) { mutableFloatStateOf(hsv[2]) }
+    fun apply(h: Float, s: Float, v: Float) {
+        val color = AndroidColor.HSVToColor(floatArrayOf(h, s, v))
+        onColorChanged("#%06X".format(color and 0xFFFFFF))
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Text("笔记背景", fontSize = 19.sp, color = CangxiaInk)
+            Spacer(Modifier.height(8.dp))
+            Text("自由选择颜色", fontSize = 14.sp, color = CangxiaInk)
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp))
+                    .background(androidx.compose.ui.graphics.Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))))
+                    .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
+            )
+            Text("色相", fontSize = 12.sp, color = CangxiaMuted)
+            Slider(value = hue, onValueChange = { hue = it; apply(it, saturation, brightness) }, valueRange = 0f..360f)
+            Text("饱和度", fontSize = 12.sp, color = CangxiaMuted)
+            Slider(value = saturation, onValueChange = { saturation = it; apply(hue, it, brightness) }, valueRange = 0f..1f)
+            Text("明度", fontSize = 12.sp, color = CangxiaMuted)
+            Slider(value = brightness, onValueChange = { brightness = it; apply(hue, saturation, it) }, valueRange = 0f..1f)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onUploadImage, modifier = Modifier.fillMaxWidth()) { Text("选择照片作为笔记背景") }
+            if (imageSelected) {
+                androidx.compose.material3.TextButton(onClick = onRemoveImage, modifier = Modifier.fillMaxWidth()) { Text("移除背景照片") }
+            }
+            Text("照片背景会显示在笔记正文中，回看时各视图也会显示缩小后的照片。", fontSize = 12.sp, color = CangxiaMuted)
         }
     }
 }

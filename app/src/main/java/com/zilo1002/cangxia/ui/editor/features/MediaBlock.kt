@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -97,6 +100,7 @@ fun MediaPickerButton(onPicked: (uris: List<Uri>) -> Unit) {
 fun PhotoBlock(
     fileName: String,
     onDelete: () -> Unit,
+    fullScreen: Boolean = false,
 ) {
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -131,15 +135,12 @@ fun PhotoBlock(
             Image(
                 bitmap = bitmap!!.asImageBitmap(),
                 contentDescription = fileName,
-                contentScale = ContentScale.FillWidth,
-                modifier = Modifier.fillMaxWidth(),
+                contentScale = if (fullScreen) ContentScale.Fit else ContentScale.FillWidth,
+                modifier = if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
             )
         } else {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .background(CangxiaPaper),
+                modifier = if (fullScreen) Modifier.fillMaxSize().background(CangxiaPaper) else Modifier.fillMaxWidth().height(180.dp).background(CangxiaPaper),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -174,6 +175,7 @@ fun PhotoBlock(
 fun VideoBlock(
     fileName: String,
     onDelete: () -> Unit,
+    fullScreen: Boolean = false,
 ) {
     val context = LocalContext.current
     val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
@@ -216,10 +218,7 @@ fun VideoBlock(
                         videoView = this
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(240.dp)
-                    .background(CangxiaBorder),
+                modifier = (if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(240.dp)).background(CangxiaBorder),
             )
             IconButton(
                 onClick = {
@@ -282,52 +281,73 @@ fun VideoBlock(
 @Composable
 fun MovableBlock(
     content: @Composable () -> Unit,
+    fullScreenContent: (@Composable () -> Unit)? = null,
     onDelete: () -> Unit,
     onTransformChange: (scale: Float, rotation: Float, offsetX: Float, offsetY: Float) -> Unit,
     initialScale: Float = 1f,
     initialRotation: Float = 0f,
     initialOffsetX: Float = 0f,
     initialOffsetY: Float = 0f,
+    allowPan: Boolean = true,
+    allowRotation: Boolean = true,
+    mediaControls: Boolean = false,
+    nudgeControls: Boolean = false,
 ) {
-    var scale by remember { mutableFloatStateOf(initialScale) }
-    var rotation by remember { mutableFloatStateOf(initialRotation) }
-    var offset by remember { mutableStateOf(Offset(initialOffsetX, initialOffsetY)) }
-
+    var scale by remember { mutableFloatStateOf(initialScale.coerceIn(0.5f, 3f)) }
+    var rotation by remember { mutableFloatStateOf(if (allowRotation) initialRotation else 0f) }
+    var offset by remember { mutableStateOf(Offset(
+        if (allowPan) initialOffsetX else if (nudgeControls) initialOffsetX.coerceIn(-80f, 80f) else 0f,
+        if (allowPan) initialOffsetY else 0f,
+    )) }
+    var showFullScreen by remember { mutableStateOf(false) }
+    fun publish() = onTransformChange(scale, rotation, offset.x, offset.y)
     Box {
-        Box(
-            modifier = Modifier
-                .graphicsLayer(
-                    scaleX = scale,
-                    scaleY = scale,
-                    rotationZ = rotation,
-                    translationX = offset.x,
-                    translationY = offset.y,
-                )
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, pan, zoom, rotate ->
-                        scale = (scale * zoom).coerceIn(0.5f, 3f)
-                        rotation += rotate
-                        offset += pan
-                        onTransformChange(scale, rotation, offset.x, offset.y)
+        Column {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer(scaleX = scale, scaleY = scale, rotationZ = rotation,
+                        translationX = if (allowPan || nudgeControls) offset.x else 0f,
+                        translationY = if (allowPan) offset.y else 0f)
+                    .pointerInput(allowPan, allowRotation) {
+                        detectTransformGestures { _, pan, zoom, rotate ->
+                            scale = (scale * zoom).coerceIn(0.5f, 3f)
+                            if (allowRotation) rotation += rotate
+                            if (allowPan) offset += pan
+                            publish()
+                        }
+                    },
+            ) { content() }
+            if (mediaControls || nudgeControls) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (mediaControls) {
+                        androidx.compose.material3.TextButton(onClick = { scale = 1f; rotation = 0f; offset = Offset.Zero; publish() }) { Text("适配") }
+                        androidx.compose.material3.TextButton(onClick = { scale = (scale * 1.2f).coerceAtMost(3f); publish() }) { Text("放大") }
+                        androidx.compose.material3.TextButton(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.5f); publish() }) { Text("缩小") }
+                        androidx.compose.material3.TextButton(onClick = { showFullScreen = true }) { Text("全屏") }
                     }
-                },
-        ) {
-            content()
+                    if (nudgeControls) {
+                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x - 20f).coerceAtLeast(-80f), 0f); publish() }) { Text("← 左移") }
+                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x + 20f).coerceAtMost(80f), 0f); publish() }) { Text("右移 →") }
+                    }
+                }
+            }
         }
-        IconButton(
-            onClick = onDelete,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(4.dp)
-                .size(32.dp)
-                .background(CangxiaPaper, CircleShape),
-        ) {
-            Icon(
-                Icons.Default.Close,
-                contentDescription = stringResource(R.string.m2_media_delete),
-                tint = CangxiaInk,
-                modifier = Modifier.size(18.dp),
-            )
+        IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp).background(CangxiaPaper, CircleShape)) {
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.m2_media_delete), tint = CangxiaInk, modifier = Modifier.size(18.dp))
+        }
+    }
+    if (showFullScreen) {
+        Dialog(onDismissRequest = { showFullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
+                (fullScreenContent ?: content).invoke()
+                IconButton(onClick = { showFullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(CangxiaPaper, CircleShape)) {
+                    Icon(Icons.Default.Close, contentDescription = "关闭全屏", tint = CangxiaInk)
+                }
+            }
         }
     }
 }

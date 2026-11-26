@@ -99,6 +99,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
+import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.util.formatDateTime
 import android.net.Uri
@@ -611,6 +613,7 @@ fun HomeScreen(
                         ) {
                             StackEnvelopeArt(
                                 tintHex = rememberEnvelopeStackTint(note),
+                                imageFileName = note.envelopeBackgroundPath.takeIf { note.backgroundKey == "photo" }.orEmpty(),
                                 modifier = Modifier.fillMaxWidth().height(130.dp)
                                     .graphicsLayer { translationX = ((note.id % 3L) * 4L).toFloat().dp.toPx() },
                             )
@@ -774,19 +777,24 @@ private fun tagsOf(note: Note): List<String> =
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> Unit, onLongClick: () -> Unit = {}, isSelected: Boolean = false) {
-    Column(
+    val (noteSurfaceColor, noteTextColor) = backgroundColors(note.backgroundKey)
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(CangxiaPaper)
+            .background(noteSurfaceColor)
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(16.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
+        if (note.backgroundKey == "photo" && note.envelopeBackgroundPath.isNotBlank()) {
+            NoteBackgroundImage(note.envelopeBackgroundPath, Modifier.fillMaxSize(), ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Color(0xAAFFFFFF)))
+        }
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("创建：${formatDateTime(note.createdAt)}", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
-                Text("修改：${formatDateTime(note.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                Text("创建：${formatDateTime(note.createdAt)}", style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f))
+                Text("修改：${formatDateTime(note.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
             }
             val moodIcon = moodEmoji(note.mood)
             if (moodIcon.isNotEmpty()) {
@@ -800,7 +808,7 @@ private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> U
         Text(
             text = note.title.ifBlank { stringResource(R.string.untitled) },
             style = MaterialTheme.typography.titleMedium,
-            color = CangxiaInk,
+            color = noteTextColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -808,7 +816,7 @@ private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> U
         Text(
             text = note.body,
             style = MaterialTheme.typography.bodyMedium,
-            color = CangxiaInk,
+            color = noteTextColor,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -819,13 +827,13 @@ private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> U
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 voices.forEach { voice ->
                     val seconds = voice.extra.substringBefore("|xfm=").toIntOrNull() ?: 0
-                    Text("♫ ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                    Text("♫ ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
                 }
                 media.forEach { attachment ->
                     MediaMiniThumbnail(attachment = attachment, onClick = onClick)
                 }
                 if (attachments.count { it.kind in setOf("drawing", "photo", "video") } > media.size) {
-                    Text("+${attachments.count { it.kind in setOf("drawing", "photo", "video") } - media.size}", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+                    Text("+${attachments.count { it.kind in setOf("drawing", "photo", "video") } - media.size}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
                 }
             }
         }
@@ -846,7 +854,7 @@ private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> U
                         Text(
                             text = "#$tag",
                             style = MaterialTheme.typography.labelMedium,
-                            color = CangxiaMuted,
+                            color = noteTextColor.copy(alpha = .78f),
                         )
                     }
                 }
@@ -864,8 +872,9 @@ private fun NoteCard(note: Note, attachments: List<Attachment>, onClick: () -> U
             Text(
                 text = EnvelopeStyle.fromKey(note.envelopeStyle).displayName(),
                 style = MaterialTheme.typography.labelMedium,
-                color = CangxiaMuted,
+                color = noteTextColor.copy(alpha = .78f),
             )
+        }
         }
     }
 }

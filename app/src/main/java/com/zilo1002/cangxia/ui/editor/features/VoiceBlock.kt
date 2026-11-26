@@ -2,12 +2,15 @@ package com.zilo1002.cangxia.ui.editor.features
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.AudioAttributes
 import android.media.MediaExtractor
 import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
+import android.media.projection.MediaProjectionManager
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +40,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +75,17 @@ import java.util.UUID
 /** Confirm the finalized recording contains a readable audio track and duration. */
 private fun isPlayableRecording(file: File): Boolean {
     if (!file.isFile || file.length() <= 0L) return false
+    if (file.extension.equals("wav", ignoreCase = true)) {
+        return runCatching {
+            file.inputStream().use { input ->
+                val header = ByteArray(44)
+                if (input.read(header) != header.size) return@use false
+                String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                    String(header, 8, 4, Charsets.US_ASCII) == "WAVE" &&
+                    String(header, 36, 4, Charsets.US_ASCII) == "data" && file.length() > 44
+            }
+        }.getOrDefault(false)
+    }
     val hasAudioTrack = runCatching {
         MediaExtractor().let { extractor ->
             try {
@@ -130,6 +146,7 @@ fun VoiceRecorderSheet(
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
     var capturedAudioSignal by remember { mutableStateOf(false) }
+    var systemAudioMode by remember { mutableStateOf(false) }
     val levels = remember { mutableStateListOf<Float>() }
 
     // Latest values for the dispose block: stop + release the recorder and
@@ -137,6 +154,7 @@ fun VoiceRecorderSheet(
     val currentRecorder by rememberUpdatedState(recorder)
     val currentTempFile by rememberUpdatedState(tempFile)
     val currentSaved by rememberUpdatedState(saved)
+    val currentSystemAudioMode by rememberUpdatedState(systemAudioMode)
     DisposableEffect(Unit) {
         onDispose {
             try {
@@ -147,6 +165,7 @@ fun VoiceRecorderSheet(
                 currentRecorder?.release()
             } catch (ignored: Exception) {
             }
+            if (currentSystemAudioMode && !currentSaved) PlaybackCaptureService.stopNow()
             if (!currentSaved) {
                 currentTempFile?.delete()
             }
@@ -171,9 +190,43 @@ fun VoiceRecorderSheet(
         }
     }
 
+    fun startSystemRecording(resultCode: Int, resultData: Intent) {
+        if (!hasPermission || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        tempFile?.let { MediaFiles.delete(context, it.name) }
+        val file = MediaFiles.file(context, "voice_${System.currentTimeMillis()}_${UUID.randomUUID()}.wav")
+        runCatching {
+            PlaybackCaptureService.lastError = null
+            val serviceIntent = Intent(context, PlaybackCaptureService::class.java).apply {
+                action = PlaybackCaptureService.ACTION_START
+                putExtra(PlaybackCaptureService.EXTRA_RESULT_CODE, resultCode)
+                putExtra(PlaybackCaptureService.EXTRA_DATA, resultData)
+                putExtra(PlaybackCaptureService.EXTRA_PATH, file.absolutePath)
+            }
+            ContextCompat.startForegroundService(context, serviceIntent)
+            tempFile = file
+            systemAudioMode = true
+            elapsedMs = 0L
+            levels.clear()
+            capturedAudioSignal = false
+            isReadyToSave = false
+            error = null
+            isRecording = true
+        }.onFailure {
+            file.delete()
+            error = "系统声音录制无法启动；部分应用会禁止被录制。"
+        }
+    }
+    val playbackCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && data != null) startSystemRecording(result.resultCode, data)
+        else error = "你取消了系统声音录制授权。"
+    }
+
     fun startRecording() {
         if (!hasPermission) return
         tempFile?.let { MediaFiles.delete(context, it.name) }
+        PlaybackCaptureService.stopNow()
+        systemAudioMode = false
         tempFile = null
         isReadyToSave = false
         val file = MediaFiles.file(
@@ -205,30 +258,34 @@ fun VoiceRecorderSheet(
     }
 
     fun stopRecording() {
-        val active = recorder
-        var finalized = false
-        try {
-            active?.stop()
-            finalized = active != null
-        } catch (e: Exception) {
-            error = context.getString(R.string.m2_voice_failed)
-        } finally {
-            try {
-                active?.release()
-            } catch (ignored: Exception) {
-            }
-            recorder = null
-            isRecording = false
-        }
         val file = tempFile
-        if (finalized && file != null && isPlayableRecording(file) && capturedAudioSignal) {
+        var finalized = false
+        if (systemAudioMode) {
+            PlaybackCaptureService.stopNow()
+            capturedAudioSignal = file?.length()?.let { it > 44 } == true
+            finalized = file != null && file.length() > 44
+            PlaybackCaptureService.lastError?.let { error = it }
+        } else {
+            val active = recorder
+            try {
+                active?.stop()
+                finalized = active != null
+            } catch (e: Exception) {
+                error = context.getString(R.string.m2_voice_failed)
+            } finally {
+                try { active?.release() } catch (ignored: Exception) { }
+                recorder = null
+            }
+        }
+        isRecording = false
+        if (finalized && file != null && isPlayableRecording(file) && (systemAudioMode || capturedAudioSignal)) {
             isReadyToSave = true
         } else {
             file?.let { MediaFiles.delete(context, it.name) }
             tempFile = null
             isReadyToSave = false
             error = if (finalized && file != null && isPlayableRecording(file) && !capturedAudioSignal)
-                "没有检测到声音，这段录音未保存；请检查麦克风后重试。"
+                "没有录到可用声音；请检查播放源后重试。"
             else context.getString(R.string.m2_voice_failed)
         }
     }
@@ -273,6 +330,12 @@ fun VoiceRecorderSheet(
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
+            if (!isRecording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Text("系统声音需确认系统授权；部分应用会禁止捕获。", fontSize = 12.sp, color = CangxiaMuted)
+            }
+            if (isRecording && systemAudioMode) {
+                Text("正在捕获允许录制的应用声音", fontSize = 12.sp, color = CangxiaAccentDark)
+            }
             if (isRecording) {
                 Text(
                     text = stringResource(R.string.m2_voice_recording),
@@ -327,11 +390,11 @@ fun VoiceRecorderSheet(
                         Button(
                             onClick = {
                                 val file = tempFile ?: return@Button
-                                if (!isPlayableRecording(file) || !capturedAudioSignal) {
+                                if (!isPlayableRecording(file) || (!systemAudioMode && !capturedAudioSignal)) {
                                     MediaFiles.delete(context, file.name)
                                     tempFile = null
                                     isReadyToSave = false
-                                    error = if (!capturedAudioSignal) "没有检测到声音，这段录音未保存；请检查麦克风后重试。" else context.getString(R.string.m2_voice_failed)
+                                    error = if (!capturedAudioSignal && !systemAudioMode) "没有检测到声音，这段录音未保存；请检查麦克风后重试。" else context.getString(R.string.m2_voice_failed)
                                     return@Button
                                 }
                                 saved = true
@@ -357,6 +420,14 @@ fun VoiceRecorderSheet(
                             Icon(Icons.Default.Mic, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(text = stringResource(R.string.m2_voice_record))
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            Spacer(modifier = Modifier.width(10.dp))
+                            TextButton(onClick = {
+                                if (!hasPermission) { error = "请先允许麦克风权限。"; return@TextButton }
+                                val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+                                playbackCaptureLauncher.launch(manager.createScreenCaptureIntent())
+                            }, enabled = hasPermission) { Text("录系统声音") }
                         }
                     }
                 }

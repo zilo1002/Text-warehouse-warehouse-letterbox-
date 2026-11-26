@@ -94,12 +94,22 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
  * Unknown keys fall back to paper + ink.
  */
 fun backgroundColors(key: String): Pair<Color, Color> {
+    val custom = key.removePrefix("custom:").takeIf { key.startsWith("custom:") }
+    val customColor = custom?.let { raw -> runCatching {
+        val hex = raw.removePrefix("#")
+        require(hex.length == 6)
+        Color(0xFF000000L or hex.toLong(16))
+    }.getOrNull() }
     val option = BackgroundOptions.firstOrNull { it.key == key }
-    val background = option?.background ?: Color(0xFFFBFAF6)
-    val text = when (key) {
-        "code" -> Color(0xFFB5E6C8)
-        "blackgold" -> Color(0xFFE3C980)
-        in DarkBackgroundKeys -> Color(0xFFFBFAF6)
+    val background = customColor ?: option?.background ?: Color(0xFFFBFAF6)
+    val text = when {
+        customColor != null -> {
+            val luminance = .2126f * customColor.red + .7152f * customColor.green + .0722f * customColor.blue
+            if (luminance < .45f) Color(0xFFFFFCF5) else Color(0xFF1F1E1D)
+        }
+        key == "code" -> Color(0xFFB5E6C8)
+        key == "blackgold" -> Color(0xFFE3C980)
+        key in DarkBackgroundKeys -> Color(0xFFFBFAF6)
         else -> Color(0xFF1F1E1D)
     }
     return background to text

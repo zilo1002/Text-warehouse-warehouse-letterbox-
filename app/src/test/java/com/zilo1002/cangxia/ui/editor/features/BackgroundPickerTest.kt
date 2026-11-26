@@ -25,6 +25,15 @@ class BackgroundPickerTest {
     }
 
     @Test
+    fun arbitraryBackgroundHexUsesItsExactColorAndReadableInk() {
+        val (surface, ink) = backgroundColors("custom:#19A78B")
+        assertEquals(Color(0xFF19A78B), surface)
+        assertEquals(Color(0xFF1F1E1D), ink)
+        val (_, lightInk) = backgroundColors("custom:#17304A")
+        assertEquals(Color(0xFFFFFCF5), lightInk)
+    }
+
+    @Test
     fun silverPaperUsesDarkInk() {
         assertEquals(Color(0xFFE2E4E6), backgroundColors("silver").first)
         assertEquals(Color(0xFF1F1E1D), backgroundColors("silver").second)

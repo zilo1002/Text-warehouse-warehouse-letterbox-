@@ -159,14 +159,14 @@ class MainActivity : ComponentActivity() {
                             },
                             navArgument("returnView") {
                                 type = NavType.StringType
-                                defaultValue = "preview"
+                                defaultValue = "home"
                             },
                         ),
                     ) { backStackEntry ->
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
                         val envelope =
                             backStackEntry.arguments?.getString("envelope") ?: "plain"
-                        val returnView = backStackEntry.arguments?.getString("returnView") ?: "preview"
+                        val returnView = backStackEntry.arguments?.getString("returnView") ?: "home"
                         EditorScreen(
                             noteId = noteId.takeIf { it > 0 },
                             envelopeStyleKey = envelope,
@@ -189,11 +189,11 @@ class MainActivity : ComponentActivity() {
                         route = "preview/{noteId}?originView={originView}",
                         arguments = listOf(
                             navArgument("noteId") { type = NavType.LongType },
-                            navArgument("originView") { type = NavType.StringType; defaultValue = "preview" },
+                            navArgument("originView") { type = NavType.StringType; defaultValue = "home" },
                         ),
                     ) { backStackEntry ->
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
-                        val originView = backStackEntry.arguments?.getString("originView") ?: "preview"
+                        val originView = backStackEntry.arguments?.getString("originView") ?: "home"
                         PreviewScreen(
                             noteId = noteId,
                             viewModel = viewModel,

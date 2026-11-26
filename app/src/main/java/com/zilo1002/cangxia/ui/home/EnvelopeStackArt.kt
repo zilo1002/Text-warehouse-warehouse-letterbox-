@@ -14,17 +14,20 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.Note
-import com.zilo1002.cangxia.ui.editor.envelopeTintForBackground
+import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
+import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 
 @Composable
 internal fun rememberEnvelopeStackTint(note: Note): String {
-    return envelopeTintForBackground(note.backgroundKey)
+    val color = backgroundColors(note.backgroundKey).first
+    return "#%02X%02X%02X".format((color.red * 255).toInt(), (color.green * 255).toInt(), (color.blue * 255).toInt())
 }
 
 @Composable
-internal fun StackEnvelopeArt(tintHex: String, modifier: Modifier = Modifier) {
+internal fun StackEnvelopeArt(tintHex: String, modifier: Modifier = Modifier, imageFileName: String = "") {
     val tint = envelopeStackColor(tintHex)
     Box(modifier.clip(RoundedCornerShape(5.dp)).background(tint).border(1.dp, Color(0xFFD9D9D9), RoundedCornerShape(5.dp))) {
+        if (imageFileName.isNotBlank()) NoteBackgroundImage(imageFileName, Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Fit)
         Canvas(Modifier.fillMaxSize()) {
             val fold = Path().apply {
                 moveTo(0f, 0f); lineTo(size.width / 2f, size.height * .56f); lineTo(size.width, 0f)

@@ -84,6 +84,7 @@ import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.EnvelopeArt
 import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
+import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
 import com.zilo1002.cangxia.ui.editor.features.FoldDivider
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
@@ -295,7 +296,7 @@ fun PreviewScreen(
                     )
                 }
                 Text(
-                    text = stringResource(R.string.preview_title),
+                    text = "阅读记录",
                     style = MaterialTheme.typography.titleLarge,
                     color = CangxiaInk,
                 )
@@ -373,12 +374,10 @@ fun PreviewScreen(
                     .padding(horizontal = 16.dp),
             ) {
                 EnvelopeArt(
-                    style = EnvelopeStyle.fromKey(current.envelopeStyle),
-                    colorHex = current.envelopeColorHex,
-                    imageFileName = current.envelopeBackgroundPath,
-                    cropX = current.envelopeCropX,
-                    cropY = current.envelopeCropY,
-                    patternKey = current.envelopePatternKey,
+                    style = EnvelopeStyle.PLAIN,
+                    colorHex = "#%02X%02X%02X".format((backgroundColor.red * 255).toInt(), (backgroundColor.green * 255).toInt(), (backgroundColor.blue * 255).toInt()),
+                    imageFileName = current.envelopeBackgroundPath.takeIf { backgroundKey == "photo" }.orEmpty(),
+                    patternKey = "none",
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),
@@ -443,6 +442,11 @@ fun PreviewScreen(
                         .heightIn(min = foldPaperHeightDp(current.foldPaperSize))
                         .align(Alignment.CenterHorizontally),
                 ) {
+                    Box(Modifier.matchParentSize().background(backgroundColor))
+                    if (backgroundKey == "photo" && current.envelopeBackgroundPath.isNotBlank()) {
+                        NoteBackgroundImage(current.envelopeBackgroundPath, Modifier.matchParentSize(), ContentScale.Crop)
+                        Box(Modifier.matchParentSize().background(Color(0xAAFFFFFF)))
+                    }
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                     Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)) {
                         for (segment in inlineSegments) {

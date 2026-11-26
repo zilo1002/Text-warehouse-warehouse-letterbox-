@@ -31,6 +31,6 @@ class StackNavigationTest {
     fun savingAnEditReturnsToItsOriginatingFixedView() {
         assertEquals("home", editorSaveReturnDestination("home"))
         assertEquals("calendar", editorSaveReturnDestination("calendar"))
-        assertEquals(null, editorSaveReturnDestination("preview"))
+        assertEquals("home", editorSaveReturnDestination("preview"))
     }
 }
