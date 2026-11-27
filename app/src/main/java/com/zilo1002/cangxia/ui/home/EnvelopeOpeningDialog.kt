@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,8 @@ import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.util.formatDateTime
 
+internal fun envelopeOpeningStageShowsTitle(stage: Int): Boolean = stage == 0
+internal fun envelopeOpeningStageShowsCreatedAt(stage: Int): Boolean = stage == 1
 internal fun envelopeOpeningStageShowsPage(stage: Int): Boolean = stage >= 2
 
 @Composable
@@ -61,24 +64,24 @@ fun EnvelopeOpeningDialog(note: Note, stage: Int, onStageChange: (Int) -> Unit, 
                 // Stage 0 shows only the title; stage 1 reveals the creation time over an
                 // opaque half-open envelope. No paper/text is composed behind the flap.
                 Column(Modifier.align(Alignment.Center).fillMaxWidth(.86f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (stage == 0) {
+                    if (envelopeOpeningStageShowsTitle(stage)) {
                         Text(note.title.ifBlank { "未命名" }, color = Color.White, style = MaterialTheme.typography.headlineMedium, maxLines = 2)
                         Spacer(Modifier.height(20.dp))
                     }
                     Box(
                         Modifier.fillMaxWidth(.9f).height(210.dp)
                             .graphicsLayer { scaleX = envelopeScale; scaleY = envelopeScale; translationY = envelopeY }
-                            .clickable { onStageChange((stage + 1).coerceAtMost(2)) },
+                            .clickable(role = Role.Button) { onStageChange((stage + 1).coerceAtMost(2)) },
                         contentAlignment = Alignment.Center,
                     ) {
                     StackEnvelopeArt(tintHex = envelopeTint, imageFileName = note.envelopeBackgroundPath.takeIf { note.backgroundKey == "photo" }.orEmpty(), modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)))
-                    if (stage == 1) {
+                    if (envelopeOpeningStageShowsCreatedAt(stage)) {
                         Box(Modifier.fillMaxSize().background(Color.Transparent), contentAlignment = Alignment.Center) {
                             Text(formatDateTime(note.createdAt), color = Color.White, style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.background(Color(0x44000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
                         }
                     }
-                    if (stage == 1) {
+                    if (envelopeOpeningStageShowsCreatedAt(stage)) {
                         Canvas(Modifier.fillMaxWidth().height(112.dp).align(Alignment.TopCenter).graphicsLayer {
                             rotationX = flapAngle; cameraDistance = 18 * density
                             transformOrigin = TransformOrigin(.5f, 0f)

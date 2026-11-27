@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -53,6 +54,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,11 +67,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.graphics.BitmapFactory
 import android.content.Intent
 import android.provider.Settings
 import com.zilo1002.cangxia.UpdateInstaller
 import android.media.MediaMetadataRetriever
+import android.animation.ValueAnimator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
@@ -106,6 +114,7 @@ import com.zilo1002.cangxia.util.formatDateTime
 import android.net.Uri
 import android.widget.Toast
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -153,6 +162,7 @@ fun HomeScreen(
     var mindMapGrouping by remember { mutableStateOf("tag") }
     var envelopePreviewNote by remember { mutableStateOf<Note?>(null) }
     var selectedStackNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var stackPullingNoteId by remember { mutableStateOf<Long?>(null) }
     val envelopeStackListState = rememberLazyListState()
     var envelopeOpenStage by remember { mutableIntStateOf(0) }
     val visibleNotes = notes
@@ -301,10 +311,12 @@ fun HomeScreen(
             note = selected,
             stage = envelopeOpenStage,
             onStageChange = { envelopeOpenStage = it },
-            onClose = { envelopePreviewNote = null; envelopeOpenStage = 0 },
+            onClose = { envelopePreviewNote = null; envelopeOpenStage = 0; selectedStackNoteId = null; stackPullingNoteId = null },
             onRead = {
                 envelopePreviewNote = null
                 envelopeOpenStage = 0
+                selectedStackNoteId = null
+                stackPullingNoteId = null
                 onStackNoteClick(selected)
             },
         )
@@ -588,37 +600,72 @@ fun HomeScreen(
                 }
             }
         } else if (viewMode == "stack") {
-            // A side-aligned pile of individually selectable envelopes, matching the reference.
-            // Tapping any envelope opens that exact note in the staged centered opening animation.
+            // Keep the reference's layered, perspective pile, but map every envelope to a real note.
+            // A selected envelope lifts out of the pile before the existing three-step note opening.
             val stackNotes = envelopeStackNotes(visibleNotes)
             Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                 LazyColumn(
                     state = envelopeStackListState,
-                    modifier = Modifier.fillMaxWidth(.62f).fillMaxHeight()
-                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy((-62).dp),
+                    modifier = Modifier.fillMaxWidth(.88f).fillMaxHeight()
+                        .padding(start = 14.dp, top = 18.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy((-58).dp),
                 ) {
-                    items(stackNotes, key = { it.id }) { note ->
+                    itemsIndexed(stackNotes, key = { _, note -> note.id }) { stackIndex, note ->
                         val isSelected = selectedStackNoteId == note.id
+                        val isPulling = stackPullingNoteId == note.id
+                        val pull by animateFloatAsState(
+                            targetValue = if (isPulling) 1f else 0f,
+                            animationSpec = tween(durationMillis = if (ValueAnimator.areAnimatorsEnabled()) 520 else 0),
+                            label = "envelope-pull-${note.id}",
+                        )
+                        val tilt = (((note.id % 5L) - 2L).toFloat() * 1.1f)
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(132.dp)
-                                .combinedClickable(onClick = {
-                                    if (selectionMode) selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
-                                    else selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
-                                        selectedStackNoteId = selected.id; envelopePreviewNote = selected; envelopeOpenStage = 0
-                                    }
-                                }, onLongClick = { startSelection(note.id) })
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
-                                .then(if (isSelected || note.id in selectedNoteIds) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier),
+                            modifier = Modifier.fillMaxWidth().height(142.dp)
+                                .zIndex((stackNotes.size - stackIndex).toFloat())
+                                .semantics {
+                                    contentDescription = "信封：${note.title.ifBlank { "未命名" }}，创建于 ${formatDateTime(note.createdAt)}"
+                                }
+                                .graphicsLayer {
+                                    rotationX = 13f * (1f - pull)
+                                    rotationY = -3f * (1f - pull)
+                                    rotationZ = tilt * (1f - pull)
+                                    translationX = pull * 22.dp.toPx()
+                                    translationY = -pull * 76.dp.toPx()
+                                    scaleX = 1f + pull * .08f
+                                    scaleY = 1f + pull * .08f
+                                    cameraDistance = 22f * density
+                                }
+                                .shadow((8f + pull * 18f).dp, RoundedCornerShape(13.dp), clip = false)
+                                .combinedClickable(
+                                    onClick = {
+                                        if (selectionMode) {
+                                            selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
+                                        } else if (stackPullingNoteId == null) {
+                                            selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
+                                                selectedStackNoteId = selected.id
+                                                stackPullingNoteId = selected.id
+                                                scope.launch {
+                                                    delay(if (ValueAnimator.areAnimatorsEnabled()) 520 else 0)
+                                                    envelopePreviewNote = selected
+                                                    envelopeOpenStage = 0
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onLongClick = { startSelection(note.id) },
+                                    role = Role.Button,
+                                )
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                                .then(if (isSelected || note.id in selectedNoteIds) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(13.dp)) else Modifier),
                         ) {
                             StackEnvelopeArt(
                                 tintHex = rememberEnvelopeStackTint(note),
                                 imageFileName = note.envelopeBackgroundPath.takeIf { note.backgroundKey == "photo" }.orEmpty(),
-                                modifier = Modifier.fillMaxWidth().height(130.dp)
-                                    .graphicsLayer { translationX = ((note.id % 3L) * 4L).toFloat().dp.toPx() },
+                                modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(13.dp)),
                             )
                         }
                     }
+                    item { Spacer(Modifier.height(88.dp)) }
                 }
             }
         } else {

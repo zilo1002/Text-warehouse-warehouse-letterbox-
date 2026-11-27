@@ -23,6 +23,21 @@ class StackNavigationTest {
     }
 
     @Test
+    fun stagedOpeningKeepsPaperHiddenUntilTheThirdTap() {
+        assertEquals(true, envelopeOpeningStageShowsTitle(0))
+        assertEquals(false, envelopeOpeningStageShowsCreatedAt(0))
+        assertEquals(false, envelopeOpeningStageShowsPage(0))
+
+        assertEquals(false, envelopeOpeningStageShowsTitle(1))
+        assertEquals(true, envelopeOpeningStageShowsCreatedAt(1))
+        assertEquals(false, envelopeOpeningStageShowsPage(1))
+
+        assertEquals(false, envelopeOpeningStageShowsTitle(2))
+        assertEquals(false, envelopeOpeningStageShowsCreatedAt(2))
+        assertEquals(true, envelopeOpeningStageShowsPage(2))
+    }
+
+    @Test
     fun emptyStackHasNoEnvelopes() {
         assertEquals(emptyList<Note>(), envelopeStackNotes(emptyList()))
     }
