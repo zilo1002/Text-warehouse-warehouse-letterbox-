@@ -7,6 +7,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +69,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
@@ -603,12 +607,23 @@ fun HomeScreen(
             // Keep the reference's layered, perspective pile, but map every envelope to a real note.
             // A selected envelope lifts out of the pile before the existing three-step note opening.
             val stackNotes = envelopeStackNotes(visibleNotes)
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
+                // Match the supplied web scene: the whole pile lies on a tilted tabletop,
+                // lower on the phone screen, rather than standing upright near the toolbar.
+                // Keep a scrollable viewport so every envelope can be brought into reach.
+                val pileTopInset = (maxHeight * STACK_PILE_TOP_INSET_FRACTION).coerceAtLeast(36.dp)
                 LazyColumn(
                     state = envelopeStackListState,
-                    modifier = Modifier.fillMaxWidth(.88f).fillMaxHeight()
-                        .padding(start = 14.dp, top = 18.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy((-58).dp),
+                    modifier = Modifier.fillMaxWidth(.96f).fillMaxHeight(STACK_PILE_VIEWPORT_FRACTION)
+                        .align(Alignment.BottomCenter).offset(y = (-STACK_PILE_VERTICAL_OFFSET_DP).dp)
+                        .graphicsLayer {
+                            rotationX = STACK_PILE_ROTATION_X_DEGREES
+                            rotationZ = STACK_PILE_ROTATION_Z_DEGREES
+                            transformOrigin = TransformOrigin(.5f, .82f)
+                            cameraDistance = STACK_PILE_CAMERA_DISTANCE_DP * density
+                        },
+                    contentPadding = PaddingValues(start = 8.dp, top = pileTopInset, end = 20.dp, bottom = 118.dp),
+                    verticalArrangement = Arrangement.spacedBy((-STACK_ENVELOPE_OVERLAP_DP).dp),
                 ) {
                     itemsIndexed(stackNotes, key = { _, note -> note.id }) { stackIndex, note ->
                         val isSelected = selectedStackNoteId == note.id
@@ -620,16 +635,18 @@ fun HomeScreen(
                         )
                         val tilt = (((note.id % 5L) - 2L).toFloat() * 1.1f)
                         Box(
-                            modifier = Modifier.fillMaxWidth().height(142.dp)
+                            modifier = Modifier.fillMaxWidth().height(STACK_ENVELOPE_SLOT_HEIGHT_DP.dp)
                                 .zIndex((stackNotes.size - stackIndex).toFloat())
                                 .semantics {
                                     contentDescription = "信封：${note.title.ifBlank { "未命名" }}，创建于 ${formatDateTime(note.createdAt)}"
                                 }
                                 .graphicsLayer {
-                                    rotationX = 13f * (1f - pull)
-                                    rotationY = -3f * (1f - pull)
+                                    // Small per-envelope steps create the diagonal exposed edge
+                                    // while leaving a broad, independent touch target on each card.
+                                    rotationX = 2f * (1f - pull)
+                                    rotationY = -2f * (1f - pull)
                                     rotationZ = tilt * (1f - pull)
-                                    translationX = pull * 22.dp.toPx()
+                                    translationX = (stackEnvelopeDiagonalOffsetDp(stackIndex) + pull * 22f).dp.toPx()
                                     translationY = -pull * 76.dp.toPx()
                                     scaleX = 1f + pull * .08f
                                     scaleY = 1f + pull * .08f
@@ -661,7 +678,7 @@ fun HomeScreen(
                             StackEnvelopeArt(
                                 tintHex = rememberEnvelopeStackTint(note),
                                 imageFileName = note.envelopeBackgroundPath.takeIf { note.backgroundKey == "photo" }.orEmpty(),
-                                modifier = Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(13.dp)),
+                                modifier = Modifier.fillMaxWidth().height(STACK_ENVELOPE_ART_HEIGHT_DP.dp).clip(RoundedCornerShape(13.dp)),
                             )
                         }
                     }
@@ -751,6 +768,24 @@ fun HomeScreen(
     }
     }
 }
+
+/** Phone adaptation of the supplied CSS scene's tabletop pose and lower-screen placement. */
+internal const val STACK_PILE_ROTATION_X_DEGREES = 52f
+internal const val STACK_PILE_ROTATION_Z_DEGREES = 6f
+internal const val STACK_PILE_CAMERA_DISTANCE_DP = 1800f
+internal const val STACK_PILE_VIEWPORT_FRACTION = .78f
+internal const val STACK_PILE_TOP_INSET_FRACTION = .16f
+internal const val STACK_PILE_VERTICAL_OFFSET_DP = 72f
+internal const val STACK_ENVELOPE_SLOT_HEIGHT_DP = 142f
+internal const val STACK_ENVELOPE_ART_HEIGHT_DP = 132f
+internal const val STACK_ENVELOPE_OVERLAP_DP = 48f
+
+/** Visible card band after overlap; kept near two-thirds for reliable lower-envelope taps. */
+internal fun stackEnvelopeVisibleFraction(): Float =
+    ((STACK_ENVELOPE_SLOT_HEIGHT_DP - STACK_ENVELOPE_OVERLAP_DP) / STACK_ENVELOPE_ART_HEIGHT_DP).coerceIn(0f, 1f)
+
+/** Slight horizontal progression gives the pile the reference's diagonal, layered edge. */
+internal fun stackEnvelopeDiagonalOffsetDp(index: Int): Float = index.coerceAtLeast(0).coerceAtMost(8) * 3f
 
 /** The physical envelope pile stays newest-first while each envelope remains independently tappable. */
 internal fun envelopeStackNotes(notes: List<Note>): List<Note> = notes.sortedByDescending { it.createdAt }

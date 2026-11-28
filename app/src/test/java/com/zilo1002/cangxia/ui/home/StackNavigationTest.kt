@@ -6,6 +6,24 @@ import org.junit.Test
 
 class StackNavigationTest {
     @Test
+    fun mobilePileUsesReferenceTabletopPoseAndLowerScreenLayout() {
+        assertEquals(52f, STACK_PILE_ROTATION_X_DEGREES, 0f)
+        assertEquals(6f, STACK_PILE_ROTATION_Z_DEGREES, 0f)
+        assertEquals(.78f, STACK_PILE_VIEWPORT_FRACTION, 0f)
+        assertEquals(.16f, STACK_PILE_TOP_INSET_FRACTION, 0f)
+        assertEquals(72f, STACK_PILE_VERTICAL_OFFSET_DP, 0f)
+    }
+
+    @Test
+    fun everyEnvelopeKeepsAboutTwoThirdsOfItsFaceExposedForTouchSelection() {
+        val exposed = stackEnvelopeVisibleFraction()
+        assertEquals(true, exposed >= .66f)
+        assertEquals(true, exposed <= .75f)
+        assertEquals(0f, stackEnvelopeDiagonalOffsetDp(-2), 0f)
+        assertEquals(24f, stackEnvelopeDiagonalOffsetDp(9), 0f)
+    }
+
+    @Test
     fun envelopesAreNewestFirstAndEveryNoteRemainsSelectableByItsPosition() {
         val notes = listOf(
             Note(id = 10, title = "older", createdAt = 100),
