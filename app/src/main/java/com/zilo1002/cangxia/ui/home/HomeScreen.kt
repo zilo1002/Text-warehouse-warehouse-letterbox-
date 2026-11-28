@@ -88,6 +88,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import kotlin.math.ln
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
@@ -607,23 +608,22 @@ fun HomeScreen(
             // Keep the reference's layered, perspective pile, but map every envelope to a real note.
             // A selected envelope lifts out of the pile before the existing three-step note opening.
             val stackNotes = envelopeStackNotes(visibleNotes)
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
-                // Match the supplied web scene: the whole pile lies on a tilted tabletop,
-                // lower on the phone screen, rather than standing upright near the toolbar.
-                // Keep a scrollable viewport so every envelope can be brought into reach.
-                val pileTopInset = (maxHeight * STACK_PILE_TOP_INSET_FRACTION).coerceAtLeast(36.dp)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding).background(Color.White)) {
+                // The simpler phone composition uses a clean white tabletop and parks the pile
+                // in its upper-left corner. Keep the web reference's perspective when it fits,
+                // but keep the list scrollable so the entire archive remains reachable.
                 LazyColumn(
                     state = envelopeStackListState,
-                    modifier = Modifier.fillMaxWidth(.96f).fillMaxHeight(STACK_PILE_VIEWPORT_FRACTION)
-                        .align(Alignment.BottomCenter).offset(y = (-STACK_PILE_VERTICAL_OFFSET_DP).dp)
+                    modifier = Modifier.fillMaxWidth(STACK_PILE_WIDTH_FRACTION).fillMaxHeight(STACK_PILE_VIEWPORT_FRACTION)
+                        .align(Alignment.TopStart).padding(start = STACK_PILE_LEFT_INSET_DP.dp, top = STACK_PILE_TOP_INSET_DP.dp)
                         .graphicsLayer {
                             rotationX = STACK_PILE_ROTATION_X_DEGREES
                             rotationZ = STACK_PILE_ROTATION_Z_DEGREES
                             transformOrigin = TransformOrigin(.5f, .82f)
                             cameraDistance = STACK_PILE_CAMERA_DISTANCE_DP * density
                         },
-                    contentPadding = PaddingValues(start = 8.dp, top = pileTopInset, end = 20.dp, bottom = 118.dp),
-                    verticalArrangement = Arrangement.spacedBy((-STACK_ENVELOPE_OVERLAP_DP).dp),
+                    contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 20.dp, bottom = 88.dp),
+                    verticalArrangement = Arrangement.spacedBy((-stackEnvelopeOverlapDp(stackNotes.size)).dp),
                 ) {
                     itemsIndexed(stackNotes, key = { _, note -> note.id }) { stackIndex, note ->
                         val isSelected = selectedStackNoteId == note.id
@@ -658,7 +658,7 @@ fun HomeScreen(
                                         if (selectionMode) {
                                             selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
                                         } else if (stackPullingNoteId == null) {
-                                            selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
+                                            envelopeStackNoteAtPosition(stackNotes, stackIndex)?.let { selected ->
                                                 selectedStackNoteId = selected.id
                                                 stackPullingNoteId = selected.id
                                                 scope.launch {
@@ -769,20 +769,37 @@ fun HomeScreen(
     }
 }
 
-/** Phone adaptation of the supplied CSS scene's tabletop pose and lower-screen placement. */
-internal const val STACK_PILE_ROTATION_X_DEGREES = 52f
+/** Phone pile sits on a white tabletop; retain the tilted reference pose when it fits. */
+internal const val STACK_PILE_ROTATION_X_DEGREES = 35f
 internal const val STACK_PILE_ROTATION_Z_DEGREES = 6f
 internal const val STACK_PILE_CAMERA_DISTANCE_DP = 1800f
 internal const val STACK_PILE_VIEWPORT_FRACTION = .78f
-internal const val STACK_PILE_TOP_INSET_FRACTION = .16f
-internal const val STACK_PILE_VERTICAL_OFFSET_DP = 72f
-internal const val STACK_ENVELOPE_SLOT_HEIGHT_DP = 142f
-internal const val STACK_ENVELOPE_ART_HEIGHT_DP = 132f
-internal const val STACK_ENVELOPE_OVERLAP_DP = 48f
+internal const val STACK_PILE_WIDTH_FRACTION = .92f
+internal const val STACK_PILE_LEFT_INSET_DP = 8f
+internal const val STACK_PILE_TOP_INSET_DP = 8f
+internal const val STACK_ENVELOPE_SLOT_HEIGHT_DP = 184f
+internal const val STACK_ENVELOPE_ART_HEIGHT_DP = 176f
+internal const val STACK_ENVELOPE_OVERLAP_DP = 58f
+internal const val STACK_ENVELOPE_MIN_TOUCH_BAND_DP = 72f
+internal const val STACK_ENVELOPE_COMPRESSION_PER_E_FOLD_DP = 6.4f
 
-/** Visible card band after overlap; kept near two-thirds for reliable lower-envelope taps. */
-internal fun stackEnvelopeVisibleFraction(): Float =
-    ((STACK_ENVELOPE_SLOT_HEIGHT_DP - STACK_ENVELOPE_OVERLAP_DP) / STACK_ENVELOPE_ART_HEIGHT_DP).coerceIn(0f, 1f)
+/**
+ * Reduce the layer pitch logarithmically as the archive grows, without a total pile-height cap.
+ * Keep at least a 72dp exposed band so older envelopes remain individually tappable; the LazyColumn
+ * continues to scroll for arbitrarily large collections.
+ */
+internal fun stackEnvelopeOverlapDp(noteCount: Int): Float {
+    val count = noteCount.coerceAtLeast(1).toFloat()
+    val initialPitch = STACK_ENVELOPE_SLOT_HEIGHT_DP - STACK_ENVELOPE_OVERLAP_DP
+    val pitch = (initialPitch - ln(count) * STACK_ENVELOPE_COMPRESSION_PER_E_FOLD_DP)
+        .coerceAtLeast(STACK_ENVELOPE_MIN_TOUCH_BAND_DP)
+    return STACK_ENVELOPE_SLOT_HEIGHT_DP - pitch
+}
+
+/** Exposed visual/touch band as a fraction of the envelope artwork for this collection size. */
+internal fun stackEnvelopeVisibleFraction(noteCount: Int): Float =
+    ((STACK_ENVELOPE_SLOT_HEIGHT_DP - stackEnvelopeOverlapDp(noteCount)) / STACK_ENVELOPE_ART_HEIGHT_DP)
+        .coerceIn(0f, 1f)
 
 /** Slight horizontal progression gives the pile the reference's diagonal, layered edge. */
 internal fun stackEnvelopeDiagonalOffsetDp(index: Int): Float = index.coerceAtLeast(0).coerceAtMost(8) * 3f
@@ -792,6 +809,10 @@ internal fun envelopeStackNotes(notes: List<Note>): List<Note> = notes.sortedByD
 
 internal fun selectEnvelopeStackNote(notes: List<Note>, noteId: Long): Note? =
     notes.firstOrNull { it.id == noteId }
+
+/** The visible/hit-tested LazyColumn item index maps directly to that real record, never a random pick. */
+internal fun envelopeStackNoteAtPosition(notes: List<Note>, hitTestedIndex: Int): Note? =
+    notes.getOrNull(hitTestedIndex)
 
 @Composable
 private fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {

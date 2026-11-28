@@ -38,8 +38,13 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Preview
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -271,6 +276,30 @@ private fun parseTags(tags: String): List<String> =
  * than "paper") wins over eye protection; eye protection only recolors
  * the default paper background.
  */
+/** Unique icons for each editor action; tied to rendered controls so collisions are testable. */
+internal object EditorActionIcons {
+    val mood = Icons.Default.SentimentSatisfiedAlt
+    val preview = Icons.Default.Preview
+    fun eyeProtection(enabled: Boolean) = if (enabled) Icons.Default.DarkMode else Icons.Default.LightMode
+    val voice = Icons.Default.Mic
+    val draw = Icons.Default.Brush
+    val media = Icons.Default.Collections
+    val video = Icons.Default.Videocam
+    val background = Icons.Default.Palette
+    val paper = Icons.Default.Description
+    val fold = Icons.Default.Star
+    val bullet = Icons.Default.FormatListBulleted
+    val emoji = Icons.Default.EmojiEmotions
+    val tag = Icons.Default.Tag
+    val font = Icons.Default.TextFields
+    val sticker = Icons.Default.AutoAwesome
+
+    fun all(eyeProtectionEnabled: Boolean) = listOf(
+        mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
+        background, paper, fold, bullet, emoji, tag, font, sticker,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
@@ -696,14 +725,14 @@ fun EditorScreen(
                 } else {
                     IconButton(onClick = { sheet = "mood" }) {
                         Icon(
-                            Icons.Default.EmojiEmotions,
+                            EditorActionIcons.mood,
                             contentDescription = stringResource(R.string.m2_mood_button),
                             tint = CangxiaInk,
                         )
                     }
                 }
                 IconButton(onClick = { showDraftPreview = true }) {
-                    Icon(Icons.Default.Visibility, contentDescription = "预览保存后的效果", tint = CangxiaInk)
+                    Icon(EditorActionIcons.preview, contentDescription = "预览保存后的效果", tint = CangxiaInk)
                 }
                 IconButton(
                     onClick = {
@@ -717,7 +746,7 @@ fun EditorScreen(
                     },
                 ) {
                     Icon(
-                        if (eyeProtection) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        EditorActionIcons.eyeProtection(eyeProtection),
                         contentDescription = stringResource(R.string.eye_protection),
                         tint = CangxiaInk,
                     )
@@ -752,12 +781,12 @@ fun EditorScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     EditorToolButton(
-                        icon = Icons.Default.Mic,
+                        icon = EditorActionIcons.voice,
                         label = stringResource(R.string.m2_tool_voice),
                         onClick = ::openVoiceRecorder,
                     )
                     EditorToolButton(
-                        icon = Icons.Default.Brush,
+                        icon = EditorActionIcons.draw,
                         label = stringResource(R.string.m2_tool_draw),
                         onClick = { sheet = "drawChooser" },
                     )
@@ -765,42 +794,42 @@ fun EditorScreen(
                     // button itself is the toolbar item (not a plain icon).
                     MediaPickerButton(onPicked = ::onMediaPicked)
                     EditorToolButton(
-                        icon = Icons.Default.Palette,
+                        icon = EditorActionIcons.background,
                         label = "背景",
                         onClick = { sheet = "noteBackground" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.Description,
+                        icon = EditorActionIcons.paper,
                         label = "纸张",
                         onClick = { sheet = "paper" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.Star,
+                        icon = EditorActionIcons.fold,
                         label = "折叠",
                         onClick = { sheet = "fold" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.FormatListBulleted,
+                        icon = EditorActionIcons.bullet,
                         label = stringResource(R.string.m2_tool_bullet),
                         onClick = { sheet = "bullet" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.EmojiEmotions,
+                        icon = EditorActionIcons.emoji,
                         label = stringResource(R.string.m2_tool_emoji),
                         onClick = { sheet = "emoji" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.Tag,
+                        icon = EditorActionIcons.tag,
                         label = stringResource(R.string.m2_tool_tag),
                         onClick = { showTags = !showTags },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.TextFields,
+                        icon = EditorActionIcons.font,
                         label = stringResource(R.string.m2_tool_font),
                         onClick = { sheet = "font" },
                     )
                     EditorToolButton(
-                        icon = Icons.Default.Star,
+                        icon = EditorActionIcons.sticker,
                         label = stringResource(R.string.m2_tool_sticker),
                         onClick = { sheet = "sticker" },
                     )

@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 39
-        versionName = "1.5.3"
+        versionCode = 40
+        versionName = "1.5.4"
     }
 
     buildTypes {
