@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 41
-        versionName = "1.5.5"
+        versionCode = 42
+        versionName = "1.5.6"
     }
 
     buildTypes {
@@ -60,6 +60,11 @@ android {
             it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
         }
     }
+}
+
+ksp {
+    // Export Room's schema JSON per database version so upgrades can be verified.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

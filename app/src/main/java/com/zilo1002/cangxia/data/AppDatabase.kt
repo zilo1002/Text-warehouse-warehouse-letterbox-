@@ -83,10 +83,24 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/**
+ * Every migration, in order. Room must never fall back to a destructive migration:
+ * a missing step should crash loudly in testing rather than silently wipe letters.
+ * MigrationChainTest builds a version-1 database by hand and runs this whole chain.
+ */
+val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+    MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
+    MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+)
+
+/**
+ * The schema JSON for each version is exported to app/schemas (see room.schemaLocation
+ * in app/build.gradle.kts) so future migrations can be checked against it.
+ */
 @Database(
     entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class],
     version = 9,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
@@ -104,7 +118,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "cangxia.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9).build().also { instance = it }
+                ).addMigrations(*ALL_MIGRATIONS).build().also { instance = it }
             }
         }
     }
