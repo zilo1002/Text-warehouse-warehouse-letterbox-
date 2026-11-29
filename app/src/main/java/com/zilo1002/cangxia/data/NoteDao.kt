@@ -22,6 +22,9 @@ interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY createdAt DESC")
     suspend fun getAllOnce(): List<Note>
 
+    @Query("SELECT COUNT(*) FROM notes")
+    suspend fun count(): Int
+
     @Query("SELECT DISTINCT date(createdAt / 1000, 'unixepoch', 'localtime') FROM notes")
     suspend fun getDaysWithNotes(): List<String>
 

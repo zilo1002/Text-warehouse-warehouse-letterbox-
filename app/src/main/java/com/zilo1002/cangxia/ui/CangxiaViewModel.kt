@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zilo1002.cangxia.data.AppDatabase
+import com.zilo1002.cangxia.data.AutoBackup
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Draft
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Draft key for a letter that has never been saved, or for editing note [id]. */
 fun draftKey(noteId: Long?): String =
@@ -45,8 +48,53 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         MutableStateFlow(prefs.getBoolean("eye_protection", false))
     val eyeProtection: StateFlow<Boolean> = _eyeProtection
 
+    private val _backupStatus = MutableStateFlow<AutoBackup.Status?>(null)
+    /** Auto-backup settings, last backup times and whether the home reminder shows. */
+    val backupStatus: StateFlow<AutoBackup.Status?> = _backupStatus
+
     init {
         refreshDays()
+        // 防丢信: a weekly automatic backup runs on app start when one is due.
+        viewModelScope.launch {
+            runCatching { AutoBackup.runIfDue(getApplication(), AppDatabase.get(getApplication())) }
+            refreshBackupStatus()
+        }
+    }
+
+    fun refreshBackupStatus() {
+        viewModelScope.launch {
+            _backupStatus.value = withContext(Dispatchers.IO) {
+                val app = getApplication<Application>()
+                val hasNotes = runCatching { AppDatabase.get(app).noteDao().count() > 0 }.getOrDefault(false)
+                AutoBackup.status(app, hasNotes)
+            }
+        }
+    }
+
+    /** Turn on automatic backup into [tree] and write the first archive straight away. */
+    suspend fun enableAutoBackup(tree: Uri): Result<String> {
+        val app = getApplication<Application>()
+        val result = runCatching { withContext(Dispatchers.IO) { AutoBackup.enable(app, tree) } }
+            .fold(onSuccess = { AutoBackup.runNow(app, AppDatabase.get(app)) }, onFailure = { Result.failure(it) })
+        refreshBackupStatus()
+        return result
+    }
+
+    fun disableAutoBackup() {
+        AutoBackup.disable(getApplication())
+        refreshBackupStatus()
+    }
+
+    suspend fun runAutoBackupNow(): Result<String> {
+        val app = getApplication<Application>()
+        val result = AutoBackup.runNow(app, AppDatabase.get(app))
+        refreshBackupStatus()
+        return result
+    }
+
+    fun dismissBackupReminder() {
+        AutoBackup.dismissReminder(getApplication())
+        refreshBackupStatus()
     }
 
     fun refreshDays() {
@@ -170,8 +218,11 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun deleteTag(tag: String) = repository.deleteTag(tag)
 
-    suspend fun exportBackup(destination: Uri) =
+    suspend fun exportBackup(destination: Uri) {
         BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination)
+        AutoBackup.recordBackup(getApplication())
+        refreshBackupStatus()
+    }
 
     suspend fun inspectBackup(source: Uri): BackupManager.Summary =
         BackupManager.inspect(getApplication(), AppDatabase.get(getApplication()), source)
@@ -179,6 +230,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     suspend fun restoreBackup(source: Uri, replaceConflicts: Boolean = false): BackupManager.RestoreResult {
         val result = BackupManager.restore(getApplication(), AppDatabase.get(getApplication()), source, replaceConflicts)
         refreshDays()
+        refreshBackupStatus()
         return result
     }
 }
