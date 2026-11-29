@@ -1,0 +1,213 @@
+package com.zilo1002.cangxia.ui.home
+
+import android.annotation.SuppressLint
+import android.graphics.Color as AndroidColor
+import android.os.Handler
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.ui.editor.sampleEnvelopeColor
+import com.zilo1002.cangxia.ui.editor.stackEnvelopeColorHex
+import com.zilo1002.cangxia.util.formatDate
+import java.io.ByteArrayInputStream
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * JavaScript ↔ Android bridge for the letter-pile page. Methods run on WebView's JavaBridge thread,
+ * so every callback is posted to the main thread.
+ */
+internal class LetterStackBridge(private val main: Handler) {
+    @Volatile var payload: String = "[]"
+    @Volatile var delivered: String? = null
+    @Volatile var onOpen: (Long) -> Unit = {}
+    @Volatile var onLongPress: (Long) -> Unit = {}
+    @Volatile var onState: (Int) -> Unit = {}
+
+    @JavascriptInterface
+    fun getLetters(): String = payload.also { delivered = it }
+
+    @JavascriptInterface
+    fun openLetter(id: String?) {
+        val noteId = letterStackNoteIdFromJs(id) ?: return
+        main.post { onOpen(noteId) }
+    }
+
+    @JavascriptInterface
+    fun longPressLetter(id: String?) {
+        val noteId = letterStackNoteIdFromJs(id) ?: return
+        main.post { onLongPress(noteId) }
+    }
+
+    @JavascriptInterface
+    fun onStateChanged(state: Int) {
+        main.post { onState(state) }
+    }
+}
+
+/**
+ * 信封叠放: hosts the bundled CSS-3D letter pile (assets/letter_stack/index.html).
+ * Tap 1 pulls an envelope (top = newest; front face = the letter at that height), tap 2 opens the flap,
+ * tap 3 hands the note to [onOpenNote] (the app's own reader). Local asset only: no network, no file access.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+internal fun LetterStackWebView(
+    notes: List<Note>,
+    /** Returns true when it navigated to the reader; false (e.g. in selection mode) puts the letter back. */
+    onOpenNote: (Note) -> Boolean,
+    onLongPressNote: (Note) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
+    val photoColorCache = remember { ConcurrentHashMap<String, String>() }
+    val payload by produceState(initialValue = "", notes) {
+        value = withContext(Dispatchers.Default) {
+            letterStackPayloadJson(
+                notes = notes,
+                envelopeColorHex = { note ->
+                    stackEnvelopeColorHex(note.backgroundKey, note.envelopeBackgroundPath) { path ->
+                        photoColorCache[path] ?: sampleEnvelopeColor(appContext, path)?.also { photoColorCache[path] = it }
+                    }
+                },
+                formatDate = ::formatDate,
+            )
+        }
+    }
+    val currentNotes by rememberUpdatedState(notes)
+    val currentOpen by rememberUpdatedState(onOpenNote)
+    val currentLongPress by rememberUpdatedState(onLongPressNote)
+    var pileState by remember { mutableIntStateOf(0) }
+    var pageReady by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var loadRequested by remember { mutableStateOf(false) }
+    val bridge = remember {
+        LetterStackBridge(Handler(Looper.getMainLooper())).apply {
+            onOpen = { id ->
+                val note = selectEnvelopeStackNote(currentNotes, id)
+                val navigated = note != null && currentOpen(note)
+                if (!navigated) webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
+            }
+            onLongPress = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { currentLongPress(it) } }
+            onState = { state -> pileState = state }
+        }
+    }
+
+    // Load the page only once the first payload is ready, so it opens on the real pile instead of
+    // flashing an empty one; later changes are pushed with LetterStack.refresh().
+    LaunchedEffect(payload, webView, pageReady) {
+        val view = webView ?: return@LaunchedEffect
+        if (payload.isEmpty()) return@LaunchedEffect
+        bridge.payload = payload
+        if (!loadRequested) {
+            loadRequested = true
+            view.loadUrl(LETTER_STACK_ASSET_URL)
+        } else if (pageReady && bridge.delivered != payload) {
+            view.evaluateJavascript("window.LetterStack&&LetterStack.refresh()", null)
+        }
+    }
+
+    // System back first puts a pulled envelope back into the pile.
+    BackHandler(enabled = pileState in 1..2) {
+        webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
+    }
+
+    // Returning from the reader: put the opened letter back.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && pileState >= 3) {
+                webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(AndroidColor.TRANSPARENT)
+                isLongClickable = false
+                setOnLongClickListener { true } // no text-selection / context menu; the page handles long press
+                isHapticFeedbackEnabled = false
+                overScrollMode = WebView.OVER_SCROLL_NEVER
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                settings.apply {
+                    javaScriptEnabled = true
+                    domStorageEnabled = false
+                    allowFileAccess = false // android_asset stays readable; nothing else on disk is
+                    allowContentAccess = false
+                    @Suppress("DEPRECATION")
+                    allowFileAccessFromFileURLs = false
+                    @Suppress("DEPRECATION")
+                    allowUniversalAccessFromFileURLs = false
+                    blockNetworkLoads = true
+                    blockNetworkImage = true
+                    cacheMode = WebSettings.LOAD_NO_CACHE
+                    setGeolocationEnabled(false)
+                    setSupportZoom(false)
+                    builtInZoomControls = false
+                    displayZoomControls = false
+                    javaScriptCanOpenWindowsAutomatically = false
+                    setSupportMultipleWindows(false)
+                    mediaPlaybackRequiresUserGesture = true
+                }
+                webViewClient = object : WebViewClient() {
+                    // The page never navigates; refuse anything that tries.
+                    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val url = request?.url?.toString().orEmpty()
+                        return if (url.startsWith("file:///android_asset/letter_stack/")) null
+                        else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                    }
+
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        pageReady = true
+                        // In case notes changed while the page was loading.
+                        if (bridge.delivered != bridge.payload) {
+                            view?.evaluateJavascript("window.LetterStack&&LetterStack.refresh()", null)
+                        }
+                    }
+                }
+                addJavascriptInterface(bridge, "CangxiaBridge")
+                webView = this
+            }
+        },
+        onRelease = { view ->
+            if (webView === view) webView = null
+            pageReady = false
+            loadRequested = false
+            view.stopLoading()
+            view.removeJavascriptInterface("CangxiaBridge")
+            view.webViewClient = WebViewClient()
+            view.destroy()
+        },
+    )
+}

@@ -1,66 +1,80 @@
 package com.zilo1002.cangxia.ui.home
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import kotlin.math.ln
 import com.zilo1002.cangxia.data.Note
 
-/** Phone pile sits on a white tabletop; retain the tilted reference pose when it fits. */
-internal const val STACK_PILE_ROTATION_X_DEGREES = 35f
-internal const val STACK_PILE_ROTATION_Z_DEGREES = 6f
-internal const val STACK_PILE_CAMERA_DISTANCE_DP = 1800f
-internal const val STACK_PILE_VIEWPORT_FRACTION = .78f
-internal const val STACK_PILE_WIDTH_FRACTION = .92f
-internal const val STACK_PILE_LEFT_INSET_DP = 8f
-internal const val STACK_PILE_TOP_INSET_DP = 8f
-internal const val STACK_ENVELOPE_SLOT_HEIGHT_DP = 184f
-internal const val STACK_ENVELOPE_ART_HEIGHT_DP = 176f
-internal const val STACK_ENVELOPE_OVERLAP_DP = 58f
-internal const val STACK_ENVELOPE_MIN_TOUCH_BAND_DP = 72f
-internal const val STACK_ENVELOPE_COMPRESSION_PER_E_FOLD_DP = 6.4f
-internal const val STACK_ENVELOPE_PULL_DISTANCE_DP = 82f
-
-/** A pulled envelope rises above every resting envelope, regardless of its pile index. */
-internal fun stackEnvelopeZIndex(noteCount: Int, index: Int, isPulling: Boolean): Float =
-    if (isPulling) noteCount.toFloat() + 10f else (noteCount - index).toFloat()
-
-/** Animation state is keyed by the stable note ID rendered by the envelope. */
-internal fun stackEnvelopeIsPulling(noteId: Long, pullingNoteId: Long?): Boolean = noteId == pullingNoteId
-
-/** Positive Y is toward the lower/front edge of the tabletop; negative Y retreats up the screen. */
-internal fun stackEnvelopePullTranslationYDp(progress: Float): Float =
-    STACK_ENVELOPE_PULL_DISTANCE_DP * progress.coerceIn(0f, 1f)
-
 /**
- * Reduce the layer pitch logarithmically as the archive grows, without a total pile-height cap.
- * Keep at least a 72dp exposed band so older envelopes remain individually tappable; the LazyColumn
- * continues to scroll for arbitrarily large collections.
+ * 信封叠放 is drawn by the bundled web page (assets/letter_stack/index.html) inside a WebView.
+ * These helpers are the Kotlin side of that bridge and stay free of Android types so they can be unit tested.
  */
-internal fun stackEnvelopeOverlapDp(noteCount: Int): Float {
-    val count = noteCount.coerceAtLeast(1).toFloat()
-    val initialPitch = STACK_ENVELOPE_SLOT_HEIGHT_DP - STACK_ENVELOPE_OVERLAP_DP
-    val pitch = (initialPitch - ln(count) * STACK_ENVELOPE_COMPRESSION_PER_E_FOLD_DP)
-        .coerceAtLeast(STACK_ENVELOPE_MIN_TOUCH_BAND_DP)
-    return STACK_ENVELOPE_SLOT_HEIGHT_DP - pitch
-}
+internal const val LETTER_STACK_ASSET_URL = "file:///android_asset/letter_stack/index.html"
 
-/** Exposed visual/touch band as a fraction of the envelope artwork for this collection size. */
-internal fun stackEnvelopeVisibleFraction(noteCount: Int): Float =
-    ((STACK_ENVELOPE_SLOT_HEIGHT_DP - stackEnvelopeOverlapDp(noteCount)) / STACK_ENVELOPE_ART_HEIGHT_DP)
-        .coerceIn(0f, 1f)
-
-/** Slight horizontal progression gives the pile the reference's diagonal, layered edge. */
-internal fun stackEnvelopeDiagonalOffsetDp(index: Int): Float = index.coerceAtLeast(0).coerceAtMost(8) * 3f
-
-/** The physical envelope pile stays newest-first while each envelope remains independently tappable. */
+/** The physical pile is newest-first: index 0 is the top of the pile, the last index is the bottom (oldest). */
 internal fun envelopeStackNotes(notes: List<Note>): List<Note> = notes.sortedByDescending { it.createdAt }
 
 internal fun selectEnvelopeStackNote(notes: List<Note>, noteId: Long): Note? =
     notes.firstOrNull { it.id == noteId }
 
-/** The visible/hit-tested LazyColumn item index maps directly to that real record, never a random pick. */
-internal fun envelopeStackNoteAtPosition(notes: List<Note>, hitTestedIndex: Int): Note? =
-    notes.getOrNull(hitTestedIndex)
+/** A pile index maps directly to that real record, never a random pick. */
+internal fun envelopeStackNoteAtPosition(notes: List<Note>, pileIndex: Int): Note? =
+    notes.getOrNull(pileIndex)
+
+/**
+ * Same mapping the page uses for a tap on the pile's front face: depth 0 is the top edge (newest),
+ * depth 1 the bottom edge (oldest). Kept here so the rule is tested.
+ */
+internal fun letterStackIndexForDepth(count: Int, depthFromTop: Float): Int {
+    if (count <= 0) return -1
+    val depth = depthFromTop.coerceIn(0f, 1f)
+    return (depth * count).toInt().coerceIn(0, count - 1)
+}
+
+/** Ids travel as strings so JavaScript never rounds a large Long. */
+internal fun letterStackNoteIdFromJs(raw: String?): Long? = raw?.trim()?.toLongOrNull()
+
+/**
+ * JSON handed to the page through CangxiaBridge.getLetters(): newest first, each with its id, title,
+ * envelope colour (derived from the note's own paper / photo) and formatted creation date.
+ * The page writes these with textContent only, so titles are never parsed as HTML.
+ */
+internal fun letterStackPayloadJson(
+    notes: List<Note>,
+    envelopeColorHex: (Note) -> String,
+    formatDate: (Long) -> String,
+): String = envelopeStackNotes(notes).joinToString(separator = ",", prefix = "[", postfix = "]") { note ->
+    buildString {
+        append("{\"id\":").append(jsonString(note.id.toString()))
+        append(",\"title\":").append(jsonString(note.title.trim().ifBlank { "未命名" }))
+        append(",\"color\":").append(jsonString(normalizeEnvelopeHex(envelopeColorHex(note))))
+        append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
+        append('}')
+    }
+}
+
+/** Accepts #RRGGBB or #AARRGGBB; anything else becomes the page's default (white = original paper look). */
+internal fun normalizeEnvelopeHex(hex: String): String {
+    val digits = hex.trim().removePrefix("#")
+    val rgb = when {
+        digits.length == 6 -> digits
+        digits.length == 8 -> digits.substring(2)
+        else -> return "#FFFFFF"
+    }
+    return if (rgb.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) "#" + rgb.uppercase() else "#FFFFFF"
+}
+
+internal fun jsonString(value: String): String = buildString(value.length + 2) {
+    append('"')
+    for (c in value) {
+        when (c) {
+            '"' -> append("\\\"")
+            '\\' -> append("\\\\")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            '\u2028' -> append("\\u2028")
+            '\u2029' -> append("\\u2029")
+            '<' -> append("\\u003C")
+            else -> if (c < ' ') append("\\u%04X".format(c.code)) else append(c)
+        }
+    }
+    append('"')
+}

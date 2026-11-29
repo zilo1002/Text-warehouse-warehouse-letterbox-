@@ -88,7 +88,7 @@ import androidx.compose.material.icons.filled.Search
 
 /**
  * Home list = the letter bucket. Newest first by creation time.
- * The orange + button starts a new letter from an envelope.
+ * The orange + button opens the editor directly (no envelope step since 1.5.7).
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -129,11 +129,6 @@ fun HomeScreen(
     var selectedNoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var deleteSelectionOpen by remember { mutableStateOf(false) }
     var mindMapGrouping by remember { mutableStateOf("tag") }
-    var envelopePreviewNote by remember { mutableStateOf<Note?>(null) }
-    var selectedStackNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var stackPullingNoteId by remember { mutableStateOf<Long?>(null) }
-    val envelopeStackListState = rememberLazyListState()
-    var envelopeOpenStage by remember { mutableIntStateOf(0) }
     // Search input is debounced; keyword filtering runs on a background dispatcher so typing
     // stays smooth with many letters. Without a query the cheap tag/sort result is used directly.
     var debouncedQuery by remember { mutableStateOf("") }
@@ -265,21 +260,6 @@ fun HomeScreen(
             onDismiss = { deleteTagTarget = null },
         )
     }
-    envelopePreviewNote?.let { selected ->
-        EnvelopeOpeningDialog(
-            note = selected,
-            stage = envelopeOpenStage,
-            onStageChange = { envelopeOpenStage = it },
-            onClose = { envelopePreviewNote = null; envelopeOpenStage = 0; selectedStackNoteId = null; stackPullingNoteId = null },
-            onRead = {
-                envelopePreviewNote = null
-                envelopeOpenStage = 0
-                selectedStackNoteId = null
-                stackPullingNoteId = null
-                onStackNoteClick(selected)
-            },
-        )
-    }
 
     if (settingsOpen) {
         SettingsDialog(
@@ -375,7 +355,7 @@ fun HomeScreen(
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "我在用「仓匣」记录和收藏文字：从信封开始写，把日记收进信桶里。")
+                        putExtra(Intent.EXTRA_TEXT, "我在用「仓匣」记录和收藏文字：写下文字，把日记收进信桶里。")
                     }
                     context.startActivity(Intent.createChooser(shareIntent, "分享仓匣"))
                 },
@@ -478,90 +458,22 @@ fun HomeScreen(
                 }
             }
         } else if (viewMode == "stack") {
-            // Keep the reference's layered, perspective pile, but map every envelope to a real note.
-            // A selected envelope lifts out of the pile before the existing three-step note opening.
-            val stackNotes = envelopeStackNotes(visibleNotes)
-            BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding).background(Color.White)) {
-                // The simpler phone composition uses a clean white tabletop and parks the pile
-                // in its upper-left corner. Keep the web reference's perspective when it fits,
-                // but keep the list scrollable so the entire archive remains reachable.
-                LazyColumn(
-                    state = envelopeStackListState,
-                    modifier = Modifier.fillMaxWidth(STACK_PILE_WIDTH_FRACTION).fillMaxHeight(STACK_PILE_VIEWPORT_FRACTION)
-                        .align(Alignment.TopStart).padding(start = STACK_PILE_LEFT_INSET_DP.dp, top = STACK_PILE_TOP_INSET_DP.dp)
-                        .graphicsLayer {
-                            rotationX = STACK_PILE_ROTATION_X_DEGREES
-                            rotationZ = STACK_PILE_ROTATION_Z_DEGREES
-                            transformOrigin = TransformOrigin(.5f, .82f)
-                            cameraDistance = STACK_PILE_CAMERA_DISTANCE_DP * density
-                        },
-                    contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 20.dp, bottom = 88.dp),
-                    verticalArrangement = Arrangement.spacedBy((-stackEnvelopeOverlapDp(stackNotes.size)).dp),
-                ) {
-                    itemsIndexed(stackNotes, key = { _, note -> note.id }) { stackIndex, note ->
-                        val isSelected = selectedStackNoteId == note.id
-                        val isPulling = stackEnvelopeIsPulling(note.id, stackPullingNoteId)
-                        val pull by animateFloatAsState(
-                            targetValue = if (isPulling) 1f else 0f,
-                            animationSpec = tween(durationMillis = if (ValueAnimator.areAnimatorsEnabled()) 520 else 0),
-                            label = "envelope-pull-${note.id}",
-                        )
-                        val tilt = (((note.id % 5L) - 2L).toFloat() * 1.1f)
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(STACK_ENVELOPE_SLOT_HEIGHT_DP.dp)
-                                .zIndex(stackEnvelopeZIndex(stackNotes.size, stackIndex, isPulling))
-                                .semantics {
-                                    contentDescription = "信封：${note.title.ifBlank { "未命名" }}，创建于 ${formatDateTime(note.createdAt)}"
-                                }
-                                .graphicsLayer {
-                                    // Small per-envelope steps create the diagonal exposed edge
-                                    // while leaving a broad, independent touch target on each card.
-                                    rotationX = 2f * (1f - pull)
-                                    rotationY = -2f * (1f - pull)
-                                    rotationZ = tilt * (1f - pull)
-                                    translationX = (stackEnvelopeDiagonalOffsetDp(stackIndex) + pull * 22f).dp.toPx()
-                                    // Positive Y moves toward the bottom/front edge of the tabletop.
-                                    // Raise Z as well so the selected card clears every card above it.
-                                    translationY = stackEnvelopePullTranslationYDp(pull).dp.toPx()
-                                    scaleX = 1f + pull * .08f
-                                    scaleY = 1f + pull * .08f
-                                    cameraDistance = 22f * density
-                                }
-                                .shadow((8f + pull * 18f).dp, RoundedCornerShape(13.dp), clip = false)
-                                .combinedClickable(
-                                    onClick = {
-                                        if (selectionMode) {
-                                            selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
-                                        } else if (stackPullingNoteId == null) {
-                                            // Resolve by the stable note ID attached to this rendered card,
-                                            // not by a potentially stale/reordered list position.
-                                            selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
-                                                selectedStackNoteId = selected.id
-                                                stackPullingNoteId = selected.id
-                                                scope.launch {
-                                                    delay(if (ValueAnimator.areAnimatorsEnabled()) 520 else 0)
-                                                    envelopePreviewNote = selectEnvelopeStackNote(stackNotes, selected.id)
-                                                    envelopeOpenStage = 0
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onLongClick = { startSelection(note.id) },
-                                    role = Role.Button,
-                                )
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                                .then(if (isSelected || note.id in selectedNoteIds) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(13.dp)) else Modifier),
-                        ) {
-                            StackEnvelopeArt(
-                                tintHex = rememberEnvelopeStackTint(note),
-                                imageFileName = note.envelopeBackgroundPath.takeIf { note.backgroundKey == "photo" }.orEmpty(),
-                                modifier = Modifier.fillMaxWidth().height(STACK_ENVELOPE_ART_HEIGHT_DP.dp).clip(RoundedCornerShape(13.dp)),
-                            )
-                        }
+            // 信封叠放: the bundled CSS-3D letter pile (WebView). Envelopes exist only here; their colour
+            // comes from each note's own paper. The third tap opens the note in the normal reader.
+            LetterStackWebView(
+                notes = visibleNotes,
+                onOpenNote = { note ->
+                    if (selectionMode) {
+                        selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
+                        false
+                    } else {
+                        onStackNoteClick(note)
+                        true
                     }
-                    item { Spacer(Modifier.height(88.dp)) }
-                }
-            }
+                },
+                onLongPressNote = { note -> startSelection(note.id) },
+                modifier = Modifier.fillMaxSize().padding(padding),
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),

@@ -17,7 +17,22 @@ class EnvelopeColorSamplerTest {
         assertEquals("#FBFAF6", envelopeTintForBackground("paper"))
         assertEquals("#F7ECD4", envelopeTintForBackground("cream"))
         assertEquals("#26324A", envelopeTintForBackground("navy"))
-        assertEquals("#FFFFFF", envelopeTintForBackground("unknown"))
+        assertEquals("#FBFAF6", envelopeTintForBackground("unknown"))
+        assertEquals("#336699", envelopeTintForBackground("custom:#336699"))
+    }
+
+    @Test
+    fun stackEnvelopeColourComesFromTheNoteInsideNotAPickedEnvelopeColour() {
+        val sampled = mutableListOf<String>()
+        val sampler: (String) -> String? = { path -> sampled += path; "#ABCDEF" }
+        assertEquals("#F7ECD4", stackEnvelopeColorHex("cream", "", sampler))
+        assertEquals("#336699", stackEnvelopeColorHex("custom:#336699", "bg.jpg", sampler))
+        assertEquals(emptyList<String>(), sampled)
+        assertEquals("#ABCDEF", stackEnvelopeColorHex("photo", "bg.jpg", sampler))
+        assertEquals(listOf("bg.jpg"), sampled)
+        // A missing or unreadable photo falls back to the default paper colour.
+        assertEquals("#FBFAF6", stackEnvelopeColorHex("photo", "", sampler))
+        assertEquals("#FBFAF6", stackEnvelopeColorHex("photo", "gone.jpg") { null })
     }
 
 

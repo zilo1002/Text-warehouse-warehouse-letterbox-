@@ -103,7 +103,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun EditorScreen(
     noteId: Long?,
-    envelopeStyleKey: String,
     viewModel: CangxiaViewModel,
     onSaved: (Long) -> Unit,
     onBack: () -> Unit,
@@ -115,7 +114,9 @@ fun EditorScreen(
 
     var title by remember { mutableStateOf("") }
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
-    var envelopeStyle by remember { mutableStateOf(EnvelopeStyle.fromKey(envelopeStyleKey)) }
+    // 1.5.7: no envelope is chosen when writing. The stored style is kept untouched for old notes;
+    // the stack view derives every envelope from the note's own paper colour instead.
+    var envelopeStyle by remember { mutableStateOf("plain") }
     var envelopeColorHex by remember { mutableStateOf("#FFFFFF") }
     var envelopeBackgroundPath by remember { mutableStateOf("") }
     var envelopeCropX by remember { mutableStateOf(0.5f) }
@@ -186,14 +187,14 @@ fun EditorScreen(
                 if (draft == null) {
                     title = it.title
                     bodyState = TextFieldValue(it.body)
-                    envelopeStyle = EnvelopeStyle.fromKey(it.envelopeStyle)
+                    envelopeStyle = it.envelopeStyle
                 }
             }
         }
         if (draft != null) {
             title = draft.title
             bodyState = TextFieldValue(draft.body)
-            envelopeStyle = EnvelopeStyle.fromKey(draft.envelopeStyle)
+            envelopeStyle = draft.envelopeStyle
             runCatching {
                 val rich = JSONObject(draft.richJson)
                 mood = rich.optString("mood", mood)
@@ -257,7 +258,7 @@ fun EditorScreen(
                     .put("offsetX", item.offsetX).put("offsetY", item.offsetY))
             }
             rich.put("attachments", attachmentJson)
-            viewModel.saveDraft(key, title, bodyState.text, envelopeStyle.key, rich.toString())
+            viewModel.saveDraft(key, title, bodyState.text, envelopeStyle, rich.toString())
             draftSaved = true
         }
     }
@@ -407,7 +408,7 @@ fun EditorScreen(
                 id = noteId?.takeIf { it > 0 },
                 title = title.trim(),
                 body = bodyState.text,
-                envelopeStyle = envelopeStyle.key,
+                envelopeStyle = envelopeStyle,
                 mood = mood,
                 tags = tags.joinToString(","),
                 backgroundKey = backgroundKey,

@@ -7,11 +7,6 @@
     <string name="create_note">写信</string>
     <string name="calendar_title">日历</string>
     <string name="calendar_empty">这一天还没有写信</string>
-    <string name="envelope_title">选一个信封</string>
-    <string name="envelope_plain">纯白</string>
-    <string name="envelope_plain_desc">一张干净的白信封，什么装饰也没有。</string>
-    <string name="envelope_lace">蕾丝白</string>
-    <string name="envelope_lace_desc">白缎面，蕾丝边，珍珠链，一朵缎面玫瑰。</string>
     <string name="editor_title_hint">标题（可不写）</string>
     <string name="editor_body_hint">写点什么……</string>
     <string name="editor_body_required">正文不能为空，先写点什么再保存。</string>

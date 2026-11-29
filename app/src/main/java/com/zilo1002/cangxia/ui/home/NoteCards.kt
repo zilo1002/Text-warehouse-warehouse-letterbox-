@@ -46,8 +46,6 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.MediaFiles
-import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
-import com.zilo1002.cangxia.ui.editor.displayName
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
@@ -227,21 +225,6 @@ internal fun NoteCard(
                     }
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(CangxiaAccent),
-            )
-            Spacer(modifier = Modifier.size(6.dp))
-            Text(
-                text = EnvelopeStyle.fromKey(note.envelopeStyle).displayName(),
-                style = MaterialTheme.typography.labelMedium,
-                color = noteTextColor.copy(alpha = .78f),
-            )
         }
         }
     }

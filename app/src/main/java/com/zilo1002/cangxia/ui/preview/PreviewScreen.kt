@@ -82,8 +82,6 @@ import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.NoteRevision
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
-import com.zilo1002.cangxia.ui.editor.EnvelopeArt
-import com.zilo1002.cangxia.ui.editor.EnvelopeStyle
 import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
 import com.zilo1002.cangxia.ui.editor.features.FoldDivider
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
@@ -145,7 +143,7 @@ fun PreviewScreen(
     noteId: Long,
     viewModel: CangxiaViewModel,
     onBack: () -> Unit,
-    onEdit: (envelopeStyleKey: String) -> Unit,
+    onEdit: () -> Unit,
     onDeleted: () -> Unit,
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
@@ -326,7 +324,7 @@ fun PreviewScreen(
                 }) {
                     Icon(Icons.Default.History, contentDescription = "历史版本", tint = CangxiaInk)
                 }
-                IconButton(onClick = { note?.let { onEdit(it.envelopeStyle) } }) {
+                IconButton(onClick = { if (note != null) onEdit() }) {
                     Icon(Icons.Default.Edit, contentDescription = "继续编辑", tint = CangxiaAccentDark)
                 }
                 Box {
@@ -373,16 +371,7 @@ fun PreviewScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
-                EnvelopeArt(
-                    style = EnvelopeStyle.PLAIN,
-                    colorHex = "#%02X%02X%02X".format((backgroundColor.red * 255).toInt(), (backgroundColor.green * 255).toInt(), (backgroundColor.blue * 255).toInt()),
-                    imageFileName = current.envelopeBackgroundPath.takeIf { backgroundKey == "photo" }.orEmpty(),
-                    patternKey = "none",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp),
-                )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = current.title.ifBlank { stringResource(R.string.untitled) },

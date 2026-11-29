@@ -3,10 +3,11 @@ package com.zilo1002.cangxia.ui.editor
 import android.content.Context
 import android.graphics.BitmapFactory
 import com.zilo1002.cangxia.data.MediaFiles
-import com.zilo1002.cangxia.ui.editor.features.BackgroundOptions
+import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import java.util.Locale
+import kotlin.math.roundToInt
 
-/** Samples a representative dominant color for the selected envelope cover. */
+/** Samples a representative dominant colour of a note's background photo (used for its stack envelope). */
 fun sampleEnvelopeColor(context: Context, fileName: String): String? = runCatching {
     val file = MediaFiles.file(context, fileName)
     if (!file.isFile) return null
@@ -58,11 +59,28 @@ fun restrainedEnvelopeTint(hex: String, whiteMix: Float = 0.72f): String {
     return "#%02X%02X%02X".format(Locale.ROOT, channel(0), channel(2), channel(4))
 }
 
-/** Uses the exact selected paper color, so every view shows the same envelope tint. */
+/**
+ * The envelope's outside colour is the note's own paper colour: presets and custom ("custom:#RRGGBB")
+ * colours both resolve through [backgroundColors]; unknown keys fall back to the default paper.
+ */
 fun envelopeTintForBackground(backgroundKey: String): String {
-    val color = BackgroundOptions.firstOrNull { it.key == backgroundKey }?.background ?: return "#FFFFFF"
-    val red = (color.red * 255f).toInt().coerceIn(0, 255)
-    val green = (color.green * 255f).toInt().coerceIn(0, 255)
-    val blue = (color.blue * 255f).toInt().coerceIn(0, 255)
+    val color = backgroundColors(backgroundKey).first
+    val red = (color.red * 255f).roundToInt().coerceIn(0, 255)
+    val green = (color.green * 255f).roundToInt().coerceIn(0, 255)
+    val blue = (color.blue * 255f).roundToInt().coerceIn(0, 255)
     return "#%02X%02X%02X".format(Locale.ROOT, red, green, blue)
+}
+
+/**
+ * Colour of a note's envelope in the 信封叠放 pile (the only place envelopes appear since 1.5.7),
+ * derived from the note's inside: an image background is sampled with [samplePhoto]
+ * (normally [sampleEnvelopeColor]); otherwise the paper colour is used. The user-picked
+ * envelopeColorHex column is no longer read.
+ */
+fun stackEnvelopeColorHex(backgroundKey: String, backgroundPhotoPath: String, samplePhoto: (String) -> String?): String {
+    if (backgroundKey == "photo") {
+        val sampled = backgroundPhotoPath.takeIf { it.isNotBlank() }?.let(samplePhoto)
+        if (sampled != null) return sampled
+    }
+    return envelopeTintForBackground(backgroundKey)
 }
