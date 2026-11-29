@@ -627,7 +627,7 @@ fun HomeScreen(
                 ) {
                     itemsIndexed(stackNotes, key = { _, note -> note.id }) { stackIndex, note ->
                         val isSelected = selectedStackNoteId == note.id
-                        val isPulling = stackPullingNoteId == note.id
+                        val isPulling = stackEnvelopeIsPulling(note.id, stackPullingNoteId)
                         val pull by animateFloatAsState(
                             targetValue = if (isPulling) 1f else 0f,
                             animationSpec = tween(durationMillis = if (ValueAnimator.areAnimatorsEnabled()) 520 else 0),
@@ -636,7 +636,7 @@ fun HomeScreen(
                         val tilt = (((note.id % 5L) - 2L).toFloat() * 1.1f)
                         Box(
                             modifier = Modifier.fillMaxWidth().height(STACK_ENVELOPE_SLOT_HEIGHT_DP.dp)
-                                .zIndex((stackNotes.size - stackIndex).toFloat())
+                                .zIndex(stackEnvelopeZIndex(stackNotes.size, stackIndex, isPulling))
                                 .semantics {
                                     contentDescription = "信封：${note.title.ifBlank { "未命名" }}，创建于 ${formatDateTime(note.createdAt)}"
                                 }
@@ -647,7 +647,9 @@ fun HomeScreen(
                                     rotationY = -2f * (1f - pull)
                                     rotationZ = tilt * (1f - pull)
                                     translationX = (stackEnvelopeDiagonalOffsetDp(stackIndex) + pull * 22f).dp.toPx()
-                                    translationY = -pull * 76.dp.toPx()
+                                    // Positive Y moves toward the bottom/front edge of the tabletop.
+                                    // Raise Z as well so the selected card clears every card above it.
+                                    translationY = stackEnvelopePullTranslationYDp(pull).dp.toPx()
                                     scaleX = 1f + pull * .08f
                                     scaleY = 1f + pull * .08f
                                     cameraDistance = 22f * density
@@ -658,12 +660,14 @@ fun HomeScreen(
                                         if (selectionMode) {
                                             selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)
                                         } else if (stackPullingNoteId == null) {
-                                            envelopeStackNoteAtPosition(stackNotes, stackIndex)?.let { selected ->
+                                            // Resolve by the stable note ID attached to this rendered card,
+                                            // not by a potentially stale/reordered list position.
+                                            selectEnvelopeStackNote(stackNotes, note.id)?.let { selected ->
                                                 selectedStackNoteId = selected.id
                                                 stackPullingNoteId = selected.id
                                                 scope.launch {
                                                     delay(if (ValueAnimator.areAnimatorsEnabled()) 520 else 0)
-                                                    envelopePreviewNote = selected
+                                                    envelopePreviewNote = selectEnvelopeStackNote(stackNotes, selected.id)
                                                     envelopeOpenStage = 0
                                                 }
                                             }
@@ -782,6 +786,18 @@ internal const val STACK_ENVELOPE_ART_HEIGHT_DP = 176f
 internal const val STACK_ENVELOPE_OVERLAP_DP = 58f
 internal const val STACK_ENVELOPE_MIN_TOUCH_BAND_DP = 72f
 internal const val STACK_ENVELOPE_COMPRESSION_PER_E_FOLD_DP = 6.4f
+internal const val STACK_ENVELOPE_PULL_DISTANCE_DP = 82f
+
+/** A pulled envelope rises above every resting envelope, regardless of its pile index. */
+internal fun stackEnvelopeZIndex(noteCount: Int, index: Int, isPulling: Boolean): Float =
+    if (isPulling) noteCount.toFloat() + 10f else (noteCount - index).toFloat()
+
+/** Animation state is keyed by the stable note ID rendered by the envelope. */
+internal fun stackEnvelopeIsPulling(noteId: Long, pullingNoteId: Long?): Boolean = noteId == pullingNoteId
+
+/** Positive Y is toward the lower/front edge of the tabletop; negative Y retreats up the screen. */
+internal fun stackEnvelopePullTranslationYDp(progress: Float): Float =
+    STACK_ENVELOPE_PULL_DISTANCE_DP * progress.coerceIn(0f, 1f)
 
 /**
  * Reduce the layer pitch logarithmically as the archive grows, without a total pile-height cap.

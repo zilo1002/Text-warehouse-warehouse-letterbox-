@@ -59,6 +59,31 @@ class StackNavigationTest {
     }
 
     @Test
+    fun tappingAnyEnvelopeIdPullsOnlyThatEnvelopeTowardTheFront() {
+        val notes = listOf(
+            Note(id = 10, title = "older", createdAt = 100),
+            Note(id = 20, title = "newest", createdAt = 300),
+            Note(id = 30, title = "middle", createdAt = 200),
+        )
+        val stack = envelopeStackNotes(notes)
+        listOf(20L, 30L, 10L).forEach { tappedId ->
+            val pulled = selectEnvelopeStackNote(stack, tappedId)
+            assertEquals(tappedId, pulled?.id)
+            val tappedIndex = stack.indexOfFirst { it.id == tappedId }
+            stack.forEach { item ->
+                assertEquals(item.id == tappedId, stackEnvelopeIsPulling(item.id, pulled?.id))
+            }
+            assertEquals(true, stackEnvelopeZIndex(stack.size, tappedIndex, true) > stack.indices
+                .filter { it != tappedIndex }
+                .map { stackEnvelopeZIndex(stack.size, it, false) }
+                .maxOrNull()!!)
+        }
+        assertEquals(0f, stackEnvelopePullTranslationYDp(0f), 0f)
+        assertEquals(true, stackEnvelopePullTranslationYDp(.5f) > 0f)
+        assertEquals(STACK_ENVELOPE_PULL_DISTANCE_DP, stackEnvelopePullTranslationYDp(1f), 0f)
+    }
+
+    @Test
     fun stagedOpeningKeepsPaperHiddenUntilTheThirdTap() {
         assertEquals(true, envelopeOpeningStageShowsTitle(0))
         assertEquals(false, envelopeOpeningStageShowsCreatedAt(0))
