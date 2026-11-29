@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -43,7 +45,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaTheme
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 
 /**
- * 仓匣 V1.0 milestone 1 — skeleton.
+ * 仓匣 entry point and navigation.
  *
  * Flow: home list -> envelope -> editor -> save -> preview (last step).
  * Calendar is a second way back into the same letters, by date.
@@ -53,11 +55,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
+        // Secure the window before the first frame so a locked diary never shows in recents.
+        applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
         setContent {
             var diaryLockEnabled by remember { mutableStateOf(preferences.getBoolean("diary_lock_enabled", false)) }
             var unlocked by remember { mutableStateOf(!diaryLockEnabled) }
             var promptRequested by remember { mutableStateOf(diaryLockEnabled) }
             var promptInFlight by remember { mutableStateOf(false) }
+            var backgroundedAt by remember { mutableStateOf<Long?>(null) }
             val lifecycleOwner = LocalLifecycleOwner.current
             val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 promptInFlight = false
@@ -66,13 +71,25 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(lifecycleOwner, diaryLockEnabled) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (diaryLockEnabled) {
-                        if (event == Lifecycle.Event.ON_STOP) unlocked = false
-                        if (event == Lifecycle.Event.ON_START && !unlocked && !promptInFlight) promptRequested = true
+                        // Leaving the app starts the grace timer; FLAG_SECURE keeps the content
+                        // out of recents/screenshots meanwhile. The system unlock screen itself
+                        // also stops this activity, so ignore that stop.
+                        if (event == Lifecycle.Event.ON_STOP && unlocked && !promptInFlight) {
+                            backgroundedAt = SystemClock.elapsedRealtime()
+                        }
+                        if (event == Lifecycle.Event.ON_START) {
+                            if (unlocked && diaryShouldRelock(true, backgroundedAt, SystemClock.elapsedRealtime())) {
+                                unlocked = false
+                            }
+                            backgroundedAt = null
+                            if (!unlocked && !promptInFlight) promptRequested = true
+                        }
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
+            LaunchedEffect(diaryLockEnabled) { applyDiarySecureFlag(diaryLockEnabled) }
             LaunchedEffect(promptRequested, diaryLockEnabled) {
                 if (promptRequested && diaryLockEnabled && !promptInFlight) {
                     promptRequested = false
@@ -124,6 +141,7 @@ class MainActivity : ComponentActivity() {
                                     diaryLockEnabled = false
                                     unlocked = true
                                     promptRequested = false
+                                    backgroundedAt = null
                                     preferences.edit().putBoolean("diary_lock_enabled", false).apply()
                                 }
                             },
@@ -223,5 +241,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** FLAG_SECURE hides the diary in the recents preview and blocks screenshots/recording. */
+    private fun applyDiarySecureFlag(enabled: Boolean) {
+        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }
