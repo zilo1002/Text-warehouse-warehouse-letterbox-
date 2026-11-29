@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -114,13 +116,13 @@ fun TagEditor(
                         ) {
                             Text(text = "#$tag", fontSize = 14.sp, color = CangxiaInk)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "✕",
-                                fontSize = 12.sp,
-                                color = CangxiaMuted,
-                                modifier = Modifier.clickable {
-                                    onTagsChange(tags - tag)
-                                },
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "移除标签 #$tag",
+                                tint = CangxiaMuted,
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clickable { onTagsChange(tags - tag) },
                             )
                         }
                     }
