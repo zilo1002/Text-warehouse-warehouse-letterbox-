@@ -35,6 +35,7 @@ import java.io.ByteArrayInputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 /**
  * JavaScript ↔ Android bridge for the letter-pile page. Methods run on WebView's JavaBridge thread,
@@ -49,6 +50,10 @@ internal class LetterStackBridge(private val main: Handler) {
 
     @JavascriptInterface
     fun getLetters(): String = payload.also { delivered = it }
+
+    /** Blind draw (more than 10 letters): the page asks which pile index the reel stops on. */
+    @JavascriptInterface
+    fun drawLetterIndex(count: Int): Int = letterStackBlindDrawIndex(count, Random.Default)
 
     @JavascriptInterface
     fun openLetter(id: String?) {
@@ -70,8 +75,9 @@ internal class LetterStackBridge(private val main: Handler) {
 
 /**
  * 信封叠放: hosts the bundled CSS-3D letter pile (assets/letter_stack/index.html).
- * Tap 1 pulls an envelope (top = newest; front face = the letter at that height), tap 2 opens the flap,
- * tap 3 hands the note to [onOpenNote] (the app's own reader). Local asset only: no network, no file access.
+ * Up to 10 letters, tap 1 pulls an envelope (top = newest; front face = the letter at that height); above 10
+ * the pile keeps the 10-letter height and tap 1 spins a blind-draw reel that stops on a random note.
+ * Tap 2 opens the flap, tap 3 hands the note to [onOpenNote] (the app's own reader). Local asset only: no network, no file access.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable

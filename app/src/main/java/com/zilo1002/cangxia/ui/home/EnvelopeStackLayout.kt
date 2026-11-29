@@ -1,6 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
 import com.zilo1002.cangxia.data.Note
+import kotlin.random.Random
 
 /**
  * 信封叠放 is drawn by the bundled web page (assets/letter_stack/index.html) inside a WebView.
@@ -27,6 +28,26 @@ internal fun letterStackIndexForDepth(count: Int, depthFromTop: Float): Int {
     val depth = depthFromTop.coerceIn(0f, 1f)
     return (depth * count).toInt().coerceIn(0, count - 1)
 }
+
+/**
+ * Above this many letters the pile stops growing (it keeps the 10-letter height instead of becoming a tower)
+ * and a tap starts the blind draw: a reel spins and stops on a uniformly random note. Mirrors the page's
+ * BLIND_DRAW_THRESHOLD / pileThickness().
+ */
+internal const val LETTER_STACK_BLIND_DRAW_THRESHOLD = 10
+
+internal fun letterStackUsesBlindDraw(count: Int): Boolean = count > LETTER_STACK_BLIND_DRAW_THRESHOLD
+
+/** Pile height in the page's CSS px (100 per letter), capped at the 10-letter height. */
+internal fun letterStackPileHeightPx(count: Int): Int = count.coerceIn(0, LETTER_STACK_BLIND_DRAW_THRESHOLD) * 100
+
+/**
+ * The blind draw's pick: a uniformly random pile index (0 = newest) over every note, or -1 for an empty pile.
+ * The page asks for it through CangxiaBridge.drawLetterIndex(); the drawn note then reaches Kotlin by id
+ * through openLetter / longPressLetter like any other pulled letter.
+ */
+internal fun letterStackBlindDrawIndex(count: Int, random: Random): Int =
+    if (count <= 0) -1 else random.nextInt(count)
 
 /** Ids travel as strings so JavaScript never rounds a large Long. */
 internal fun letterStackNoteIdFromJs(raw: String?): Long? = raw?.trim()?.toLongOrNull()

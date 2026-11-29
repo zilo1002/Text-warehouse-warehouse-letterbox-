@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class StackNavigationTest {
     @Test
@@ -85,6 +86,43 @@ class StackNavigationTest {
             }
             assertEquals(count, envelopeStackNotes(notes).size)
         }
+    }
+
+    @Test
+    fun pileKeepsTheTenLetterHeightAndSwitchesToBlindDrawAboveTen() {
+        assertEquals(0, letterStackPileHeightPx(0))
+        assertEquals(300, letterStackPileHeightPx(3))
+        assertEquals(1000, letterStackPileHeightPx(10))
+        assertEquals(1000, letterStackPileHeightPx(11))
+        assertEquals(1000, letterStackPileHeightPx(200))
+        assertFalse(letterStackUsesBlindDraw(0))
+        assertFalse(letterStackUsesBlindDraw(10))
+        assertTrue(letterStackUsesBlindDraw(11))
+        assertTrue(letterStackUsesBlindDraw(200))
+    }
+
+    @Test
+    fun blindDrawIsUniformOverEveryNoteAndMapsBackToThatNote() {
+        assertEquals(-1, letterStackBlindDrawIndex(0, Random(1)))
+        assertEquals(0, letterStackBlindDrawIndex(1, Random(1)))
+        val notes = (0 until 11).map { Note(id = 500L + it, title = "n$it", createdAt = it.toLong()) }
+        val stack = envelopeStackNotes(notes)
+        val random = Random(42)
+        val hits = IntArray(stack.size)
+        repeat(22_000) {
+            val index = letterStackBlindDrawIndex(stack.size, random)
+            assertTrue(index in stack.indices)
+            hits[index]++
+            // The page reports the drawn envelope back by id; it must resolve to the same record.
+            val drawn = envelopeStackNoteAtPosition(stack, index)!!
+            assertEquals(drawn, selectEnvelopeStackNote(stack, letterStackNoteIdFromJs(drawn.id.toString())!!))
+        }
+        hits.forEach { assertTrue("bucket $it", it in 1_700..2_300) }
+        // Large piles: every position, including the oldest at the bottom, can be drawn.
+        val seen = HashSet<Int>()
+        val r2 = Random(7)
+        repeat(5_000) { seen += letterStackBlindDrawIndex(200, r2) }
+        assertEquals(200, seen.size)
     }
 
     @Test

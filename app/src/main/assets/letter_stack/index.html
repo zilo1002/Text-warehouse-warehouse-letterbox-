@@ -132,6 +132,62 @@ body.s1 .pulled-shadow{animation:pullShadow 1.1s var(--ease) forwards;}
 /* 从堆侧面抽出时，堆顶阴影不显示（放在后面覆盖上面的动画） */
 body.side-pull .pulled-shadow{animation:none;opacity:0;}
 
+/* ---------- 盲抽：超过 10 封时，点信堆转一轮滚轮，停在随机抽中的那封 ---------- */
+#reel{
+  position:fixed;left:50%;top:0;z-index:40;width:min(300px,80vw);height:290px;
+  margin-left:calc(min(300px,80vw) / -2);
+  pointer-events:none;opacity:0;visibility:hidden;
+  transition:opacity .22s ease,visibility 0s linear .22s;
+}
+body.drawing #reel{opacity:1;visibility:visible;transition:opacity .18s ease;}
+#reel.out{opacity:0!important;transition:opacity .32s ease!important;}
+.reel-bg{
+  position:absolute;inset:-8px -14px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(250,250,251,0) 0%,rgba(250,250,251,.78) 22%,rgba(250,250,251,.86) 50%,rgba(250,250,251,.78) 78%,rgba(250,250,251,0) 100%);
+}
+.reel-item{
+  position:absolute;left:0;right:0;top:50%;height:50px;margin-top:-25px;
+  will-change:transform,opacity;backface-visibility:hidden;
+}
+.reel-env{
+  position:absolute;inset:0;border-radius:5px;overflow:hidden;
+  background:#fbf9f4;color:#3d3a33;
+  box-shadow:0 1px 0 rgba(0,0,0,.05),0 4px 12px rgba(50,45,35,.10);
+}
+/* 信封压痕：两条斜线组成的 V */
+.reel-env::before{
+  content:'';position:absolute;left:0;top:0;width:100%;height:62%;
+  background:
+    linear-gradient(to top right,transparent calc(50% - .8px),rgba(60,55,45,.13) 50%,transparent calc(50% + .8px)) left top/50.5% 100% no-repeat,
+    linear-gradient(to top left,transparent calc(50% - .8px),rgba(60,55,45,.13) 50%,transparent calc(50% + .8px)) right top/50.5% 100% no-repeat;
+}
+.reel-env.dark::before{filter:invert(1);opacity:.6;}
+.reel-env .rt,.reel-env .rd{
+  position:absolute;left:16px;right:58px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-family:Georgia,"Songti SC","Noto Serif CJK SC","Source Han Serif SC",serif;
+}
+.reel-env .rt{top:8px;font-size:15px;line-height:20px;font-weight:600;letter-spacing:.08em;}
+.reel-env .rd{top:28px;font-size:11px;line-height:14px;letter-spacing:.06em;opacity:.62;}
+/* 小邮票 */
+.reel-env .rs{
+  position:absolute;right:12px;top:9px;width:26px;height:32px;border-radius:2px;
+  border:1.5px dashed rgba(60,55,45,.28);background:rgba(255,255,255,.35);
+}
+.reel-env.dark .rs{border-color:rgba(255,255,255,.35);background:rgba(255,255,255,.12);}
+.reel-item::after{
+  content:'';position:absolute;inset:-4px;border-radius:8px;
+  box-shadow:0 0 0 2px rgba(201,160,90,.75),0 10px 26px rgba(160,120,60,.28);
+  opacity:0;transition:opacity .25s ease;
+}
+.reel-item.hit::after{opacity:1;}
+/* 中线指示：两侧的小三角 */
+.reel-mark{
+  position:absolute;top:50%;width:0;height:0;margin-top:-7px;
+  border-top:7px solid transparent;border-bottom:7px solid transparent;
+}
+.reel-mark.l{left:-14px;border-left:9px solid #c9a05a;}
+.reel-mark.r{right:-14px;border-right:9px solid #c9a05a;}
+
 /* ---------- 全屏信纸 ---------- */
 #letter-full{
   position:fixed;inset:0;z-index:50;
@@ -229,6 +285,12 @@ body.empty .letter-nav{display:none!important;}
     </div>
   </div>
 
+  <div id="reel" aria-hidden="true">
+    <div class="reel-bg"></div>
+    <div class="reel-strip"></div>
+    <i class="reel-mark l"></i><i class="reel-mark r"></i>
+  </div>
+
   <div id="letter-full">
     <div class="paper">
       <div class="body">
@@ -320,11 +382,13 @@ body.empty .letter-nav{display:none!important;}
   }
 
   // 信堆厚度：按信的数量计算，0 封时整个信堆都不显示
-  // 少量信时每封约 100px 厚；数量多时按比例往上摞，只设一个上限防止超出场景
+  // 每封约 100px 厚；超过 10 封时信堆停在 10 封的高度（不再摞成高塔），改为点一下盲抽
+  // 与 EnvelopeStackLayout.kt 的 LETTER_STACK_BLIND_DRAW_THRESHOLD / letterStackPileUnits 保持一致
+  var BLIND_DRAW_THRESHOLD = 10;
   function pileThickness(n){
-    if (n <= 10) return n * 100;
-    return Math.min(1000 + (n - 10) * 12, 1600);
+    return Math.min(n, BLIND_DRAW_THRESHOLD) * 100;
   }
+  function isBlindDraw(){ return letters.length > BLIND_DRAW_THRESHOLD; }
   function applyCount(){
     var n = letters.length;
     document.body.classList.toggle('empty', n === 0);
@@ -378,15 +442,171 @@ body.empty .letter-nav{display:none!important;}
   }
 
   function sync(){
-    document.body.classList.toggle('s1', state >= 1);
+    document.body.classList.toggle('drawing', drawing);
+    document.body.classList.toggle('s1', state >= 1 && !drawing);
     document.body.classList.toggle('s2', state >= 2);
     document.body.classList.toggle('s3', state >= 3 && !bridge);
-    hint.textContent = (state === 0 && !letters.length) ? '这里还没有信' : hints[Math.min(state, bridge ? 2 : 3)];
+    if (drawing) hint.textContent = '抽信中……';
+    else if (state === 0 && !letters.length) hint.textContent = '这里还没有信';
+    else if (state === 0 && isBlindDraw()) hint.textContent = '点一下信堆，随机抽一封';
+    else hint.textContent = hints[Math.min(state, bridge ? 2 : 3)];
     notifyState();
   }
 
+  // ---- 盲抽滚轮 ----
+  // 随机数优先交给 App（Kotlin 的 letterStackBlindDrawIndex，均匀分布）；单独用浏览器打开时用 crypto
+  function randomIndex(n){
+    if (bridge && typeof bridge.drawLetterIndex === 'function'){
+      try {
+        var v = Number(bridge.drawLetterIndex(n));
+        if (v === Math.floor(v) && v >= 0 && v < n) return v;
+      } catch (err){}
+    }
+    if (window.crypto && window.crypto.getRandomValues){
+      var buf = new Uint32Array(1), limit = 4294967296 - (4294967296 % n);
+      for (var guard = 0; guard < 64; guard++){
+        window.crypto.getRandomValues(buf);
+        if (buf[0] < limit) return buf[0] % n;
+      }
+    }
+    return Math.floor(Math.random() * n) % n;
+  }
+  var reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var reelEl = document.getElementById('reel');
+  var reelStrip = reelEl.querySelector('.reel-strip');
+  var REEL_SLOTS = 11, REEL_ITEM_H = 58, REEL_END_K = 34;
+  var reelItems = [];
+  for (var ri = 0; ri < REEL_SLOTS; ri++){
+    var it = document.createElement('div');
+    it.className = 'reel-item';
+    it.innerHTML = '<div class="reel-env"><span class="rt"></span><span class="rd"></span><i class="rs"></i></div>';
+    reelStrip.appendChild(it);
+    reelItems.push({el:it, env:it.firstChild, t:it.querySelector('.rt'), d:it.querySelector('.rd'), k:null});
+  }
+  var drawing = false, drawTarget = 0, drawRaf = 0, drawTimers = [], drawSeq = [];
+  function dressReelItem(item, l){
+    var rgb = parseHex(l && l.color);
+    var white = !rgb || (rgb[0] > 250 && rgb[1] > 250 && rgb[2] > 250);
+    var dark = !!rgb && (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) < 120;
+    item.env.style.background = white ? '' : 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
+    item.env.style.color = dark ? '#f3efe6' : '';
+    item.env.classList.toggle('dark', dark);
+    item.t.textContent = (l && l.title) || '未命名';
+    item.d.textContent = (l && l.date) || '';
+  }
+  // 滚轮第 k 格显示哪封信：最后停住的那格是抽中的信，其余格子随机（只存下标，不渲染全部信）
+  function reelNoteAt(k){
+    if (k === REEL_END_K) return drawTarget;
+    var i = ((k % drawSeq.length) + drawSeq.length) % drawSeq.length;
+    return drawSeq[i];
+  }
+  function renderReel(p){
+    var base = Math.floor(p) - Math.floor(REEL_SLOTS / 2);
+    for (var k = base; k < base + REEL_SLOTS; k++){
+      var item = reelItems[((k % REEL_SLOTS) + REEL_SLOTS) % REEL_SLOTS];
+      if (item.k !== k){ item.k = k; dressReelItem(item, letters[reelNoteAt(k)]); }
+      var d = p - k; // >0：在中线下方；<0：在上方（从上往下滚）
+      var ad = Math.abs(d);
+      var sc = 1 - Math.min(ad, 2.5) * 0.05;
+      item.el.style.transform = 'translate3d(0,' + (d * REEL_ITEM_H).toFixed(1) + 'px,0) scale(' + sc.toFixed(3) + ')';
+      item.el.style.opacity = Math.max(0, 1 - ad / 2.6).toFixed(3);
+    }
+  }
+  function placeReel(){
+    var probes = document.querySelectorAll('.pile-lower .probe');
+    var cy = window.innerHeight * 0.45;
+    if (probes.length === 6){
+      var t = Infinity, b = -Infinity;
+      for (var i = 0; i < 6; i++){ var r = probes[i].getBoundingClientRect(); t = Math.min(t, r.top); b = Math.max(b, r.top); }
+      if (b > t) cy = (t + b) / 2;
+    }
+    var h = reelEl.offsetHeight || 290;
+    cy = Math.min(window.innerHeight - h / 2 - 8, Math.max(h / 2 + 8, cy));
+    reelEl.style.top = (cy - h / 2).toFixed(0) + 'px';
+  }
+  function clearDrawTimers(){
+    if (drawRaf){ cancelAnimationFrame(drawRaf); drawRaf = 0; }
+    for (var i = 0; i < drawTimers.length; i++) clearTimeout(drawTimers[i]);
+    drawTimers = [];
+  }
+  function stopReelVisuals(){
+    clearDrawTimers();
+    reelEl.classList.remove('out');
+    for (var i = 0; i < reelItems.length; i++){ reelItems[i].el.classList.remove('hit'); reelItems[i].k = null; }
+  }
+  function startBlindDraw(){
+    var n = letters.length;
+    drawTarget = randomIndex(n);
+    letterIndex = drawTarget;
+    state = 1;
+    if (reduceMotion && reduceMotion.matches){ finishBlindDraw(); return; }
+    stopReelVisuals();
+    drawing = true;
+    drawSeq = [];
+    // 陪跑的格子：不和抽中的信重复，相邻两格也不重复（n > 10，总能找到）
+    for (var i = 0; i < 23; i++){
+      var v, tries = 0;
+      do { v = Math.floor(Math.random() * n); tries++; }
+      while (tries < 50 && (v === drawTarget || (i > 0 && v === drawSeq[i - 1]) || (i === 22 && v === drawSeq[0])));
+      drawSeq.push(v);
+    }
+    placeReel();
+    renderReel(0);
+    sync();
+    // 先快后慢：主段 ease-out 冲过一点点，再回弹对准中线；滚动约 1.85 s，停住后亮一下再抽出，共约 2.2 s
+    var T1 = 1600, T2 = 240, OVER = 0.24, t0 = performance.now();
+    var frame = function(){
+      var e = performance.now() - t0, p;
+      if (e < T1){
+        var u = e / T1;
+        p = (REEL_END_K + OVER) * (1 - Math.pow(1 - u, 3.4));
+      } else if (e < T1 + T2){
+        var v = (e - T1) / T2;
+        p = REEL_END_K + OVER * (1 - v * v * (3 - 2 * v));
+      } else {
+        renderReel(REEL_END_K);
+        drawRaf = 0;
+        reelItems[REEL_END_K % REEL_SLOTS].el.classList.add('hit');
+        drawTimers.push(setTimeout(function(){
+          reelEl.classList.add('out');
+          finishBlindDraw();
+        }, 380));
+        drawTimers.push(setTimeout(stopReelVisuals, 780));
+        return;
+      }
+      renderReel(p);
+      drawRaf = requestAnimationFrame(frame);
+    };
+    drawRaf = requestAnimationFrame(frame);
+  }
+  // 滚轮停下后：抽中的信从信堆里它所在的高度滑出来，之后和 10 封以内一样（第二下开封，第三下阅读）
+  function finishBlindDraw(){
+    drawing = false;
+    var n = letters.length;
+    var tf = n ? (drawTarget + 0.5) / n : 0.5;
+    pullFromFront(drawTarget, 0.5, Math.min(pileTotal - 10, Math.max(10, pileTotal * (1 - tf))));
+    sync();
+  }
+  function pullFromFront(pickIndex, sideS, sideZ){
+    var pulled = pulledEl;
+    letterIndex = pickIndex;
+    dressPulled(pickIndex);
+    var x0 = Math.min(440, Math.max(60, 160 + sideS * 460 - 170));
+    pulled.style.setProperty('--pull-x0', x0.toFixed(0) + 'px');
+    pulled.style.setProperty('--pull-drop', '120px');
+    pulled.style.setProperty('--pull-z0', sideZ.toFixed(0) + 'px');
+    pulled.style.setProperty('--pull-z1', sideZ.toFixed(0) + 'px');
+    pulled.style.setProperty('--pull-y0', '670px'); // 信封中心搭在堆前缘，一半露在外面
+    pulled.style.setProperty('--pull-rot', '9deg');
+    // 抽出后，压在这封信上面的堆段向上浮起，露出空隙
+    document.documentElement.style.setProperty('--PZ', sideZ.toFixed(0) + 'px');
+    document.body.classList.add('side-pull');
+    document.body.classList.add('lifted');
+  }
+
   function advance(e){
-    if (state >= 3) return;
+    if (state >= 3 || drawing) return;
+    if (state === 0 && isBlindDraw()) { startBlindDraw(); return; }
     if (state === 0) {
       if (!letters.length) return;
       var n = letters.length;
@@ -448,17 +668,7 @@ body.empty .letter-nav{display:none!important;}
       } else {
         // 从堆里往外滑出来，停在与点击同高的侧面位置；
         // 信封朝右前方斜着抽出，水平位置跟着点击走
-        x0 = Math.min(440, Math.max(60, 160 + sideS * 460 - 170));
-        pulled.style.setProperty('--pull-x0', x0.toFixed(0) + 'px');
-        pulled.style.setProperty('--pull-drop', '120px');
-        pulled.style.setProperty('--pull-z0', sideZ.toFixed(0) + 'px');
-        pulled.style.setProperty('--pull-z1', sideZ.toFixed(0) + 'px');
-        pulled.style.setProperty('--pull-y0', '670px'); // 信封中心搭在堆前缘，一半露在外面
-        pulled.style.setProperty('--pull-rot', '9deg');
-        // 抽出后，压在这封信上面的堆段向上浮起，露出空隙
-        document.documentElement.style.setProperty('--PZ', sideZ.toFixed(0) + 'px');
-        document.body.classList.add('side-pull');
-        document.body.classList.add('lifted');
+        pullFromFront(pickIndex, sideS, sideZ);
       }
     } else if (state === 2) {
       // 第三下：App 里交给仓匣自己的阅读页打开（背景、字体、图片都按原样显示）
@@ -478,6 +688,8 @@ body.empty .letter-nav{display:none!important;}
   }
 
   function reset(){
+    drawing = false;
+    stopReelVisuals();
     state = 0;
     document.body.classList.remove('side-pull');
     document.body.classList.remove('lifted');
@@ -558,6 +770,7 @@ body.empty .letter-nav{display:none!important;}
     refresh: function(){ if (bridge) setLetters(lettersFromBridge()); },
     reset: function(){ if (state > 0) reset(); },
     state: function(){ return state; },
+    drawing: function(){ return drawing; },
     count: function(){ return letters.length; }
   };
   if (bridge) letters = lettersFromBridge();
@@ -571,7 +784,7 @@ body.empty .letter-nav{display:none!important;}
   scene.addEventListener('touchstart', function(e){
     cancelPress();
     if (!bridge || typeof bridge.longPressLetter !== 'function') return;
-    if (state < 1 || state > 2 || !e.touches || e.touches.length !== 1) return;
+    if (drawing || state < 1 || state > 2 || !e.touches || e.touches.length !== 1) return;
     pressX = e.touches[0].clientX; pressY = e.touches[0].clientY;
     pressTimer = setTimeout(function(){
       pressTimer = null;
@@ -592,6 +805,7 @@ body.empty .letter-nav{display:none!important;}
 
   scene.addEventListener('click', function(e){
     if (suppressClick){ suppressClick = false; return; }
+    if (drawing) return; // 滚轮转动中不响应点击；返回键可中途放弃
     if (state >= 3) {
       if (bridge || !e.target.closest('.paper, .letter-nav')) reset();
       return;
@@ -602,7 +816,7 @@ body.empty .letter-nav{display:none!important;}
   document.addEventListener('keydown', function(e){
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (state >= 3) reset(); else advance();
+      if (state >= 3) reset(); else if (!drawing) advance();
     }
     if (e.key === 'Escape' && state > 0) reset();
     if (state >= 3 && e.key === 'ArrowLeft') showLetter(letterIndex - 1);
