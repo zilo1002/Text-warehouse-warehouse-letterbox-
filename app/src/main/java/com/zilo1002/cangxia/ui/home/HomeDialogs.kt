@@ -201,7 +201,7 @@ internal fun BackupDialog(
                     color = CangxiaMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                if (autoEnabled && status != null) {
+                if (autoEnabled) {
                     Spacer(Modifier.height(8.dp))
                     Text("文件夹：${status.folderLabel}", style = MaterialTheme.typography.bodySmall, color = CangxiaInk)
                     Text(
