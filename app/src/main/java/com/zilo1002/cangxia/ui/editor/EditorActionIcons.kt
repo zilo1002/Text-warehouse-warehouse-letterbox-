@@ -1,0 +1,90 @@
+package com.zilo1002.cangxia.ui.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Preview
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+
+/** Unique icons for each editor action; tied to rendered controls so collisions are testable. */
+internal object EditorActionIcons {
+    val mood = Icons.Default.SentimentSatisfiedAlt
+    val preview = Icons.Default.Preview
+    fun eyeProtection(enabled: Boolean) = if (enabled) Icons.Default.DarkMode else Icons.Default.LightMode
+    val voice = Icons.Default.Mic
+    val draw = Icons.Default.Brush
+    val media = Icons.Default.Collections
+    val video = Icons.Default.Videocam
+    val background = Icons.Default.Palette
+    val paper = Icons.Default.Description
+    val fold = Icons.Default.Star
+    val bullet = Icons.Default.FormatListBulleted
+    val emoji = Icons.Default.EmojiEmotions
+    val tag = Icons.Default.Tag
+    val font = Icons.Default.TextFields
+    val sticker = Icons.Default.AutoAwesome
+
+    fun all(eyeProtectionEnabled: Boolean) = listOf(
+        mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
+        background, paper, fold, bullet, emoji, tag, font, sticker,
+    )
+}
+
+/** One toolbar tool: an icon over a small label. */
+@Composable
+internal fun EditorToolButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = CangxiaInk,
+            modifier = Modifier.size(24.dp),
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = CangxiaInk,
+            maxLines = 1,
+        )
+    }
+}

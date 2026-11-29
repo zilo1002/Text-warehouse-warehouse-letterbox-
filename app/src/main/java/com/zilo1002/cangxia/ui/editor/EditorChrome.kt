@@ -1,0 +1,199 @@
+package com.zilo1002.cangxia.ui.editor
+
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.editor.features.MediaPickerButton
+import com.zilo1002.cangxia.ui.editor.features.moodEmoji
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+
+
+/** Editor top bar: back, title, mood, preview, eye protection and save. */
+@Composable
+internal fun EditorTopBar(
+    isEditing: Boolean,
+    mood: String,
+    eyeProtection: Boolean,
+    onBack: () -> Unit,
+    onMoodClick: () -> Unit,
+    onPreviewClick: () -> Unit,
+    onToggleEyeProtection: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                Icons.Default.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                tint = CangxiaInk,
+            )
+        }
+        Text(
+            text = if (isEditing) {
+                stringResource(R.string.edit)
+            } else {
+                stringResource(R.string.create_note)
+            },
+            style = MaterialTheme.typography.titleLarge,
+            color = CangxiaInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        val moodIcon = moodEmoji(mood)
+        if (moodIcon.isNotEmpty()) {
+            Text(
+                text = moodIcon,
+                fontSize = 24.sp,
+                modifier = Modifier
+                    .clickable(onClick = onMoodClick)
+                    .padding(8.dp),
+            )
+        } else {
+            IconButton(onClick = onMoodClick) {
+                Icon(
+                    EditorActionIcons.mood,
+                    contentDescription = stringResource(R.string.m2_mood_button),
+                    tint = CangxiaInk,
+                )
+            }
+        }
+        IconButton(onClick = onPreviewClick) {
+            Icon(EditorActionIcons.preview, contentDescription = "预览保存后的效果", tint = CangxiaInk)
+        }
+        IconButton(onClick = onToggleEyeProtection) {
+            Icon(
+                EditorActionIcons.eyeProtection(eyeProtection),
+                contentDescription = stringResource(R.string.eye_protection),
+                tint = CangxiaInk,
+            )
+        }
+        TextButton(onClick = onSave) {
+            Text(
+                text = stringResource(R.string.save),
+                style = MaterialTheme.typography.titleMedium,
+                color = CangxiaAccentDark,
+            )
+        }
+    }
+}
+
+/** Editor bottom toolbar. Each tool opens its sheet through [onOpenSheet] with the sheet key. */
+@Composable
+internal fun EditorToolbar(
+    onVoice: () -> Unit,
+    onMediaPicked: (List<Uri>) -> Unit,
+    onToggleTags: () -> Unit,
+    onOpenSheet: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CangxiaPaper)
+            .imePadding(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(CangxiaBorder),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EditorToolButton(
+                icon = EditorActionIcons.voice,
+                label = stringResource(R.string.m2_tool_voice),
+                onClick = onVoice,
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.draw,
+                label = stringResource(R.string.m2_tool_draw),
+                onClick = { onOpenSheet("drawChooser") },
+            )
+            // The photo/video picker owns its own launcher, so the
+            // button itself is the toolbar item (not a plain icon).
+            MediaPickerButton(onPicked = onMediaPicked)
+            EditorToolButton(
+                icon = EditorActionIcons.background,
+                label = "背景",
+                onClick = { onOpenSheet("noteBackground") },
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.paper,
+                label = "纸张",
+                onClick = { onOpenSheet("paper") },
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.fold,
+                label = "折叠",
+                onClick = { onOpenSheet("fold") },
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.bullet,
+                label = stringResource(R.string.m2_tool_bullet),
+                onClick = { onOpenSheet("bullet") },
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.emoji,
+                label = stringResource(R.string.m2_tool_emoji),
+                onClick = { onOpenSheet("emoji") },
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.tag,
+                label = stringResource(R.string.m2_tool_tag),
+                onClick = onToggleTags,
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.font,
+                label = stringResource(R.string.m2_tool_font),
+                onClick = { onOpenSheet("font") },
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.sticker,
+                label = stringResource(R.string.m2_tool_sticker),
+                onClick = { onOpenSheet("sticker") },
+            )
+        }
+    }
+}

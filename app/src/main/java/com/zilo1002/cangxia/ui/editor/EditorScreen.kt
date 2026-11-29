@@ -8,12 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,38 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Brush
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Tag
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Preview
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -60,8 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -74,30 +39,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.zilo1002.cangxia.R
-import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.MediaFiles
-import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.draftKey
 import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
-import com.zilo1002.cangxia.ui.editor.EnvelopeTexturePickerSheet
 import com.zilo1002.cangxia.ui.editor.NoteBackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
-import com.zilo1002.cangxia.ui.editor.features.BulletStyles
 import com.zilo1002.cangxia.ui.editor.features.nextBulletForLine
 import com.zilo1002.cangxia.ui.editor.features.DrawingPad
 import com.zilo1002.cangxia.ui.editor.features.EmojiPickerSheet
@@ -105,27 +62,19 @@ import com.zilo1002.cangxia.ui.editor.features.FoldPanel
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.FontPanel
-import com.zilo1002.cangxia.ui.editor.features.MediaPickerButton
 import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
-import com.zilo1002.cangxia.ui.editor.features.MovableBlock
-import com.zilo1002.cangxia.ui.editor.features.PhotoBlock
 import com.zilo1002.cangxia.ui.editor.features.StickerPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.TagEditor
-import com.zilo1002.cangxia.ui.editor.features.VideoBlock
-import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.editor.features.VoiceRecorderSheet
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
-import com.zilo1002.cangxia.util.formatDateTime
 import com.zilo1002.cangxia.ui.editor.features.bulletForLine
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
-import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
-import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.applyClockTime
 import kotlinx.coroutines.Dispatchers
@@ -135,136 +84,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.withContext
-
-/**
- * One attachment in the editor, saved or not yet saved.
- * [saved] is the stored row when the item came from the database.
- * Voice extra is duration seconds as digits; drawing extra is its mode
- * ("sticker" | "picture"); sticker emoji lives in [stickerEmoji] and is
- * written back as the attachment extra on save.
- */
-private data class EditorAttachment(
-    val kind: String,
-    val path: String,
-    val extra: String = "",
-    val stickerEmoji: String = "",
-    val saved: Attachment? = null,
-    val anchorId: String? = null,
-    val scale: Float = 1f,
-    val rotation: Float = 0f,
-    val offsetX: Float = 0f,
-    val offsetY: Float = 0f,
-) {
-    fun toPending(position: Int): PendingAttachment {
-        val base = if (kind == "sticker") stickerEmoji else InlineMediaAnchors.semanticExtra(extra)
-        val anchored = anchorId?.let { "$base|anchor=$it" } ?: base
-        val metadata = if (kind == "voice") anchored else "$anchored|xfm=$scale,$rotation,$offsetX,$offsetY"
-        return PendingAttachment(kind = kind, path = path, extra = metadata, position = position)
-    }
-
-    companion object {
-        fun fromAttachment(attachment: Attachment): EditorAttachment {
-            val base = InlineMediaAnchors.semanticExtra(attachment.extra)
-            val transform = attachment.extra.substringAfter("|xfm=", "")
-            val values = transform.takeIf { it.isNotBlank() }?.split(",")?.mapNotNull { it.toFloatOrNull() }.orEmpty()
-            val transformed = attachment.kind != "voice" && values.size == 4
-            return EditorAttachment(
-                kind = attachment.kind,
-                path = attachment.path,
-                extra = base,
-                stickerEmoji = if (attachment.kind == "sticker") base.substringBefore("|") else "",
-                saved = attachment,
-                anchorId = InlineMediaAnchors.anchorIdFromExtra(attachment.extra),
-                scale = if (transformed) values[0].coerceIn(0.5f, 3f) else 1f,
-                rotation = if (transformed) values[1] else 0f,
-                offsetX = if (transformed) values[2] else 0f,
-                offsetY = if (transformed) values[3] else 0f,
-            )
-        }
-    }
-}
-
-@Composable
-private fun EditorAttachmentBlock(
-    item: EditorAttachment,
-    onDelete: () -> Unit,
-    onTransformChange: (scale: Float, rotation: Float, offsetX: Float, offsetY: Float) -> Unit,
-) {
-    when (item.kind) {
-        "voice" -> VoicePlayer(
-            fileName = item.path,
-            durationSec = item.extra.toIntOrNull() ?: 0,
-            onDelete = onDelete,
-        )
-        "sticker" -> MovableBlock(
-            content = {
-                Text(text = item.stickerEmoji, fontSize = 48.sp, modifier = Modifier.padding(8.dp))
-            },
-            onDelete = onDelete,
-            initialScale = item.scale,
-            initialRotation = item.rotation,
-            initialOffsetX = item.offsetX,
-            initialOffsetY = item.offsetY,
-            onTransformChange = onTransformChange,
-            allowPan = false,
-            allowRotation = false,
-            nudgeControls = true,
-        )
-        "drawing", "photo", "video" -> MovableBlock(
-            content = {
-                Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {
-                    when (item.kind) {
-                        "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = onDelete)
-                        else -> VideoBlock(fileName = item.path, onDelete = onDelete)
-                    }
-                }
-            },
-            fullScreenContent = {
-                when (item.kind) {
-                    "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = onDelete, fullScreen = true)
-                    else -> VideoBlock(fileName = item.path, onDelete = onDelete, fullScreen = true)
-                }
-            },
-            onDelete = onDelete,
-            initialScale = item.scale,
-            initialRotation = item.rotation,
-            initialOffsetX = item.offsetX,
-            initialOffsetY = item.offsetY,
-            onTransformChange = onTransformChange,
-            allowPan = false,
-            allowRotation = false,
-            mediaControls = item.kind == "photo" || item.kind == "video",
-            nudgeControls = item.kind == "drawing",
-        )
-    }
-}
-
-/** Parses "#RRGGBB" / "#AARRGGBB" (or the same without "#"); [fallback] on bad input. */
-private fun parseHexColor(hex: String, fallback: Color): Color {
-    return try {
-        val clean = hex.trim().removePrefix("#")
-        val argb = when (clean.length) {
-            6 -> "FF$clean"
-            8 -> clean
-            else -> return fallback
-        }
-        Color(argb.toLong(16))
-    } catch (_: Exception) {
-        fallback
-    }
-}
-
-/** Split a note's comma-joined tags into a clean list (no '#', no blanks). */
-private fun parseTags(tags: String): List<String> =
-    tags.split(",")
-        .map { it.trim().removePrefix("#") }
-        .filter { it.isNotEmpty() }
 
 /**
  * Rich editor (milestone 2).
@@ -276,30 +99,6 @@ private fun parseTags(tags: String): List<String> =
  * than "paper") wins over eye protection; eye protection only recolors
  * the default paper background.
  */
-/** Unique icons for each editor action; tied to rendered controls so collisions are testable. */
-internal object EditorActionIcons {
-    val mood = Icons.Default.SentimentSatisfiedAlt
-    val preview = Icons.Default.Preview
-    fun eyeProtection(enabled: Boolean) = if (enabled) Icons.Default.DarkMode else Icons.Default.LightMode
-    val voice = Icons.Default.Mic
-    val draw = Icons.Default.Brush
-    val media = Icons.Default.Collections
-    val video = Icons.Default.Videocam
-    val background = Icons.Default.Palette
-    val paper = Icons.Default.Description
-    val fold = Icons.Default.Star
-    val bullet = Icons.Default.FormatListBulleted
-    val emoji = Icons.Default.EmojiEmotions
-    val tag = Icons.Default.Tag
-    val font = Icons.Default.TextFields
-    val sticker = Icons.Default.AutoAwesome
-
-    fun all(eyeProtectionEnabled: Boolean) = listOf(
-        mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
-        background, paper, fold, bullet, emoji, tag, font, sticker,
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
@@ -687,154 +486,32 @@ fun EditorScreen(
     Scaffold(
         containerColor = pageBackground,
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        Icons.Default.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                        tint = CangxiaInk,
-                    )
-                }
-                Text(
-                    text = if (noteId != null && noteId > 0) {
-                        stringResource(R.string.edit)
+            EditorTopBar(
+                isEditing = noteId != null && noteId > 0,
+                mood = mood,
+                eyeProtection = eyeProtection,
+                onBack = onBack,
+                onMoodClick = { sheet = "mood" },
+                onPreviewClick = { showDraftPreview = true },
+                onToggleEyeProtection = {
+                    viewModel.toggleEyeProtection()
+                    val msg = if (!eyeProtection) {
+                        context.getString(R.string.eye_protection_on)
                     } else {
-                        stringResource(R.string.create_note)
-                    },
-                    style = MaterialTheme.typography.titleLarge,
-                    color = CangxiaInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                val moodIcon = moodEmoji(mood)
-                if (moodIcon.isNotEmpty()) {
-                    Text(
-                        text = moodIcon,
-                        fontSize = 24.sp,
-                        modifier = Modifier
-                            .clickable { sheet = "mood" }
-                            .padding(8.dp),
-                    )
-                } else {
-                    IconButton(onClick = { sheet = "mood" }) {
-                        Icon(
-                            EditorActionIcons.mood,
-                            contentDescription = stringResource(R.string.m2_mood_button),
-                            tint = CangxiaInk,
-                        )
+                        context.getString(R.string.eye_protection_off)
                     }
-                }
-                IconButton(onClick = { showDraftPreview = true }) {
-                    Icon(EditorActionIcons.preview, contentDescription = "预览保存后的效果", tint = CangxiaInk)
-                }
-                IconButton(
-                    onClick = {
-                        viewModel.toggleEyeProtection()
-                        val msg = if (!eyeProtection) {
-                            context.getString(R.string.eye_protection_on)
-                        } else {
-                            context.getString(R.string.eye_protection_off)
-                        }
-                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                    },
-                ) {
-                    Icon(
-                        EditorActionIcons.eyeProtection(eyeProtection),
-                        contentDescription = stringResource(R.string.eye_protection),
-                        tint = CangxiaInk,
-                    )
-                }
-                TextButton(onClick = ::save) {
-                    Text(
-                        text = stringResource(R.string.save),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = CangxiaAccentDark,
-                    )
-                }
-            }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                },
+                onSave = ::save,
+            )
         },
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CangxiaPaper)
-                    .imePadding(),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(CangxiaBorder),
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    EditorToolButton(
-                        icon = EditorActionIcons.voice,
-                        label = stringResource(R.string.m2_tool_voice),
-                        onClick = ::openVoiceRecorder,
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.draw,
-                        label = stringResource(R.string.m2_tool_draw),
-                        onClick = { sheet = "drawChooser" },
-                    )
-                    // The photo/video picker owns its own launcher, so the
-                    // button itself is the toolbar item (not a plain icon).
-                    MediaPickerButton(onPicked = ::onMediaPicked)
-                    EditorToolButton(
-                        icon = EditorActionIcons.background,
-                        label = "背景",
-                        onClick = { sheet = "noteBackground" },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.paper,
-                        label = "纸张",
-                        onClick = { sheet = "paper" },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.fold,
-                        label = "折叠",
-                        onClick = { sheet = "fold" },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.bullet,
-                        label = stringResource(R.string.m2_tool_bullet),
-                        onClick = { sheet = "bullet" },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.emoji,
-                        label = stringResource(R.string.m2_tool_emoji),
-                        onClick = { sheet = "emoji" },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.tag,
-                        label = stringResource(R.string.m2_tool_tag),
-                        onClick = { showTags = !showTags },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.font,
-                        label = stringResource(R.string.m2_tool_font),
-                        onClick = { sheet = "font" },
-                    )
-                    EditorToolButton(
-                        icon = EditorActionIcons.sticker,
-                        label = stringResource(R.string.m2_tool_sticker),
-                        onClick = { sheet = "sticker" },
-                    )
-                }
-            }
+            EditorToolbar(
+                onVoice = ::openVoiceRecorder,
+                onMediaPicked = ::onMediaPicked,
+                onToggleTags = { showTags = !showTags },
+                onOpenSheet = { sheet = it },
+            )
         },
     ) { padding ->
         Column(
@@ -1049,85 +726,49 @@ fun EditorScreen(
     }
 
     if (showDraftPreview) {
-        Dialog(onDismissRequest = { showDraftPreview = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(Modifier.fillMaxSize().background(pageBackground)) {
-                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("预览 · 保存后的样子", style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showDraftPreview = false }) { Text("返回编辑") }
-                }
-                Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(backgroundColors(backgroundKey).first)) {
-                    if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) NoteBackgroundImage(envelopeBackgroundPath, Modifier.fillMaxSize())
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                        Text(title.ifBlank { "未命名" }, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
-                        Text("创建：${formatDateTime(createdAt)}", style = MaterialTheme.typography.labelMedium, color = hintColor)
-                        Spacer(Modifier.height(16.dp))
-                        Text(bodyState.text, style = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment))
-                        Spacer(Modifier.height(16.dp))
-                        attachments.forEach { item ->
-                            when (item.kind) {
-                                "voice" -> Text("♫ 录音 · ${item.extra} 秒", color = effectiveTextColor)
-                                "sticker" -> Text(item.stickerEmoji, fontSize = 48.sp)
-                                "photo", "drawing" -> PhotoBlock(fileName = item.path, onDelete = {})
-                                "video" -> Text("▶ 视频附件", color = effectiveTextColor)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                        }
-                    }
-                }
-            }
-        }
+        EditorDraftPreviewDialog(
+            title = title,
+            body = bodyState.text,
+            createdAt = createdAt,
+            attachments = attachments,
+            pageBackground = pageBackground,
+            backgroundKey = backgroundKey,
+            envelopeBackgroundPath = envelopeBackgroundPath,
+            effectiveTextColor = effectiveTextColor,
+            hintColor = hintColor,
+            textFontFamily = textFontFamily,
+            textFontWeight = textFontWeight,
+            fontSizeSp = fontSizeSp,
+            textAlignment = textAlignment,
+            onDismiss = { showDraftPreview = false },
+        )
     }
 
     if (showCreatedDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = Instant.ofEpochMilli(createdAt).atZone(ZoneOffset.UTC)
-                .toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { showCreatedDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { selectedMillis ->
-                        val selectedDate = Instant.ofEpochMilli(selectedMillis).atZone(ZoneOffset.UTC).toLocalDate()
-                        val localTime = Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        createdAt = LocalDateTime.of(selectedDate, localTime).atZone(localZone).toInstant().toEpochMilli()
-                        timestampEdited = true
-                    }
-                    showCreatedDatePicker = false
-                }) { Text("确定") }
+        CreatedDatePickerDialog(
+            createdAt = createdAt,
+            localZone = localZone,
+            onDatePicked = { picked ->
+                createdAt = picked
+                timestampEdited = true
             },
-            dismissButton = { TextButton(onClick = { showCreatedDatePicker = false }) { Text("取消") } },
-        ) { DatePicker(state = datePickerState) }
+            onDismiss = { showCreatedDatePicker = false },
+        )
     }
     if (showCreatedTimeDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showCreatedTimeDialog = false },
-            title = { Text("记录时间") },
-            text = {
-                Column {
-                    Text("使用 24 小时制，格式为 时:分。")
-                    TextField(
-                        value = timeInput,
-                        onValueChange = { timeInput = it.take(5); timeInputError = false },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                        isError = timeInputError,
-                        placeholder = { Text("例如 09:30") },
-                    )
-                    if (timeInputError) Text("请输入有效时间，例如 09:30。", color = MaterialTheme.colorScheme.error)
+        CreatedTimeDialog(
+            timeInput = timeInput,
+            timeInputError = timeInputError,
+            onTimeInputChange = { timeInput = it; timeInputError = false },
+            onConfirm = {
+                val updated = applyClockTime(timeInput, createdAt, localZone)
+                if (updated == null) timeInputError = true else {
+                    createdAt = updated
+                    timestampEdited = true
+                    showCreatedTimeDialog = false
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val updated = applyClockTime(timeInput, createdAt, localZone)
-                    if (updated == null) timeInputError = true else {
-                        createdAt = updated
-                        timestampEdited = true
-                        showCreatedTimeDialog = false
-                    }
-                }) { Text("确定") }
-            },
-            dismissButton = { TextButton(onClick = { showCreatedTimeDialog = false }) { Text("取消") } },
+            onDismiss = { showCreatedTimeDialog = false },
         )
     }
 
@@ -1145,48 +786,13 @@ fun EditorScreen(
             },
             onDismiss = { sheet = null },
         )
-        "drawChooser" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 32.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.m2_draw_choose_title),
-                    fontSize = 18.sp,
-                    color = CangxiaInk,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = {
-                        drawMode = "sticker"
-                        sheet = "drawing"
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CangxiaAccent,
-                        contentColor = CangxiaInk,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.m2_draw_sticker))
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        drawMode = "picture"
-                        sheet = "drawing"
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = CangxiaAccent,
-                        contentColor = CangxiaInk,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text = stringResource(R.string.m2_draw_picture))
-                }
-            }
-        }
+        "drawChooser" -> DrawModeChooserSheet(
+            onPick = { mode ->
+                drawMode = mode
+                sheet = "drawing"
+            },
+            onDismiss = { sheet = null },
+        )
         "drawing" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
             DrawingPad(
                 initialMode = drawMode,
@@ -1266,35 +872,6 @@ fun EditorScreen(
                 sheet = null
             },
             onDismiss = { sheet = null },
-        )
-    }
-}
-
-/** One toolbar tool: an icon over a small label. */
-@Composable
-private fun EditorToolButton(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = CangxiaInk,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = CangxiaInk,
-            maxLines = 1,
         )
     }
 }
