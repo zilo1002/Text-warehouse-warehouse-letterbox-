@@ -57,6 +57,8 @@ object UpdateInstaller {
     }
 
     internal fun deleteSelectedApk(resolver: ContentResolver, uri: Uri): Boolean {
+        // An APK taken out of a downloaded artifact zip lives in our own cache.
+        if (uri.scheme == "file") return runCatching { java.io.File(uri.path ?: return false).delete() }.getOrDefault(false)
         val documentDeleted = runCatching { DocumentsContract.deleteDocument(resolver, uri) }.getOrDefault(false)
         if (documentDeleted) return true
         return runCatching { resolver.delete(uri, null, null) > 0 }.getOrDefault(false)

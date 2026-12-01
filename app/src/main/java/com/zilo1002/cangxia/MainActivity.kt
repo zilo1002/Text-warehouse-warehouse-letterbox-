@@ -185,6 +185,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onCalendarClick = { navController.navigate("calendar") },
                                     onAboutClick = { navController.navigate("about") },
+                                    onUpdateBannerOpen = { navController.navigate("about?update=true") },
                                     onPaletteChange = { key ->
                                         preferences.edit().putString("interface_palette", key).apply()
                                         CangxiaPalettes.select(key)
@@ -228,8 +229,12 @@ class MainActivity : ComponentActivity() {
                             },
                         )
                     }
-                    composable("about") {
+                    composable(
+                        route = "about?update={update}",
+                        arguments = listOf(navArgument("update") { type = NavType.BoolType; defaultValue = false }),
+                    ) { backStackEntry ->
                         AboutScreen(
+                            autoStartUpdate = backStackEntry.arguments?.getBoolean("update") ?: false,
                             onBack = { navController.popBackStack() },
                             onOpenDocument = { doc -> navController.navigate("legal/${doc.route}") },
                         )

@@ -71,6 +71,9 @@ internal fun HomeTopBar(
     twoPaneToggleVisible: Boolean = false,
     twoPaneEnabled: Boolean = false,
     onTwoPaneChange: (Boolean) -> Unit = {},
+    updateBannerVersion: String? = null,
+    onUpdateBannerOpen: () -> Unit = {},
+    onUpdateBannerDismiss: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -159,8 +162,32 @@ internal fun HomeTopBar(
                 }
             }
         }
+        if (updateBannerVersion != null && !selectionMode) {
+            UpdateFoundBanner(updateBannerVersion, onOpen = onUpdateBannerOpen, onDismiss = onUpdateBannerDismiss)
+        }
         if (showBackupReminder && !selectionMode) {
             BackupReminderBanner(onBackup = onReminderBackup, onDismiss = onReminderDismiss)
+        }
+    }
+}
+
+/** 「发现新安装包」: a newer package is waiting in the 安装更新包 folder. Non-blocking, dismissible. */
+@Composable
+internal fun UpdateFoundBanner(versionName: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        color = CangxiaPaper,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .readableWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
+    ) {
+        Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("发现新安装包 $versionName", style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onOpen) { Text("去安装") }
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, contentDescription = "关闭提示", tint = CangxiaMuted)
+            }
         }
     }
 }

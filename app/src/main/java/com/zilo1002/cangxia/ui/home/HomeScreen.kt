@@ -107,7 +107,9 @@ fun HomeScreen(
     twoPaneEnabled: Boolean = false,
     onTwoPaneChange: (Boolean) -> Unit = {},
     onAboutClick: () -> Unit = {},
+    onUpdateBannerOpen: () -> Unit = {},
 ) {
+    val updateBanner by viewModel.updateBanner.collectAsState()
     val notes by viewModel.notes.collectAsState()
     val galleryAttachments by viewModel.galleryAttachments.collectAsState()
     val allAttachments by viewModel.allAttachments.collectAsState()
@@ -378,6 +380,9 @@ fun HomeScreen(
                 twoPaneToggleVisible = twoPaneToggleVisible,
                 twoPaneEnabled = twoPaneEnabled,
                 onTwoPaneChange = onTwoPaneChange,
+                updateBannerVersion = updateBanner?.versionName,
+                onUpdateBannerOpen = { viewModel.dismissUpdateBanner(); onUpdateBannerOpen() },
+                onUpdateBannerDismiss = { viewModel.dismissUpdateBanner() },
             )
         },
         floatingActionButton = {

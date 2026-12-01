@@ -66,7 +66,21 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** Auto-backup settings, last backup times and whether the home reminder shows. */
     val backupStatus: StateFlow<AutoBackup.Status?> = _backupStatus
 
+    private val _updateBanner = MutableStateFlow<com.zilo1002.cangxia.data.ApkCandidate?>(null)
+    /** A newer 仓匣 install package found by the once-a-day check of the 安装更新包 folder (home banner). */
+    val updateBanner: StateFlow<com.zilo1002.cangxia.data.ApkCandidate?> = _updateBanner
+
+    fun dismissUpdateBanner() {
+        _updateBanner.value = null
+    }
+
     init {
+        // 安装更新包: at most once a day, and only when a folder was granted earlier, look for a newer package.
+        viewModelScope.launch {
+            _updateBanner.value = withContext(Dispatchers.IO) {
+                runCatching { com.zilo1002.cangxia.data.UpdatePackages.dailyCheck(getApplication()) }.getOrNull()
+            }
+        }
         refreshDays()
         // 防丢信: a weekly automatic backup runs on app start when one is due.
         viewModelScope.launch {

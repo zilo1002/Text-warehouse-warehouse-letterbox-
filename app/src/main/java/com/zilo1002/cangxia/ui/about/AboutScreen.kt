@@ -38,6 +38,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.zilo1002.cangxia.data.ApkCandidate
+import com.zilo1002.cangxia.data.UpdatePackages
+import com.zilo1002.cangxia.data.updateVerdict
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,30 +73,88 @@ import kotlinx.coroutines.withContext
 fun AboutScreen(
     onBack: () -> Unit,
     onOpenDocument: (LegalDoc) -> Unit,
+    /** Opened from the home banner 「发现新安装包」: run the 安装更新包 flow right away. */
+    autoStartUpdate: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val version = remember { appVersion(context) }
-    val updateApkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val uri = result.data?.data
-        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { UpdateInstaller.installSelected(context, uri) } }
+    var updateDialog by remember { mutableStateOf<UpdateDialog?>(null) }
+    fun install(candidate: ApkCandidate) {
+        updateDialog = null
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { UpdateInstaller.installSelected(context, Uri.parse(candidate.uri)) } }
                 .onFailure { Toast.makeText(context, it.message ?: "无法启动更新安装", Toast.LENGTH_LONG).show() }
         }
     }
+    val pickFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) scope.launch {
+            updateDialog = UpdateDialog.Searching
+            val candidate = withContext(Dispatchers.IO) {
+                runCatching { UpdatePackages.probe(context, uri, uri.lastPathSegment.orEmpty().substringAfterLast('/')) }.getOrNull()
+            }
+            updateDialog = if (candidate == null || candidate.packageName != context.packageName) {
+                Toast.makeText(context, "这不是仓匣的安装包", Toast.LENGTH_LONG).show()
+                null
+            } else UpdateDialog.Found(candidate, updateVerdict(candidate, version.second), manual = true)
+        }
+    }
+    fun pickFile() {
+        updateDialog = null
+        pickFileLauncher.launch(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/vnd.android.package-archive"
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            },
+        )
+    }
+    fun scanFolder() {
+        updateDialog = UpdateDialog.Searching
+        scope.launch {
+            val latest = withContext(Dispatchers.IO) { runCatching { UpdatePackages.findLatest(context) }.getOrNull() }
+            updateDialog = UpdateDialog.Found(latest, updateVerdict(latest, version.second), manual = false)
+        }
+    }
+    val pickFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) {
+            UpdatePackages.rememberFolder(context, tree)
+            scanFolder()
+        }
+    }
+    fun pickFolder() {
+        updateDialog = null
+        runCatching { pickFolderLauncher.launch(UpdatePackages.downloadInitialUri) }
+            .onFailure { runCatching { pickFolderLauncher.launch(null) } }
+    }
     fun installUpdate() {
         if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(context, "请允许仓匣安装外部更新包，返回后再选择 APK。", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "请允许仓匣安装外部更新包，返回后再点「安装更新包」。", Toast.LENGTH_LONG).show()
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+        } else if (UpdatePackages.folder(context) == null) {
+            updateDialog = UpdateDialog.NeedFolder
         } else {
-            updateApkLauncher.launch(
-                Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/vnd.android.package-archive"
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                },
-            )
+            scanFolder()
         }
+    }
+    var autoStarted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoStartUpdate) {
+        if (autoStartUpdate && !autoStarted) {
+            autoStarted = true
+            installUpdate()
+        }
+    }
+    updateDialog?.let { dialog ->
+        UpdatePackageDialog(
+            dialog = dialog,
+            installedName = version.first,
+            installedCode = version.second,
+            onInstall = ::install,
+            onPickFile = ::pickFile,
+            onPickFolder = ::pickFolder,
+            onDismiss = { updateDialog = null },
+        )
     }
 
     Scaffold(
@@ -129,7 +194,7 @@ fun AboutScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            AboutEntry(Icons.Default.SystemUpdate, "安装更新包", "选择仓匣新版本的 APK 文件进行更新（需与当前版本签名一致）") { installUpdate() }
+            AboutEntry(Icons.Default.SystemUpdate, "安装更新包", "自动找出下载文件夹里最新的仓匣安装包（需与当前版本签名一致）") { installUpdate() }
             HorizontalDivider()
             AboutEntry(Icons.Default.Policy, LegalDoc.PRIVACY.title, "仓匣保存了什么、需要哪些权限、如何删除") { onOpenDocument(LegalDoc.PRIVACY) }
             HorizontalDivider()
