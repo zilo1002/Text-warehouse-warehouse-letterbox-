@@ -171,6 +171,8 @@
     <string name="eye_protection">目にやさしいモード</string>
     <string name="eye_protection_off">目にやさしいモードをオフにしました</string>
     <string name="eye_protection_on">目にやさしいモードをオンにしました</string>
+    <string name="feed_default_author">わたし</string>
+    <string name="feed_edited">（編集済み）</string>
     <string name="fit">フィット</string>
     <string name="fold_bi">二つ折り</string>
     <string name="fold_bi_desc">真ん中で一度折る</string>
@@ -460,6 +462,8 @@
     <string name="share_card_clip_label">Cangxia カード</string>
     <string name="share_card_failed">共有カードを作成できませんでした：%1$s</string>
     <string name="share_this_letter">この手紙を共有</string>
+    <string name="signature_hint">フィード表示に出る名前です。この端末にだけ保存されます。空欄なら「わたし」と表示します。</string>
+    <string name="signature_title">署名</string>
     <string name="sort_newest">並び順：新しい順</string>
     <string name="sort_oldest">並び順：古い順</string>
     <string name="sticker_animals">動物</string>
@@ -477,6 +481,13 @@
     <string name="sys_audio_notif_title">Cangxia がシステム音声を録音しています</string>
     <string name="sys_audio_start_failed">システム音声の録音を開始できません。録音を禁止しているアプリもあります。</string>
     <string name="sys_audio_start_failed_short">システム音声の録音を開始できません</string>
+    <string name="table_col_date">日付</string>
+    <string name="table_col_length">文字数</string>
+    <string name="table_col_mood">気分</string>
+    <string name="table_col_title">タイトル</string>
+    <string name="table_sort_by">%1$sで並べ替え</string>
+    <string name="table_sorted_ascending">%1$s、昇順</string>
+    <string name="table_sorted_descending">%1$s、降順</string>
     <string name="tag_remove_failed">タグを削除できませんでした</string>
     <string name="tag_update_failed">タグを更新できませんでした</string>
     <string name="tags_manage">タグの管理</string>
@@ -536,11 +547,14 @@
     <string name="video_missing">動画が見つかりません</string>
     <string name="video_tile">▶ 動画</string>
     <string name="view_draw">封筒くじ</string>
+    <string name="view_feed">フィード表示</string>
+    <string name="view_grid">グリッド表示</string>
     <string name="view_list">リスト表示</string>
     <string name="view_media">メディア表示</string>
     <string name="view_mindmap_tag">マインドマップ（タグ）</string>
     <string name="view_mindmap_time">マインドマップ（日付）</string>
     <string name="view_pile">封筒の山</string>
+    <string name="view_table">表形式</string>
     <string name="view_timeline">タイムライン表示</string>
     <string name="voice_file_unreadable">音声ファイルを読み込めません</string>
     <string name="zoom_in">拡大</string>

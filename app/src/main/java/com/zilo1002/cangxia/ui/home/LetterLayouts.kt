@@ -1,0 +1,158 @@
+package com.zilo1002.cangxia.ui.home
+
+import android.content.SharedPreferences
+import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.ui.editor.features.MoodOptions
+import com.zilo1002.cangxia.util.DateStyle
+import com.zilo1002.cangxia.util.formatterFor
+import java.text.Collator
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+
+/*
+ * 1.6.3 home layouts: 网格 (grid), 表格 (table) and 动态 (feed), next to the list.
+ * Everything here is pure (no Compose) so it is unit-tested: table sorting, the 字数 count, the
+ * 「（已编辑）」 rule, the feed date label, the 署名 fallback and the remembered layout.
+ */
+
+/** The four list-type layouts. Only these are remembered across launches; the pile/draw/media views are not. */
+internal val PersistedLayoutModes: List<String> = listOf(HomeViewMode.LIST, HomeViewMode.GRID, HomeViewMode.TABLE, HomeViewMode.FEED)
+
+/** The last list-type layout the user chose, kept in "cangxia_preferences" under its own new key. */
+class HomeLayoutPreference(private val prefs: SharedPreferences) {
+    fun get(): String {
+        val saved = prefs.getString(KEY, null) ?: return HomeViewMode.LIST
+        return if (saved in PersistedLayoutModes) saved else HomeViewMode.LIST
+    }
+
+    /** Remembers [mode] only when it is a list-type layout; returns whether it was stored. */
+    fun remember(mode: String): Boolean {
+        if (mode !in PersistedLayoutModes) return false
+        prefs.edit().putString(KEY, mode).apply()
+        return true
+    }
+
+    companion object { const val KEY = "home_layout_mode" }
+}
+
+/** 「署名」: the optional display name shown in the feed. Local only, never leaves the device. */
+class SignaturePreference(private val prefs: SharedPreferences) {
+    fun get(): String = prefs.getString(KEY, "") ?: ""
+    fun set(value: String) { prefs.edit().putString(KEY, value.take(MAX_LENGTH)).apply() }
+
+    companion object {
+        const val KEY = "author_signature"
+        const val MAX_LENGTH = 24
+    }
+}
+
+/** The name the feed shows: the 署名 if set, otherwise the localised default (「我」 / "Me"). */
+internal fun displayAuthor(signature: String, fallback: String): String = signature.trim().ifEmpty { fallback.trim() }
+
+/** First character of the name for the round avatar (a whole code point, so emoji and rare CJK stay intact). */
+internal fun avatarInitial(name: String): String {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return ""
+    val first = String(Character.toChars(trimmed.codePointAt(0)))
+    return first.uppercase(Locale.ROOT).takeIf { it.length == first.length } ?: first
+}
+
+/** An edit at least this long after creation counts as 「已编辑」; autosave right after writing does not. */
+internal const val EDITED_THRESHOLD_MS: Long = 2 * 60 * 1000L
+
+/** True when the letter was changed meaningfully after it was written (updatedAt clearly after createdAt). */
+internal fun isMeaningfullyEdited(note: Note, thresholdMs: Long = EDITED_THRESHOLD_MS): Boolean =
+    note.updatedAt - note.createdAt >= thresholdMs
+
+/**
+ * Feed date: "8月23日" / "Aug 23" within the current year, the full date otherwise. Locale-aware.
+ */
+internal fun feedDateLabel(millis: Long, nowMillis: Long, locale: Locale = Locale.getDefault(), zone: ZoneId = ZoneId.systemDefault()): String {
+    val date = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    val style = if (date.year == today.year) DateStyle.MONTH_DAY else DateStyle.DATE
+    return date.format(formatterFor(style, locale))
+}
+
+private fun isCjk(codePoint: Int): Boolean {
+    val block = Character.UnicodeScript.of(codePoint)
+    return block == Character.UnicodeScript.HAN || block == Character.UnicodeScript.HIRAGANA ||
+        block == Character.UnicodeScript.KATAKANA || block == Character.UnicodeScript.HANGUL
+}
+
+/**
+ * 字数 of plain text: every Chinese / Japanese / Korean character counts as one, every run of other letters or
+ * digits (an English word, a number) counts as one. Punctuation, spaces and emoji do not count.
+ */
+internal fun letterLength(text: String): Int {
+    var count = 0
+    var inWord = false
+    var i = 0
+    while (i < text.length) {
+        val cp = text.codePointAt(i)
+        when {
+            isCjk(cp) -> { count++; inWord = false }
+            Character.isLetterOrDigit(cp) -> { if (!inWord) count++; inWord = true }
+            cp == '\''.code || cp == '’'.code -> Unit // "don't" stays one word
+            else -> inWord = false
+        }
+        i += Character.charCount(cp)
+    }
+    return count
+}
+
+/** 字数 of a letter: its title and body text; inline media anchors are not text. */
+internal fun noteLength(note: Note): Int = letterLength(note.title) + letterLength(searchableBody(note.body))
+
+/** Body preview that keeps the letter's line breaks (poems read line by line) but drops blank runs. */
+internal fun previewBody(body: String, maxChars: Int = 400): String =
+    searchableBody(body)
+        .lines().map { it.trimEnd() }.filter { it.isNotBlank() }
+        .joinToString("\n").take(maxChars)
+
+/** The table's sortable columns. */
+enum class LetterTableColumn { TITLE, DATE, MOOD, LENGTH }
+
+/** Position of a mood in the picker (happy first); no mood sorts after every mood. */
+internal fun moodRank(key: String): Int = MoodOptions.indexOfFirst { it.key == key }.let { if (it < 0) Int.MAX_VALUE else it }
+
+/**
+ * Sorts table rows by [column]. Ties fall back to newest first, then id, so the order is stable.
+ * Untitled letters sort after titled ones in both directions; no-mood letters likewise.
+ */
+internal fun sortLetterRows(
+    notes: List<Note>,
+    column: LetterTableColumn,
+    ascending: Boolean,
+    locale: Locale = Locale.getDefault(),
+    lengthOf: (Note) -> Int = ::noteLength,
+): List<Note> {
+    val tieBreak = compareByDescending<Note> { it.createdAt }.thenBy { it.id }
+    return when (column) {
+        LetterTableColumn.DATE -> notes.sortedWith(
+            (if (ascending) compareBy<Note> { it.createdAt } else compareByDescending { it.createdAt }).thenBy { it.id },
+        )
+        LetterTableColumn.TITLE -> {
+            val collator = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
+            val (titled, untitled) = notes.partition { it.title.isNotBlank() }
+            val byTitle = Comparator<Note> { a, b -> collator.compare(a.title.trim(), b.title.trim()) }
+            titled.sortedWith((if (ascending) byTitle else byTitle.reversed()).then(tieBreak)) + untitled.sortedWith(tieBreak)
+        }
+        LetterTableColumn.MOOD -> {
+            val (withMood, without) = notes.partition { moodRank(it.mood) != Int.MAX_VALUE }
+            val byMood = compareBy<Note> { moodRank(it.mood) }
+            withMood.sortedWith((if (ascending) byMood else byMood.reversed()).then(tieBreak)) + without.sortedWith(tieBreak)
+        }
+        LetterTableColumn.LENGTH -> {
+            val lengths = notes.associate { it.id to lengthOf(it) }
+            val byLength = compareBy<Note> { lengths.getValue(it.id) }
+            notes.sortedWith((if (ascending) byLength else byLength.reversed()).then(tieBreak))
+        }
+    }
+}
+
+/** Header tap: the same column flips direction; a new column starts descending for date/length, ascending otherwise. */
+internal fun nextTableSort(current: LetterTableColumn?, currentAscending: Boolean, tapped: LetterTableColumn): Pair<LetterTableColumn, Boolean> =
+    if (current == tapped) tapped to !currentAscending
+    else tapped to (tapped == LetterTableColumn.TITLE || tapped == LetterTableColumn.MOOD)

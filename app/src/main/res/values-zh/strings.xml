@@ -171,6 +171,8 @@
     <string name="eye_protection">护眼</string>
     <string name="eye_protection_off">护眼模式已关闭</string>
     <string name="eye_protection_on">护眼模式开启</string>
+    <string name="feed_default_author">我</string>
+    <string name="feed_edited">（已编辑）</string>
     <string name="fit">适配</string>
     <string name="fold_bi">二折叠</string>
     <string name="fold_bi_desc">中间对折一次</string>
@@ -460,6 +462,8 @@
     <string name="share_card_clip_label">仓匣预览卡片</string>
     <string name="share_card_failed">无法生成分享卡片：%1$s</string>
     <string name="share_this_letter">分享这封信</string>
+    <string name="signature_hint">显示在动态视图里的名字，只保存在这台设备上；留空则显示「我」。</string>
+    <string name="signature_title">署名</string>
     <string name="sort_newest">排序：最新优先</string>
     <string name="sort_oldest">排序：最旧优先</string>
     <string name="sticker_animals">动物</string>
@@ -477,6 +481,13 @@
     <string name="sys_audio_notif_title">仓匣正在录制系统声音</string>
     <string name="sys_audio_start_failed">系统声音录制无法启动；部分应用会禁止被录制。</string>
     <string name="sys_audio_start_failed_short">系统声音录制无法启动</string>
+    <string name="table_col_date">日期</string>
+    <string name="table_col_length">字数</string>
+    <string name="table_col_mood">心情</string>
+    <string name="table_col_title">标题</string>
+    <string name="table_sort_by">按%1$s排序</string>
+    <string name="table_sorted_ascending">%1$s，升序</string>
+    <string name="table_sorted_descending">%1$s，降序</string>
     <string name="tag_remove_failed">标签未能移除</string>
     <string name="tag_update_failed">标签未能更新</string>
     <string name="tags_manage">标签管理</string>
@@ -536,11 +547,14 @@
     <string name="video_missing">视频找不到了</string>
     <string name="video_tile">▶ 视频</string>
     <string name="view_draw">信封抽取</string>
+    <string name="view_feed">动态视图</string>
+    <string name="view_grid">网格视图</string>
     <string name="view_list">列表视图</string>
     <string name="view_media">媒体视图</string>
     <string name="view_mindmap_tag">思维导图（标签）</string>
     <string name="view_mindmap_time">思维导图（时间）</string>
     <string name="view_pile">信封叠放</string>
+    <string name="view_table">表格视图</string>
     <string name="view_timeline">时间轴视图</string>
     <string name="voice_file_unreadable">语音文件暂不可读取</string>
     <string name="zoom_in">放大</string>

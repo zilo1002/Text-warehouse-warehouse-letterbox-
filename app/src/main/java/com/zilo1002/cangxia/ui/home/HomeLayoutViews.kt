@@ -1,0 +1,385 @@
+package com.zilo1002.cangxia.ui.home
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
+import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
+import com.zilo1002.cangxia.ui.editor.features.moodEmoji
+import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.util.formatDate
+import com.zilo1002.cangxia.util.tr
+
+/** Search highlight used by every 1.6.3 layout (same look as the list card). */
+@Composable
+private fun rememberHighlight(): SpanStyle = remember { SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold) }
+
+@Composable
+private fun highlightedTitle(note: Note, searchTerms: List<String>): AnnotatedString {
+    val untitled = stringResource(R.string.untitled)
+    val style = rememberHighlight()
+    return remember(note.title, untitled, searchTerms) { highlightSearchMatches(note.title.ifBlank { untitled }, searchTerms, style) }
+}
+
+/** Preview text: the line-broken body, or the excerpt around the first match while searching. */
+@Composable
+private fun highlightedPreview(note: Note, searchTerms: List<String>): AnnotatedString {
+    val style = rememberHighlight()
+    return remember(note.body, searchTerms) {
+        if (searchTerms.isEmpty()) AnnotatedString(previewBody(note.body))
+        else highlightSearchMatches(searchSnippet(searchableBody(note.body), searchTerms), searchTerms, style)
+    }
+}
+
+// ───────────────────────────── 网格 Grid ─────────────────────────────
+
+/**
+ * 网格: envelope-style cards in a staggered grid. Columns adapt to the pane width: two on a phone, more on a
+ * tablet or an unfolded phone in 仅列表 mode; in 双栏阅读 the list pane is narrower and keeps two.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LetterGrid(
+    notes: List<Note>,
+    selectedIds: Set<Long>,
+    searchTerms: List<String>,
+    onClick: (Note) -> Unit,
+    onLongClick: (Note) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyVerticalStaggeredGrid(
+        columns = StaggeredGridCells.Adaptive(minSize = 156.dp),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 88.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalItemSpacing = 10.dp,
+    ) {
+        items(notes, key = { it.id }) { note ->
+            EnvelopeGridCard(note, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun EnvelopeGridCard(note: Note, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val border = CangxiaBorder
+    val accent = CangxiaAccent
+    val shape = RoundedCornerShape(10.dp)
+    val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(CangxiaPaper)
+            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) accent else border, shape)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
+            // The envelope flap: a soft V from the top corners, with the theme's accent as the seal.
+            .drawBehind {
+                val flapDepth = 26.dp.toPx()
+                val stroke = 1.dp.toPx()
+                drawLine(border, Offset(0f, 0f), Offset(size.width / 2, flapDepth), stroke)
+                drawLine(border, Offset(size.width, 0f), Offset(size.width / 2, flapDepth), stroke)
+                drawCircle(accent.copy(alpha = .55f), radius = 4.dp.toPx(), center = Offset(size.width / 2, flapDepth))
+            }
+            .padding(start = 12.dp, end = 12.dp, top = 34.dp, bottom = 12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.weight(1f), maxLines = 1)
+            val mood = moodEmoji(note.mood)
+            if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            highlightedTitle(note, searchTerms),
+            style = MaterialTheme.typography.titleSmall,
+            fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
+            color = CangxiaInk, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        val preview = highlightedPreview(note, searchTerms)
+        if (preview.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            // 2–4 lines: short letters stay short, which is what makes the grid staggered.
+            Text(preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = CangxiaInk.copy(alpha = .82f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// ───────────────────────────── 表格 Table ─────────────────────────────
+
+private val DateColumnWidth = 128.dp
+private val MoodColumnWidth = 56.dp
+private val LengthColumnWidth = 72.dp
+private val MinTitleWidth = 200.dp
+
+/**
+ * 表格: dense rows 标题 / 日期 / 心情 / 字数. Tapping a header sorts by it (again: reverses). Until a header is
+ * tapped the rows keep the home order (the ⋮ 最新优先 / 最早优先 choice). On a narrow screen the table keeps its
+ * minimum width and scrolls sideways.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LetterTable(
+    notes: List<Note>,
+    selectedIds: Set<Long>,
+    searchTerms: List<String>,
+    onClick: (Note) -> Unit,
+    onLongClick: (Note) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var sortColumn by rememberSaveable { mutableStateOf<LetterTableColumn?>(null) }
+    var ascending by rememberSaveable { mutableStateOf(false) }
+    val lengths = remember(notes) { notes.associate { it.id to noteLength(it) } }
+    val rows = remember(notes, sortColumn, ascending, lengths) {
+        sortColumn?.let { sortLetterRows(notes, it, ascending, lengthOf = { n -> lengths[n.id] ?: noteLength(n) }) } ?: notes
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val fixed = DateColumnWidth + MoodColumnWidth + LengthColumnWidth + 24.dp
+        val tableWidth = maxOf(maxWidth, fixed + MinTitleWidth)
+        val titleWidth = tableWidth - fixed
+        val hScroll = rememberScrollState()
+        Box(Modifier.fillMaxSize().horizontalScroll(hScroll)) {
+            LazyColumn(Modifier.width(tableWidth).fillMaxHeight()) {
+                stickyHeader(key = "table-header") {
+                    Row(
+                        Modifier.width(tableWidth).background(CangxiaPaper).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HeaderCell(tr(R.string.table_col_title), LetterTableColumn.TITLE, sortColumn, ascending, Modifier.width(titleWidth)) { tapped ->
+                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
+                        }
+                        HeaderCell(tr(R.string.table_col_date), LetterTableColumn.DATE, sortColumn, ascending, Modifier.width(DateColumnWidth)) { tapped ->
+                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
+                        }
+                        HeaderCell(tr(R.string.table_col_mood), LetterTableColumn.MOOD, sortColumn, ascending, Modifier.width(MoodColumnWidth)) { tapped ->
+                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
+                        }
+                        HeaderCell(tr(R.string.table_col_length), LetterTableColumn.LENGTH, sortColumn, ascending, Modifier.width(LengthColumnWidth)) { tapped ->
+                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
+                        }
+                    }
+                    HorizontalDivider(Modifier.width(tableWidth), color = CangxiaBorder)
+                }
+                items(rows, key = { it.id }) { note ->
+                    val selected = note.id in selectedIds
+                    Row(
+                        Modifier
+                            .width(tableWidth)
+                            .background(if (selected) CangxiaAccent.copy(alpha = .18f) else Color.Transparent)
+                            .combinedClickable(onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, role = Role.Button)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(highlightedTitle(note, searchTerms), Modifier.width(titleWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(formatDate(note.createdAt), Modifier.width(DateColumnWidth), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
+                        Text(moodEmoji(note.mood).ifEmpty { "—" }, Modifier.width(MoodColumnWidth), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+                        Text((lengths[note.id] ?: 0).toString(), Modifier.width(LengthColumnWidth), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
+                    }
+                    HorizontalDivider(Modifier.width(tableWidth), color = CangxiaBorder.copy(alpha = .6f), thickness = .5.dp)
+                }
+                item(key = "table-bottom") { Spacer(Modifier.height(88.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderCell(
+    label: String,
+    column: LetterTableColumn,
+    sortColumn: LetterTableColumn?,
+    ascending: Boolean,
+    modifier: Modifier,
+    onSort: (LetterTableColumn) -> Unit,
+) {
+    val active = sortColumn == column
+    val arrow = if (!active) "" else if (ascending) " ▲" else " ▼"
+    val description = when {
+        !active -> tr(R.string.table_sort_by, label)
+        ascending -> tr(R.string.table_sorted_ascending, label)
+        else -> tr(R.string.table_sorted_descending, label)
+    }
+    Text(
+        text = label + arrow,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        color = if (active) CangxiaInk else CangxiaMuted,
+        maxLines = 1,
+        modifier = modifier
+            .clickable(role = Role.Button) { onSort(column) }
+            .semantics { contentDescription = description; heading() }
+            .padding(vertical = 12.dp),
+    )
+}
+
+// ───────────────────────────── 动态 Feed ─────────────────────────────
+
+/**
+ * 动态: a quiet social-feed timeline. Round avatar with the 署名's first character, name in bold, date and
+ * 「（已编辑）」 in grey, the title large and bold, then about four lines of the body that fade out.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun LetterFeed(
+    notes: List<Note>,
+    author: String,
+    selectedIds: Set<Long>,
+    searchTerms: List<String>,
+    onClick: (Note) -> Unit,
+    onLongClick: (Note) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val now = remember(notes) { System.currentTimeMillis() }
+    val initial = remember(author) { avatarInitial(author) }
+    LazyColumn(modifier.fillMaxSize().readableWidth()) {
+        items(notes, key = { it.id }) { note ->
+            FeedItem(note, author, initial, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
+        }
+        item(key = "feed-bottom") { Spacer(Modifier.height(88.dp)) }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FeedItem(
+    note: Note,
+    author: String,
+    initial: String,
+    now: Long,
+    isSelected: Boolean,
+    searchTerms: List<String>,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
+    val edited = isMeaningfullyEdited(note)
+    val date = remember(note.createdAt, now) { feedDateLabel(note.createdAt, now) }
+    var overflowing by remember(note.id) { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (isSelected) CangxiaAccent.copy(alpha = .14f) else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
+            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).border(1.dp, CangxiaBorder, CircleShape).clearAndSetSemantics { },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(initial, color = CangxiaMuted, fontSize = 17.sp, fontFamily = family, fontWeight = FontWeight.Medium)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(date, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted.copy(alpha = .8f), maxLines = 1)
+                if (edited) {
+                    Text(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted.copy(alpha = .8f), maxLines = 1)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                highlightedTitle(note, searchTerms),
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = family,
+                fontWeight = if (weight == FontWeight.Normal) FontWeight.Bold else weight,
+                color = CangxiaInk,
+                lineHeight = 34.sp,
+            )
+            val preview = highlightedPreview(note, searchTerms)
+            if (preview.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontFamily = family,
+                    color = CangxiaInk.copy(alpha = .88f),
+                    lineHeight = 32.sp,
+                    maxLines = 4,
+                    overflow = TextOverflow.Clip,
+                    onTextLayout = { overflowing = it.hasVisualOverflow },
+                    // Not an ellipsis: the last visible line fades to transparent, as in the reference.
+                    modifier = Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            if (overflowing) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        0f to Color.Black, .7f to Color.Black, 1f to Color.Transparent,
+                                    ),
+                                    blendMode = BlendMode.DstIn,
+                                )
+                            }
+                        },
+                )
+            }
+        }
+    }
+}

@@ -171,6 +171,8 @@
     <string name="eye_protection">눈 보호</string>
     <string name="eye_protection_off">눈 보호 모드 꺼짐</string>
     <string name="eye_protection_on">눈 보호 모드 켜짐</string>
+    <string name="feed_default_author">나</string>
+    <string name="feed_edited">\u0020(수정됨)</string>
     <string name="fit">맞춤</string>
     <string name="fold_bi">반으로 접기</string>
     <string name="fold_bi_desc">가운데를 한 번 접기</string>
@@ -460,6 +462,8 @@
     <string name="share_card_clip_label">Cangxia 카드</string>
     <string name="share_card_failed">공유 카드를 만들지 못했습니다: %1$s</string>
     <string name="share_this_letter">이 편지 공유</string>
+    <string name="signature_hint">피드 보기에 표시되는 이름입니다. 이 기기에만 저장되며, 비워 두면 \'나\'로 표시됩니다.</string>
+    <string name="signature_title">서명</string>
     <string name="sort_newest">정렬: 최신 순</string>
     <string name="sort_oldest">정렬: 오래된 순</string>
     <string name="sticker_animals">동물</string>
@@ -477,6 +481,13 @@
     <string name="sys_audio_notif_title">Cangxia가 시스템 소리를 녹음하는 중</string>
     <string name="sys_audio_start_failed">시스템 소리 녹음을 시작할 수 없습니다. 일부 앱은 녹음을 허용하지 않습니다.</string>
     <string name="sys_audio_start_failed_short">시스템 소리 녹음을 시작할 수 없습니다</string>
+    <string name="table_col_date">날짜</string>
+    <string name="table_col_length">글자 수</string>
+    <string name="table_col_mood">기분</string>
+    <string name="table_col_title">제목</string>
+    <string name="table_sort_by">%1$s 기준 정렬</string>
+    <string name="table_sorted_ascending">%1$s, 오름차순</string>
+    <string name="table_sorted_descending">%1$s, 내림차순</string>
     <string name="tag_remove_failed">태그를 제거하지 못했습니다</string>
     <string name="tag_update_failed">태그를 업데이트하지 못했습니다</string>
     <string name="tags_manage">태그 관리</string>
@@ -536,11 +547,14 @@
     <string name="video_missing">동영상을 찾을 수 없습니다</string>
     <string name="video_tile">▶ 동영상</string>
     <string name="view_draw">편지 뽑기</string>
+    <string name="view_feed">피드 보기</string>
+    <string name="view_grid">그리드 보기</string>
     <string name="view_list">목록 보기</string>
     <string name="view_media">미디어 보기</string>
     <string name="view_mindmap_tag">마인드맵(태그)</string>
     <string name="view_mindmap_time">마인드맵(시간)</string>
     <string name="view_pile">편지 더미</string>
+    <string name="view_table">표 보기</string>
     <string name="view_timeline">타임라인 보기</string>
     <string name="voice_file_unreadable">음성 파일을 읽을 수 없습니다</string>
     <string name="zoom_in">확대</string>

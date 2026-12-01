@@ -171,6 +171,8 @@
     <string name="eye_protection">Eye comfort</string>
     <string name="eye_protection_off">Eye comfort off</string>
     <string name="eye_protection_on">Eye comfort on</string>
+    <string name="feed_default_author">Me</string>
+    <string name="feed_edited">\u0020(edited)</string>
     <string name="fit">Fit</string>
     <string name="fold_bi">Folded in half</string>
     <string name="fold_bi_desc">Folded once down the middle</string>
@@ -460,6 +462,8 @@
     <string name="share_card_clip_label">Cangxia card</string>
     <string name="share_card_failed">Couldn\'t create the share card: %1$s</string>
     <string name="share_this_letter">Share this letter</string>
+    <string name="signature_hint">The name shown in Feed view. Kept only on this device; leave it blank to show “Me”.</string>
+    <string name="signature_title">Display name</string>
     <string name="sort_newest">Sort: newest first</string>
     <string name="sort_oldest">Sort: oldest first</string>
     <string name="sticker_animals">Animals</string>
@@ -477,6 +481,13 @@
     <string name="sys_audio_notif_title">Cangxia is recording system audio</string>
     <string name="sys_audio_start_failed">System audio recording couldn\'t start; some apps don\'t allow being recorded.</string>
     <string name="sys_audio_start_failed_short">System audio recording couldn\'t start</string>
+    <string name="table_col_date">Date</string>
+    <string name="table_col_length">Words</string>
+    <string name="table_col_mood">Mood</string>
+    <string name="table_col_title">Title</string>
+    <string name="table_sort_by">Sort by %1$s</string>
+    <string name="table_sorted_ascending">%1$s, sorted ascending</string>
+    <string name="table_sorted_descending">%1$s, sorted descending</string>
     <string name="tag_remove_failed">Couldn\'t remove the tag</string>
     <string name="tag_update_failed">Couldn\'t update the tag</string>
     <string name="tags_manage">Manage tags</string>
@@ -536,11 +547,14 @@
     <string name="video_missing">Video not found</string>
     <string name="video_tile">▶ Video</string>
     <string name="view_draw">Envelope draw</string>
+    <string name="view_feed">Feed view</string>
+    <string name="view_grid">Grid view</string>
     <string name="view_list">List view</string>
     <string name="view_media">Media view</string>
     <string name="view_mindmap_tag">Mind map (tags)</string>
     <string name="view_mindmap_time">Mind map (time)</string>
     <string name="view_pile">Envelope pile</string>
+    <string name="view_table">Table view</string>
     <string name="view_timeline">Timeline view</string>
     <string name="voice_file_unreadable">Voice file unavailable</string>
     <string name="zoom_in">Zoom in</string>

@@ -132,6 +132,8 @@ internal fun SettingsDialog(
     diaryLockEnabled: Boolean,
     onDiaryLockChange: (Boolean) -> Unit,
     onPaletteChange: (String) -> Unit,
+    signature: String = "",
+    onSignatureChange: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val selectedPalette = CangxiaPalettes.current.key
@@ -153,6 +155,20 @@ internal fun SettingsDialog(
                             Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
                         }
                     }
+                    // 1.6.3 「署名」: the name the 动态 view shows. Stored only on this device.
+                    Spacer(Modifier.height(16.dp))
+                    Text(tr(R.string.signature_title), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr(R.string.signature_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = signature,
+                        onValueChange = onSignatureChange,
+                        singleLine = true,
+                        label = { Text(tr(R.string.signature_title)) },
+                        placeholder = { Text(tr(R.string.feed_default_author)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 "security" -> Column {
                     Text(tr(R.string.lock_hint))

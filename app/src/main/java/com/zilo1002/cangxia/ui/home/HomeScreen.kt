@@ -138,7 +138,17 @@ fun HomeScreen(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     // Saved instance state may still hold 1.5.x's "stack" (信封叠放, the random draw): it opens as 信封抽取.
-    var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(HomeViewMode.LIST) }
+    // 1.6.3: the list-type layout (列表 / 网格 / 表格 / 动态) is remembered across launches; the pile, draw and
+    // media views are not, so the app never reopens on them.
+    val preferences = remember { context.getSharedPreferences("cangxia_preferences", android.content.Context.MODE_PRIVATE) }
+    val layoutPreference = remember(preferences) { HomeLayoutPreference(preferences) }
+    val signaturePreference = remember(preferences) { SignaturePreference(preferences) }
+    var signature by remember { mutableStateOf(signaturePreference.get()) }
+    var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(layoutPreference.get()) }
+    fun chooseViewMode(mode: String) {
+        viewMode = mode
+        layoutPreference.remember(mode)
+    }
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
     var dateGrouping by rememberSaveable { mutableStateOf("day") }
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
@@ -241,7 +251,7 @@ fun HomeScreen(
     if (tagBrowserOpen) {
         TagBrowserDialog(
             notes = notes,
-            onOpenTag = { tag -> selectedTag = tag; query = ""; searchOpen = false; viewMode = "list"; tagBrowserOpen = false },
+            onOpenTag = { tag -> selectedTag = tag; query = ""; searchOpen = false; viewMode = layoutPreference.get(); tagBrowserOpen = false },
             onRenameTag = { tag -> renameTagSource = tag; renameTagInput = tag },
             onDeleteTag = { tag -> deleteTagTarget = tag },
             onDismiss = { tagBrowserOpen = false },
@@ -278,6 +288,11 @@ fun HomeScreen(
             diaryLockEnabled = diaryLockEnabled,
             onDiaryLockChange = onDiaryLockChange,
             onPaletteChange = onPaletteChange,
+            signature = signature,
+            onSignatureChange = { value ->
+                signature = value.take(SignaturePreference.MAX_LENGTH)
+                signaturePreference.set(signature)
+            },
             onDismiss = { settingsOpen = false },
         )
     }
@@ -334,10 +349,10 @@ fun HomeScreen(
         drawerState = drawerState,
         drawerContent = {
             HomeDrawerContent(
-                allNotesSelected = viewMode == "list" && query.isBlank(),
+                allNotesSelected = viewMode in PersistedLayoutModes && query.isBlank(),
                 mediaSelected = viewMode == "media",
                 onAllNotes = {
-                    viewMode = "list"; query = ""; selectedTag = null; searchOpen = false
+                    viewMode = layoutPreference.get(); query = ""; selectedTag = null; searchOpen = false
                     scope.launch { drawerState.close() }
                 },
                 onCalendar = { scope.launch { drawerState.close(); onCalendarClick() } },
@@ -371,7 +386,7 @@ fun HomeScreen(
                 onCalendarClick = onCalendarClick,
                 mindMapGrouping = mindMapGrouping,
                 oldestFirst = oldestFirst,
-                onViewModeChange = { viewMode = it },
+                onViewModeChange = { chooseViewMode(it) },
                 onToggleMindMapGrouping = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag" },
                 onToggleSort = { oldestFirst = !oldestFirst },
                 selectionMode = selectionMode,
@@ -459,6 +474,26 @@ fun HomeScreen(
                     item { Spacer(Modifier.height(80.dp)) }
                 }
             }
+        } else if (viewMode == HomeViewMode.GRID) {
+            LetterGrid(
+                notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                modifier = Modifier.padding(padding),
+            )
+        } else if (viewMode == HomeViewMode.TABLE) {
+            LetterTable(
+                notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                modifier = Modifier.padding(padding),
+            )
+        } else if (viewMode == HomeViewMode.FEED) {
+            LetterFeed(
+                notes = visibleNotes,
+                author = displayAuthor(signature, stringResource(R.string.feed_default_author)),
+                selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                modifier = Modifier.padding(padding),
+            )
         } else if (letterStackModeFor(viewMode) != null) {
             // 信封抽取 / 信封叠放: the bundled CSS-3D letter pile (WebView). Envelopes exist only here; their colour
             // comes from each note's own paper. The third tap opens the note in the normal reader.

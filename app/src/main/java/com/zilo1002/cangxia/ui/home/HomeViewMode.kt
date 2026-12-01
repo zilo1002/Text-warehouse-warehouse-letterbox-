@@ -18,11 +18,15 @@ internal object HomeViewMode {
     const val DRAW = "draw"
     const val PILE = "pile"
     const val MEDIA = "media"
+    /** 1.6.3: 网格 / 表格 / 动态. With [LIST] these are the remembered layouts ([PersistedLayoutModes]). */
+    const val GRID = "grid"
+    const val TABLE = "table"
+    const val FEED = "feed"
 
     /** Value used by 1.5.x for 信封叠放. */
     const val LEGACY_STACK = "stack"
 
-    val all = listOf(LIST, TIMELINE, MINDMAP, DRAW, PILE, MEDIA)
+    val all = listOf(LIST, TIMELINE, MINDMAP, DRAW, PILE, MEDIA, GRID, TABLE, FEED)
 }
 
 /** Restores a saved view mode: the 1.5.x "stack" becomes 信封抽取, anything unknown falls back to the list. */

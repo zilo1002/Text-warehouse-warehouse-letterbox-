@@ -132,6 +132,9 @@ internal fun HomeTopBar(
                         HorizontalDivider()
                     }
                     DropdownMenuItem(text = { Text(tr(R.string.view_list)) }, onClick = { onViewModeChange("list"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_grid)) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_table)) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_feed)) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(R.string.view_timeline)) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time)) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })

@@ -19,7 +19,7 @@ class HomeViewModeTest {
         assertEquals(HomeViewMode.LIST, normalizeHomeViewMode(null))
         assertEquals(HomeViewMode.LIST, normalizeHomeViewMode(""))
         assertEquals(HomeViewMode.LIST, normalizeHomeViewMode("Stack"))
-        assertEquals(listOf("list", "timeline", "mindmap", "draw", "pile", "media"), HomeViewMode.all)
+        assertEquals(listOf("list", "timeline", "mindmap", "draw", "pile", "media", "grid", "table", "feed"), HomeViewMode.all)
     }
 
     @Test
