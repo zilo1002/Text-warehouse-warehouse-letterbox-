@@ -255,7 +255,9 @@ body.s3 .letter-nav{display:flex;opacity:1;}
 #hint{
   position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:60;
   color:var(--hint);font-size:15px;letter-spacing:.05em;
-  pointer-events:none;white-space:nowrap;
+  pointer-events:none;
+  /* 1.6.2 多语言：英文 / 日文 / 韩文提示比中文长，窄屏上自动换行、居中，不再超出屏幕 */
+  width:max-content;max-width:calc(100vw - 40px);white-space:normal;text-align:center;line-height:1.45;overflow-wrap:break-word;
   animation:breathe 2.4s ease-in-out infinite;
 }
 @keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
