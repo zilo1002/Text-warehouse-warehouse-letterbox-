@@ -25,7 +25,6 @@
         </aapt:attr>
     </path>
     <path
-        android:fillColor="none"
         android:strokeColor="#7E6130"
         android:strokeWidth="1.1"
         android:strokeLineCap="round"
@@ -51,7 +50,6 @@
         </aapt:attr>
     </path>
     <path
-        android:fillColor="none"
         android:strokeColor="#9A8458"
         android:strokeWidth="1.1"
         android:strokeLineCap="round"
@@ -77,7 +75,6 @@
         </aapt:attr>
     </path>
     <path
-        android:fillColor="none"
         android:strokeColor="#3B3631"
         android:strokeWidth="1.15"
         android:strokeLineCap="round"
