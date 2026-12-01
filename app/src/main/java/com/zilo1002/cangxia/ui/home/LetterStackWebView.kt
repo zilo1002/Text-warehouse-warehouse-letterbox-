@@ -47,16 +47,16 @@ internal class LetterStackBridge(private val main: Handler) {
     @Volatile var onOpen: (Long) -> Unit = {}
     @Volatile var onLongPress: (Long) -> Unit = {}
     @Volatile var onState: (Int) -> Unit = {}
-    @Volatile var mode: String = LetterStackMode.DRAW.js
-    @Volatile var theme: String = ""
+    @Volatile var pageMode: String = LetterStackMode.DRAW.js
+    @Volatile var pageTheme: String = ""
 
     /** 信封抽取 ("draw") or 信封叠放 ("pile"); read once when the page loads, later changes use LetterStack.setMode(). */
     @JavascriptInterface
-    fun getMode(): String = mode
+    fun getMode(): String = pageMode
 
     /** The interface palette's page colours (background / hint text), as JSON. */
     @JavascriptInterface
-    fun getTheme(): String = theme
+    fun getTheme(): String = pageTheme
 
     @JavascriptInterface
     fun getLetters(): String = payload.also { delivered = it }
@@ -136,8 +136,8 @@ internal fun LetterStackWebView(
             onState = { state -> pileState = state }
         }
     }
-    bridge.mode = mode.js
-    bridge.theme = themeJson
+    bridge.pageMode = mode.js
+    bridge.pageTheme = themeJson
 
     // Switching between 信封抽取 and 信封叠放 keeps the page and only changes how the pile plays.
     LaunchedEffect(mode, pageReady) {
