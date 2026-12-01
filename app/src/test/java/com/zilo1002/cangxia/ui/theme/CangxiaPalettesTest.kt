@@ -6,9 +6,31 @@ import org.junit.Test
 
 class CangxiaPalettesTest {
     @Test
-    fun exposesWarmSilverAndDarkInterfacePalettes() {
-        assertEquals(listOf("warm", "silver", "night"), CangxiaPalettes.options.map { it.key })
-        assertTrue(CangxiaPalettes.options.last().isDark)
+    fun keepsTheOriginalPalettesAndAddsStationeryOnes() {
+        val keys = CangxiaPalettes.options.map { it.key }
+        // Stored in preferences: the first three ids never change.
+        assertEquals(listOf("warm", "silver", "night"), keys.take(3))
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye"), keys)
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals(keys.size, CangxiaPalettes.options.map { it.name }.toSet().size)
+        assertTrue(CangxiaPalettes.options.first { it.key == "night" }.isDark)
+        assertTrue(CangxiaPalettes.options.first { it.key == "moye" }.isDark)
+    }
+
+    @Test
+    fun newPalettesKeepBodyTextAtLeastAaContrast() {
+        CangxiaPalettes.options.drop(3).forEach { p ->
+            val onAccent = if (p.isDark) CangxiaDarkOnAccent else p.ink
+            listOf(
+                "ink/background" to contrastRatio(p.ink, p.background),
+                "ink/paper" to contrastRatio(p.ink, p.paper),
+                "muted/background" to contrastRatio(p.muted, p.background),
+                "muted/paper" to contrastRatio(p.muted, p.paper),
+                "onPrimary/accent" to contrastRatio(onAccent, p.accent),
+                "accentDark/paper" to contrastRatio(p.accentDark, p.paper),
+                "ink/accentSoft" to contrastRatio(p.ink, p.accentSoft),
+            ).forEach { (pair, ratio) -> assertTrue("${p.key} $pair = $ratio", ratio >= 4.5) }
+        }
     }
 
     @Test
@@ -18,10 +40,18 @@ class CangxiaPalettesTest {
             assertEquals("silver", CangxiaPalettes.current.key)
             CangxiaPalettes.select("night")
             assertEquals("night", CangxiaPalettes.current.key)
+            CangxiaPalettes.select("kraft")
+            assertEquals("kraft", CangxiaPalettes.current.key)
             CangxiaPalettes.select("missing")
             assertEquals("warm", CangxiaPalettes.current.key)
         } finally {
             CangxiaPalettes.select("warm")
         }
+    }
+
+    @Test
+    fun hexAndContrastHelpers() {
+        assertEquals("#1B2127", androidx.compose.ui.graphics.Color(0xFF1B2127).toHexRgb())
+        assertEquals(21.0, contrastRatio(androidx.compose.ui.graphics.Color.Black, androidx.compose.ui.graphics.Color.White), 0.01)
     }
 }

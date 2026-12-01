@@ -27,9 +27,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Draft key for a letter that has never been saved, or for editing note [id]. */
-fun draftKey(noteId: Long?): String =
-    if (noteId == null || noteId <= 0) "new" else "note:$noteId"
+/**
+ * Draft key for editing note [noteId], or for one 新建 session. [newSession] is a token the editor keeps in
+ * saved state, so the same session survives rotation / process death and gets its own text back, while
+ * every fresh 新建 gets a new key and therefore always opens blank.
+ */
+fun draftKey(noteId: Long?, newSession: String): String =
+    if (noteId == null || noteId <= 0) "new:${newSession.ifBlank { "0" }}" else "note:$noteId"
+
+/** True for drafts of never-saved letters (1.6.0 "new:<session>" and the 1.5.x shared "new"). */
+fun isNewLetterDraftKey(key: String): Boolean = key == "new" || key.startsWith("new:")
+
+/**
+ * What the editor opened with [key] may restore: only a draft saved under exactly that key. A fresh 新建 has a
+ * key nothing was ever saved under, so it restores nothing (blank title, body and settings), while editing an
+ * existing note still restores that note's own unsaved edits.
+ */
+fun draftToRestore(key: String, draft: Draft?): Draft? = draft?.takeIf { it.key == key }
 
 class CangxiaViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = NoteRepository(AppDatabase.get(application))
@@ -213,6 +227,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun deleteDraft(key: String) = repository.deleteDraft(key)
+    suspend fun deleteStaleNewDrafts(keep: String) = repository.deleteStaleNewDrafts(keep)
 
     suspend fun renameTag(oldTag: String, newTag: String) = repository.renameTag(oldTag, newTag)
 

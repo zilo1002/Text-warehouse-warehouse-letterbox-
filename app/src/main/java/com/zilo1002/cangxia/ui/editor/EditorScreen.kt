@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.draftKey
+import com.zilo1002.cangxia.ui.draftToRestore
 import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.NoteBackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
@@ -109,7 +111,9 @@ fun EditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val key = draftKey(noteId)
+    // One token per editor session (kept across rotation / process death): every 新建 opens blank.
+    val newSession = rememberSaveable { UUID.randomUUID().toString().replace("-", "").take(16) }
+    val key = draftKey(noteId, newSession)
     val eyeProtection by viewModel.eyeProtection.collectAsState()
 
     var title by remember { mutableStateOf("") }
@@ -133,6 +137,8 @@ fun EditorScreen(
     var draftSaved by remember { mutableStateOf(false) }
     var showBodyError by remember { mutableStateOf(false) }
     var showDraftPreview by remember { mutableStateOf(false) }
+    // Once saving starts, auto-save stops, so a late draft write can never outlive the saved letter.
+    var saving by remember { mutableStateOf(false) }
 
     var mood by remember { mutableStateOf("") }
     var tags by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -162,7 +168,10 @@ fun EditorScreen(
     // attachment placement are restored from richJson; saved media files
     // remain referenced from the existing note rows.
     LaunchedEffect(noteId) {
-        val draft = viewModel.loadDraft(key)
+        // A new letter never inherits text from an earlier 新建: leftover drafts of other new-letter sessions
+        // (and 1.5.x's shared "new" draft) are cleared; only this session's own draft can come back.
+        if (noteId == null || noteId <= 0) viewModel.deleteStaleNewDrafts(keep = key)
+        val draft = draftToRestore(key, viewModel.loadDraft(key))
         if (noteId != null && noteId > 0) {
             val (note, savedAttachments) = viewModel.loadNoteWithAttachments(noteId)
             note?.let {
@@ -238,8 +247,9 @@ fun EditorScreen(
     // Rich local draft auto-save, including metadata and media placement.
     val attachmentSnapshot = attachments.toList()
     LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
-        if (!loaded) return@LaunchedEffect
+        if (!loaded || saving) return@LaunchedEffect
         delay(600)
+        if (saving) return@LaunchedEffect
         if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty() || timestampEdited) {
             val rich = JSONObject()
                 .put("mood", mood).put("tags", tags.joinToString(","))
@@ -402,34 +412,41 @@ fun EditorScreen(
             showBodyError = true
             return
         }
+        if (saving) return
+        saving = true
         scope.launch {
-            val savedEnvelopeColor = envelopeColorHex
-            val id = viewModel.saveNoteFull(
-                id = noteId?.takeIf { it > 0 },
-                title = title.trim(),
-                body = bodyState.text,
-                envelopeStyle = envelopeStyle,
-                mood = mood,
-                tags = tags.joinToString(","),
-                backgroundKey = backgroundKey,
-                fontFamily = fontFamily,
-                fontSizeSp = fontSizeSp,
-                fontColorHex = fontColorHex,
-                textAlign = textAlign,
-                fold = fold,
-                foldPaperSize = foldPaperSize,
-                envelopeColorHex = savedEnvelopeColor,
-                envelopeBackgroundPath = envelopeBackgroundPath,
-                envelopeCropX = envelopeCropX,
-                envelopeCropY = envelopeCropY,
-                envelopePatternKey = envelopePatternKey,
-                pendingAttachments = attachments.mapIndexed { index, item ->
-                    item.toPending(index)
-                },
-                createdAt = if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt,
-            )
-            viewModel.deleteDraft(key)
-            onSaved(id)
+            try {
+                val savedEnvelopeColor = envelopeColorHex
+                val id = viewModel.saveNoteFull(
+                    id = noteId?.takeIf { it > 0 },
+                    title = title.trim(),
+                    body = bodyState.text,
+                    envelopeStyle = envelopeStyle,
+                    mood = mood,
+                    tags = tags.joinToString(","),
+                    backgroundKey = backgroundKey,
+                    fontFamily = fontFamily,
+                    fontSizeSp = fontSizeSp,
+                    fontColorHex = fontColorHex,
+                    textAlign = textAlign,
+                    fold = fold,
+                    foldPaperSize = foldPaperSize,
+                    envelopeColorHex = savedEnvelopeColor,
+                    envelopeBackgroundPath = envelopeBackgroundPath,
+                    envelopeCropX = envelopeCropX,
+                    envelopeCropY = envelopeCropY,
+                    envelopePatternKey = envelopePatternKey,
+                    pendingAttachments = attachments.mapIndexed { index, item ->
+                        item.toPending(index)
+                    },
+                    createdAt = if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt,
+                )
+                viewModel.deleteDraft(key)
+                onSaved(id)
+            } catch (e: Throwable) {
+                saving = false // let the user retry; the draft is still there
+                throw e
+            }
         }
     }
 

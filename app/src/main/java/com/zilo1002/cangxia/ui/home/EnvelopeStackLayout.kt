@@ -4,7 +4,8 @@ import com.zilo1002.cangxia.data.Note
 import kotlin.random.Random
 
 /**
- * 信封叠放 is drawn by the bundled web page (assets/letter_stack/index.html) inside a WebView.
+ * 信封抽取 and 信封叠放 are drawn by the same bundled web page (assets/letter_stack/index.html) inside a WebView;
+ * [LetterStackMode] picks how a tap on the pile behaves.
  * These helpers are the Kotlin side of that bridge and stay free of Android types so they can be unit tested.
  */
 internal const val LETTER_STACK_ASSET_URL = "file:///android_asset/letter_stack/index.html"
@@ -30,16 +31,31 @@ internal fun letterStackIndexForDepth(count: Int, depthFromTop: Float): Int {
 }
 
 /**
- * Above this many letters the pile stops growing (it keeps the 10-letter height instead of becoming a tower)
- * and a tap starts the blind draw: a reel spins and stops on a uniformly random note. Mirrors the page's
- * BLIND_DRAW_THRESHOLD / pileThickness().
+ * The pile stops growing above this many letters (it keeps the 10-letter height instead of becoming a tower).
+ * Mirrors the page's PILE_CAP / pileThickness(). Both modes use it.
  */
-internal const val LETTER_STACK_BLIND_DRAW_THRESHOLD = 10
-
-internal fun letterStackUsesBlindDraw(count: Int): Boolean = count > LETTER_STACK_BLIND_DRAW_THRESHOLD
+internal const val LETTER_STACK_PILE_CAP = 10
 
 /** Pile height in the page's CSS px (100 per letter), capped at the 10-letter height. */
-internal fun letterStackPileHeightPx(count: Int): Int = count.coerceIn(0, LETTER_STACK_BLIND_DRAW_THRESHOLD) * 100
+internal fun letterStackPileHeightPx(count: Int): Int = count.coerceIn(0, LETTER_STACK_PILE_CAP) * 100
+
+/**
+ * The two ways the shared page plays. The page reads it from CangxiaBridge.getMode().
+ * - [DRAW] 信封抽取: a tap on the pile always spins the blind-draw reel (any count) and pulls a random note.
+ * - [PILE] 信封叠放: a tap opens a reel the user scrolls freely; the centred card (or 「抽出这封」) is pulled.
+ */
+internal enum class LetterStackMode(val js: String) { DRAW("draw"), PILE("pile") }
+
+/** States the page reports through onStateChanged (mirrors the page's state / STATE_CHOOSING). */
+internal const val LETTER_STACK_STATE_IDLE = 0
+internal const val LETTER_STACK_STATE_PULLED = 1
+internal const val LETTER_STACK_STATE_FLAP_OPEN = 2
+internal const val LETTER_STACK_STATE_READING = 3
+internal const val LETTER_STACK_STATE_CHOOSING = 4
+
+/** System back first closes the chooser reel / puts a pulled (or drawing) envelope back. */
+internal fun letterStackBackResets(state: Int): Boolean =
+    state == LETTER_STACK_STATE_PULLED || state == LETTER_STACK_STATE_FLAP_OPEN || state == LETTER_STACK_STATE_CHOOSING
 
 /**
  * The blind draw's pick: a uniformly random pile index (0 = newest) over every note, or -1 for an empty pile.
@@ -48,6 +64,28 @@ internal fun letterStackPileHeightPx(count: Int): Int = count.coerceIn(0, LETTER
  */
 internal fun letterStackBlindDrawIndex(count: Int, random: Random): Int =
     if (count <= 0) -1 else random.nextInt(count)
+
+/**
+ * 信封叠放 chooser: the reel position is a fractional pile index (0 = newest at the top). When it settles,
+ * the centred card is the nearest whole index, clamped to the pile. Same rule as the page's centerIndex().
+ */
+internal fun letterStackChooserIndex(position: Float, count: Int): Int {
+    if (count <= 0) return -1
+    if (position.isNaN()) return 0
+    return Math.round(position.coerceIn(0f, (count - 1).toFloat()))
+}
+
+/** The note the chooser pulls for a settled reel position: always the real record at that pile index. */
+internal fun letterStackChooserNote(stack: List<Note>, position: Float): Note? =
+    stack.getOrNull(letterStackChooserIndex(position, stack.size))
+
+/** Page colours for the current interface palette: background / hint text follow the theme, the pile stays paper. */
+internal fun letterStackThemeJson(background: String, paper: String, ink: String, muted: String, dark: Boolean): String =
+    "{\"background\":" + jsonString(normalizeEnvelopeHex(background)) +
+        ",\"paper\":" + jsonString(normalizeEnvelopeHex(paper)) +
+        ",\"ink\":" + jsonString(normalizeEnvelopeHex(ink)) +
+        ",\"muted\":" + jsonString(normalizeEnvelopeHex(muted)) +
+        ",\"dark\":" + dark + "}"
 
 /** Ids travel as strings so JavaScript never rounds a large Long. */
 internal fun letterStackNoteIdFromJs(raw: String?): Long? = raw?.trim()?.toLongOrNull()

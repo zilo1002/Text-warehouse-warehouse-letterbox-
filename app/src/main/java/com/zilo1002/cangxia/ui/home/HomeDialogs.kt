@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -129,7 +134,7 @@ internal fun SettingsDialog(
         title = { Text(when (section) { "appearance" -> "界面颜色"; "security" -> "日记锁"; else -> "关于仓匣" }) },
         text = {
             when (section) {
-                "appearance" -> Column {
+                "appearance" -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                     Text("只更改应用界面，不会改动每封信的外观。")
                     Spacer(Modifier.height(8.dp))
                     CangxiaPalettes.options.forEach { palette ->
@@ -138,7 +143,7 @@ internal fun SettingsDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
-                            Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(palette.accent).border(1.dp, palette.border, RoundedCornerShape(6.dp)))
+                            PaletteSwatch(palette)
                             Text(palette.name, modifier = Modifier.padding(start = 10.dp))
                         }
                     }
@@ -242,4 +247,22 @@ internal fun RestoreSummaryDialog(
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("取消") } },
     )
+}
+
+/** Small preview of a palette: its background, a sheet of its paper with an ink line, and its accent. */
+@Composable
+internal fun PaletteSwatch(palette: CangxiaPaletteOption) {
+    Box(
+        Modifier.size(width = 52.dp, height = 32.dp).clip(RoundedCornerShape(7.dp))
+            .background(palette.background).border(1.dp, palette.border, RoundedCornerShape(7.dp)),
+    ) {
+        Box(
+            Modifier.padding(start = 6.dp, top = 6.dp).size(width = 30.dp, height = 20.dp)
+                .clip(RoundedCornerShape(3.dp)).background(palette.paper),
+        ) {
+            Box(Modifier.padding(start = 4.dp, top = 5.dp).size(width = 18.dp, height = 2.dp).background(palette.ink))
+            Box(Modifier.padding(start = 4.dp, top = 11.dp).size(width = 12.dp, height = 2.dp).background(palette.muted))
+        }
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(11.dp).clip(CircleShape).background(palette.accent))
+    }
 }

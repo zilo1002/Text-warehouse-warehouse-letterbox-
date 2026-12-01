@@ -74,6 +74,8 @@ import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
@@ -121,7 +123,8 @@ fun HomeScreen(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
-    var viewMode by rememberSaveable { mutableStateOf("list") }
+    // Saved instance state may still hold 1.5.x's "stack" (信封叠放, the random draw): it opens as 信封抽取.
+    var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(HomeViewMode.LIST) }
     var oldestFirst by remember { mutableStateOf(false) }
     var dateGrouping by remember { mutableStateOf("day") }
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
@@ -457,11 +460,20 @@ fun HomeScreen(
                     item { Spacer(Modifier.height(80.dp)) }
                 }
             }
-        } else if (viewMode == "stack") {
-            // 信封叠放: the bundled CSS-3D letter pile (WebView). Envelopes exist only here; their colour
+        } else if (letterStackModeFor(viewMode) != null) {
+            // 信封抽取 / 信封叠放: the bundled CSS-3D letter pile (WebView). Envelopes exist only here; their colour
             // comes from each note's own paper. The third tap opens the note in the normal reader.
+            val palette = CangxiaPalettes.current
+            val themeJson = remember(palette.key) {
+                letterStackThemeJson(
+                    background = palette.background.toHexRgb(), paper = palette.paper.toHexRgb(),
+                    ink = palette.ink.toHexRgb(), muted = palette.muted.toHexRgb(), dark = palette.isDark,
+                )
+            }
             LetterStackWebView(
                 notes = visibleNotes,
+                mode = letterStackModeFor(viewMode) ?: LetterStackMode.DRAW,
+                themeJson = themeJson,
                 onOpenNote = { note ->
                     if (selectionMode) {
                         selectedNoteIds = toggleSelectedNote(selectedNoteIds, note.id)

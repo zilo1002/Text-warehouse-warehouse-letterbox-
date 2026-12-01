@@ -89,16 +89,58 @@ class StackNavigationTest {
     }
 
     @Test
-    fun pileKeepsTheTenLetterHeightAndSwitchesToBlindDrawAboveTen() {
+    fun pileKeepsTheTenLetterHeightInBothModes() {
         assertEquals(0, letterStackPileHeightPx(0))
         assertEquals(300, letterStackPileHeightPx(3))
         assertEquals(1000, letterStackPileHeightPx(10))
         assertEquals(1000, letterStackPileHeightPx(11))
         assertEquals(1000, letterStackPileHeightPx(200))
-        assertFalse(letterStackUsesBlindDraw(0))
-        assertFalse(letterStackUsesBlindDraw(10))
-        assertTrue(letterStackUsesBlindDraw(11))
-        assertTrue(letterStackUsesBlindDraw(200))
+        assertEquals(10, LETTER_STACK_PILE_CAP)
+    }
+
+    @Test
+    fun chooserPositionSnapsToTheNearestRealNoteAndClampsToThePile() {
+        assertEquals(-1, letterStackChooserIndex(0f, 0))
+        assertEquals(0, letterStackChooserIndex(0f, 1))
+        assertEquals(0, letterStackChooserIndex(5f, 1))
+        assertEquals(0, letterStackChooserIndex(-3f, 3))
+        assertEquals(0, letterStackChooserIndex(.49f, 3))
+        assertEquals(1, letterStackChooserIndex(.51f, 3))
+        assertEquals(2, letterStackChooserIndex(2.4f, 3))
+        assertEquals(2, letterStackChooserIndex(9f, 3))
+        assertEquals(0, letterStackChooserIndex(Float.NaN, 3))
+        assertEquals(199, letterStackChooserIndex(250f, 200))
+
+        // Index → note: every one of 200+ notes can be chosen, newest at index 0, oldest at the bottom.
+        val notes = (0 until 230).map { Note(id = 9_000L + it, title = "n$it", createdAt = it.toLong()) }
+        val stack = envelopeStackNotes(notes)
+        assertEquals(9_229L, letterStackChooserNote(stack, 0f)?.id)
+        assertEquals(9_000L, letterStackChooserNote(stack, 229f)?.id)
+        assertEquals(9_000L, letterStackChooserNote(stack, 400f)?.id)
+        for (i in stack.indices) {
+            val chosen = letterStackChooserNote(stack, i + .3f)!!
+            assertEquals(stack[i], chosen)
+            // The page reports the pulled envelope back by id; it resolves to the same record.
+            assertEquals(chosen, selectEnvelopeStackNote(stack, letterStackNoteIdFromJs(chosen.id.toString())!!))
+        }
+        assertEquals(null, letterStackChooserNote(emptyList(), 0f))
+    }
+
+    @Test
+    fun backClosesTheReelOrPutsTheEnvelopeBackButNotWhileIdleOrReading() {
+        assertFalse(letterStackBackResets(LETTER_STACK_STATE_IDLE))
+        assertTrue(letterStackBackResets(LETTER_STACK_STATE_PULLED))
+        assertTrue(letterStackBackResets(LETTER_STACK_STATE_FLAP_OPEN))
+        assertFalse(letterStackBackResets(LETTER_STACK_STATE_READING))
+        assertTrue(letterStackBackResets(LETTER_STACK_STATE_CHOOSING))
+    }
+
+    @Test
+    fun themeJsonCarriesNormalisedPaletteColours() {
+        assertEquals(
+            "{\"background\":\"#111519\",\"paper\":\"#1B2127\",\"ink\":\"#E8ECEF\",\"muted\":\"#FFFFFF\",\"dark\":true}",
+            letterStackThemeJson("#111519", "#ff1b2127", "#e8ecef", "bad", true),
+        )
     }
 
     @Test

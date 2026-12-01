@@ -105,7 +105,8 @@ internal fun HomeTopBar(
                     DropdownMenuItem(text = { Text("时间轴视图") }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
                     DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
                     DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text("信封叠放") }, onClick = { onViewModeChange("stack"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(letterStackModeLabel(LetterStackMode.DRAW)) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(letterStackModeLabel(LetterStackMode.PILE)) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
                     DropdownMenuItem(text = { Text("媒体视图") }, onClick = { onViewModeChange("media"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { onToggleSort(); menuExpanded = false })
                 }

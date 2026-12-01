@@ -260,4 +260,5 @@ class NoteRepository(private val db: AppDatabase) {
     }
 
     suspend fun deleteDraft(key: String) = draftDao.deleteByKey(key)
+    suspend fun deleteStaleNewDrafts(keep: String) = draftDao.deleteStaleNewDrafts(keep)
 }

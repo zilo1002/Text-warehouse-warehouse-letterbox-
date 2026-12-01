@@ -4,17 +4,20 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
-<title>仓匣 · 信封叠放</title>
+<title>仓匣 · 信封抽取 / 信封叠放</title>
 <style>
 :root{
   --W:340px; --D:240px; --HT:300px; --SLAB:8px;
   --ease:cubic-bezier(.3,.7,.3,1);
+  /* 页面配色：App 按当前界面主题通过 LetterStack.applyTheme() 覆盖 */
+  --bg0:#fdfdfd; --bg1:#f5f6f8; --bg2:#eaecf0; --hint:#9a9a9f;
+  --reel:250,250,251; --ui-ink:#3d3a33; --ui-paper:#ffffff; --ui-line:rgba(60,55,45,.18);
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{height:100%;}
 body{
   font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
-  background:linear-gradient(180deg,#fdfdfd 0%,#f5f6f8 55%,#eaecf0 100%);
+  background:linear-gradient(180deg,var(--bg0) 0%,var(--bg1) 55%,var(--bg2) 100%);
   overflow:hidden;user-select:none;-webkit-user-select:none;
   -webkit-tap-highlight-color:transparent;
 }
@@ -143,8 +146,25 @@ body.drawing #reel{opacity:1;visibility:visible;transition:opacity .18s ease;}
 #reel.out{opacity:0!important;transition:opacity .32s ease!important;}
 .reel-bg{
   position:absolute;inset:-8px -14px;border-radius:22px;
-  background:linear-gradient(180deg,rgba(250,250,251,0) 0%,rgba(250,250,251,.78) 22%,rgba(250,250,251,.86) 50%,rgba(250,250,251,.78) 78%,rgba(250,250,251,0) 100%);
+  background:linear-gradient(180deg,rgba(var(--reel),0) 0%,rgba(var(--reel),.78) 22%,rgba(var(--reel),.86) 50%,rgba(var(--reel),.78) 78%,rgba(var(--reel),0) 100%);
 }
+/* ---------- 信封叠放：点信堆打开可自由滑动的滚轮，挑任意一封 ---------- */
+body.choosing #reel{opacity:1;visibility:visible;pointer-events:auto;touch-action:none;cursor:grab;transition:opacity .18s ease;}
+body.choosing .reel-bg{background:linear-gradient(180deg,rgba(var(--reel),0) 0%,rgba(var(--reel),.9) 16%,rgba(var(--reel),.95) 50%,rgba(var(--reel),.9) 84%,rgba(var(--reel),0) 100%);}
+.reel-item.off{visibility:hidden;}
+.reel-item.center::after{opacity:1;}
+.reel-actions{
+  position:absolute;left:0;right:0;top:calc(100% + 6px);
+  display:none;flex-direction:column;align-items:center;gap:8px;
+}
+body.choosing .reel-actions{display:flex;}
+.reel-count{color:var(--hint);font-size:12px;letter-spacing:.12em;font-variant-numeric:tabular-nums;}
+.reel-pick{
+  padding:10px 26px;border-radius:999px;border:1px solid rgba(201,160,90,.75);
+  background:var(--ui-paper);color:var(--ui-ink);font-size:15px;letter-spacing:.12em;
+  font-family:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(160,120,60,.18);
+}
+.reel-pick:active{transform:scale(.97);}
 .reel-item{
   position:absolute;left:0;right:0;top:50%;height:50px;margin-top:-25px;
   will-change:transform,opacity;backface-visibility:hidden;
@@ -234,7 +254,7 @@ body.s3 .letter-nav{display:flex;opacity:1;}
 /* ---------- 提示与重置 ---------- */
 #hint{
   position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:60;
-  color:#9a9a9f;font-size:15px;letter-spacing:.05em;
+  color:var(--hint);font-size:15px;letter-spacing:.05em;
   pointer-events:none;white-space:nowrap;
   animation:breathe 2.4s ease-in-out infinite;
 }
@@ -289,6 +309,10 @@ body.empty .letter-nav{display:none!important;}
     <div class="reel-bg"></div>
     <div class="reel-strip"></div>
     <i class="reel-mark l"></i><i class="reel-mark r"></i>
+    <div class="reel-actions">
+      <span class="reel-count"></span>
+      <button class="reel-pick" type="button">抽出这封</button>
+    </div>
   </div>
 
   <div id="letter-full">
@@ -330,6 +354,19 @@ body.empty .letter-nav{display:none!important;}
   // 仓匣 App 里运行时由 Android 注入；单独用浏览器打开本页时为空，退回网页自带的信纸
   var bridge = (window.CangxiaBridge && typeof window.CangxiaBridge.getLetters === 'function') ? window.CangxiaBridge : null;
   var state = 0;
+  // 两种玩法共用本页：'draw' = 信封抽取（点信堆随机盲抽），'pile' = 信封叠放（点信堆打开滚轮，自己挑任意一封）
+  // App 通过 CangxiaBridge.getMode() 指定；浏览器单独打开时用 ?mode=pile / #pile
+  function normalizeMode(m){ return m === 'pile' ? 'pile' : 'draw'; }
+  var mode = (function(){
+    if (bridge && typeof bridge.getMode === 'function'){
+      try { return normalizeMode(String(bridge.getMode())); } catch (err){}
+    }
+    var q = /[?&#]mode=(\w+)/.exec(location.search + location.hash) || /#(pile|draw)\b/.exec(location.hash);
+    return normalizeMode(q ? q[1] : 'draw');
+  })();
+  var choosing = false;   // 信封叠放：滚轮打开、正在挑信
+  // 对外报告的状态：0 待命 1 已抽出 2 已开封 3 阅读中 4 正在滚轮里挑信（与 EnvelopeStackLayout.kt 一致）
+  var STATE_CHOOSING = 4;
   var hints = [
     '点一下信堆，抽出一封信',
     '再点一下，抽出信纸',
@@ -377,18 +414,17 @@ body.empty .letter-nav{display:none!important;}
   }
   function notifyState(){
     if (bridge && typeof bridge.onStateChanged === 'function'){
-      try { bridge.onStateChanged(state); } catch (err){}
+      try { bridge.onStateChanged(choosing ? STATE_CHOOSING : state); } catch (err){}
     }
   }
 
   // 信堆厚度：按信的数量计算，0 封时整个信堆都不显示
-  // 每封约 100px 厚；超过 10 封时信堆停在 10 封的高度（不再摞成高塔），改为点一下盲抽
-  // 与 EnvelopeStackLayout.kt 的 LETTER_STACK_BLIND_DRAW_THRESHOLD / letterStackPileUnits 保持一致
-  var BLIND_DRAW_THRESHOLD = 10;
+  // 每封约 100px 厚；超过 10 封时信堆停在 10 封的高度（不再摞成高塔）
+  // 与 EnvelopeStackLayout.kt 的 LETTER_STACK_PILE_CAP / letterStackPileHeightPx 保持一致
+  var PILE_CAP = 10;
   function pileThickness(n){
-    return Math.min(n, BLIND_DRAW_THRESHOLD) * 100;
+    return Math.min(n, PILE_CAP) * 100;
   }
-  function isBlindDraw(){ return letters.length > BLIND_DRAW_THRESHOLD; }
   function applyCount(){
     var n = letters.length;
     document.body.classList.toggle('empty', n === 0);
@@ -443,12 +479,15 @@ body.empty .letter-nav{display:none!important;}
 
   function sync(){
     document.body.classList.toggle('drawing', drawing);
+    document.body.classList.toggle('choosing', choosing);
     document.body.classList.toggle('s1', state >= 1 && !drawing);
     document.body.classList.toggle('s2', state >= 2);
     document.body.classList.toggle('s3', state >= 3 && !bridge);
     if (drawing) hint.textContent = '抽信中……';
+    else if (choosing) hint.textContent = '上下滑动挑一封，点中间那封抽出来';
     else if (state === 0 && !letters.length) hint.textContent = '这里还没有信';
-    else if (state === 0 && isBlindDraw()) hint.textContent = '点一下信堆，随机抽一封';
+    else if (state === 0 && mode === 'draw') hint.textContent = '点一下信堆，随机抽一封';
+    else if (state === 0) hint.textContent = '点一下信堆，挑一封信';
     else hint.textContent = hints[Math.min(state, bridge ? 2 : 3)];
     notifyState();
   }
@@ -521,7 +560,8 @@ body.empty .letter-nav{display:none!important;}
       if (b > t) cy = (t + b) / 2;
     }
     var h = reelEl.offsetHeight || 290;
-    cy = Math.min(window.innerHeight - h / 2 - 8, Math.max(h / 2 + 8, cy));
+    var below = choosing ? 84 : 8; // 叠放模式下滚轮下方还有计数和「抽出这封」按钮
+    cy = Math.min(window.innerHeight - h / 2 - below, Math.max(h / 2 + 8, cy));
     reelEl.style.top = (cy - h / 2).toFixed(0) + 'px';
   }
   function clearDrawTimers(){
@@ -532,7 +572,9 @@ body.empty .letter-nav{display:none!important;}
   function stopReelVisuals(){
     clearDrawTimers();
     reelEl.classList.remove('out');
-    for (var i = 0; i < reelItems.length; i++){ reelItems[i].el.classList.remove('hit'); reelItems[i].k = null; }
+    for (var i = 0; i < reelItems.length; i++){
+      reelItems[i].el.classList.remove('hit', 'center', 'off'); reelItems[i].k = null;
+    }
   }
   function startBlindDraw(){
     var n = letters.length;
@@ -543,11 +585,11 @@ body.empty .letter-nav{display:none!important;}
     stopReelVisuals();
     drawing = true;
     drawSeq = [];
-    // 陪跑的格子：不和抽中的信重复，相邻两格也不重复（n > 10，总能找到）
+    // 陪跑的格子：尽量不和抽中的信重复，相邻两格也不重复（信很少时找不到就允许重复）
     for (var i = 0; i < 23; i++){
       var v, tries = 0;
       do { v = Math.floor(Math.random() * n); tries++; }
-      while (tries < 50 && (v === drawTarget || (i > 0 && v === drawSeq[i - 1]) || (i === 22 && v === drawSeq[0])));
+      while (n > 1 && tries < 50 && (v === drawTarget || (i > 0 && v === drawSeq[i - 1]) || (i === 22 && v === drawSeq[0])));
       drawSeq.push(v);
     }
     placeReel();
@@ -582,11 +624,142 @@ body.empty .letter-nav{display:none!important;}
   // 滚轮停下后：抽中的信从信堆里它所在的高度滑出来，之后和 10 封以内一样（第二下开封，第三下阅读）
   function finishBlindDraw(){
     drawing = false;
-    var n = letters.length;
-    var tf = n ? (drawTarget + 0.5) / n : 0.5;
-    pullFromFront(drawTarget, 0.5, Math.min(pileTotal - 10, Math.max(10, pileTotal * (1 - tf))));
+    pullIndex(drawTarget);
     sync();
   }
+  // 第 i 封（0 = 堆顶最新）从信堆里它所在的高度滑出来
+  function pullIndex(i){
+    var n = letters.length;
+    var tf = n ? (i + 0.5) / n : 0.5;
+    pullFromFront(i, 0.5, Math.min(pileTotal - 10, Math.max(10, pileTotal * (1 - tf))));
+  }
+
+  // ---- 信封叠放：自由滚轮 ----
+  // 只用 11 个复用的格子（REEL_SLOTS）显示中线附近的信，200+ 封也只改 transform / opacity。
+  // 位置 cp 为浮点下标：cp = 3 时第 4 封（下标 3）正好在中线；较新的在上，较旧的在下，与信堆顺序一致。
+  var countEl2 = reelEl.querySelector('.reel-count');
+  var pickBtn = reelEl.querySelector('.reel-pick');
+  var cp = 0, chooseRaf = 0, chooseFrom = 0, chooseTo = 0, chooseT0 = 0, chooseTau = 0;
+  var drag = null; // {id, y0, p0, samples:[[t,y]], moved}
+  function clampIndex(i){ var n = letters.length; return Math.min(n - 1, Math.max(0, i)); }
+  function centerIndex(){ return clampIndex(Math.round(cp)); }
+  function renderChooser(){
+    var n = letters.length;
+    var c = Math.round(cp), half = Math.floor(REEL_SLOTS / 2);
+    for (var k = c - half; k <= c + half; k++){
+      var item = reelItems[((k % REEL_SLOTS) + REEL_SLOTS) % REEL_SLOTS];
+      if (k < 0 || k >= n){ item.el.classList.add('off'); item.k = null; continue; }
+      item.el.classList.remove('off');
+      if (item.k !== k){ item.k = k; dressReelItem(item, letters[k]); }
+      var d = k - cp; // >0：在中线下方（更旧）
+      var ad = Math.abs(d);
+      var sc = 1 - Math.min(ad, 2.5) * 0.05;
+      item.el.style.transform = 'translate3d(0,' + (d * REEL_ITEM_H).toFixed(1) + 'px,0) scale(' + sc.toFixed(3) + ')';
+      item.el.style.opacity = Math.max(0, 1 - ad / 2.6).toFixed(3);
+      item.el.classList.toggle('center', k === c && Math.abs(cp - c) < 0.18);
+    }
+    countEl2.textContent = (centerIndex() + 1) + ' / ' + n;
+  }
+  function stopChooseAnim(){ if (chooseRaf){ cancelAnimationFrame(chooseRaf); chooseRaf = 0; } }
+  // 指数缓动到 target（惯性滑行 + 对齐中线用同一条曲线，像系统滚轮一样先快后慢）
+  function animateTo(target, tau){
+    stopChooseAnim();
+    chooseFrom = cp; chooseTo = clampIndex(Math.round(target)); chooseT0 = performance.now(); chooseTau = tau || 120;
+    if (reduceMotion && reduceMotion.matches){ cp = chooseTo; renderChooser(); return; }
+    var frame = function(){
+      var e = performance.now() - chooseT0;
+      var r = Math.exp(-e / chooseTau);
+      cp = chooseTo + (chooseFrom - chooseTo) * r;
+      if (Math.abs(cp - chooseTo) < 0.004){ cp = chooseTo; renderChooser(); chooseRaf = 0; return; }
+      renderChooser();
+      chooseRaf = requestAnimationFrame(frame);
+    };
+    chooseRaf = requestAnimationFrame(frame);
+  }
+  function openChooser(){
+    if (!letters.length) return;
+    stopReelVisuals();
+    choosing = true;
+    cp = 0;
+    sync();
+    placeReel();
+    renderChooser();
+  }
+  function closeChooser(){
+    stopChooseAnim();
+    drag = null;
+    choosing = false;
+  }
+  function pickCentre(){
+    if (!choosing) return;
+    var i = centerIndex();
+    closeChooser();
+    reelEl.classList.add('out');
+    drawTimers.push(setTimeout(stopReelVisuals, 400));
+    state = 1;
+    pullIndex(i);
+    sync();
+  }
+  // 拖动：手指往上推 → 往更旧的信滚；到两端有阻尼回弹
+  function rubber(p){
+    var max = letters.length - 1;
+    if (p < 0) return p * 0.35;
+    if (p > max) return max + (p - max) * 0.35;
+    return p;
+  }
+  reelEl.addEventListener('pointerdown', function(e){
+    if (!choosing) return;
+    if (e.target.closest && e.target.closest('.reel-actions')) return;
+    stopChooseAnim();
+    drag = {id:e.pointerId, y0:e.clientY, p0:cp, raw:cp, samples:[[performance.now(), e.clientY]], moved:false, t0:performance.now()};
+    try { reelEl.setPointerCapture(e.pointerId); } catch (err){}
+    e.preventDefault();
+  });
+  reelEl.addEventListener('pointermove', function(e){
+    if (!drag || e.pointerId !== drag.id) return;
+    var dy = e.clientY - drag.y0;
+    if (Math.abs(dy) > 6) drag.moved = true;
+    drag.raw = drag.p0 - dy / REEL_ITEM_H;
+    cp = rubber(drag.raw);
+    var now = performance.now();
+    drag.samples.push([now, e.clientY]);
+    while (drag.samples.length > 2 && now - drag.samples[0][0] > 100) drag.samples.shift();
+    renderChooser();
+  });
+  function endDrag(e, cancelled){
+    if (!drag || e.pointerId !== drag.id) return;
+    var d = drag; drag = null;
+    if (!d.moved && !cancelled){
+      // 轻点：点中间那封 = 抽出；点上下的信 = 滚到那封
+      var r = reelEl.getBoundingClientRect();
+      var k = Math.round(cp + (e.clientY - (r.top + r.height / 2)) / REEL_ITEM_H);
+      if (k === centerIndex() && Math.abs(cp - k) < 0.3) pickCentre();
+      else animateTo(k, 110);
+      return;
+    }
+    var s = d.samples, v = 0;
+    if (s.length >= 2){
+      var a = s[0], b = s[s.length - 1];
+      if (b[0] - a[0] > 0) v = -(b[1] - a[1]) / REEL_ITEM_H / (b[0] - a[0]); // 每毫秒滚过几封
+    }
+    if (performance.now() - s[s.length - 1][0] > 80) v = 0; // 停住再松手：不滑行
+    var TAU = 325; // 惯性时间常数（ms），滑行距离 = 速度 × TAU
+    animateTo(cp + v * TAU, Math.abs(v) > 0.002 ? TAU : 110);
+  }
+  reelEl.addEventListener('pointerup', function(e){ endDrag(e, false); });
+  reelEl.addEventListener('pointercancel', function(e){ endDrag(e, true); });
+  reelEl.addEventListener('wheel', function(e){
+    if (!choosing) return;
+    e.preventDefault();
+    animateTo((chooseRaf ? chooseTo : cp) + (e.deltaY > 0 ? 1 : -1) * Math.max(1, Math.round(Math.abs(e.deltaY) / 100)), 110);
+  }, {passive:false});
+  // 滚轮上的点击不冒泡到场景（场景点击 = 关闭滚轮）
+  reelEl.addEventListener('click', function(e){ e.stopPropagation(); });
+  pickBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    if (chooseRaf){ stopChooseAnim(); cp = chooseTo; renderChooser(); }
+    pickCentre();
+  });
   function pullFromFront(pickIndex, sideS, sideZ){
     var pulled = pulledEl;
     letterIndex = pickIndex;
@@ -606,70 +779,14 @@ body.empty .letter-nav{display:none!important;}
 
   function advance(e){
     if (state >= 3 || drawing) return;
-    if (state === 0 && isBlindDraw()) { startBlindDraw(); return; }
-    if (state === 0) {
+    if (state === 0){
       if (!letters.length) return;
-      var n = letters.length;
-      var pulled = pulledEl;
-      // 点哪儿，就从哪儿抽：用探测点的屏幕位置做仿射反算，
-      // 点堆顶 → 信封落在堆顶点击处（最新的一封）；点堆正面 → 从对应高度抽出对应的那一封
-      var probes = document.querySelectorAll('.pile-lower .probe');
-      var x0 = 220, y0 = 515; // 无点击坐标（键盘触发）时取堆顶中心
-      var topMode = true, sideS = 0.5, sideZ = 0, pickIndex = 0;
-      if (e && typeof e.clientX === 'number' && probes.length === 6){
-        var pts = [];
-        for (var i = 0; i < 6; i++){
-          var r = probes[i].getBoundingClientRect();
-          pts.push([r.left, r.top]);
-        }
-        // DOM 顺序：0 底前左 1 底前右（正面）；2 后左 3 后右 4 前左 5 前右（堆顶）
-        var solve = function(a, b, c, px, py){
-          var ex = b[0] - a[0], ey = b[1] - a[1];
-          var fx = c[0] - a[0], fy = c[1] - a[1];
-          var det = ex * fy - ey * fx;
-          if (Math.abs(det) < 1e-6) return null;
-          var dx = px - a[0], dy = py - a[1];
-          return [(dx * fy - dy * fx) / det, (ex * dy - ey * dx) / det];
-        };
-        var st = solve(pts[2], pts[3], pts[4], e.clientX, e.clientY);
-        if (st){
-          var s = Math.min(1.2, Math.max(-0.2, st[0]));
-          var t = st[1];
-          if (t <= 1){
-            // 点在堆顶上
-            var sy = 480 + Math.max(-0.2, t) * 310;
-            x0 = Math.min(440, Math.max(60, 160 + s * 460 - 170));
-            y0 = Math.min(600, Math.max(440, sy - 120));
-          } else {
-            var st2 = solve(pts[4], pts[5], pts[0], e.clientX, e.clientY);
-            if (st2){
-              // 点在堆正面：反算左右位置和高度；高度 0 = 堆顶（最新），1 = 堆底（最早）
-              topMode = false;
-              sideS = Math.min(1.2, Math.max(-0.2, st2[0]));
-              var tf = Math.min(1, Math.max(0, st2[1]));
-              pickIndex = Math.min(n - 1, Math.max(0, Math.floor(tf * n)));
-              // 信封停在这一封在堆里的高度（第 pickIndex 层的中间）
-              var layerZ = pileTotal * (1 - (pickIndex + 0.5) / n);
-              sideZ = Math.min(pileTotal - 10, Math.max(10, layerZ));
-            }
-          }
-        }
-      }
-      letterIndex = pickIndex;
-      dressPulled(pickIndex);
-      pulled.style.setProperty('--pull-x0', x0.toFixed(0) + 'px');
-      pulled.style.setProperty('--pull-y0', y0.toFixed(0) + 'px');
-      pulled.style.setProperty('--pull-rot', (Math.random() * 8 - 4).toFixed(1) + 'deg');
-      if (topMode){
-        pulled.style.setProperty('--pull-drop', '40px');
-        pulled.style.setProperty('--pull-z0', 'calc(var(--HT) + 150px)');
-        pulled.style.setProperty('--pull-z1', 'calc(var(--HT) + 1px)');
-        document.body.classList.remove('side-pull');
-      } else {
-        // 从堆里往外滑出来，停在与点击同高的侧面位置；
-        // 信封朝右前方斜着抽出，水平位置跟着点击走
-        pullFromFront(pickIndex, sideS, sideZ);
-      }
+      // 信封抽取：任何数量都转一轮盲抽；信封叠放：打开滚轮自己挑
+      if (mode === 'pile') openChooser(); else startBlindDraw();
+      return;
+    }
+    if (state === 1) {
+      // 第二下：开封（只是切换样式，见下面 state++）
     } else if (state === 2) {
       // 第三下：App 里交给仓匣自己的阅读页打开（背景、字体、图片都按原样显示）
       if (bridge){
@@ -689,6 +806,7 @@ body.empty .letter-nav{display:none!important;}
 
   function reset(){
     drawing = false;
+    closeChooser();
     stopReelVisuals();
     state = 0;
     document.body.classList.remove('side-pull');
@@ -754,7 +872,7 @@ body.empty .letter-nav{display:none!important;}
   });
 
   function setLetters(items){
-    if (state > 0) reset();
+    if (state > 0 || choosing) reset();
     letters = items;
     letterIndex = 0;
     applyCount();
@@ -768,11 +886,46 @@ body.empty .letter-nav{display:none!important;}
   window.LetterStack = {
     setLetters: function(items){ setLetters(normalizeList(items)); },
     refresh: function(){ if (bridge) setLetters(lettersFromBridge()); },
-    reset: function(){ if (state > 0) reset(); },
-    state: function(){ return state; },
+    reset: function(){ if (state > 0 || choosing) reset(); },
+    state: function(){ return choosing ? STATE_CHOOSING : state; },
     drawing: function(){ return drawing; },
+    choosing: function(){ return choosing; },
+    position: function(){ return cp; },
+    mode: function(){ return mode; },
+    setMode: function(m){
+      var next = normalizeMode(m);
+      if (next === mode) return;
+      if (state > 0 || choosing) reset();
+      mode = next;
+      sync();
+    },
+    applyTheme: function(t){ applyTheme(t); },
     count: function(){ return letters.length; }
   };
+  // ---- 界面主题：App 传入当前主题的背景 / 纸色 / 文字色，信堆本身保持纸色 ----
+  function hexToRgb(h){ return parseHex(h); }
+  function mix(a, b, k){ return [0,1,2].map(function(i){ return Math.round(a[i] + (b[i] - a[i]) * k); }); }
+  function css(rgb){ return 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')'; }
+  function applyTheme(t){
+    if (typeof t === 'string'){ try { t = JSON.parse(t); } catch (err){ return; } }
+    if (!t || typeof t !== 'object') return;
+    var bg = hexToRgb(t.background), paper = hexToRgb(t.paper), muted = hexToRgb(t.muted), ink = hexToRgb(t.ink);
+    if (!bg || !paper || !muted || !ink) return;
+    var root = document.documentElement.style;
+    var edge = t.dark ? mix(bg, [0,0,0], .25) : mix(bg, [0,0,0], .05);
+    root.setProperty('--bg0', css(mix(bg, paper, .7)));
+    root.setProperty('--bg1', css(bg));
+    root.setProperty('--bg2', css(edge));
+    root.setProperty('--hint', css(muted));
+    root.setProperty('--reel', paper.join(','));
+    root.setProperty('--ui-ink', css(ink));
+    root.setProperty('--ui-paper', css(paper));
+    document.body.classList.toggle('dark-theme', !!t.dark);
+  }
+  if (bridge && typeof bridge.getTheme === 'function'){
+    try { applyTheme(bridge.getTheme()); } catch (err){}
+  }
+
   if (bridge) letters = lettersFromBridge();
   else if (Object.prototype.toString.call(window.LETTERS) === '[object Array]') letters = normalizeList(window.LETTERS);
   else letters = normalizeList(demoLetters);
@@ -806,6 +959,7 @@ body.empty .letter-nav{display:none!important;}
   scene.addEventListener('click', function(e){
     if (suppressClick){ suppressClick = false; return; }
     if (drawing) return; // 滚轮转动中不响应点击；返回键可中途放弃
+    if (choosing){ reset(); return; } // 叠放：点滚轮以外的地方收起滚轮
     if (state >= 3) {
       if (bridge || !e.target.closest('.paper, .letter-nav')) reset();
       return;
@@ -816,9 +970,14 @@ body.empty .letter-nav{display:none!important;}
   document.addEventListener('keydown', function(e){
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (state >= 3) reset(); else if (!drawing) advance();
+      if (choosing) pickCentre();
+      else if (state >= 3) reset(); else if (!drawing) advance();
     }
-    if (e.key === 'Escape' && state > 0) reset();
+    if (choosing && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){
+      e.preventDefault();
+      animateTo((chooseRaf ? chooseTo : cp) + (e.key === 'ArrowDown' ? 1 : -1), 110);
+    }
+    if (e.key === 'Escape' && (state > 0 || choosing)) reset();
     if (state >= 3 && e.key === 'ArrowLeft') showLetter(letterIndex - 1);
     if (state >= 3 && e.key === 'ArrowRight') showLetter(letterIndex + 1);
   });

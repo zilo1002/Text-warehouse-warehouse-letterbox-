@@ -47,11 +47,21 @@ internal class LetterStackBridge(private val main: Handler) {
     @Volatile var onOpen: (Long) -> Unit = {}
     @Volatile var onLongPress: (Long) -> Unit = {}
     @Volatile var onState: (Int) -> Unit = {}
+    @Volatile var mode: String = LetterStackMode.DRAW.js
+    @Volatile var theme: String = ""
+
+    /** 信封抽取 ("draw") or 信封叠放 ("pile"); read once when the page loads, later changes use LetterStack.setMode(). */
+    @JavascriptInterface
+    fun getMode(): String = mode
+
+    /** The interface palette's page colours (background / hint text), as JSON. */
+    @JavascriptInterface
+    fun getTheme(): String = theme
 
     @JavascriptInterface
     fun getLetters(): String = payload.also { delivered = it }
 
-    /** Blind draw (more than 10 letters): the page asks which pile index the reel stops on. */
+    /** Blind draw (信封抽取): the page asks which pile index the reel stops on. */
     @JavascriptInterface
     fun drawLetterIndex(count: Int): Int = letterStackBlindDrawIndex(count, Random.Default)
 
@@ -74,15 +84,19 @@ internal class LetterStackBridge(private val main: Handler) {
 }
 
 /**
- * 信封叠放: hosts the bundled CSS-3D letter pile (assets/letter_stack/index.html).
- * Up to 10 letters, tap 1 pulls an envelope (top = newest; front face = the letter at that height); above 10
- * the pile keeps the 10-letter height and tap 1 spins a blind-draw reel that stops on a random note.
- * Tap 2 opens the flap, tap 3 hands the note to [onOpenNote] (the app's own reader). Local asset only: no network, no file access.
+ * 信封抽取 / 信封叠放: hosts the bundled CSS-3D letter pile (assets/letter_stack/index.html). The pile keeps
+ * the 10-letter height above 10 letters. In [LetterStackMode.DRAW] tap 1 spins the blind-draw reel and pulls a
+ * random note; in [LetterStackMode.PILE] tap 1 opens a freely scrollable reel and the centred card is pulled.
+ * Then tap 2 opens the flap, tap 3 hands the note to [onOpenNote] (the app's own reader).
+ * Local asset only: no network, no file access.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun LetterStackWebView(
     notes: List<Note>,
+    mode: LetterStackMode,
+    /** Page colours for the interface palette, from [letterStackThemeJson]. */
+    themeJson: String,
     /** Returns true when it navigated to the reader; false (e.g. in selection mode) puts the letter back. */
     onOpenNote: (Note) -> Boolean,
     onLongPressNote: (Note) -> Unit,
@@ -122,6 +136,18 @@ internal fun LetterStackWebView(
             onState = { state -> pileState = state }
         }
     }
+    bridge.mode = mode.js
+    bridge.theme = themeJson
+
+    // Switching between 信封抽取 and 信封叠放 keeps the page and only changes how the pile plays.
+    LaunchedEffect(mode, pageReady) {
+        if (pageReady) webView?.evaluateJavascript("window.LetterStack&&LetterStack.setMode('${mode.js}')", null)
+    }
+    LaunchedEffect(themeJson, pageReady) {
+        if (pageReady && themeJson.isNotEmpty()) {
+            webView?.evaluateJavascript("window.LetterStack&&LetterStack.applyTheme($themeJson)", null)
+        }
+    }
 
     // Load the page only once the first payload is ready, so it opens on the real pile instead of
     // flashing an empty one; later changes are pushed with LetterStack.refresh().
@@ -137,8 +163,8 @@ internal fun LetterStackWebView(
         }
     }
 
-    // System back first puts a pulled envelope back into the pile.
-    BackHandler(enabled = pileState in 1..2) {
+    // System back first closes the chooser reel or puts a pulled envelope back into the pile.
+    BackHandler(enabled = letterStackBackResets(pileState)) {
         webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
     }
 
@@ -146,7 +172,7 @@ internal fun LetterStackWebView(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && pileState >= 3) {
+            if (event == Lifecycle.Event.ON_RESUME && pileState == LETTER_STACK_STATE_READING) {
                 webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
             }
         }
