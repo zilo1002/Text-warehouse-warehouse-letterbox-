@@ -171,10 +171,10 @@ private fun EnvelopeGridCard(note: Note, isSelected: Boolean, searchTerms: List<
 
 // ───────────────────────────── 表格 Table ─────────────────────────────
 
-private val DateColumnWidth = 128.dp
-private val MoodColumnWidth = 56.dp
-private val LengthColumnWidth = 72.dp
-private val MinTitleWidth = 200.dp
+private val DateColumnWidth = 116.dp
+private val MoodColumnWidth = 52.dp
+private val LengthColumnWidth = 60.dp
+private val MinTitleWidth = 150.dp
 
 /**
  * 表格: dense rows 标题 / 日期 / 心情 / 字数. Tapping a header sorts by it (again: reverses). Until a header is
