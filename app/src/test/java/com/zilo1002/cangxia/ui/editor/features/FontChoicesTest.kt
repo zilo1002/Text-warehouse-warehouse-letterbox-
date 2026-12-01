@@ -49,10 +49,12 @@ class FontChoicesTest {
             assertNotNull(font.key, bundledFontRes(font.key))
             val f = File(module, "res/font/${font.file}")
             assertTrue("${font.file} missing", f.isFile && f.length() in 20_000L..15_000_000L)
+            // Upstream licence files wrap lines differently; compare with whitespace and commas normalised.
             val text = File(module, "assets/licenses/fonts/${font.licence}").readText()
+                .replace(",", "").replace(Regex("\\s+"), " ").lowercase()
             assertTrue(
                 "${font.licence} must be SIL OFL 1.1 or Apache 2.0",
-                text.contains("SIL Open Font License, Version 1.1") || text.contains("Apache License") && text.contains("Version 2.0"),
+                text.contains("sil open font license version 1.1") || text.contains("apache license") && text.contains("version 2.0"),
             )
         }
     }
