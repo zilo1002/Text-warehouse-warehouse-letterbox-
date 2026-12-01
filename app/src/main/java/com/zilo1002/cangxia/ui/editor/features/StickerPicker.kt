@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,13 +44,13 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPaper
  * The sticker is rendered large wherever it is placed, e.g. inside a
  * [MovableBlock].
  */
-val StickerCategories: List<Triple<String, String, List<String>>> = listOf(
-    Triple("time", "时间", listOf("⏰", "🕐", "⏳", "📅", "⏱️")),
-    Triple("sport", "运动", listOf("⚽", "🏀", "🎾", "🏸", "🏊")),
-    Triple("travel", "旅行", listOf("✈️", "🚗", "🚂", "🏖️", "🗺️")),
-    Triple("weather", "天气", listOf("☀", "🌧️", "🌈", "❄️", "⛅")),
-    Triple("flowers", "花", listOf("🌸", "🌹", "🌻", "🌷", "💐")),
-    Triple("animals", "动物", listOf("🐶", "🐱", "🐰", "🦊", "🐼")),
+val StickerCategories: List<Triple<String, Int, List<String>>> = listOf(
+    Triple("time", R.string.sticker_time, listOf("⏰", "🕐", "⏳", "📅", "⏱️")),
+    Triple("sport", R.string.sticker_sport, listOf("⚽", "🏀", "🎾", "🏸", "🏊")),
+    Triple("travel", R.string.sticker_travel, listOf("✈️", "🚗", "🚂", "🏖️", "🗺️")),
+    Triple("weather", R.string.sticker_weather, listOf("☀", "🌧️", "🌈", "❄️", "⛅")),
+    Triple("flowers", R.string.sticker_flowers, listOf("🌸", "🌹", "🌻", "🌷", "💐")),
+    Triple("animals", R.string.sticker_animals, listOf("🐶", "🐱", "🐰", "🦊", "🐼")),
 )
 
 /**
@@ -88,7 +90,7 @@ fun StickerPickerSheet(
                 for ((key, label, _) in StickerCategories) {
                     val selected = category == key
                     Text(
-                        text = label,
+                        text = tr(label),
                         fontSize = 14.sp,
                         color = if (selected) CangxiaPaper else CangxiaInk,
                         modifier = Modifier

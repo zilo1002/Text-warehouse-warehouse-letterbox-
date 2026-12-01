@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.calendar
 
+import com.zilo1002.cangxia.util.trPlural
+
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +69,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.formatYearMonth
+import com.zilo1002.cangxia.util.weekdayHeaders
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -90,14 +95,14 @@ fun CalendarScreen(
     val context = LocalContext.current
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("删除所选记录？") },
-        text = { Text("将永久删除 ${selectedIds.size} 条记录及其附件，无法撤销。") },
+        title = { Text(tr(R.string.delete_selection_title)) },
+        text = { Text(trPlural(R.plurals.delete_selection_body, selectedIds.size)) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
             val ids = selectedIds.toList(); confirmDelete = false
             scope.launch { ids.forEach { viewModel.deleteNote(it) }; selectedIds = emptySet(); selectionMode = false
-                Toast.makeText(context, "已删除 ${ids.size} 条记录", Toast.LENGTH_SHORT).show() }
-        }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text("取消") } },
+                Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, ids.size), Toast.LENGTH_SHORT).show() }
+        }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(tr(R.string.cancel)) } },
     )
 
     val today = LocalDate.now()
@@ -124,7 +129,7 @@ fun CalendarScreen(
                     )
                 }
                 Text(
-                    text = if (selectionMode) "已选 ${selectedIds.size} 条" else stringResource(R.string.calendar_title),
+                    text = if (selectionMode) trPlural(R.plurals.selected_count, selectedIds.size) else stringResource(R.string.calendar_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = CangxiaInk,
                     modifier = Modifier.weight(1f),
@@ -132,9 +137,9 @@ fun CalendarScreen(
                 if (selectionMode) {
                     androidx.compose.material3.TextButton(onClick = {
                         selectedIds = if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) emptySet() else selectAllNotes(dayNotes.map { it.id })
-                    }) { Text(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) "取消全选" else "全选") }
-                    IconButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }) { Icon(Icons.Default.Delete, "删除所选", tint = MaterialTheme.colorScheme.error) }
-                    IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) { Icon(Icons.Default.Close, "退出选择") }
+                    }) { Text(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) tr(R.string.deselect_all) else tr(R.string.select_all)) }
+                    IconButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }) { Icon(Icons.Default.Delete, tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error) }
+                    IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) { Icon(Icons.Default.Close, tr(R.string.exit_selection)) }
                 }
             }
         },
@@ -177,7 +182,7 @@ fun CalendarScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 // Weekday header.
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf("一", "二", "三", "四", "五", "六", "日").forEach { day ->
+                    weekdayHeaders(java.util.Locale.getDefault()).forEach { day ->
                         Text(
                             text = day,
                             style = MaterialTheme.typography.labelMedium,

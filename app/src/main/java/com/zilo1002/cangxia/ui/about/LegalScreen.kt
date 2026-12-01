@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.about
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,10 +47,10 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 @Composable
 fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
     val context = LocalContext.current
-    val blocks = remember(doc) {
-        runCatching { context.assets.open(doc.asset).bufferedReader(Charsets.UTF_8).use { it.readText() } }
+    val blocks = remember(doc, context.resources.configuration) {
+        runCatching { context.assets.open(tr(doc.assetRes)).bufferedReader(Charsets.UTF_8).use { it.readText() } }
             .map(::parseLegalMarkdown)
-            .getOrElse { listOf(LegalBlock.Paragraph("无法读取${doc.title}。")) }
+            .getOrElse { listOf(LegalBlock.Paragraph(tr(R.string.legal_unreadable, tr(doc.titleRes)))) }
     }
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = CangxiaInk, fontSize = 16.sp, lineHeight = 27.sp)
     Scaffold(
@@ -54,9 +58,9 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
         topBar = {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = CangxiaInk)
+                    Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
-                Text(doc.title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+                Text(tr(doc.titleRes), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
             }
         },
     ) { padding ->

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.about
 
+import com.zilo1002.cangxia.util.tr
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -84,7 +86,7 @@ fun AboutScreen(
         updateDialog = null
         scope.launch {
             runCatching { withContext(Dispatchers.IO) { UpdateInstaller.installSelected(context, Uri.parse(candidate.uri)) } }
-                .onFailure { Toast.makeText(context, it.message ?: "无法启动更新安装", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, it.message ?: tr(R.string.update_start_failed), Toast.LENGTH_LONG).show() }
         }
     }
     val pickFileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -95,7 +97,7 @@ fun AboutScreen(
                 runCatching { UpdatePackages.probe(context, uri, uri.lastPathSegment.orEmpty().substringAfterLast('/')) }.getOrNull()
             }
             updateDialog = if (candidate == null || candidate.packageName != context.packageName) {
-                Toast.makeText(context, "这不是仓匣的安装包", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, tr(R.string.update_not_ours), Toast.LENGTH_LONG).show()
                 null
             } else UpdateDialog.Found(candidate, updateVerdict(candidate, version.second), manual = true)
         }
@@ -130,7 +132,7 @@ fun AboutScreen(
     }
     fun installUpdate() {
         if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(context, "请允许仓匣安装外部更新包，返回后再点「安装更新包」。", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, tr(R.string.update_allow_install), Toast.LENGTH_LONG).show()
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
         } else if (UpdatePackages.folder(context) == null) {
             updateDialog = UpdateDialog.NeedFolder
@@ -162,9 +164,9 @@ fun AboutScreen(
         topBar = {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = CangxiaInk)
+                    Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
-                Text("关于仓匣", style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+                Text(tr(R.string.about_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
             }
         },
     ) { padding ->
@@ -184,25 +186,25 @@ fun AboutScreen(
                 modifier = Modifier.size(96.dp),
             )
             Spacer(Modifier.height(12.dp))
-            Text("仓匣", style = MaterialTheme.typography.headlineMedium, color = CangxiaInk)
-            Text("版本 ${version.first}（${version.second}）", style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+            Text(tr(R.string.app_display_name), style = MaterialTheme.typography.headlineMedium, color = CangxiaInk)
+            Text(tr(R.string.about_version, version.first, version.second), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
             Spacer(Modifier.height(12.dp))
             Text(
-                "本地优先的个人文字收藏 App。不联网、不注册账号，记录只保存在这台设备上；备份文件由你选择保存位置，应用不会自动上传任何内容。",
+                tr(R.string.about_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = CangxiaInk,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            AboutEntry(Icons.Default.SystemUpdate, "安装更新包", "自动找出下载文件夹里最新的仓匣安装包（需与当前版本签名一致）") { installUpdate() }
+            AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub)) { installUpdate() }
             HorizontalDivider()
-            AboutEntry(Icons.Default.Policy, LegalDoc.PRIVACY.title, "仓匣保存了什么、需要哪些权限、如何删除") { onOpenDocument(LegalDoc.PRIVACY) }
+            AboutEntry(Icons.Default.Policy, tr(LegalDoc.PRIVACY.titleRes), tr(R.string.privacy_policy_sub)) { onOpenDocument(LegalDoc.PRIVACY) }
             HorizontalDivider()
-            AboutEntry(Icons.Default.Description, LegalDoc.TERMS.title, "使用仓匣的约定、许可与免责声明") { onOpenDocument(LegalDoc.TERMS) }
+            AboutEntry(Icons.Default.Description, tr(LegalDoc.TERMS.titleRes), tr(R.string.terms_sub)) { onOpenDocument(LegalDoc.TERMS) }
             HorizontalDivider()
-            AboutEntry(Icons.Default.Email, "联系开发者", DEVELOPER_EMAIL) { emailDeveloper(context) }
+            AboutEntry(Icons.Default.Email, tr(R.string.contact_developer), DEVELOPER_EMAIL) { emailDeveloper(context) }
             Spacer(Modifier.height(24.dp))
-            Text("开发者 $DEVELOPER_NAME", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+            Text(tr(R.string.developer_line, DEVELOPER_NAME), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -239,15 +241,15 @@ private fun appVersion(context: Context): Pair<String, Long> = runCatching {
  */
 internal fun emailDeveloper(context: Context) {
     val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$DEVELOPER_EMAIL")).apply {
-        putExtra(Intent.EXTRA_SUBJECT, "关于仓匣")
+        putExtra(Intent.EXTRA_SUBJECT, tr(R.string.email_subject))
     }
     try {
         context.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText("仓匣开发者邮箱", DEVELOPER_EMAIL))
-        Toast.makeText(context, "没有找到邮件应用，已复制邮箱地址：$DEVELOPER_EMAIL", Toast.LENGTH_LONG).show()
+        clipboard?.setPrimaryClip(ClipData.newPlainText(tr(R.string.email_clip_label), DEVELOPER_EMAIL))
+        Toast.makeText(context, tr(R.string.email_no_app, DEVELOPER_EMAIL), Toast.LENGTH_LONG).show()
     } catch (_: SecurityException) {
-        Toast.makeText(context, "无法打开邮件应用，开发者邮箱：$DEVELOPER_EMAIL", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, tr(R.string.email_cannot_open, DEVELOPER_EMAIL), Toast.LENGTH_LONG).show()
     }
 }

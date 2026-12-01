@@ -17,19 +17,61 @@ fun LocalDate.toDayEndMillis(): Long =
 fun millisToLocalDate(millis: Long): LocalDate =
     Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
-/** "2026年11月25日" */
-fun formatDate(millis: Long): String =
-    millisToLocalDate(millis).format(DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA))
+/** Date shapes the UI shows. Patterns follow the UI language (see [datePattern]). */
+enum class DateStyle { YEAR, YEAR_MONTH, DATE, DATE_TIME, MONTH_DAY }
 
-/** "2026年11月25日 02:05" */
-fun formatDateTime(millis: Long): String =
-    Instant.ofEpochMilli(millis).atZone(zone)
-        .format(DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm", Locale.CHINA))
+/**
+ * Locale-aware patterns for the five UI languages; any other language uses the English shapes.
+ * 中文 / 日本語 "2026年11月25日", 한국어 "2026년 11월 25일", English "Nov 25, 2026". Pure, unit-tested.
+ */
+fun datePattern(style: DateStyle, locale: Locale): String = when (locale.language) {
+    "zh", "ja" -> when (style) {
+        DateStyle.YEAR -> "yyyy年"
+        DateStyle.YEAR_MONTH -> "yyyy年M月"
+        DateStyle.DATE -> "yyyy年M月d日"
+        DateStyle.DATE_TIME -> "yyyy年M月d日 HH:mm"
+        DateStyle.MONTH_DAY -> "M月d日"
+    }
+    "ko" -> when (style) {
+        DateStyle.YEAR -> "yyyy년"
+        DateStyle.YEAR_MONTH -> "yyyy년 M월"
+        DateStyle.DATE -> "yyyy년 M월 d일"
+        DateStyle.DATE_TIME -> "yyyy년 M월 d일 HH:mm"
+        DateStyle.MONTH_DAY -> "M월 d일"
+    }
+    else -> when (style) {
+        DateStyle.YEAR -> "yyyy"
+        DateStyle.YEAR_MONTH -> "MMMM yyyy"
+        DateStyle.DATE -> "MMM d, yyyy"
+        DateStyle.DATE_TIME -> "MMM d, yyyy HH:mm"
+        DateStyle.MONTH_DAY -> "MMM d"
+    }
+}
 
-/** "2026年11月" */
-fun formatYearMonth(year: Int, month: Int): String =
-    "%d年%d月".format(year, month)
+fun formatterFor(style: DateStyle, locale: Locale = Locale.getDefault()): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(datePattern(style, locale), locale)
+
+/** e.g. "2026年11月25日" / "Nov 25, 2026" */
+fun formatDate(millis: Long, locale: Locale = Locale.getDefault()): String =
+    millisToLocalDate(millis).format(formatterFor(DateStyle.DATE, locale))
+
+/** e.g. "2026年11月25日 02:05" / "Nov 25, 2026 02:05" */
+fun formatDateTime(millis: Long, locale: Locale = Locale.getDefault()): String =
+    Instant.ofEpochMilli(millis).atZone(zone).format(formatterFor(DateStyle.DATE_TIME, locale))
+
+/** e.g. "2026年11月" / "November 2026" */
+fun formatYearMonth(year: Int, month: Int, locale: Locale = Locale.getDefault()): String =
+    LocalDate.of(year, month, 1).format(formatterFor(DateStyle.YEAR_MONTH, locale))
+
+fun LocalDate.formatAs(style: DateStyle, locale: Locale = Locale.getDefault()): String =
+    format(formatterFor(style, locale))
 
 /** "2026-11-25" — the key Room uses for days-with-notes. */
 fun formatDayKey(millis: Long): String =
     millisToLocalDate(millis).format(DateTimeFormatter.ISO_LOCAL_DATE)
+
+/** Calendar column headers, Monday first: 一…日 / 月…日 / 월…일 / Mon…Sun. */
+fun weekdayHeaders(locale: Locale = Locale.getDefault()): List<String> {
+    val style = if (locale.language in setOf("zh", "ja", "ko")) java.time.format.TextStyle.NARROW else java.time.format.TextStyle.SHORT
+    return java.time.DayOfWeek.values().map { it.getDisplayName(style, locale) }
+}

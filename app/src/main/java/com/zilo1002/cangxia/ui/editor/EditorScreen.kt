@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor
 
+import com.zilo1002.cangxia.util.tr
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -167,7 +169,7 @@ fun EditorScreen(
             if (copied != null) {
                 envelopeBackgroundPath = copied
                 backgroundKey = "photo"
-            } else Toast.makeText(context, "无法读取这张图片", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -739,7 +741,7 @@ fun EditorScreen(
             if (fallbackAttachmentIndexes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "未放入正文锚点的附件",
+                    text = tr(R.string.unanchored_attachments),
                     style = MaterialTheme.typography.labelMedium,
                     color = hintColor,
                 )

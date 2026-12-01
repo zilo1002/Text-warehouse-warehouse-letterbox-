@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.about
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -43,36 +47,36 @@ internal fun UpdatePackageDialog(
     when (dialog) {
         UpdateDialog.Searching -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("安装更新包") },
+            title = { Text(tr(R.string.install_update)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp))
-                    Text("正在查找最新的安装包…")
+                    Text(tr(R.string.update_searching))
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
         )
         UpdateDialog.NeedFolder -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("选择安装包所在的文件夹") },
+            title = { Text(tr(R.string.update_need_folder_title)) },
             text = {
-                Text("第一次使用时，请选择你存放仓匣安装包的文件夹（通常是「下载 / Download」）。之后每次点「安装更新包」，仓匣都会在这个文件夹及其下一层子文件夹里自动找出最新的安装包（.apk，或 GitHub 下载的、里面装着 APK 的 .zip）。仓匣只读取这个文件夹，不联网。")
+                Text(tr(R.string.update_need_folder_body))
             },
             confirmButton = {
                 FlowRow(horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("取消") }
-                    TextButton(onClick = onPickFile) { Text("直接选择文件") }
-                    TextButton(onClick = onPickFolder) { Text("选择文件夹") }
+                    TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
+                    TextButton(onClick = onPickFile) { Text(tr(R.string.update_pick_file)) }
+                    TextButton(onClick = onPickFolder) { Text(tr(R.string.update_pick_folder)) }
                 }
             },
         )
         is UpdateDialog.Found -> {
             val latest = dialog.latest
-            val current = "当前 $installedName（版本号 $installedCode）"
+            val current = tr(R.string.update_current, installedName, installedCode)
             val title = when (dialog.verdict) {
-                UpdateVerdict.NEWER -> "发现 ${latest?.versionName}（版本号 ${latest?.versionCode}）"
-                UpdateVerdict.SAME_OR_OLDER -> if (dialog.manual) "${latest?.versionName}（版本号 ${latest?.versionCode}）" else "已是最新版本"
-                UpdateVerdict.NONE_FOUND -> "没有找到安装包"
+                UpdateVerdict.NEWER -> tr(R.string.update_found, latest?.versionName.orEmpty(), latest?.versionCode ?: 0L)
+                UpdateVerdict.SAME_OR_OLDER -> if (dialog.manual) tr(R.string.update_package_version, latest?.versionName.orEmpty(), latest?.versionCode ?: 0L) else tr(R.string.update_up_to_date)
+                UpdateVerdict.NONE_FOUND -> tr(R.string.update_none_found)
             }
             AlertDialog(
                 onDismissRequest = onDismiss,
@@ -82,36 +86,36 @@ internal fun UpdatePackageDialog(
                         Text(current)
                         if (latest != null) {
                             Spacer(Modifier.height(6.dp))
-                            Text("文件：${latest.displayName}", style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
+                            Text(tr(R.string.update_file, latest.displayName), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
                             if (dialog.verdict == UpdateVerdict.SAME_OR_OLDER) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    if (latest.versionCode == installedCode) "这个安装包和当前安装的是同一个版本。"
-                                    else "这个安装包比当前安装的版本旧，系统通常不允许降级安装。",
+                                    if (latest.versionCode == installedCode) tr(R.string.update_same_version)
+                                    else tr(R.string.update_older_version),
                                 )
                             }
                             if (latest.sameSignature == false) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "⚠ 这个安装包的签名和当前安装的仓匣不同，系统会拒绝覆盖安装。请只安装来自可信来源（官方发布渠道）的安装包；不要为此卸载现有版本，否则本机的信会被清除。",
+                                    tr(R.string.update_signature_mismatch),
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
                         } else {
                             Spacer(Modifier.height(8.dp))
-                            Text("在所选文件夹及其子文件夹里没有找到仓匣的安装包（.apk，或包含 APK 的 .zip）。")
+                            Text(tr(R.string.update_none_in_folder))
                         }
                     }
                 },
                 confirmButton = {
                     FlowRow(horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text("取消") }
-                        if (!dialog.manual) TextButton(onClick = onPickFolder) { Text("更换文件夹") }
-                        TextButton(onClick = onPickFile) { Text("选择其他文件") }
+                        TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
+                        if (!dialog.manual) TextButton(onClick = onPickFolder) { Text(tr(R.string.change_folder)) }
+                        TextButton(onClick = onPickFile) { Text(tr(R.string.update_pick_other)) }
                         val canInstall = latest != null && (dialog.verdict == UpdateVerdict.NEWER || dialog.manual)
                         if (canInstall && latest != null) {
                             TextButton(onClick = { onInstall(latest) }) {
-                                Text(if (dialog.verdict == UpdateVerdict.NEWER) "安装" else "仍要安装")
+                                Text(if (dialog.verdict == UpdateVerdict.NEWER) tr(R.string.update_install) else tr(R.string.update_install_anyway))
                             }
                         }
                     }

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia
 
+import com.zilo1002.cangxia.util.tr
+
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -71,6 +73,8 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // UI text follows this activity's configuration; a system-language change recreates the activity.
+        com.zilo1002.cangxia.util.L10n.attach(this)
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
         // Secure the window before the first frame so a locked diary never shows in recents.
@@ -123,11 +127,11 @@ class MainActivity : ComponentActivity() {
                         diaryLockEnabled = false
                         unlocked = true
                         preferences.edit().putBoolean("diary_lock_enabled", false).apply()
-                        Toast.makeText(this@MainActivity, "设备屏幕锁已关闭，日记锁也已关闭。", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, tr(R.string.lock_screen_off), Toast.LENGTH_LONG).show()
                     } else {
-                        val intent = keyguard.createConfirmDeviceCredentialIntent("解锁仓匣", "请验证设备屏幕锁以查看日记")
+                        val intent = keyguard.createConfirmDeviceCredentialIntent(tr(R.string.unlock_title), tr(R.string.unlock_desc))
                         if (intent == null) {
-                            Toast.makeText(this@MainActivity, "无法启动系统解锁验证。", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, tr(R.string.unlock_unavailable), Toast.LENGTH_LONG).show()
                         } else {
                             promptInFlight = true
                             unlockLauncher.launch(intent)
@@ -195,7 +199,7 @@ class MainActivity : ComponentActivity() {
                                         if (enabled) {
                                             val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
                                             if (!keyguard.isDeviceSecure) {
-                                                Toast.makeText(this@MainActivity, "请先在系统设置中设置屏幕锁，再开启日记锁。", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(this@MainActivity, tr(R.string.lock_needs_screen_lock), Toast.LENGTH_LONG).show()
                                             } else {
                                                 diaryLockEnabled = true
                                                 unlocked = false
@@ -314,9 +318,9 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("仓匣已锁定", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                            Text(tr(R.string.locked_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
                             Button(onClick = { promptRequested = true }, enabled = !promptInFlight) {
-                                Text(if (promptInFlight) "等待系统验证…" else "使用设备屏幕锁解锁")
+                                Text(if (promptInFlight) tr(R.string.unlock_waiting) else tr(R.string.unlock_button))
                             }
                         }
                     }
@@ -334,7 +338,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("✉", style = androidx.compose.material3.MaterialTheme.typography.displaySmall, color = CangxiaMuted)
-                Text("在左边选一封信，在这里阅读", color = CangxiaMuted)
+                Text(tr(R.string.reader_placeholder), color = CangxiaMuted)
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import android.graphics.Typeface as AndroidTypeface
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -16,8 +18,11 @@ enum class FontGroup { Chinese, English }
  */
 data class BundledFont(
     val key: String,
+    /** Canonical name (Chinese fonts: the Chinese name; English fonts: their own name). */
     val label: String,
-    val style: String,
+    @androidx.annotation.StringRes val styleRes: Int,
+    /** Localised display name for Chinese fonts; null = [label] in every language. */
+    @androidx.annotation.StringRes val nameRes: Int?,
     val res: Int,
     val file: String,
     val licence: String,
@@ -30,56 +35,61 @@ data class BundledFont(
  */
 val BundledFonts: List<BundledFont> = listOf(
     // 1.6.0: SIL OFL 1.1 Chinese fonts from google/fonts, unmodified.
-    BundledFont("maShanZheng", "马善政楷书", "毛笔楷书", R.font.cx_ma_shan_zheng, "cx_ma_shan_zheng.ttf", "MaShanZheng-OFL.txt", FontGroup.Chinese),
-    BundledFont("zhiMangXing", "志莽行书", "行书", R.font.cx_zhi_mang_xing, "cx_zhi_mang_xing.ttf", "ZhiMangXing-OFL.txt", FontGroup.Chinese),
-    BundledFont("longCang", "龙藏手书", "手写", R.font.cx_long_cang, "cx_long_cang.ttf", "LongCang-OFL.txt", FontGroup.Chinese),
-    BundledFont("liuJianMaoCao", "刘建毛草", "草书", R.font.cx_liu_jian_mao_cao, "cx_liu_jian_mao_cao.ttf", "LiuJianMaoCao-OFL.txt", FontGroup.Chinese),
-    BundledFont("zcoolKuaiLe", "站酷快乐体", "趣味", R.font.cx_zcool_kuaile, "cx_zcool_kuaile.ttf", "ZCOOLKuaiLe-OFL.txt", FontGroup.Chinese),
-    BundledFont("zcoolXiaoWei", "站酷小薇", "文艺宋", R.font.cx_zcool_xiaowei, "cx_zcool_xiaowei.ttf", "ZCOOLXiaoWei-OFL.txt", FontGroup.Chinese),
+    BundledFont("maShanZheng", "马善政楷书", R.string.font_style_ma_shan_zheng, R.string.font_name_ma_shan_zheng, R.font.cx_ma_shan_zheng, "cx_ma_shan_zheng.ttf", "MaShanZheng-OFL.txt", FontGroup.Chinese),
+    BundledFont("zhiMangXing", "志莽行书", R.string.font_style_zhi_mang_xing, R.string.font_name_zhi_mang_xing, R.font.cx_zhi_mang_xing, "cx_zhi_mang_xing.ttf", "ZhiMangXing-OFL.txt", FontGroup.Chinese),
+    BundledFont("longCang", "龙藏手书", R.string.font_style_long_cang, R.string.font_name_long_cang, R.font.cx_long_cang, "cx_long_cang.ttf", "LongCang-OFL.txt", FontGroup.Chinese),
+    BundledFont("liuJianMaoCao", "刘建毛草", R.string.font_style_liu_jian_mao_cao, R.string.font_name_liu_jian_mao_cao, R.font.cx_liu_jian_mao_cao, "cx_liu_jian_mao_cao.ttf", "LiuJianMaoCao-OFL.txt", FontGroup.Chinese),
+    BundledFont("zcoolKuaiLe", "站酷快乐体", R.string.font_style_zcool_kuai_le, R.string.font_name_zcool_kuai_le, R.font.cx_zcool_kuaile, "cx_zcool_kuaile.ttf", "ZCOOLKuaiLe-OFL.txt", FontGroup.Chinese),
+    BundledFont("zcoolXiaoWei", "站酷小薇", R.string.font_style_zcool_xiao_wei, R.string.font_name_zcool_xiao_wei, R.font.cx_zcool_xiaowei, "cx_zcool_xiaowei.ttf", "ZCOOLXiaoWei-OFL.txt", FontGroup.Chinese),
     // 1.6.1: more Chinese styles.
-    BundledFont("lxgwWenKai", "霞鹜文楷 Lite", "楷体", R.font.cx_lxgw_wenkai_lite, "cx_lxgw_wenkai_lite.ttf", "LXGWWenKaiLite-OFL.txt", FontGroup.Chinese),
-    BundledFont("notoSerifSc", "思源宋体", "宋体", R.font.cx_noto_serif_sc, "cx_noto_serif_sc.ttf", "NotoSerifSC-OFL.txt", FontGroup.Chinese),
-    BundledFont("xiaolai", "小赖手写", "可爱手写", R.font.cx_xiaolai, "cx_xiaolai.ttf", "Xiaolai-OFL.txt", FontGroup.Chinese),
-    BundledFont("zcoolQingKe", "站酷庆科黄油体", "粗圆黑", R.font.cx_zcool_qingke_huangyou, "cx_zcool_qingke_huangyou.ttf", "ZCOOLQingKeHuangYou-OFL.txt", FontGroup.Chinese),
-    BundledFont("smileySans", "得意黑", "斜体黑", R.font.cx_smiley_sans, "cx_smiley_sans.ttf", "SmileySans-OFL.txt", FontGroup.Chinese),
+    BundledFont("lxgwWenKai", "霞鹜文楷 Lite", R.string.font_style_lxgw_wen_kai, R.string.font_name_lxgw_wen_kai, R.font.cx_lxgw_wenkai_lite, "cx_lxgw_wenkai_lite.ttf", "LXGWWenKaiLite-OFL.txt", FontGroup.Chinese),
+    BundledFont("notoSerifSc", "思源宋体", R.string.font_style_noto_serif_sc, R.string.font_name_noto_serif_sc, R.font.cx_noto_serif_sc, "cx_noto_serif_sc.ttf", "NotoSerifSC-OFL.txt", FontGroup.Chinese),
+    BundledFont("xiaolai", "小赖手写", R.string.font_style_xiaolai, R.string.font_name_xiaolai, R.font.cx_xiaolai, "cx_xiaolai.ttf", "Xiaolai-OFL.txt", FontGroup.Chinese),
+    BundledFont("zcoolQingKe", "站酷庆科黄油体", R.string.font_style_zcool_qing_ke, R.string.font_name_zcool_qing_ke, R.font.cx_zcool_qingke_huangyou, "cx_zcool_qingke_huangyou.ttf", "ZCOOLQingKeHuangYou-OFL.txt", FontGroup.Chinese),
+    BundledFont("smileySans", "得意黑", R.string.font_style_smiley_sans, R.string.font_name_smiley_sans, R.font.cx_smiley_sans, "cx_smiley_sans.ttf", "SmileySans-OFL.txt", FontGroup.Chinese),
     // 1.6.1: English fonts from google/fonts, unmodified (SIL OFL 1.1 or Apache 2.0).
-    BundledFont("enDancingScript", "Dancing Script", "手写连笔", R.font.cx_en_dancing_script, "cx_en_dancing_script.ttf", "DancingScript-OFL.txt", FontGroup.English),
-    BundledFont("enGreatVibes", "Great Vibes", "花体", R.font.cx_en_great_vibes, "cx_en_great_vibes.ttf", "GreatVibes-OFL.txt", FontGroup.English),
-    BundledFont("enSacramento", "Sacramento", "细花体", R.font.cx_en_sacramento, "cx_en_sacramento.ttf", "Sacramento-OFL.txt", FontGroup.English),
-    BundledFont("enParisienne", "Parisienne", "法式花体", R.font.cx_en_parisienne, "cx_en_parisienne.ttf", "Parisienne-OFL.txt", FontGroup.English),
-    BundledFont("enHomemadeApple", "Homemade Apple", "钢笔手写", R.font.cx_en_homemade_apple, "cx_en_homemade_apple.ttf", "HomemadeApple-Apache-2.0.txt", FontGroup.English),
-    BundledFont("enCaveat", "Caveat", "随手记", R.font.cx_en_caveat, "cx_en_caveat.ttf", "Caveat-OFL.txt", FontGroup.English),
-    BundledFont("enIndieFlower", "Indie Flower", "圆珠笔手写", R.font.cx_en_indie_flower, "cx_en_indie_flower.ttf", "IndieFlower-OFL.txt", FontGroup.English),
-    BundledFont("enShadowsIntoLight", "Shadows Into Light", "马克笔手写", R.font.cx_en_shadows_into_light, "cx_en_shadows_into_light.ttf", "ShadowsIntoLight-OFL.txt", FontGroup.English),
-    BundledFont("enPatrickHand", "Patrick Hand", "工整手写", R.font.cx_en_patrick_hand, "cx_en_patrick_hand.ttf", "PatrickHand-OFL.txt", FontGroup.English),
-    BundledFont("enPlayfairDisplay", "Playfair Display", "杂志衬线", R.font.cx_en_playfair_display, "cx_en_playfair_display.ttf", "PlayfairDisplay-OFL.txt", FontGroup.English),
-    BundledFont("enEbGaramond", "EB Garamond", "古典书籍", R.font.cx_en_eb_garamond, "cx_en_eb_garamond.ttf", "EBGaramond-OFL.txt", FontGroup.English),
-    BundledFont("enLora", "Lora", "文学衬线", R.font.cx_en_lora, "cx_en_lora.ttf", "Lora-OFL.txt", FontGroup.English),
-    BundledFont("enLibreBaskerville", "Libre Baskerville", "经典衬线", R.font.cx_en_libre_baskerville, "cx_en_libre_baskerville.ttf", "LibreBaskerville-OFL.txt", FontGroup.English),
-    BundledFont("enSpecialElite", "Special Elite", "旧打字机", R.font.cx_en_special_elite, "cx_en_special_elite.ttf", "SpecialElite-Apache-2.0.txt", FontGroup.English),
-    BundledFont("enCourierPrime", "Courier Prime", "打字机等宽", R.font.cx_en_courier_prime, "cx_en_courier_prime.ttf", "CourierPrime-OFL.txt", FontGroup.English),
-    BundledFont("enQuicksand", "Quicksand", "圆润", R.font.cx_en_quicksand, "cx_en_quicksand.ttf", "Quicksand-OFL.txt", FontGroup.English),
-    BundledFont("enComfortaa", "Comfortaa", "圆润可爱", R.font.cx_en_comfortaa, "cx_en_comfortaa.ttf", "Comfortaa-OFL.txt", FontGroup.English),
+    BundledFont("enDancingScript", "Dancing Script", R.string.font_style_en_dancing_script, null, R.font.cx_en_dancing_script, "cx_en_dancing_script.ttf", "DancingScript-OFL.txt", FontGroup.English),
+    BundledFont("enGreatVibes", "Great Vibes", R.string.font_style_en_great_vibes, null, R.font.cx_en_great_vibes, "cx_en_great_vibes.ttf", "GreatVibes-OFL.txt", FontGroup.English),
+    BundledFont("enSacramento", "Sacramento", R.string.font_style_en_sacramento, null, R.font.cx_en_sacramento, "cx_en_sacramento.ttf", "Sacramento-OFL.txt", FontGroup.English),
+    BundledFont("enParisienne", "Parisienne", R.string.font_style_en_parisienne, null, R.font.cx_en_parisienne, "cx_en_parisienne.ttf", "Parisienne-OFL.txt", FontGroup.English),
+    BundledFont("enHomemadeApple", "Homemade Apple", R.string.font_style_en_homemade_apple, null, R.font.cx_en_homemade_apple, "cx_en_homemade_apple.ttf", "HomemadeApple-Apache-2.0.txt", FontGroup.English),
+    BundledFont("enCaveat", "Caveat", R.string.font_style_en_caveat, null, R.font.cx_en_caveat, "cx_en_caveat.ttf", "Caveat-OFL.txt", FontGroup.English),
+    BundledFont("enIndieFlower", "Indie Flower", R.string.font_style_en_indie_flower, null, R.font.cx_en_indie_flower, "cx_en_indie_flower.ttf", "IndieFlower-OFL.txt", FontGroup.English),
+    BundledFont("enShadowsIntoLight", "Shadows Into Light", R.string.font_style_en_shadows_into_light, null, R.font.cx_en_shadows_into_light, "cx_en_shadows_into_light.ttf", "ShadowsIntoLight-OFL.txt", FontGroup.English),
+    BundledFont("enPatrickHand", "Patrick Hand", R.string.font_style_en_patrick_hand, null, R.font.cx_en_patrick_hand, "cx_en_patrick_hand.ttf", "PatrickHand-OFL.txt", FontGroup.English),
+    BundledFont("enPlayfairDisplay", "Playfair Display", R.string.font_style_en_playfair_display, null, R.font.cx_en_playfair_display, "cx_en_playfair_display.ttf", "PlayfairDisplay-OFL.txt", FontGroup.English),
+    BundledFont("enEbGaramond", "EB Garamond", R.string.font_style_en_eb_garamond, null, R.font.cx_en_eb_garamond, "cx_en_eb_garamond.ttf", "EBGaramond-OFL.txt", FontGroup.English),
+    BundledFont("enLora", "Lora", R.string.font_style_en_lora, null, R.font.cx_en_lora, "cx_en_lora.ttf", "Lora-OFL.txt", FontGroup.English),
+    BundledFont("enLibreBaskerville", "Libre Baskerville", R.string.font_style_en_libre_baskerville, null, R.font.cx_en_libre_baskerville, "cx_en_libre_baskerville.ttf", "LibreBaskerville-OFL.txt", FontGroup.English),
+    BundledFont("enSpecialElite", "Special Elite", R.string.font_style_en_special_elite, null, R.font.cx_en_special_elite, "cx_en_special_elite.ttf", "SpecialElite-Apache-2.0.txt", FontGroup.English),
+    BundledFont("enCourierPrime", "Courier Prime", R.string.font_style_en_courier_prime, null, R.font.cx_en_courier_prime, "cx_en_courier_prime.ttf", "CourierPrime-OFL.txt", FontGroup.English),
+    BundledFont("enQuicksand", "Quicksand", R.string.font_style_en_quicksand, null, R.font.cx_en_quicksand, "cx_en_quicksand.ttf", "Quicksand-OFL.txt", FontGroup.English),
+    BundledFont("enComfortaa", "Comfortaa", R.string.font_style_en_comfortaa, null, R.font.cx_en_comfortaa, "cx_en_comfortaa.ttf", "Comfortaa-OFL.txt", FontGroup.English),
 )
 
 /** Platform families available since before 1.6.0; they read Chinese through the system fallback. */
-val SystemFontChoices: List<Pair<String, String>> = listOf(
-    "default" to "系统默认",
-    "sans" to "清爽无衬线",
-    "sansLight" to "轻盈细黑体",
-    "sansMedium" to "圆润中黑体",
-    "sansCondensed" to "紧凑窄黑体",
-    "sansBlack" to "厚重黑体",
-    "serif" to "典雅衬线",
-    "serifMono" to "衬线等宽",
-    "cursive" to "手写风格",
-    "casual" to "随性手写",
-    "monospace" to "代码等宽",
-    "bold" to "醒目粗体",
+val SystemFontChoices: List<Pair<String, Int>> = listOf(
+    "default" to R.string.font_sys_default,
+    "sans" to R.string.font_sys_sans,
+    "sansLight" to R.string.font_sys_sans_light,
+    "sansMedium" to R.string.font_sys_sans_medium,
+    "sansCondensed" to R.string.font_sys_sans_condensed,
+    "sansBlack" to R.string.font_sys_sans_black,
+    "serif" to R.string.font_sys_serif,
+    "serifMono" to R.string.font_sys_serif_mono,
+    "cursive" to R.string.font_sys_cursive,
+    "casual" to R.string.font_sys_casual,
+    "monospace" to R.string.font_sys_monospace,
+    "bold" to R.string.font_sys_bold,
 )
 
-/** Every built-in font choice: key and label. System families first, bundled fonts appended. */
-val FontChoices: List<Pair<String, String>> = SystemFontChoices + BundledFonts.map { it.key to it.label }
+/** Every built-in font key. System families first, bundled fonts appended. */
+val FontChoiceKeys: List<String> = SystemFontChoices.map { it.first } + BundledFonts.map { it.key }
+
+/** Name shown in the picker, in the UI language. */
+fun BundledFont.displayName(): String = nameRes?.let { tr(it) } ?: label
+
+fun BundledFont.displayStyle(): String = tr(styleRes)
 
 /** Keys of the bundled fonts (each needs its own licence in assets/licenses/fonts). */
 val BundledFontKeys: Set<String> = BundledFonts.mapTo(LinkedHashSet()) { it.key }

@@ -8,27 +8,53 @@ import java.io.File
 
 class LegalDocumentTest {
     // Gradle runs unit tests with the app module as working directory.
-    private fun asset(doc: LegalDoc) = File("src/main/assets/${doc.asset}").readText()
-    private val repoCopies = mapOf(LegalDoc.PRIVACY to "../PRIVACY.md", LegalDoc.TERMS to "../TERMS.md")
+    private fun asset(doc: LegalDoc) = File("src/main/assets/${doc.chineseAsset}").readText()
+    private val languages = listOf("", ".en", ".ja", ".ko", ".zh-TW", ".zh-HK")
+    private fun variants(doc: LegalDoc) = languages.map { File("src/main/assets/" + doc.chineseAsset.removeSuffix(".md") + it + ".md") }
 
     @Test
     fun repoRootCopiesMatchTheBundledDocuments() {
-        for ((doc, path) in repoCopies) {
-            assertEquals("$path must equal assets/${doc.asset}", asset(doc), File(path).readText())
+        val copies = mapOf(
+            "../PRIVACY.md" to "legal/privacy.md", "../TERMS.md" to "legal/terms.md",
+            "../PRIVACY.en.md" to "legal/privacy.en.md", "../TERMS.en.md" to "legal/terms.en.md",
+        )
+        for ((path, assetPath) in copies) {
+            assertEquals("$path must equal assets/$assetPath", File("src/main/assets/$assetPath").readText(), File(path).readText())
         }
     }
 
     @Test
-    fun documentsCarryVersionDateAndContact() {
+    fun everyLanguageVersionExistsWithVersionContactAndStructure() {
         for (doc in LegalDoc.values()) {
-            val text = asset(doc)
-            assertTrue(text.contains("版本：1.6.2"))
-            assertTrue(text.contains("生效日期：2026年12月2日"))
-            assertTrue(text.contains(DEVELOPER_EMAIL))
-            assertTrue(text.contains(DEVELOPER_NAME))
-            val blocks = parseLegalMarkdown(text)
-            assertTrue(blocks.first() is LegalBlock.Heading)
-            assertTrue(blocks.count { it is LegalBlock.Heading && it.level == 2 } >= 10)
+            val zhSections = parseLegalMarkdown(asset(doc)).count { it is LegalBlock.Heading && it.level == 2 }
+            assertTrue(zhSections >= 10)
+            for (file in variants(doc)) {
+                assertTrue("${file.name} missing", file.isFile)
+                val text = file.readText()
+                assertTrue(file.name, text.contains("1.6.2"))
+                assertTrue(file.name, text.contains("2026"))
+                assertTrue(file.name, text.contains(DEVELOPER_EMAIL))
+                assertTrue(file.name, text.contains(DEVELOPER_NAME))
+                val blocks = parseLegalMarkdown(text)
+                assertTrue(file.name, blocks.first() is LegalBlock.Heading)
+                // Translations keep the same sections as the Simplified Chinese original, which prevails.
+                assertEquals(file.name, zhSections, blocks.count { it is LegalBlock.Heading && it.level == 2 })
+            }
+        }
+        assertTrue(asset(LegalDoc.PRIVACY).contains("版本：1.6.2"))
+        assertTrue(asset(LegalDoc.PRIVACY).contains("生效日期：2026年12月2日"))
+    }
+
+    @Test
+    fun eachStringsFilePointsAtItsOwnLanguageVersion() {
+        val expected = mapOf(
+            "values" to ".en", "values-zh" to "", "values-zh-rTW" to ".zh-TW",
+            "values-zh-rHK" to ".zh-HK", "values-ja" to ".ja", "values-ko" to ".ko",
+        )
+        for ((folder, suffix) in expected) {
+            val xml = File("src/main/res/$folder/strings.xml").readText()
+            assertTrue(folder, xml.contains("<string name=\"legal_privacy_asset\">legal/privacy$suffix.md</string>"))
+            assertTrue(folder, xml.contains("<string name=\"legal_terms_asset\">legal/terms$suffix.md</string>"))
         }
     }
 
@@ -39,8 +65,10 @@ class LegalDocumentTest {
             .findAll(manifest).map { it.groupValues[1] }.toList()
         assertTrue(permissions.isNotEmpty())
         assertFalse("The privacy policy promises no network access", "INTERNET" in permissions)
-        val privacy = asset(LegalDoc.PRIVACY)
-        for (permission in permissions) assertTrue("privacy policy must explain $permission", privacy.contains(permission))
+        for (file in variants(LegalDoc.PRIVACY)) {
+            val privacy = file.readText()
+            for (permission in permissions) assertTrue("${file.name} must explain $permission", privacy.contains(permission))
+        }
     }
 
     @Test

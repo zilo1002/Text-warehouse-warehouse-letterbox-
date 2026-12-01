@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.data
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
@@ -20,7 +24,7 @@ object BackupManager {
     suspend fun export(context: Context, db: AppDatabase, destination: Uri) {
         val resolver = context.contentResolver
         val output = resolver.openOutputStream(destination, "w")
-            ?: error("无法写入所选文件")
+            ?: error(tr(R.string.error_cannot_write_selected))
         output.use { raw ->
             ZipOutputStream(raw).use { zip ->
                 val notes = db.noteDao().getAllOnce()
@@ -173,7 +177,7 @@ object BackupManager {
                         entry = zip.nextEntry
                     }
                 }
-            } ?: error("无法读取备份文件")
+            } ?: error(tr(R.string.backup_err_unreadable))
 
             db.withTransaction {
                 for (i in 0 until notes.length()) {
@@ -264,7 +268,7 @@ object BackupManager {
      * rejected instead of importing rows that point at missing files.
      */
     private fun readAndValidateArchive(context: Context, uri: Uri): JSONObject {
-        val input = context.contentResolver.openInputStream(uri) ?: error("无法读取备份文件")
+        val input = context.contentResolver.openInputStream(uri) ?: error(tr(R.string.backup_err_unreadable))
         val entries = mutableSetOf<String>()
         var manifestText: String? = null
         input.use { raw ->
@@ -273,9 +277,9 @@ object BackupManager {
                 var entry = zip.nextEntry
                 while (entry != null) {
                     val name = entry.name
-                    require(name.isNotBlank() && !name.startsWith("/") && ".." !in name.split('/')) { "备份包含不安全的文件路径" }
+                    require(name.isNotBlank() && !name.startsWith("/") && ".." !in name.split('/')) { tr(R.string.backup_err_unsafe_path) }
                     if (!entry.isDirectory) {
-                        require(entries.add(name)) { "备份中有重复文件条目" }
+                        require(entries.add(name)) { tr(R.string.backup_err_duplicate_entry) }
                         val isManifest = name == "manifest.json"
                         val captured = if (isManifest) java.io.ByteArrayOutputStream() else null
                         var size = 0
@@ -284,12 +288,12 @@ object BackupManager {
                             if (count < 0) break
                             if (captured != null) {
                                 size += count
-                                require(size <= MAX_MANIFEST_BYTES) { "备份索引文件过大" }
+                                require(size <= MAX_MANIFEST_BYTES) { tr(R.string.backup_err_manifest_large) }
                                 captured.write(buffer, 0, count)
                             }
                         }
                         if (captured != null) {
-                            require(manifestText == null) { "备份中有多个索引文件" }
+                            require(manifestText == null) { tr(R.string.backup_err_multiple_manifests) }
                             manifestText = captured.toString(Charsets.UTF_8.name())
                         }
                     }
@@ -298,29 +302,29 @@ object BackupManager {
                 }
             }
         }
-        val manifest = JSONObject(manifestText ?: error("备份中缺少 manifest.json"))
-        require(manifest.optInt("formatVersion") in 1..SUPPORTED_FORMAT_VERSION) { "不支持的备份版本" }
-        val notes = manifest.optJSONArray("notes") ?: error("备份索引缺少记录列表")
+        val manifest = JSONObject(manifestText ?: error(tr(R.string.backup_err_no_manifest)))
+        require(manifest.optInt("formatVersion") in 1..SUPPORTED_FORMAT_VERSION) { tr(R.string.backup_err_version) }
+        val notes = manifest.optJSONArray("notes") ?: error(tr(R.string.backup_err_no_notes))
         val ids = mutableSetOf<Long>()
         for (i in 0 until notes.length()) {
-            val note = notes.optJSONObject(i) ?: error("备份中的记录格式无效")
+            val note = notes.optJSONObject(i) ?: error(tr(R.string.backup_err_note_format))
             val id = note.optLong("id", -1)
-            require(id > 0 && ids.add(id)) { "备份中的记录编号无效或重复" }
-            require(note.has("body") && note.has("createdAt")) { "备份记录缺少正文或创建时间" }
+            require(id > 0 && ids.add(id)) { tr(R.string.backup_err_note_id) }
+            require(note.has("body") && note.has("createdAt")) { tr(R.string.backup_err_note_fields) }
             note.getString("body")
             note.getLong("createdAt")
             validateArchiveMediaReference(note.optString("envelopeBackgroundFileEntry"), entries)
             val attachments = note.optJSONArray("attachments") ?: JSONArray()
             for (j in 0 until attachments.length()) {
-                val attachment = attachments.optJSONObject(j) ?: error("备份中的附件信息无效")
-                require(attachment.optString("kind") in ALLOWED_ATTACHMENT_KINDS) { "备份中含不支持的附件类型" }
+                val attachment = attachments.optJSONObject(j) ?: error(tr(R.string.backup_err_attachment))
+                require(attachment.optString("kind") in ALLOWED_ATTACHMENT_KINDS) { tr(R.string.backup_err_attachment_kind) }
                 validateArchiveMediaReference(attachment.optString("fileEntry"), entries)
             }
             val revisions = note.optJSONArray("revisions") ?: JSONArray()
             for (j in 0 until revisions.length()) {
-                val revision = revisions.optJSONObject(j) ?: error("备份中的历史版本格式无效")
+                val revision = revisions.optJSONObject(j) ?: error(tr(R.string.backup_err_revision))
                 val snapshot = JSONObject(revision.optString("snapshotJson"))
-                val snapNote = snapshot.optJSONObject("note") ?: error("历史版本缺少记录内容")
+                val snapNote = snapshot.optJSONObject("note") ?: error(tr(R.string.backup_err_revision_note))
                 val background = snapNote.optString("envelopeBackgroundPath")
                 if (background.isNotBlank()) validateArchiveMediaReference("media/${background.substringAfterLast('/')}", entries)
                 val revisionAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
@@ -332,11 +336,11 @@ object BackupManager {
         }
         val userFonts = manifest.optJSONArray("userFonts") ?: JSONArray()
         for (i in 0 until userFonts.length()) {
-            val font = userFonts.optJSONObject(i) ?: error("备份中的字体信息无效")
-            require(UserFontStore.isUserFontId(font.optString("id"))) { "备份中的字体编号无效" }
+            val font = userFonts.optJSONObject(i) ?: error(tr(R.string.backup_err_font))
+            require(UserFontStore.isUserFontId(font.optString("id"))) { tr(R.string.backup_err_font_id) }
             val entry = font.optString("fileEntry")
-            require(entry.matches(USER_FONT_ENTRY)) { "备份中的字体路径无效" }
-            require(entry in entries) { "备份缺少记录引用的字体文件" }
+            require(entry.matches(USER_FONT_ENTRY)) { tr(R.string.backup_err_font_path) }
+            require(entry in entries) { tr(R.string.backup_err_font_missing) }
         }
         return manifest
     }
@@ -376,6 +380,6 @@ object BackupManager {
 /** Validates a referenced archive media entry; blank references preserve legacy text-only backups. */
 internal fun validateArchiveMediaReference(path: String, entries: Set<String>) {
     if (path.isBlank()) return
-    require(path.matches(Regex("media/[A-Za-z0-9_.-]{1,180}"))) { "备份中的媒体路径无效" }
-    require(path in entries) { "备份缺少记录引用的媒体文件" }
+    require(path.matches(Regex("media/[A-Za-z0-9_.-]{1,180}"))) { tr(R.string.backup_err_media_path) }
+    require(path in entries) { tr(R.string.backup_err_media_missing) }
 }

@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import android.content.Context
 import android.util.LruCache
 import android.widget.Toast
@@ -61,7 +65,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Picker tabs. Index is saved across recomposition. */
-internal val FontPickerTabs = listOf("中文", "English", "我的字体")
+internal val FontPickerTabs = listOf(R.string.font_tab_zh, R.string.font_tab_en, R.string.font_tab_mine)
 
 private const val SAMPLE_ZH = "「见字如面」"
 private const val SAMPLE_EN = "Dear you,"
@@ -118,9 +122,9 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                     val font = UserFontStore.import(context, uri)
                     tab = 2
                     onFamily(font.id)
-                    Toast.makeText(context, "已导入「${font.name}」", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, tr(R.string.font_imported, font.name), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
-                    val message = (e as? IllegalArgumentException)?.message ?: "导入失败，请换一个字体文件"
+                    val message = (e as? IllegalArgumentException)?.message ?: tr(R.string.font_import_failed)
                     Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                 } finally {
                     importing = false
@@ -146,7 +150,7 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = title, fontSize = 14.sp, color = if (selected) CangxiaPaper else CangxiaInk)
+                Text(text = tr(title), fontSize = 14.sp, color = if (selected) CangxiaPaper else CangxiaInk)
             }
         }
     }
@@ -155,19 +159,19 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
         when (tab) {
             0 -> {
-                item(key = "h-system") { SectionHeader("系统字体") }
+                item(key = "h-system") { SectionHeader(tr(R.string.font_section_system)) }
                 items(SystemFontChoices, key = { it.first }) { (key, label) ->
-                    FontRow(key, label, null, "见字如面 · Hello", currentFamily == key, onClick = { onFamily(key) })
+                    FontRow(key, tr(label), null, "见字如面 · Hello", currentFamily == key, onClick = { onFamily(key) })
                 }
-                item(key = "h-zh") { SectionHeader("内置中文字体 · 离线可用") }
+                item(key = "h-zh") { SectionHeader(tr(R.string.font_section_zh)) }
                 items(BundledFonts.filter { it.group == FontGroup.Chinese }, key = { it.key }) { font ->
-                    FontRow(font.key, font.label, font.style, SAMPLE_ZH, currentFamily == font.key, onClick = { onFamily(font.key) })
+                    FontRow(font.key, font.displayName(), font.displayStyle(), SAMPLE_ZH, currentFamily == font.key, onClick = { onFamily(font.key) })
                 }
             }
             1 -> {
-                item(key = "h-en") { SectionHeader("English · 中文字符由系统字体补齐") }
+                item(key = "h-en") { SectionHeader(tr(R.string.font_section_en)) }
                 items(BundledFonts.filter { it.group == FontGroup.English }, key = { it.key }) { font ->
-                    FontRow(font.key, font.label, font.style, SAMPLE_EN, currentFamily == font.key, onClick = { onFamily(font.key) })
+                    FontRow(font.key, font.displayName(), font.displayStyle(), SAMPLE_EN, currentFamily == font.key, onClick = { onFamily(font.key) })
                 }
             }
             else -> {
@@ -183,7 +187,7 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaAccentDark, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (importing) "正在导入…" else "导入字体",
+                            text = if (importing) tr(R.string.font_importing) else tr(R.string.font_import),
                             fontSize = 16.sp,
                             color = CangxiaAccentDark,
                         )
@@ -191,7 +195,7 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                 }
                 item(key = "import-hint") {
                     Text(
-                        text = "支持 .ttf / .otf。字体只复制到本机的 App 私有目录，不会上传。",
+                        text = tr(R.string.font_import_hint),
                         fontSize = 12.sp,
                         color = CangxiaMuted,
                         modifier = Modifier.padding(bottom = 8.dp),
@@ -199,10 +203,10 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                 }
                 if (userFonts.isEmpty()) {
                     item(key = "empty") {
-                        Text(text = "还没有导入的字体", fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.padding(vertical = 12.dp))
+                        Text(text = tr(R.string.font_none_imported), fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.padding(vertical = 12.dp))
                     }
                 } else {
-                    item(key = "h-mine") { SectionHeader("我的字体") }
+                    item(key = "h-mine") { SectionHeader(tr(R.string.font_tab_mine)) }
                     items(userFonts, key = { it.id }) { font ->
                         FontRow(
                             key = font.id,
@@ -222,8 +226,8 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
     pendingDelete?.let { font ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除字体") },
-            text = { Text("删除「${font.name}」？用这个字体写的信会改用系统默认字体显示，文字内容不受影响。") },
+            title = { Text(tr(R.string.font_delete_title)) },
+            text = { Text(tr(R.string.font_delete_body, font.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
@@ -232,9 +236,9 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                         previewFamilies.remove(font.id)
                         if (currentFamily == font.id) onFamily("default")
                     }
-                }) { Text("删除") }
+                }) { Text(tr(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr(R.string.cancel)) } },
         )
     }
 }
@@ -296,11 +300,11 @@ private fun FontRow(
             }
         }
         if (selected) {
-            Icon(Icons.Default.Check, contentDescription = "已选", tint = CangxiaAccentDark, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Check, contentDescription = tr(R.string.selected_cd), tint = CangxiaAccentDark, modifier = Modifier.size(18.dp))
         }
         if (onDelete != null) {
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "删除字体", tint = CangxiaMuted)
+                Icon(Icons.Default.Delete, contentDescription = tr(R.string.font_delete_title), tint = CangxiaMuted)
             }
         }
     }

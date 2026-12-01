@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,12 +111,12 @@ internal fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick:
     ) {
         Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(7.dp)).background(CangxiaBackground), contentAlignment = Alignment.Center) {
             thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                ?: Text(if (attachment.kind == "video") "▶ 视频" else "手绘", color = CangxiaMuted)
+                ?: Text(if (attachment.kind == "video") tr(R.string.video_tile) else tr(R.string.kind_drawing), color = CangxiaMuted)
             if (attachment.kind == "video") {
                 Text("▶", color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
-        Text(when (attachment.kind) { "photo" -> "照片"; "video" -> "视频"; else -> "手绘" }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+        Text(when (attachment.kind) { "photo" -> tr(R.string.kind_photo); "video" -> tr(R.string.kind_video); else -> tr(R.string.kind_drawing) }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
     }
 }
 
@@ -159,8 +161,8 @@ internal fun NoteCard(
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("创建：${formatDateTime(note.createdAt)}", style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f))
-                Text("修改：${formatDateTime(note.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
+                Text(tr(R.string.created_at, formatDateTime(note.createdAt)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f))
+                Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
             }
             val moodIcon = moodEmoji(note.mood)
             if (moodIcon.isNotEmpty()) {

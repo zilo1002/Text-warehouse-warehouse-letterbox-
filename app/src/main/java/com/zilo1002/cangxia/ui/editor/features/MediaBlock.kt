@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -81,14 +83,14 @@ fun MediaPickerButton(onPicked: (uris: List<Uri>) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         IconButton(
             onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-            modifier = Modifier.size(48.dp).semantics { contentDescription = "媒体库" },
+            modifier = Modifier.size(48.dp).semantics { contentDescription = tr(R.string.media_library) },
         ) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Collections, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
                 Icon(Icons.Default.Videocam, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
             }
         }
-        Text("媒体库", style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+        Text(tr(R.string.media_library), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
     }
 }
 
@@ -144,7 +146,7 @@ fun PhotoBlock(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (missing) "图片找不到了" else "加载中……",
+                    text = if (missing) tr(R.string.image_missing) else tr(R.string.loading),
                     fontSize = 14.sp,
                     color = CangxiaMuted,
                 )
@@ -205,7 +207,7 @@ fun VideoBlock(
                     .background(CangxiaPaper),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "视频找不到了", fontSize = 14.sp, color = CangxiaMuted)
+                Text(text = tr(R.string.video_missing), fontSize = 14.sp, color = CangxiaMuted)
             }
         } else {
             AndroidView(
@@ -324,14 +326,14 @@ fun MovableBlock(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (mediaControls) {
-                        androidx.compose.material3.TextButton(onClick = { scale = 1f; rotation = 0f; offset = Offset.Zero; publish() }) { Text("适配") }
-                        androidx.compose.material3.TextButton(onClick = { scale = (scale * 1.2f).coerceAtMost(3f); publish() }) { Text("放大") }
-                        androidx.compose.material3.TextButton(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.5f); publish() }) { Text("缩小") }
-                        androidx.compose.material3.TextButton(onClick = { showFullScreen = true }) { Text("全屏") }
+                        androidx.compose.material3.TextButton(onClick = { scale = 1f; rotation = 0f; offset = Offset.Zero; publish() }) { Text(tr(R.string.fit)) }
+                        androidx.compose.material3.TextButton(onClick = { scale = (scale * 1.2f).coerceAtMost(3f); publish() }) { Text(tr(R.string.zoom_in)) }
+                        androidx.compose.material3.TextButton(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.5f); publish() }) { Text(tr(R.string.zoom_out)) }
+                        androidx.compose.material3.TextButton(onClick = { showFullScreen = true }) { Text(tr(R.string.fullscreen)) }
                     }
                     if (nudgeControls) {
-                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x - 20f).coerceAtLeast(-80f), 0f); publish() }) { Text("← 左移") }
-                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x + 20f).coerceAtMost(80f), 0f); publish() }) { Text("右移 →") }
+                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x - 20f).coerceAtLeast(-80f), 0f); publish() }) { Text(tr(R.string.move_left)) }
+                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x + 20f).coerceAtMost(80f), 0f); publish() }) { Text(tr(R.string.move_right)) }
                     }
                 }
             }
@@ -345,7 +347,7 @@ fun MovableBlock(
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
                 (fullScreenContent ?: content).invoke()
                 IconButton(onClick = { showFullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(CangxiaPaper, CircleShape)) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭全屏", tint = CangxiaInk)
+                    Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
                 }
             }
         }

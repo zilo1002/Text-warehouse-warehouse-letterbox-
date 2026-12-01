@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
@@ -30,16 +34,16 @@ internal fun HomeDrawerContent(
     onAbout: () -> Unit,
 ) {
     ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
-        Text("仓匣 · 我的日记", style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
-        NavigationDrawerItem(label = { Text("全部记录") }, selected = allNotesSelected, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("日历") }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("媒体") }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("界面颜色") }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("日记锁") }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("标签管理") }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("备份与恢复") }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("另存为文本文件") }, selected = false, onClick = onExportText, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("分享应用程序") }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("关于仓匣") }, selected = false, onClick = onAbout, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(tr(R.string.drawer_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.drawer_all)) }, selected = allNotesSelected, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.calendar_title)) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.drawer_media)) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.settings_appearance)) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.settings_diary_lock)) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.tags_manage)) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.backup_title)) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.drawer_export_text)) }, selected = false, onClick = onExportText, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.drawer_share)) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.about_title)) }, selected = false, onClick = onAbout, modifier = Modifier.padding(horizontal = 12.dp))
     }
 }

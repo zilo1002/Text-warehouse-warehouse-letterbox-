@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -30,12 +32,12 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 
 /** One emoji tab: its label and the emoji in it. 44 emoji in total. */
-val EmojiTabs: List<Pair<String, List<String>>> = listOf(
-    "脸" to listOf("😊", "🙂", "😄", "😢", "😠", "😴", "🤩", "🥰", "😍", "😭", "😮", "😌"),
-    "动物" to listOf("🐶", "🐱", "🐰", "🦊", "🐼", "🐨", "🐷", "🐸", "🦁", "🐵"),
-    "食物" to listOf("🍎", "🍓", "🍰", "🍜", "☕", "🍵", "🍩", "🍇"),
-    "爱心" to listOf("❤️", "🧡", "💛", "💚", "💙", "💜"),
-    "自然" to listOf("🌸", "🌻", "🌲", "☀", "🌈", "🌙", "⭐", "⚡"),
+val EmojiTabs: List<Pair<Int, List<String>>> = listOf(
+    R.string.emoji_faces to listOf("😊", "🙂", "😄", "😢", "😠", "😴", "🤩", "🥰", "😍", "😭", "😮", "😌"),
+    R.string.emoji_animals to listOf("🐶", "🐱", "🐰", "🦊", "🐼", "🐨", "🐷", "🐸", "🦁", "🐵"),
+    R.string.emoji_food to listOf("🍎", "🍓", "🍰", "🍜", "☕", "🍵", "🍩", "🍇"),
+    R.string.emoji_hearts to listOf("❤️", "🧡", "💛", "💚", "💙", "💜"),
+    R.string.emoji_nature to listOf("🌸", "🌻", "🌲", "☀", "🌈", "🌙", "⭐", "⚡"),
 )
 
 /**
@@ -71,7 +73,7 @@ fun EmojiPickerSheet(
                         onClick = { tab = index },
                         text = {
                             Text(
-                                text = label,
+                                text = tr(label),
                                 color = if (tab == index) CangxiaAccentDark else CangxiaMuted,
                             )
                         },

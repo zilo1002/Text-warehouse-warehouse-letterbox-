@@ -1,5 +1,13 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.util.formatAs
+
+import com.zilo1002.cangxia.util.DateStyle
+
+import com.zilo1002.cangxia.util.trPlural
+
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -174,42 +182,43 @@ fun HomeScreen(
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
             runCatching { viewModel.exportBackup(uri) }
-                .onSuccess { Toast.makeText(context, "备份已导出", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, "导出失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
+                .onSuccess { Toast.makeText(context, tr(R.string.backup_exported), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching { viewModel.inspectBackup(uri) }
                 .onSuccess { summary -> restoreUri = uri; restoreSummary = summary }
-                .onFailure { Toast.makeText(context, "无法读取备份：${it.message ?: "文件格式无效"}", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.backup_unreadable, it.message ?: tr(R.string.error_invalid_format)), Toast.LENGTH_LONG).show() }
         }
     }
     val exportTextLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    val tagsLabel = tr(R.string.export_text_tags)
                     val text = notes.sortedByDescending { it.createdAt }.joinToString("\n\n────────────\n\n") { note ->
                         buildString {
                             append(formatDateTime(note.createdAt)).append("\n")
                             if (note.title.isNotBlank()) append(note.title).append("\n")
                             append(note.body)
-                            if (note.tags.isNotBlank()) append("\n\n标签：").append(note.tags)
+                            if (note.tags.isNotBlank()) append("\n\n").append(tagsLabel).append(note.tags)
                         }
                     }
-                    val output = context.contentResolver.openOutputStream(uri) ?: error("无法写入所选文件")
+                    val output = context.contentResolver.openOutputStream(uri) ?: error(tr(R.string.error_cannot_write_selected))
                     output.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
                 }
-            }.onSuccess { Toast.makeText(context, "记录已另存为文本", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, "另存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
+            }.onSuccess { Toast.makeText(context, tr(R.string.export_text_done), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.export_text_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
     val backupFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) scope.launch {
             backupBusy = true
             viewModel.enableAutoBackup(uri)
-                .onSuccess { Toast.makeText(context, "自动备份已开启，已完成第一次备份", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, "自动备份失败：${it.message ?: "文件夹不可写"}", Toast.LENGTH_LONG).show() }
+                .onSuccess { Toast.makeText(context, tr(R.string.auto_backup_on), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.auto_backup_failed, it.message ?: tr(R.string.error_folder_not_writable)), Toast.LENGTH_LONG).show() }
             backupBusy = false
         }
     }
@@ -222,7 +231,7 @@ fun HomeScreen(
                 scope.launch {
                     ids.forEach { viewModel.deleteNote(it) }
                     selectedNoteIds = emptySet(); selectionMode = false
-                    Toast.makeText(context, "已删除 ${ids.size} 条记录", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, ids.size), Toast.LENGTH_SHORT).show()
                 }
             },
             onDismiss = { deleteSelectionOpen = false },
@@ -244,7 +253,7 @@ fun HomeScreen(
             onInputChange = { renameTagInput = it },
             onSave = {
                 val newTag = renameTagInput.trim().removePrefix("#")
-                scope.launch { runCatching { viewModel.renameTag(oldTag, newTag) }.onFailure { Toast.makeText(context, "标签未能更新", Toast.LENGTH_LONG).show() } }
+                scope.launch { runCatching { viewModel.renameTag(oldTag, newTag) }.onFailure { Toast.makeText(context, tr(R.string.tag_update_failed), Toast.LENGTH_LONG).show() } }
                 if (selectedTag == oldTag) selectedTag = newTag
                 renameTagSource = null
             },
@@ -255,7 +264,7 @@ fun HomeScreen(
         DeleteTagDialog(
             tag = tag,
             onConfirm = {
-                scope.launch { runCatching { viewModel.deleteTag(tag) }.onFailure { Toast.makeText(context, "标签未能移除", Toast.LENGTH_LONG).show() } }
+                scope.launch { runCatching { viewModel.deleteTag(tag) }.onFailure { Toast.makeText(context, tr(R.string.tag_remove_failed), Toast.LENGTH_LONG).show() } }
                 if (selectedTag == tag) selectedTag = null
                 deleteTagTarget = null
             },
@@ -282,7 +291,7 @@ fun HomeScreen(
                 if (enabled) backupFolderLauncher.launch(null)
                 else {
                     viewModel.disableAutoBackup()
-                    Toast.makeText(context, "已关闭自动备份，已有的备份文件会保留", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, tr(R.string.auto_backup_off), Toast.LENGTH_SHORT).show()
                 }
             },
             onChangeFolder = { backupFolderLauncher.launch(null) },
@@ -290,8 +299,8 @@ fun HomeScreen(
                 scope.launch {
                     backupBusy = true
                     viewModel.runAutoBackupNow()
-                        .onSuccess { Toast.makeText(context, "已备份到文件夹", Toast.LENGTH_SHORT).show() }
-                        .onFailure { Toast.makeText(context, "备份失败：${it.message ?: "文件夹不可写"}", Toast.LENGTH_LONG).show() }
+                        .onSuccess { Toast.makeText(context, tr(R.string.backed_up_to_folder), Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(context, tr(R.string.backup_failed, it.message ?: tr(R.string.error_folder_not_writable)), Toast.LENGTH_LONG).show() }
                     backupBusy = false
                 }
             },
@@ -306,11 +315,11 @@ fun HomeScreen(
             if (uri != null) scope.launch {
                 runCatching { viewModel.restoreBackup(uri, replaceConflicts) }
                     .onSuccess { result ->
-                        val message = if (replaceConflicts) "已恢复 ${result.imported} 条，替换 ${result.replaced} 条，跳过 ${result.skipped} 条"
-                            else "已恢复 ${result.imported} 条，跳过 ${result.skipped} 条重复记录"
+                        val message = if (replaceConflicts) tr(R.string.restore_result_replace, result.imported, result.replaced, result.skipped)
+                            else tr(R.string.restore_result_skip, result.imported, result.skipped)
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
-                    .onFailure { Toast.makeText(context, "恢复失败：${it.message ?: "备份无效"}", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(context, tr(R.string.restore_failed, it.message ?: tr(R.string.error_invalid_backup)), Toast.LENGTH_LONG).show() }
             }
         }
         RestoreSummaryDialog(
@@ -337,14 +346,14 @@ fun HomeScreen(
                 onSecurity = { settingsSection = "security"; settingsOpen = true; scope.launch { drawerState.close() } },
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
-                onExportText = { scope.launch { drawerState.close(); exportTextLauncher.launch("仓匣-记录.txt") } },
+                onExportText = { scope.launch { drawerState.close(); exportTextLauncher.launch(tr(R.string.export_text_file_name)) } },
                 onShare = {
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, "我在用「仓匣」记录和收藏文字：写下文字，把日记收进信桶里。")
+                        putExtra(Intent.EXTRA_TEXT, tr(R.string.share_app_text))
                     }
-                    context.startActivity(Intent.createChooser(shareIntent, "分享仓匣"))
+                    context.startActivity(Intent.createChooser(shareIntent, tr(R.string.share_app_title)))
                 },
                 onAbout = { scope.launch { drawerState.close() }; onAboutClick() },
             )
@@ -416,14 +425,14 @@ fun HomeScreen(
             }
         } else if (visibleNotes.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("没有匹配的记录", color = CangxiaMuted)
+                Text(tr(R.string.no_matching_letters), color = CangxiaMuted)
             }
         } else if (viewMode == "media") {
             val visibleNoteIds = visibleNotes.map { it.id }.toSet()
             val visibleGalleryAttachments = galleryAttachments.filter { it.noteId in visibleNoteIds }
             if (visibleGalleryAttachments.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text("还没有手绘、照片或视频", color = CangxiaMuted)
+                    Text(tr(R.string.media_empty), color = CangxiaMuted)
                 }
             } else {
                 val groups = visibleGalleryAttachments.groupBy { attachment ->
@@ -432,7 +441,7 @@ fun HomeScreen(
                 LazyColumn(Modifier.fillMaxSize().padding(padding).readableWidth().padding(horizontal = 16.dp)) {
                     groups.forEach { (month, monthItems) ->
                         item(key = "media-month-$month") {
-                            Text(month.format(DateTimeFormatter.ofPattern("yyyy年M月")), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                            Text(month.formatAs(DateStyle.YEAR_MONTH), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
                         }
                         item(key = "media-grid-$month") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -488,14 +497,14 @@ fun HomeScreen(
                                     androidx.compose.material3.FilterChip(
                                         selected = timelineGranularity == option,
                                         onClick = { timelineGranularity = option },
-                                        label = { Text("按${option.label}") },
+                                        label = { Text(tr(option.labelRes)) },
                                     )
                                 }
                             }
                         }
                         timelineGroups(visibleNotes, timelineGranularity).forEach { group ->
                             item(key = "timeline-head-${group.key}") {
-                                Text("${group.label} · ${group.notes.size} 条", style = MaterialTheme.typography.titleSmall, color = CangxiaInk, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                                Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                             }
                             items(group.notes, key = { "timeline-${group.key}-${it.id}" }) { note ->
                                 NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
@@ -506,12 +515,12 @@ fun HomeScreen(
                     "tags" -> {
                         val groups = linkedMapOf<String, MutableList<Note>>()
                         visibleNotes.forEach { note ->
-                            val tags = tagsOf(note).ifEmpty { listOf("未分类") }
+                            val tags = tagsOf(note).ifEmpty { listOf(tr(R.string.untagged)) }
                             tags.forEach { tag -> groups.getOrPut(tag) { mutableListOf() }.add(note) }
                         }
                         groups.forEach { (tag, taggedNotes) ->
                             item(key = "tag-$tag") {
-                                Text("我的记录  →  #$tag", style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                                Text(tr(R.string.my_letters_tag, tag), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
                             }
                             items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
                                 Spacer(modifier = Modifier.height(12.dp)) }
@@ -521,19 +530,19 @@ fun HomeScreen(
                         val groups = linkedMapOf<String, MutableList<Note>>()
                         visibleNotes.forEach { note ->
                             val branches = if (mindMapGrouping == "tag") {
-                                tagsOf(note).ifEmpty { listOf("未分类") }.map { "#$it" }
+                                tagsOf(note).ifEmpty { listOf(tr(R.string.untagged)) }.map { "#$it" }
                             } else {
                                 val date = Instant.ofEpochMilli(note.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
                                 listOf(when (dateGrouping) {
-                                    "year" -> date.format(DateTimeFormatter.ofPattern("yyyy年"))
-                                    "month" -> date.format(DateTimeFormatter.ofPattern("yyyy年M月"))
-                                    else -> date.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
+                                    "year" -> date.formatAs(DateStyle.YEAR)
+                                    "month" -> date.formatAs(DateStyle.YEAR_MONTH)
+                                    else -> date.formatAs(DateStyle.DATE)
                                 })
                             }
                             branches.forEach { branch -> groups.getOrPut(branch) { mutableListOf() }.add(note) }
                         }
                         item(key = "mindmap-root") {
-                            Text("我的记录", style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.padding(vertical = 12.dp))
+                            Text(tr(R.string.my_letters), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.padding(vertical = 12.dp))
                         }
                         groups.forEach { (branch, branchNotes) ->
                             item(key = "mindmap-branch-$branch") {

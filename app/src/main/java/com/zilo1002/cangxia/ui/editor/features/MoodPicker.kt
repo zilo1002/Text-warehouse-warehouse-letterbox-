@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -27,18 +29,21 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 data class MoodOption(
     val key: String,
     val emoji: String,
-    val label: String,
-)
+    @androidx.annotation.StringRes val labelRes: Int,
+) {
+    /** Shown in the UI language. */
+    val label: String get() = tr(labelRes)
+}
 
 val MoodOptions: List<MoodOption> = listOf(
-    MoodOption("happy", "😊", "开心"),
-    MoodOption("calm", "🙂", "平静"),
-    MoodOption("tired", "😴", "疲惫"),
-    MoodOption("sad", "😢", "难过"),
-    MoodOption("angry", "😠", "生气"),
-    MoodOption("excited", "🤩", "兴奋"),
-    MoodOption("loved", "🥰", "幸福"),
-    MoodOption("sick", "🤒", "不舒服"),
+    MoodOption("happy", "😊", R.string.mood_happy),
+    MoodOption("calm", "🙂", R.string.mood_calm),
+    MoodOption("tired", "😴", R.string.mood_tired),
+    MoodOption("sad", "😢", R.string.mood_sad),
+    MoodOption("angry", "😠", R.string.mood_angry),
+    MoodOption("excited", "🤩", R.string.mood_excited),
+    MoodOption("loved", "🥰", R.string.mood_loved),
+    MoodOption("sick", "🤒", R.string.mood_sick),
 )
 
 /** Maps a mood key to its emoji. Unknown keys (including "") map to "". */

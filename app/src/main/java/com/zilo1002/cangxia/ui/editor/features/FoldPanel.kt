@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,17 +36,32 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 /** One fold option: its key, label and description. */
 data class FoldOption(
     val key: String,
-    val label: String,
-    val description: String,
-)
+    @androidx.annotation.StringRes val labelRes: Int,
+    @androidx.annotation.StringRes val descriptionRes: Int,
+) {
+    val label: String get() = tr(labelRes)
+    val description: String get() = tr(descriptionRes)
+}
 
 val FoldOptions: List<FoldOption> = listOf(
-    FoldOption("none", "不折叠", "一张平整的信纸"),
-    FoldOption("bi", "二折叠", "中间对折一次"),
-    FoldOption("tri", "三折叠", "一张纸分成三栏"),
+    FoldOption("none", R.string.fold_none, R.string.fold_none_desc),
+    FoldOption("bi", R.string.fold_bi, R.string.fold_bi_desc),
+    FoldOption("tri", R.string.fold_tri, R.string.fold_tri_desc),
 )
 
-data class FoldPaperSizeOption(val key: String, val label: String, val dimensions: String)
+data class FoldPaperSizeOption(val key: String, private val fixedLabel: String, private val fixedDimensions: String) {
+    /** Paper names like A4 stay as they are; 方形 / 长页 follow the UI language. */
+    val label: String get() = when (key) {
+        "square" -> tr(R.string.paper_square)
+        "long" -> tr(R.string.paper_long)
+        else -> fixedLabel
+    }
+    val dimensions: String get() = when (key) {
+        "square" -> tr(R.string.paper_square_desc)
+        "long" -> tr(R.string.paper_long_desc)
+        else -> fixedDimensions
+    }
+}
 
 /** Standard portrait sheet sizes; existing notes default to A4. */
 val FoldPaperSizes = listOf(
@@ -51,8 +70,8 @@ val FoldPaperSizes = listOf(
     FoldPaperSizeOption("a5", "A5", "148 × 210 mm"),
     FoldPaperSizeOption("letter", "Letter", "216 × 279 mm"),
     FoldPaperSizeOption("legal", "Legal", "216 × 356 mm"),
-    FoldPaperSizeOption("square", "方形", "正方比例"),
-    FoldPaperSizeOption("long", "长页", "加长比例"),
+    FoldPaperSizeOption("square", "", ""),
+    FoldPaperSizeOption("long", "", ""),
 )
 
 fun foldPaperHeightDp(size: String): Dp = when (size) {

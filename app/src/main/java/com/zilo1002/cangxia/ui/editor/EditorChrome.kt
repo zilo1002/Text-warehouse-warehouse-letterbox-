@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor
 
+import com.zilo1002.cangxia.util.tr
+
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -95,7 +97,7 @@ internal fun EditorTopBar(
             }
         }
         IconButton(onClick = onPreviewClick) {
-            Icon(EditorActionIcons.preview, contentDescription = "预览保存后的效果", tint = CangxiaInk)
+            Icon(EditorActionIcons.preview, contentDescription = tr(R.string.preview_saved_look), tint = CangxiaInk)
         }
         IconButton(onClick = onToggleEyeProtection) {
             Icon(
@@ -156,17 +158,17 @@ internal fun EditorToolbar(
             MediaPickerButton(onPicked = onMediaPicked)
             EditorToolButton(
                 icon = EditorActionIcons.background,
-                label = "背景",
+                label = tr(R.string.tool_background),
                 onClick = { onOpenSheet("noteBackground") },
             )
             EditorToolButton(
                 icon = EditorActionIcons.paper,
-                label = "纸张",
+                label = tr(R.string.tool_paper),
                 onClick = { onOpenSheet("paper") },
             )
             EditorToolButton(
                 icon = EditorActionIcons.fold,
-                label = "折叠",
+                label = tr(R.string.tool_fold),
                 onClick = { onOpenSheet("fold") },
             )
             EditorToolButton(

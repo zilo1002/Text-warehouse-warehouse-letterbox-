@@ -1,5 +1,11 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.util.trPlural
+
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,12 +55,12 @@ import com.zilo1002.cangxia.data.AutoBackup
 internal fun DeleteSelectionDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("删除所选记录？") },
-        text = { Text("将永久删除 $count 条记录及其附件，无法撤销。") },
+        title = { Text(tr(R.string.delete_selection_title)) },
+        text = { Text(trPlural(R.plurals.delete_selection_body, count)) },
         confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onConfirm) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            androidx.compose.material3.TextButton(onClick = onConfirm) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -69,11 +75,11 @@ internal fun TagBrowserDialog(
     val tags = notes.flatMap(::tagsOf).distinct().sorted()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("标签管理") },
+        title = { Text(tr(R.string.tags_manage)) },
         text = {
-            if (tags.isEmpty()) Text("还没有添加标签。")
+            if (tags.isEmpty()) Text(tr(R.string.tags_none))
             else Column {
-                Text("重命名或移除标签；移除标签不会删除记录。", color = CangxiaMuted)
+                Text(tr(R.string.tags_manage_hint), color = CangxiaMuted)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
                     items(tags, key = { it }) { tag ->
@@ -82,14 +88,14 @@ internal fun TagBrowserDialog(
                                 onClick = { onOpenTag(tag) },
                                 modifier = Modifier.weight(1f),
                             ) { Text("#$tag · ${tagsOf(notes.filter { tag in tagsOf(it) }.firstOrNull() ?: return@TextButton).size}") }
-                            androidx.compose.material3.TextButton(onClick = { onRenameTag(tag) }) { Text("改名") }
-                            androidx.compose.material3.TextButton(onClick = { onDeleteTag(tag) }) { Text("移除") }
+                            androidx.compose.material3.TextButton(onClick = { onRenameTag(tag) }) { Text(tr(R.string.rename)) }
+                            androidx.compose.material3.TextButton(onClick = { onDeleteTag(tag) }) { Text(tr(R.string.remove)) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("完成") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
     )
 }
 
@@ -97,15 +103,15 @@ internal fun TagBrowserDialog(
 internal fun RenameTagDialog(input: String, onInputChange: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("重命名标签") },
-        text = { OutlinedTextField(value = input, onValueChange = onInputChange, singleLine = true, label = { Text("新标签名") }) },
+        title = { Text(tr(R.string.rename_tag)) },
+        text = { OutlinedTextField(value = input, onValueChange = onInputChange, singleLine = true, label = { Text(tr(R.string.new_tag_name)) }) },
         confirmButton = {
             androidx.compose.material3.TextButton(
                 enabled = input.trim().removePrefix("#").isNotBlank() && ',' !in input,
                 onClick = onSave,
-            ) { Text("保存") }
+            ) { Text(tr(R.string.save)) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -113,10 +119,10 @@ internal fun RenameTagDialog(input: String, onInputChange: (String) -> Unit, onS
 internal fun DeleteTagDialog(tag: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("移除 #$tag？") },
-        text = { Text("只会从记录中移除这个标签，记录内容不会删除。") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onConfirm) { Text("移除标签") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("取消") } },
+        title = { Text(tr(R.string.remove_tag_title, tag)) },
+        text = { Text(tr(R.string.remove_tag_body)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onConfirm) { Text(tr(R.string.remove_tag)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
     )
 }
 
@@ -131,11 +137,11 @@ internal fun SettingsDialog(
     val selectedPalette = CangxiaPalettes.current.key
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(when (section) { "appearance" -> "界面颜色"; "security" -> "日记锁"; else -> "关于仓匣" }) },
+        title = { Text(when (section) { "appearance" -> tr(R.string.settings_appearance); "security" -> tr(R.string.settings_diary_lock); else -> tr(R.string.about_title) }) },
         text = {
             when (section) {
                 "appearance" -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                    Text("只更改应用界面，不会改动每封信的外观。")
+                    Text(tr(R.string.appearance_hint))
                     Spacer(Modifier.height(8.dp))
                     CangxiaPalettes.options.forEach { palette ->
                         Row(
@@ -144,24 +150,24 @@ internal fun SettingsDialog(
                         ) {
                             RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
                             PaletteSwatch(palette)
-                            Text(palette.name, modifier = Modifier.padding(start = 10.dp))
+                            Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
                         }
                     }
                 }
                 "security" -> Column {
-                    Text("用设备的屏幕锁验证后才能查看日记；仓匣不会保存你的锁屏密码。")
+                    Text(tr(R.string.lock_hint))
                     Spacer(Modifier.height(8.dp))
-                    Text("开启后，多任务界面里不显示日记内容，也无法截屏；离开仓匣超过 2 分钟再回来需要重新验证。", color = CangxiaMuted)
+                    Text(tr(R.string.lock_hint_more), color = CangxiaMuted)
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("启用日记锁", modifier = Modifier.weight(1f))
+                        Text(tr(R.string.lock_enable), modifier = Modifier.weight(1f))
                         Switch(checked = diaryLockEnabled, onCheckedChange = onDiaryLockChange)
                     }
                 }
-                else -> Text("记录默认保存在此设备。备份文件由你选择保存位置；应用不会自动上传记录。")
+                else -> Text(tr(R.string.about_local_note))
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("完成") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
     )
 }
 
@@ -180,51 +186,51 @@ internal fun BackupDialog(
     val autoEnabled = status?.autoEnabled == true
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("备份与恢复") },
+        title = { Text(tr(R.string.backup_title)) },
         text = {
             Column {
                 Text(
-                    "上次备份：" + (status?.lastBackupAt?.takeIf { it > 0 }?.let(::formatDateTime) ?: "还没有备份"),
+                    tr(R.string.backup_last, status?.lastBackupAt?.takeIf { it > 0 }?.let { formatDateTime(it) } ?: tr(R.string.backup_never)),
                     color = CangxiaInk,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text("备份包含全部记录、附件和历史版本，保存为一个 zip 文件。", color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
+                Text(tr(R.string.backup_contents_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onExport, enabled = !busy, modifier = Modifier.weight(1f)) { Text("导出备份") }
-                    OutlinedButton(onClick = onRestore, enabled = !busy, modifier = Modifier.weight(1f)) { Text("恢复备份") }
+                    OutlinedButton(onClick = onExport, enabled = !busy, modifier = Modifier.weight(1f)) { Text(tr(R.string.backup_export)) }
+                    OutlinedButton(onClick = onRestore, enabled = !busy, modifier = Modifier.weight(1f)) { Text(tr(R.string.backup_restore)) }
                 }
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(CangxiaBorder))
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("自动备份到文件夹", modifier = Modifier.weight(1f), color = CangxiaInk)
+                    Text(tr(R.string.backup_auto), modifier = Modifier.weight(1f), color = CangxiaInk)
                     Switch(checked = autoEnabled, enabled = !busy && status != null, onCheckedChange = onAutoBackupChange)
                 }
                 Text(
-                    "每周一次，打开仓匣时自动备份到你选的文件夹，只保留最近 5 份自动备份。",
+                    tr(R.string.backup_auto_hint),
                     color = CangxiaMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (autoEnabled) {
                     Spacer(Modifier.height(8.dp))
-                    Text("文件夹：${status.folderLabel}", style = MaterialTheme.typography.bodySmall, color = CangxiaInk)
+                    Text(tr(R.string.backup_folder, status.folderLabel), style = MaterialTheme.typography.bodySmall, color = CangxiaInk)
                     Text(
-                        "上次自动备份：" + (status.lastAutoBackupAt.takeIf { it > 0 }?.let(::formatDateTime) ?: "还没有"),
+                        tr(R.string.backup_last_auto, status.lastAutoBackupAt.takeIf { it > 0 }?.let { formatDateTime(it) } ?: tr(R.string.backup_never_short)),
                         style = MaterialTheme.typography.bodySmall,
                         color = CangxiaInk,
                     )
                     if (status.lastAutoError.isNotBlank()) {
-                        Text("上次自动备份失败：${status.lastAutoError}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text(tr(R.string.backup_last_auto_failed, status.lastAutoError), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     Row {
-                        androidx.compose.material3.TextButton(onClick = onBackupNow, enabled = !busy) { Text(if (busy) "正在备份…" else "立即备份") }
-                        androidx.compose.material3.TextButton(onClick = onChangeFolder, enabled = !busy) { Text("更换文件夹") }
+                        androidx.compose.material3.TextButton(onClick = onBackupNow, enabled = !busy) { Text(if (busy) tr(R.string.backup_running) else tr(R.string.backup_now)) }
+                        androidx.compose.material3.TextButton(onClick = onChangeFolder, enabled = !busy) { Text(tr(R.string.change_folder)) }
                     }
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("完成") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
     )
 }
 
@@ -237,15 +243,15 @@ internal fun RestoreSummaryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("恢复本地备份") },
-        text = { Text("格式 v${summary.formatVersion} · ${summary.noteCount} 条记录 · ${summary.mediaCount} 个媒体文件 · ${summary.conflictCount} 条编号冲突。选择如何处理冲突记录。") },
+        title = { Text(tr(R.string.restore_title)) },
+        text = { Text(tr(R.string.restore_summary, summary.formatVersion, summary.noteCount, summary.mediaCount, summary.conflictCount)) },
         confirmButton = {
             Row {
-                androidx.compose.material3.TextButton(onClick = onSkipDuplicates) { Text("跳过重复项") }
-                if (summary.conflictCount > 0) androidx.compose.material3.TextButton(onClick = onReplaceConflicts) { Text("替换冲突项") }
+                androidx.compose.material3.TextButton(onClick = onSkipDuplicates) { Text(tr(R.string.restore_skip)) }
+                if (summary.conflictCount > 0) androidx.compose.material3.TextButton(onClick = onReplaceConflicts) { Text(tr(R.string.restore_replace)) }
             }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
     )
 }
 

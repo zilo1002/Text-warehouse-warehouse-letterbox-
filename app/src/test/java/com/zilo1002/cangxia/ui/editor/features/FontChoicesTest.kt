@@ -10,7 +10,7 @@ import org.junit.Test
 class FontChoicesTest {
     @Test
     fun offersExpandedSystemFontStyles() {
-        val keys = FontChoices.map { it.first }.toSet()
+        val keys = FontChoiceKeys.toSet()
         assertTrue(keys.size >= 10)
         assertTrue(keys.containsAll(setOf("sansLight", "sansMedium", "sansCondensed", "sansBlack", "serifMono", "casual")))
     }
@@ -22,23 +22,23 @@ class FontChoicesTest {
             "serif", "serifMono", "cursive", "casual", "monospace", "bold",
         )
         val v160 = listOf("maShanZheng", "zhiMangXing", "longCang", "liuJianMaoCao", "zcoolKuaiLe", "zcoolXiaoWei")
-        assertEquals(legacy + v160, FontChoices.take(legacy.size + v160.size).map { it.first })
+        assertEquals(legacy + v160, FontChoiceKeys.take(legacy.size + v160.size))
         legacy.forEach { assertNull("$it must stay a system family", bundledFontRes(it)) }
-        assertEquals(FontChoices.size, FontChoices.map { it.first }.toSet().size)
+        assertEquals(FontChoiceKeys.size, FontChoiceKeys.toSet().size)
         // 1.6.0 labels and resources are unchanged so existing notes render identically.
         val v160Files = listOf(
             "cx_ma_shan_zheng.ttf", "cx_zhi_mang_xing.ttf", "cx_long_cang.ttf",
             "cx_liu_jian_mao_cao.ttf", "cx_zcool_kuaile.ttf", "cx_zcool_xiaowei.ttf",
         )
         assertEquals(v160Files, v160.map { bundledFont(it)!!.file })
-        assertTrue(FontChoices.none { it.first.startsWith("user:") })
+        assertTrue(FontChoiceKeys.none { it.startsWith("user:") })
     }
 
     @Test
     fun manyChineseAndEnglishFontsAreBundled() {
         assertTrue(BundledFonts.count { it.group == FontGroup.Chinese } >= 11)
         assertTrue(BundledFonts.count { it.group == FontGroup.English } >= 15)
-        assertEquals(BundledFontKeys, FontChoices.map { it.first }.filter { it in BundledFontKeys }.toSet())
+        assertEquals(BundledFontKeys, FontChoiceKeys.filter { it in BundledFontKeys }.toSet())
     }
 
     @Test

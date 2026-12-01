@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.data
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -127,12 +131,12 @@ object AutoBackup {
     ): Result<String> = mutex.withLock {
         withContext(Dispatchers.IO) {
             val result = runCatching {
-                val folder = tree ?: error("还没有选择备份文件夹")
+                val folder = tree ?: error(tr(R.string.autobackup_no_folder))
                 val resolver = context.contentResolver
                 val dirUri = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
                 val name = autoBackupFileName(now)
                 val target = DocumentsContract.createDocument(resolver, dirUri, "application/zip", name)
-                    ?: error("无法在备份文件夹中创建文件")
+                    ?: error(tr(R.string.autobackup_cannot_create))
                 try {
                     BackupManager.export(context, db, target)
                 } catch (failure: Throwable) {
@@ -146,7 +150,7 @@ object AutoBackup {
             result.onSuccess {
                 edit.putLong(KEY_LAST_AUTO_BACKUP_AT, now).putLong(KEY_LAST_BACKUP_AT, now).remove(KEY_LAST_AUTO_ERROR)
             }.onFailure { failure ->
-                edit.putString(KEY_LAST_AUTO_ERROR, failure.message ?: "备份文件夹不可写")
+                edit.putString(KEY_LAST_AUTO_ERROR, failure.message ?: tr(R.string.autobackup_folder_not_writable))
             }
             edit.apply()
             result
@@ -176,8 +180,8 @@ object AutoBackup {
     }
 
     private fun folderLabel(tree: Uri): String = runCatching {
-        DocumentsContract.getTreeDocumentId(tree).substringAfterLast(':').ifBlank { "已选择的文件夹" }
-    }.getOrDefault("已选择的文件夹")
+        DocumentsContract.getTreeDocumentId(tree).substringAfterLast(':').ifBlank { tr(R.string.autobackup_chosen_folder) }
+    }.getOrDefault(tr(R.string.autobackup_chosen_folder))
 }
 
 const val AUTO_BACKUP_PREFIX = "cangxia-auto-backup-"

@@ -1,5 +1,8 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.util.tr
+
 import android.annotation.SuppressLint
 import android.graphics.Color as AndroidColor
 import android.os.Handler
@@ -49,6 +52,11 @@ internal class LetterStackBridge(private val main: Handler) {
     @Volatile var onState: (Int) -> Unit = {}
     @Volatile var pageMode: String = LetterStackMode.DRAW.js
     @Volatile var pageTheme: String = ""
+    @Volatile var pageStrings: String = "{}"
+
+    /** The page's labels in the UI language (1.6.2), as JSON; read when the page loads. */
+    @JavascriptInterface
+    fun getStrings(): String = pageStrings
 
     /** 信封抽取 ("draw") or 信封叠放 ("pile"); read once when the page loads, later changes use LetterStack.setMode(). */
     @JavascriptInterface
@@ -114,7 +122,7 @@ internal fun LetterStackWebView(
                         photoColorCache[path] ?: sampleEnvelopeColor(appContext, path)?.also { photoColorCache[path] = it }
                     }
                 },
-                formatDate = ::formatDate,
+                formatDate = { formatDate(it) },
             )
         }
     }
@@ -138,6 +146,8 @@ internal fun LetterStackWebView(
     }
     bridge.pageMode = mode.js
     bridge.pageTheme = themeJson
+    // A system-language change recreates the activity, so the page reloads and reads these again.
+    bridge.pageStrings = remember(androidx.compose.ui.platform.LocalConfiguration.current) { letterStackStringsJson() }
 
     // Switching between 信封抽取 and 信封叠放 keeps the page and only changes how the pile plays.
     LaunchedEffect(mode, pageReady) {
@@ -243,3 +253,22 @@ internal fun LetterStackWebView(
         },
     )
 }
+
+/** Labels of the bundled letter-pile page, from string resources (see assets/letter_stack/index.html `T`). */
+internal fun letterStackStringsJson(): String = org.json.JSONObject()
+    .put("lang", tr(R.string.ls_lang))
+    .put("untitled", tr(R.string.untitled_short))
+    .put("pick", tr(R.string.ls_pick))
+    .put("prev", tr(R.string.ls_prev))
+    .put("next", tr(R.string.ls_next))
+    .put("scene", tr(R.string.ls_scene))
+    .put("drawing", tr(R.string.ls_drawing))
+    .put("choosing", tr(R.string.ls_choosing))
+    .put("empty", tr(R.string.ls_empty))
+    .put("idleDraw", tr(R.string.ls_idle_draw))
+    .put("idlePile", tr(R.string.ls_idle_pile))
+    .put("hint1", tr(R.string.ls_hint1))
+    .put("hint2", tr(R.string.ls_hint2))
+    .put("hint3", tr(R.string.ls_hint3))
+    .put("hint4", tr(R.string.ls_hint4))
+    .toString()

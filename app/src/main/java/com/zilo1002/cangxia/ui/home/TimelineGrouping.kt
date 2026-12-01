@@ -5,10 +5,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.util.Locale
+import com.zilo1002.cangxia.util.DateStyle
+import com.zilo1002.cangxia.util.formatAs
 
-internal enum class TimelineGranularity(val label: String) {
-    YEAR("年"), MONTH("月"), DAY("日")
+internal enum class TimelineGranularity(@androidx.annotation.StringRes val labelRes: Int) {
+    YEAR(com.zilo1002.cangxia.R.string.timeline_by_year),
+    MONTH(com.zilo1002.cangxia.R.string.timeline_by_month),
+    DAY(com.zilo1002.cangxia.R.string.timeline_by_day),
 }
 
 internal data class TimelineGroup(val key: String, val label: String, val notes: List<Note>)
@@ -18,6 +22,7 @@ internal fun timelineGroups(
     notes: List<Note>,
     granularity: TimelineGranularity,
     zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
 ): List<TimelineGroup> {
     val grouped = notes.groupBy { note ->
         Instant.ofEpochMilli(note.createdAt).atZone(zone).toLocalDate().let { date ->
@@ -31,9 +36,9 @@ internal fun timelineGroups(
     return grouped.entries.sortedByDescending { it.key }.map { (key, items) ->
         val firstDate = Instant.ofEpochMilli(items.maxOf { it.createdAt }).atZone(zone).toLocalDate()
         val label = when (granularity) {
-            TimelineGranularity.YEAR -> firstDate.format(DateTimeFormatter.ofPattern("yyyy年"))
-            TimelineGranularity.MONTH -> firstDate.format(DateTimeFormatter.ofPattern("yyyy年M月"))
-            TimelineGranularity.DAY -> firstDate.format(DateTimeFormatter.ofPattern("yyyy年M月d日"))
+            TimelineGranularity.YEAR -> firstDate.formatAs(DateStyle.YEAR, locale)
+            TimelineGranularity.MONTH -> firstDate.formatAs(DateStyle.YEAR_MONTH, locale)
+            TimelineGranularity.DAY -> firstDate.formatAs(DateStyle.DATE, locale)
         }
         TimelineGroup(key, label, items.sortedByDescending { it.createdAt })
     }

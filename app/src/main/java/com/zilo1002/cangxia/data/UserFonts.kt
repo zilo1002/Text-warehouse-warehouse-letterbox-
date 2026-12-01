@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.data
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import android.content.Context
 import android.graphics.Typeface
 import android.net.Uri
@@ -98,7 +102,7 @@ object UserFontStore {
         }
         val temp = File(d, "import-${UUID.randomUUID()}.tmp")
         try {
-            val input = resolver.openInputStream(uri) ?: throw IllegalArgumentException("无法读取所选文件")
+            val input = resolver.openInputStream(uri) ?: throw IllegalArgumentException(tr(R.string.error_cannot_read_selected))
             input.use { src ->
                 temp.outputStream().use { out ->
                     val buffer = ByteArray(64 * 1024)
@@ -107,27 +111,27 @@ object UserFontStore {
                         val n = src.read(buffer)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_FONT_BYTES) throw IllegalArgumentException("字体文件太大（上限 60 MB）")
+                        if (total > MAX_FONT_BYTES) throw IllegalArgumentException(tr(R.string.font_too_large))
                         out.write(buffer, 0, n)
                     }
                 }
             }
             val header = ByteArray(4)
             RandomAccessFile(temp, "r").use { raf ->
-                if (raf.length() < 12) throw IllegalArgumentException("不是有效的字体文件")
+                if (raf.length() < 12) throw IllegalArgumentException(tr(R.string.font_not_valid))
                 raf.readFully(header)
             }
             val kind = sniffFontKind(header) ?: throw IllegalArgumentException(
                 if (header.contentEquals("wOFF".toByteArray()) || header.contentEquals("wOF2".toByteArray())) {
-                    "暂不支持 WOFF 网页字体，请选择 .ttf 或 .otf 文件"
+                    tr(R.string.font_woff_unsupported)
                 } else {
-                    "不是有效的字体文件（支持 .ttf / .otf）"
+                    tr(R.string.font_not_valid_ext)
                 },
             )
             checkLoadable(temp)
             val name = (runCatching { readFontName(temp) }.getOrNull()
                 ?: displayName.substringBeforeLast('.').trim())
-                .ifBlank { "我的字体" }
+                .ifBlank { tr(R.string.font_tab_mine) }
                 .take(40)
             val uuid = UUID.randomUUID().toString()
             val fileName = "$uuid.$kind"
@@ -178,7 +182,7 @@ object UserFontStore {
         return try {
             source.copyTo(target, overwrite = true)
             synchronized(lock) {
-                val next = state.value + UserFont(id, name.ifBlank { "我的字体" }.take(40), fileName, System.currentTimeMillis())
+                val next = state.value + UserFont(id, name.ifBlank { tr(R.string.font_tab_mine) }.take(40), fileName, System.currentTimeMillis())
                 writeIndex(d, next)
                 state.value = next
             }
@@ -221,7 +225,7 @@ object UserFontStore {
         } catch (e: Exception) {
             null
         }
-        if (loaded == null) throw IllegalArgumentException("系统无法加载这个字体")
+        if (loaded == null) throw IllegalArgumentException(tr(R.string.font_cannot_load))
     }
 
     /**
@@ -290,7 +294,7 @@ object UserFontStore {
                 val id = o.optString("id")
                 val name = o.optString("file")
                 if (!isUserFontId(id) || !FILE_REGEX.matches(name)) return@mapNotNull null
-                UserFont(id, o.optString("name").ifBlank { "我的字体" }, name, o.optLong("addedAt"))
+                UserFont(id, o.optString("name").ifBlank { tr(R.string.font_tab_mine) }, name, o.optLong("addedAt"))
             }.distinctBy { it.id }
         }.getOrDefault(emptyList())
     }

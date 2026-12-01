@@ -20,7 +20,7 @@ object UpdateInstaller {
         runCatching { context.contentResolver.takePersistableUriPermission(apkUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         runCatching { context.contentResolver.takePersistableUriPermission(apkUri, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-            throw SecurityException("请先在系统设置中允许仓匣安装外部更新包，再重新选择 APK。")
+            throw SecurityException(context.getString(R.string.update_allow_install_first))
         }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
@@ -30,7 +30,7 @@ object UpdateInstaller {
         val session = installer.openSession(sessionId)
         try {
             val input = context.contentResolver.openInputStream(apkUri)
-                ?: error("无法读取所选 APK")
+                ?: error(context.getString(R.string.update_apk_unreadable))
             input.use { source ->
                 session.openWrite("cangxia-update.apk", 0, -1).use { target ->
                     source.copyTo(target)
@@ -77,7 +77,7 @@ class UpdateInstallResultReceiver : BroadcastReceiver() {
         when (status) {
             PackageInstaller.STATUS_SUCCESS -> {
                 val removed = source?.let { UpdateInstaller.deleteSelectedApk(context.contentResolver, it) } ?: false
-                val message = if (removed) "更新安装成功，原安装包已清理。" else "更新安装成功，但原安装包未能自动删除。"
+                val message = if (removed) context.getString(R.string.update_installed_cleaned) else context.getString(R.string.update_installed_not_cleaned)
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
@@ -86,7 +86,7 @@ class UpdateInstallResultReceiver : BroadcastReceiver() {
             }
             else -> {
                 val details = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
-                Toast.makeText(context, "更新没有安装${if (details.isBlank()) "" else "：$details"}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, if (details.isBlank()) context.getString(R.string.update_not_installed) else context.getString(R.string.update_not_installed_detail, details), Toast.LENGTH_LONG).show()
             }
         }
     }

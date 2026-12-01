@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.R
+
 import androidx.compose.runtime.saveable.Saver
 
 /**
@@ -38,9 +40,10 @@ internal fun letterStackModeFor(viewMode: String): LetterStackMode? = when (norm
 }
 
 /** Menu label for each pile mode. */
-internal fun letterStackModeLabel(mode: LetterStackMode): String = when (mode) {
-    LetterStackMode.DRAW -> "信封抽取"
-    LetterStackMode.PILE -> "信封叠放"
+@androidx.annotation.StringRes
+internal fun letterStackModeLabel(mode: LetterStackMode): Int = when (mode) {
+    LetterStackMode.DRAW -> R.string.view_draw
+    LetterStackMode.PILE -> R.string.view_pile
 }
 
 /** Saver for the home view mode: restoring an old saved value goes through [normalizeHomeViewMode]. */

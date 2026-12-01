@@ -12,7 +12,7 @@ class CangxiaPalettesTest {
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
         assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye"), keys)
         assertEquals(keys.size, keys.toSet().size)
-        assertEquals(keys.size, CangxiaPalettes.options.map { it.name }.toSet().size)
+        assertEquals(keys.size, CangxiaPalettes.options.map { it.nameRes }.toSet().size)
         assertTrue(CangxiaPalettes.options.first { it.key == "night" }.isDark)
         assertTrue(CangxiaPalettes.options.first { it.key == "moye" }.isDark)
     }

@@ -375,12 +375,28 @@ body.empty .letter-nav{display:none!important;}
   var choosing = false;   // 信封叠放：滚轮打开、正在挑信
   // 对外报告的状态：0 待命 1 已抽出 2 已开封 3 阅读中 4 正在滚轮里挑信（与 EnvelopeStackLayout.kt 一致）
   var STATE_CHOOSING = 4;
-  var hints = [
-    '点一下信堆，抽出一封信',
-    '再点一下，抽出信纸',
-    '最后点一下，展开信纸',
-    '点信纸以外的地方重新开始，也可以用下面的按钮换一封'
-  ];
+  // 界面文字：App 通过 CangxiaBridge.getStrings() 按系统语言提供（1.6.2 多语言）；浏览器单独打开时用下面的中文
+  var T = {
+    lang: 'zh-CN', untitled: '未命名', pick: '抽出这封', prev: '← 上一封', next: '下一封 →',
+    scene: '点击信堆进行拆信互动', drawing: '抽信中……', choosing: '上下滑动挑一封，点中间那封抽出来',
+    empty: '这里还没有信', idleDraw: '点一下信堆，随机抽一封', idlePile: '点一下信堆，挑一封信',
+    hint1: '点一下信堆，抽出一封信', hint2: '再点一下，抽出信纸', hint3: '最后点一下，展开信纸',
+    hint4: '点信纸以外的地方重新开始，也可以用下面的按钮换一封'
+  };
+  if (bridge && typeof bridge.getStrings === 'function'){
+    try {
+      var given = JSON.parse(String(bridge.getStrings()) || '{}');
+      for (var tk in given) if (Object.prototype.hasOwnProperty.call(given, tk) && typeof given[tk] === 'string' && given[tk]) T[tk] = given[tk];
+    } catch (err){}
+  }
+  document.documentElement.lang = T.lang;
+  (function(){
+    var pickBtn = document.querySelector('.reel-pick'); if (pickBtn) pickBtn.textContent = T.pick;
+    var prevBtn = document.getElementById('prev-letter'); if (prevBtn) prevBtn.textContent = T.prev;
+    var nextBtn = document.getElementById('next-letter'); if (nextBtn) nextBtn.textContent = T.next;
+    var sceneEl = document.getElementById('scene'); if (sceneEl) sceneEl.setAttribute('aria-label', T.scene);
+  })();
+  var hints = [T.hint1, T.hint2, T.hint3, T.hint4];
 
   // 每封信：{id, title, color, date}，顺序为最新在前（信堆顶部 = 最新，底部 = 最早）
   var demoLetters = [
@@ -481,7 +497,7 @@ body.empty .letter-nav{display:none!important;}
     var l = letters[i];
     if (!l) return;
     tintEnvelope(l.color);
-    letterTitle.textContent = l.title || '未命名';
+    letterTitle.textContent = l.title || T.untitled;
     letterDate.textContent = l.date || '';
   }
 
@@ -491,11 +507,11 @@ body.empty .letter-nav{display:none!important;}
     document.body.classList.toggle('s1', state >= 1 && !drawing);
     document.body.classList.toggle('s2', state >= 2);
     document.body.classList.toggle('s3', state >= 3 && !bridge);
-    if (drawing) hint.textContent = '抽信中……';
-    else if (choosing) hint.textContent = '上下滑动挑一封，点中间那封抽出来';
-    else if (state === 0 && !letters.length) hint.textContent = '这里还没有信';
-    else if (state === 0 && mode === 'draw') hint.textContent = '点一下信堆，随机抽一封';
-    else if (state === 0) hint.textContent = '点一下信堆，挑一封信';
+    if (drawing) hint.textContent = T.drawing;
+    else if (choosing) hint.textContent = T.choosing;
+    else if (state === 0 && !letters.length) hint.textContent = T.empty;
+    else if (state === 0 && mode === 'draw') hint.textContent = T.idleDraw;
+    else if (state === 0) hint.textContent = T.idlePile;
     else hint.textContent = hints[Math.min(state, bridge ? 2 : 3)];
     notifyState();
   }
@@ -538,7 +554,7 @@ body.empty .letter-nav{display:none!important;}
     item.env.style.background = white ? '' : 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
     item.env.style.color = dark ? '#f3efe6' : '';
     item.env.classList.toggle('dark', dark);
-    item.t.textContent = (l && l.title) || '未命名';
+    item.t.textContent = (l && l.title) || T.untitled;
     item.d.textContent = (l && l.date) || '';
   }
   // 滚轮第 k 格显示哪封信：最后停住的那格是抽中的信，其余格子随机（只存下标，不渲染全部信）
@@ -835,7 +851,7 @@ body.empty .letter-nav{display:none!important;}
   function paperNode(l){
     var frag = document.createDocumentFragment();
     var h = document.createElement('h2');
-    h.textContent = l.title || '未命名';
+    h.textContent = l.title || T.untitled;
     frag.appendChild(h);
     if (l.html){
       var div = document.createElement('div');

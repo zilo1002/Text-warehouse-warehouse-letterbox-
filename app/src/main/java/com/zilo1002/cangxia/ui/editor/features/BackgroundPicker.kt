@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,42 +52,44 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 /** One background option: its key, display name, tab category and page colour. */
 data class BackgroundOption(
     val key: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val category: String,
     val background: Color,
-)
+) {
+    val label: String get() = tr(labelRes)
+}
 
 /** Dark backgrounds, whose text must be light (paper #FBFAF6). */
 private val DarkBackgroundKeys = setOf("dark", "green", "navy", "blackgold", "code", "blueprint", "starry")
 
 /** All background options. Categories: "simple" / "classic" / "cute". */
 val BackgroundOptions: List<BackgroundOption> = listOf(
-    BackgroundOption("paper", "纸白", "simple", Color(0xFFFBFAF6)),
-    BackgroundOption("cream", "奶油", "simple", Color(0xFFF7ECD4)),
-    BackgroundOption("sage", "鼠尾草绿", "simple", Color(0xFFE4EBE0)),
-    BackgroundOption("sky", "天空蓝", "simple", Color(0xFFE4EDF2)),
-    BackgroundOption("rose", "玫瑰粉", "simple", Color(0xFFF6E8E8)),
-    BackgroundOption("plantBorder", "植物边饰", "simple", Color(0xFFF4F7EE)),
-    BackgroundOption("dark", "墨色", "classic", Color(0xFF26251E)),
-    BackgroundOption("green", "深绿", "classic", Color(0xFF2E4038)),
-    BackgroundOption("navy", "藏青", "classic", Color(0xFF26324A)),
-    BackgroundOption("blackgold", "黑金信纸", "classic", Color(0xFF191714)),
-    BackgroundOption("silver", "银色信纸", "classic", Color(0xFFE2E4E6)),
-    BackgroundOption("vintagePaper", "复古纸感", "classic", Color(0xFFE9D9B8)),
-    BackgroundOption("code", "代码风格", "classic", Color(0xFF14231D)),
-    BackgroundOption("pink", "粉红", "cute", Color(0xFFFBEFF3)),
-    BackgroundOption("mint", "薄荷", "cute", Color(0xFFEAF6EF)),
-    BackgroundOption("lavender", "薰衣草", "cute", Color(0xFFF0EAF7)),
-    BackgroundOption("lemon", "柠檬黄", "cute", Color(0xFFFBF6DF)),
-    BackgroundOption("lined", "横线纸", "simple", Color(0xFFFFFEFA)),
-    BackgroundOption("gridPaper", "方格纸", "simple", Color(0xFFF7FAFC)),
-    BackgroundOption("dottedPaper", "点阵纸", "simple", Color(0xFFFFFEFA)),
-    BackgroundOption("kraft", "牛皮纸", "classic", Color(0xFFE6D0AD)),
-    BackgroundOption("watercolor", "水彩晕染", "classic", Color(0xFFF4EDE3)),
-    BackgroundOption("marble", "浅纹大理石", "classic", Color(0xFFF0F0EC)),
-    BackgroundOption("blueprint", "蓝图纸", "classic", Color(0xFF243B59)),
-    BackgroundOption("starry", "星夜纸", "classic", Color(0xFF26304A)),
-    BackgroundOption("floralPaper", "花枝纸", "cute", Color(0xFFF8F1EA)),
+    BackgroundOption("paper", R.string.bg_paper, "simple", Color(0xFFFBFAF6)),
+    BackgroundOption("cream", R.string.bg_cream, "simple", Color(0xFFF7ECD4)),
+    BackgroundOption("sage", R.string.bg_sage, "simple", Color(0xFFE4EBE0)),
+    BackgroundOption("sky", R.string.bg_sky, "simple", Color(0xFFE4EDF2)),
+    BackgroundOption("rose", R.string.bg_rose, "simple", Color(0xFFF6E8E8)),
+    BackgroundOption("plantBorder", R.string.bg_plant_border, "simple", Color(0xFFF4F7EE)),
+    BackgroundOption("dark", R.string.bg_dark, "classic", Color(0xFF26251E)),
+    BackgroundOption("green", R.string.bg_green, "classic", Color(0xFF2E4038)),
+    BackgroundOption("navy", R.string.bg_navy, "classic", Color(0xFF26324A)),
+    BackgroundOption("blackgold", R.string.bg_blackgold, "classic", Color(0xFF191714)),
+    BackgroundOption("silver", R.string.bg_silver, "classic", Color(0xFFE2E4E6)),
+    BackgroundOption("vintagePaper", R.string.bg_vintage_paper, "classic", Color(0xFFE9D9B8)),
+    BackgroundOption("code", R.string.bg_code, "classic", Color(0xFF14231D)),
+    BackgroundOption("pink", R.string.bg_pink, "cute", Color(0xFFFBEFF3)),
+    BackgroundOption("mint", R.string.bg_mint, "cute", Color(0xFFEAF6EF)),
+    BackgroundOption("lavender", R.string.bg_lavender, "cute", Color(0xFFF0EAF7)),
+    BackgroundOption("lemon", R.string.bg_lemon, "cute", Color(0xFFFBF6DF)),
+    BackgroundOption("lined", R.string.bg_lined, "simple", Color(0xFFFFFEFA)),
+    BackgroundOption("gridPaper", R.string.bg_grid_paper, "simple", Color(0xFFF7FAFC)),
+    BackgroundOption("dottedPaper", R.string.bg_dotted_paper, "simple", Color(0xFFFFFEFA)),
+    BackgroundOption("kraft", R.string.bg_kraft, "classic", Color(0xFFE6D0AD)),
+    BackgroundOption("watercolor", R.string.bg_watercolor, "classic", Color(0xFFF4EDE3)),
+    BackgroundOption("marble", R.string.bg_marble, "classic", Color(0xFFF0F0EC)),
+    BackgroundOption("blueprint", R.string.bg_blueprint, "classic", Color(0xFF243B59)),
+    BackgroundOption("starry", R.string.bg_starry, "classic", Color(0xFF26304A)),
+    BackgroundOption("floralPaper", R.string.bg_floral_paper, "cute", Color(0xFFF8F1EA)),
 )
 
 /**
@@ -153,7 +157,7 @@ fun BackgroundPickerSheet(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Text("打开阅读时的纸张大小", fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(tr(R.string.paper_size_hint), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),

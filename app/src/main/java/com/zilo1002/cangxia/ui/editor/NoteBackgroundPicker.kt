@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.editor
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -61,26 +65,26 @@ fun NoteBackgroundPickerSheet(
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text("笔记背景", fontSize = 19.sp, color = CangxiaInk)
+            Text(tr(R.string.note_background), fontSize = 19.sp, color = CangxiaInk)
             Spacer(Modifier.height(8.dp))
-            Text("自由选择颜色", fontSize = 14.sp, color = CangxiaInk)
+            Text(tr(R.string.pick_color_freely), fontSize = 14.sp, color = CangxiaInk)
             androidx.compose.foundation.layout.Box(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp))
                     .background(androidx.compose.ui.graphics.Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))))
                     .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
             )
-            Text("色相", fontSize = 12.sp, color = CangxiaMuted)
+            Text(tr(R.string.hue), fontSize = 12.sp, color = CangxiaMuted)
             Slider(value = hue, onValueChange = { hue = it; apply(it, saturation, brightness) }, valueRange = 0f..360f)
-            Text("饱和度", fontSize = 12.sp, color = CangxiaMuted)
+            Text(tr(R.string.saturation), fontSize = 12.sp, color = CangxiaMuted)
             Slider(value = saturation, onValueChange = { saturation = it; apply(hue, it, brightness) }, valueRange = 0f..1f)
-            Text("明度", fontSize = 12.sp, color = CangxiaMuted)
+            Text(tr(R.string.brightness), fontSize = 12.sp, color = CangxiaMuted)
             Slider(value = brightness, onValueChange = { brightness = it; apply(hue, saturation, it) }, valueRange = 0f..1f)
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onUploadImage, modifier = Modifier.fillMaxWidth()) { Text("选择照片作为笔记背景") }
+            Button(onClick = onUploadImage, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.bg_pick_photo)) }
             if (imageSelected) {
-                androidx.compose.material3.TextButton(onClick = onRemoveImage, modifier = Modifier.fillMaxWidth()) { Text("移除背景照片") }
+                androidx.compose.material3.TextButton(onClick = onRemoveImage, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.bg_remove_photo)) }
             }
-            Text("照片背景会显示在笔记正文中，回看时各视图也会显示缩小后的照片。", fontSize = 12.sp, color = CangxiaMuted)
+            Text(tr(R.string.bg_photo_hint), fontSize = 12.sp, color = CangxiaMuted)
         }
     }
 }

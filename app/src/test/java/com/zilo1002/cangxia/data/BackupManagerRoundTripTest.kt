@@ -154,7 +154,7 @@ class BackupManagerRoundTripTest {
             BackupManager.restore(context, restoredDb, Uri.fromFile(invalidArchive), replaceConflicts = true)
         }.exceptionOrNull()
         assertNotNull("Archive with a missing referenced file must be rejected", failure)
-        assertTrue(failure!!.message.orEmpty().contains("缺少记录引用的媒体文件"))
+        assertTrue(failure!!.message.orEmpty().contains(context.getString(com.zilo1002.cangxia.R.string.backup_err_media_missing)))
         assertEquals(beforeNotes, restoredDb.noteDao().getAllOnce())
         assertEquals(beforeAttachments, restoredDb.attachmentDao().getByNote(existingNote.id))
         val afterFiles = MediaFiles.dir(context).listFiles()!!.associate { it.name to it.readBytes() }

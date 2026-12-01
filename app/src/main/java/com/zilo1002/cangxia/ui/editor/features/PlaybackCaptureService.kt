@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.R
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,8 +36,8 @@ internal class PlaybackCaptureService : Service() {
             createNotificationChannel()
             val notification = Notification.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("仓匣正在录制系统声音")
-                .setContentText("返回仓匣并点击停止以保存录音")
+                .setContentTitle(getString(R.string.sys_audio_notif_title))
+                .setContentText(getString(R.string.sys_audio_notif_text))
                 .setOngoing(true)
                 .build()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -49,7 +51,7 @@ internal class PlaybackCaptureService : Service() {
             capture = PlaybackCaptureRecorder(this, resultCode, data, output!!).also { it.start() }
             active = this
         } catch (e: Exception) {
-            lastError = e.message ?: "系统声音录制无法启动"
+            lastError = e.message ?: getString(R.string.sys_audio_start_failed_short)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
         }
@@ -58,12 +60,12 @@ internal class PlaybackCaptureService : Service() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, "录制状态", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.recording_channel), NotificationManager.IMPORTANCE_LOW))
         }
     }
 
     fun stopCapture() {
-        runCatching { capture?.stop() }.onFailure { lastError = it.message ?: "录音停止失败" }
+        runCatching { capture?.stop() }.onFailure { lastError = it.message ?: getString(R.string.recording_stop_failed) }
         capture = null
         active = null
         stopForeground(STOP_FOREGROUND_REMOVE)

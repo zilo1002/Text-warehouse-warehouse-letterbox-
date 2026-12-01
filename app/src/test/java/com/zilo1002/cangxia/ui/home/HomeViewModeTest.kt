@@ -29,7 +29,7 @@ class HomeViewModeTest {
         listOf("list", "timeline", "mindmap", "media").forEach { assertNull(letterStackModeFor(it)) }
         assertEquals("draw", LetterStackMode.DRAW.js)
         assertEquals("pile", LetterStackMode.PILE.js)
-        assertEquals("信封抽取", letterStackModeLabel(LetterStackMode.DRAW))
-        assertEquals("信封叠放", letterStackModeLabel(LetterStackMode.PILE))
+        assertEquals(com.zilo1002.cangxia.R.string.view_draw, letterStackModeLabel(LetterStackMode.DRAW))
+        assertEquals(com.zilo1002.cangxia.R.string.view_pile, letterStackModeLabel(LetterStackMode.PILE))
     }
 }

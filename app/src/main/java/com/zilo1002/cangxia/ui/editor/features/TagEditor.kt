@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.border
@@ -118,7 +120,7 @@ fun TagEditor(
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "移除标签 #$tag",
+                                contentDescription = tr(R.string.remove_tag_cd, tag),
                                 tint = CangxiaMuted,
                                 modifier = Modifier
                                     .size(16.dp)

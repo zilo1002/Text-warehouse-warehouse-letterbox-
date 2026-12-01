@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.util.trPlural
+
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,7 +88,7 @@ internal fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onOpenDrawer) {
-                Icon(Icons.Default.Menu, contentDescription = "打开菜单", tint = CangxiaInk)
+                Icon(Icons.Default.Menu, contentDescription = tr(R.string.open_menu), tint = CangxiaInk)
             }
             Text(
                 text = stringResource(R.string.home_title),
@@ -96,7 +100,7 @@ internal fun HomeTopBar(
             IconButton(onClick = onToggleSearch) {
                 Icon(
                     if (searchOpen) Icons.Default.SearchOff else Icons.Default.Search,
-                    contentDescription = if (searchOpen) "关闭搜索" else "搜索",
+                    contentDescription = if (searchOpen) tr(R.string.search_close) else tr(R.string.search),
                     tint = CangxiaInk,
                 )
             }
@@ -109,32 +113,32 @@ internal fun HomeTopBar(
             }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "更多选项", tint = CangxiaInk)
+                    Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_options), tint = CangxiaInk)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     if (twoPaneToggleVisible) {
                         // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
                         DropdownMenuItem(
-                            text = { Text("双栏阅读") },
+                            text = { Text(tr(R.string.two_pane)) },
                             leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
                             trailingIcon = {
                                 Icon(
                                     if (twoPaneEnabled) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                    contentDescription = if (twoPaneEnabled) "已开启" else "已关闭（仅列表）",
+                                    contentDescription = if (twoPaneEnabled) tr(R.string.two_pane_on_cd) else tr(R.string.two_pane_off_cd),
                                 )
                             },
                             onClick = { onTwoPaneChange(!twoPaneEnabled); menuExpanded = false },
                         )
                         HorizontalDivider()
                     }
-                    DropdownMenuItem(text = { Text("列表视图") }, onClick = { onViewModeChange("list"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text("时间轴视图") }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text("导图分支：${if (mindMapGrouping == "tag") "按标签" else "按时间"}") }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(letterStackModeLabel(LetterStackMode.DRAW)) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(letterStackModeLabel(LetterStackMode.PILE)) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
-                    DropdownMenuItem(text = { Text("媒体视图") }, onClick = { onViewModeChange("media"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(if (oldestFirst) "排序：最旧优先" else "排序：最新优先") }, onClick = { onToggleSort(); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_list)) }, onClick = { onViewModeChange("list"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_timeline)) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time)) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_media)) }, onClick = { onViewModeChange("media"); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(if (oldestFirst) tr(R.string.sort_oldest) else tr(R.string.sort_newest)) }, onClick = { onToggleSort(); menuExpanded = false })
                 }
             }
         }
@@ -144,21 +148,21 @@ internal fun HomeTopBar(
                 onValueChange = onQueryChange,
                 modifier = Modifier.readableWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 singleLine = true,
-                label = { Text("搜索标题、正文或标签") },
+                label = { Text(tr(R.string.search_hint)) },
                 trailingIcon = if (query.isNotEmpty()) {
-                    { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, contentDescription = "清空搜索") } }
+                    { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, contentDescription = tr(R.string.search_clear)) } }
                 } else null,
             )
         }
         if (selectionMode) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onExitSelection) {
-                    Icon(Icons.Default.Close, contentDescription = "退出选择")
+                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection))
                 }
-                Text("已选 $selectedCount 条", modifier = Modifier.weight(1f), color = CangxiaInk)
-                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { Text(if (allCandidatesSelected) "取消全选" else "全选") }
+                Text(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInk)
+                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { Text(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all)) }
                 IconButton(onClick = onDeleteSelected) {
-                    Icon(Icons.Default.Delete, contentDescription = "删除所选", tint = MaterialTheme.colorScheme.error)
+                    Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -183,10 +187,10 @@ internal fun UpdateFoundBanner(versionName: String, onOpen: () -> Unit, onDismis
             .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
     ) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("发现新安装包 $versionName", style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f))
-            androidx.compose.material3.TextButton(onClick = onOpen) { Text("去安装") }
+            Text(tr(R.string.update_banner, versionName), style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f))
+            androidx.compose.material3.TextButton(onClick = onOpen) { Text(tr(R.string.update_banner_install)) }
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "关闭提示", tint = CangxiaMuted)
+                Icon(Icons.Default.Close, contentDescription = tr(R.string.dismiss_hint), tint = CangxiaMuted)
             }
         }
     }
@@ -205,14 +209,14 @@ internal fun BackupReminderBanner(onBackup: () -> Unit, onDismiss: () -> Unit) {
     ) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "已经超过 30 天没有备份了。备份一下，换手机或误删时信也不会丢。",
+                tr(R.string.backup_reminder),
                 style = MaterialTheme.typography.bodySmall,
                 color = CangxiaInk,
                 modifier = Modifier.weight(1f),
             )
-            androidx.compose.material3.TextButton(onClick = onBackup) { Text("去备份") }
+            androidx.compose.material3.TextButton(onClick = onBackup) { Text(tr(R.string.backup_reminder_action)) }
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "暂不提醒", tint = CangxiaMuted)
+                Icon(Icons.Default.Close, contentDescription = tr(R.string.backup_reminder_later), tint = CangxiaMuted)
             }
         }
     }

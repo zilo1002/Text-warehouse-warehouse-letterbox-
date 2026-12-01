@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -104,14 +106,14 @@ data class Stroke(
 )
 
 /** Palette shown above the canvas. Terracotta here is a drawing colour, never text. */
-val DrawingPalette: List<Pair<String, Color>> = listOf(
-    "墨色" to Color(0xFF1F1E1D),
-    "陶土" to Color(0xFFD97757),
-    "鼠尾草" to Color(0xFF5F7A61),
-    "天空蓝" to Color(0xFF6E9FAE),
-    "玫瑰" to Color(0xFFA8576B),
-    "金色" to Color(0xFFC9A227),
-    "白色" to Color(0xFFFFFFFF),
+val DrawingPalette: List<Pair<Int, Color>> = listOf(
+    R.string.color_ink to Color(0xFF1F1E1D),
+    R.string.color_terracotta to Color(0xFFD97757),
+    R.string.color_sage to Color(0xFF5F7A61),
+    R.string.color_sky to Color(0xFF6E9FAE),
+    R.string.color_rose to Color(0xFFA8576B),
+    R.string.color_gold to Color(0xFFC9A227),
+    R.string.color_white to Color(0xFFFFFFFF),
 )
 
 private fun defaultBrushDp(tool: DrawTool): Float = when (tool) {
@@ -345,7 +347,7 @@ fun DrawingPad(
                     if (selectedColor == color) {
                         Icon(
                             Icons.Default.Check,
-                            contentDescription = name,
+                            contentDescription = tr(name),
                             tint = if (color == Color.White) CangxiaInk else Color.White,
                             modifier = Modifier.size(18.dp),
                         )

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.preview
 
+import com.zilo1002.cangxia.util.tr
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfDocument
@@ -160,8 +162,8 @@ fun PreviewScreen(
         val saved = note
         if (uri != null && saved != null) scope.launch {
             runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved, attachments) } }
-                .onSuccess { Toast.makeText(context, "PDF 已保存", Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, "PDF 保存失败：${it.message ?: "文件不可写"}", Toast.LENGTH_LONG).show() }
+                .onSuccess { Toast.makeText(context, tr(R.string.pdf_saved), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -216,51 +218,51 @@ fun PreviewScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("删除这封信？") },
-            text = { Text("这条记录及其本地附件会被删除，无法撤销。") },
+            title = { Text(tr(R.string.delete_letter_title)) },
+            text = { Text(tr(R.string.delete_letter_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
                     scope.launch {
                         if (viewModel.deleteNote(noteId)) {
-                            Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, tr(R.string.deleted), Toast.LENGTH_SHORT).show()
                             onDeleted()
                         } else {
-                            Toast.makeText(context, "这条记录已不存在", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, tr(R.string.letter_no_longer_exists), Toast.LENGTH_SHORT).show()
                             onBack()
                         }
                     }
-                }) { Text("删除") }
+                }) { Text(tr(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(tr(R.string.cancel)) } },
         )
     }
 
     if (showHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showHistoryDialog = false },
-            title = { Text("历史版本（${revisions.size}）") },
+            title = { Text(tr(R.string.history_title, revisions.size)) },
             text = {
-                if (revisions.isEmpty()) Text("还没有可查看的版本。")
+                if (revisions.isEmpty()) Text(tr(R.string.history_empty))
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(revisions, key = { it.id }) { revision ->
                         Column(Modifier.fillMaxWidth().clickable { selectedRevision = revision; showHistoryDialog = false }.padding(vertical = 10.dp)) {
-                            Text(revision.title.ifBlank { "未命名" }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+                            Text(revision.title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
                             Text(formatDateTime(revision.savedAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
                             Text(revision.body.take(100), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = CangxiaMuted)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHistoryDialog = false }) { Text("关闭") } },
+            confirmButton = { TextButton(onClick = { showHistoryDialog = false }) { Text(tr(R.string.close)) } },
         )
     }
     selectedRevision?.let { revision ->
         AlertDialog(
             onDismissRequest = { selectedRevision = null },
-            title = { Text(revision.title.ifBlank { "未命名版本" }) },
+            title = { Text(revision.title.ifBlank { tr(R.string.untitled_version) }) },
             text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                Text("保存于 ${formatDateTime(revision.savedAt)}", style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                Text(tr(R.string.history_saved_at, formatDateTime(revision.savedAt)), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
                 Spacer(Modifier.height(12.dp))
                 Text(revision.body, color = CangxiaInk)
             } },
@@ -272,12 +274,12 @@ fun PreviewScreen(
                         note = loaded.first
                         attachments = loaded.second
                         revisions = viewModel.noteRevisions(noteId)
-                        Toast.makeText(context, "已恢复这个版本", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr(R.string.history_restored), Toast.LENGTH_SHORT).show()
                     }
                     selectedRevision = null
                 }
-            }) { Text("恢复此版本") } },
-            dismissButton = { TextButton(onClick = { selectedRevision = null }) { Text("返回") } },
+            }) { Text(tr(R.string.history_restore)) } },
+            dismissButton = { TextButton(onClick = { selectedRevision = null }) { Text(tr(R.string.back)) } },
         )
     }
 
@@ -293,12 +295,12 @@ fun PreviewScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         if (inPane) Icons.Default.Close else Icons.Default.ArrowBack,
-                        contentDescription = if (inPane) "关闭阅读" else stringResource(R.string.back),
+                        contentDescription = if (inPane) tr(R.string.close_reader) else stringResource(R.string.back),
                         tint = CangxiaInk,
                     )
                 }
                 Text(
-                    text = "阅读记录",
+                    text = tr(R.string.reader_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = CangxiaInk,
                 )
@@ -326,29 +328,29 @@ fun PreviewScreen(
                         showHistoryDialog = true
                     }
                 }) {
-                    Icon(Icons.Default.History, contentDescription = "历史版本", tint = CangxiaInk)
+                    Icon(Icons.Default.History, contentDescription = tr(R.string.history_cd), tint = CangxiaInk)
                 }
                 IconButton(onClick = { if (note != null) onEdit() }) {
-                    Icon(Icons.Default.Edit, contentDescription = "继续编辑", tint = CangxiaAccentDark)
+                    Icon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = CangxiaAccentDark)
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "更多操作", tint = CangxiaInk)
+                        Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = CangxiaInk)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("分享预览卡片") }, onClick = {
+                        DropdownMenuItem(text = { Text(tr(R.string.share_card)) }, onClick = {
                             menuExpanded = false
                             note?.let { saved -> runCatching { shareNoteCard(context, saved, attachments) }
-                                .onFailure { Toast.makeText(context, "无法生成分享卡片：${it.message ?: "请稍后重试"}", Toast.LENGTH_LONG).show() } }
+                                .onFailure { Toast.makeText(context, tr(R.string.share_card_failed, it.message ?: tr(R.string.try_again_later)), Toast.LENGTH_LONG).show() } }
                         })
-                        DropdownMenuItem(text = { Text("保存为 PDF") }, onClick = {
+                        DropdownMenuItem(text = { Text(tr(R.string.save_as_pdf)) }, onClick = {
                             menuExpanded = false
                             note?.let { saved ->
-                                val stem = saved.title.ifBlank { "日记" }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
-                                pdfLauncher.launch("仓匣-$stem.pdf")
+                                val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
+                                pdfLauncher.launch(tr(R.string.pdf_file_name, stem))
                             }
                         })
-                        DropdownMenuItem(text = { Text("删除这封信") }, onClick = { menuExpanded = false; showDeleteDialog = true })
+                        DropdownMenuItem(text = { Text(tr(R.string.delete_this_letter)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
                 }
             }
@@ -399,8 +401,8 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("创建：${formatDateTime(current.createdAt)}", style = MaterialTheme.typography.labelMedium, color = hintColor)
-                Text("最后修改：${formatDateTime(current.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = hintColor)
+                Text(tr(R.string.created_at, formatDateTime(current.createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
                 val tags = tagsOf(current)
                 if (tags.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -550,14 +552,14 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
     val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(251, 250, 246) }
     canvas.drawRoundRect(card, 28f, 28f, cardPaint)
     var y = 126f
-    canvas.drawText("仓匣 · 我的记录", margin, y, eyebrow)
+    canvas.drawText(tr(R.string.card_eyebrow), margin, y, eyebrow)
     y += 58f
-    wrapPdfText(note.title.ifBlank { "未命名" }, titlePaint, 880f).take(2).forEach { line ->
+    wrapPdfText(note.title.ifBlank { tr(R.string.untitled_short) }, titlePaint, 880f).take(2).forEach { line ->
         canvas.drawText(line, margin, y + titlePaint.textSize, titlePaint)
         y += 60f
     }
     y += 12f
-    val date = java.text.SimpleDateFormat("yyyy年M月d日", java.util.Locale.SIMPLIFIED_CHINESE).format(java.util.Date(note.createdAt))
+    val date = com.zilo1002.cangxia.util.formatDate(note.createdAt)
     val mood = com.zilo1002.cangxia.ui.editor.features.moodEmoji(note.mood).let { if (it.isBlank()) "" else " · $it" }
     canvas.drawText(date + mood, margin, y + meta.textSize, meta)
     y += meta.textSize + 32f
@@ -608,7 +610,7 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
         } else when (attachment.kind) {
             "voice" -> {
                 if (!File(context.filesDir, "media/${attachment.path}").isFile) {
-                    drawFallbackTile("语音文件暂不可读取", tile)
+                    drawFallbackTile(tr(R.string.voice_file_unreadable), tile)
                 } else {
                     val centerY = tile.centerY()
                     val playPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(217, 119, 87) }
@@ -625,14 +627,14 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
                         canvas.drawLine(x, centerY - amplitude, x, centerY + amplitude, wavePaint)
                     }
                     val seconds = InlineMediaAnchors.semanticExtra(attachment.extra).toIntOrNull()
-                    if (seconds != null) canvas.drawText("${seconds}秒", tile.right - 90f, centerY + 10f, fallbackPaint)
+                    if (seconds != null) canvas.drawText(tr(R.string.seconds_short, seconds), tile.right - 90f, centerY + 10f, fallbackPaint)
                 }
             }
             "sticker" -> {
                 val sticker = InlineMediaAnchors.semanticExtra(attachment.extra).takeIf { it.isNotBlank() }
-                drawFallbackTile(if (sticker == null) "贴纸内容暂不可读" else "贴纸", tile, sticker)
+                drawFallbackTile(if (sticker == null) tr(R.string.sticker_unreadable) else tr(R.string.kind_sticker), tile, sticker)
             }
-            else -> drawFallbackTile("${label}文件暂不可读取", tile)
+            else -> drawFallbackTile(tr(R.string.media_file_unreadable, label), tile)
         }
         y += tileHeight + 24f
     }
@@ -667,10 +669,10 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
                     truncated = true
                     break
                 }
-                canvas.drawText("媒体", margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
+                canvas.drawText(tr(R.string.kind_media), margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
                 y += mediaLabelPaint.textSize + 10f
                 val tile = RectF(margin, y, 980f, y + 96f)
-                drawFallbackTile("对应媒体文件不可用", tile)
+                drawFallbackTile(tr(R.string.media_unavailable), tile)
                 y += 120f
             }
         }
@@ -688,10 +690,10 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
     val share = Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = android.content.ClipData.newUri(context.contentResolver, "仓匣预览卡片", uri)
+        clipData = android.content.ClipData.newUri(context.contentResolver, tr(R.string.share_card_clip_label), uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(share, "分享这封信"))
+    context.startActivity(Intent.createChooser(share, tr(R.string.share_this_letter)))
 }
 
 private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>) {
@@ -718,9 +720,9 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         y = margin
     }
     try {
-        canvas.drawText(note.title.ifBlank { "未命名" }.take(50), margin, y + titlePaint.textSize, titlePaint)
+        canvas.drawText(note.title.ifBlank { tr(R.string.untitled_short) }.take(50), margin, y + titlePaint.textSize, titlePaint)
         y += titlePaint.textSize + 12f
-        canvas.drawText(java.text.SimpleDateFormat("yyyy年M月d日 HH:mm", java.util.Locale.SIMPLIFIED_CHINESE).format(java.util.Date(note.createdAt)), margin, y + metaPaint.textSize, metaPaint)
+        canvas.drawText(formatDateTime(note.createdAt), margin, y + metaPaint.textSize, metaPaint)
         y += metaPaint.textSize + 24f
         val anchored = attachments.mapNotNull { attachment ->
             InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
@@ -759,10 +761,10 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 }
             } else {
                 val detail = when (attachment.kind) {
-                    "voice" -> "语音时长：${attachment.extra.substringBefore("|anchor=").substringBefore("|xfm=").toIntOrNull() ?: 0} 秒"
-                    "sticker" -> attachment.extra.substringBefore("|").ifBlank { "贴纸" }
-                    "video" -> "视频缩略图暂不可用，请在应用内播放原视频。"
-                    else -> "媒体文件暂不可读取，记录正文仍已导出。"
+                    "voice" -> tr(R.string.pdf_voice_duration, attachment.extra.substringBefore("|anchor=").substringBefore("|xfm=").toIntOrNull() ?: 0)
+                    "sticker" -> attachment.extra.substringBefore("|").ifBlank { tr(R.string.kind_sticker) }
+                    "video" -> tr(R.string.pdf_video_unavailable)
+                    else -> tr(R.string.pdf_media_unavailable)
                 }
                 canvas.drawText(detail.take(70), margin, y + bodyPaint.textSize, bodyPaint)
                 y += lineHeight + 10f
@@ -786,7 +788,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         }.forEachIndexed { index, attachment ->
             if (attachment.id !in rendered) {
                 if (y + 42f > pageHeight - margin) newPage()
-                canvas.drawText("附件 ${index + 1} · ", margin, y + mediaPaint.textSize, mediaPaint)
+                canvas.drawText(tr(R.string.pdf_attachment_n, index + 1), margin, y + mediaPaint.textSize, mediaPaint)
                 y += 4f
                 drawMedia(attachment)
             }
@@ -794,7 +796,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         pdf.finishPage(page)
         pageOpen = false
         context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
-            ?: error("无法创建 PDF 文件")
+            ?: error(tr(R.string.pdf_create_failed))
     } finally {
         if (pageOpen) pdf.finishPage(page)
         pdf.close()
@@ -802,12 +804,12 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
 }
 
 private fun attachmentLabel(attachment: Attachment): String = when (attachment.kind) {
-    "photo" -> "照片"
-    "drawing" -> "手绘"
-    "video" -> "视频"
-    "voice" -> "语音"
-    "sticker" -> "贴纸"
-    else -> "媒体"
+    "photo" -> tr(R.string.kind_photo)
+    "drawing" -> tr(R.string.kind_drawing)
+    "video" -> tr(R.string.kind_video)
+    "voice" -> tr(R.string.kind_voice)
+    "sticker" -> tr(R.string.kind_sticker)
+    else -> tr(R.string.kind_media)
 }
 
 private fun loadPdfAttachmentBitmap(context: Context, attachment: Attachment): Bitmap? {
@@ -911,7 +913,7 @@ private fun ReadOnlyPhotoBlock(fileName: String) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = if (missing) "图片找不到了" else "加载中……",
+                    text = if (missing) tr(R.string.image_missing) else tr(R.string.loading),
                     fontSize = 14.sp,
                     color = CangxiaMuted,
                 )
@@ -951,7 +953,7 @@ private fun ReadOnlyVideoBlock(fileName: String) {
                     .background(CangxiaPaper),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = "视频找不到了", fontSize = 14.sp, color = CangxiaMuted)
+                Text(text = tr(R.string.video_missing), fontSize = 14.sp, color = CangxiaMuted)
             }
         } else {
             AndroidView(

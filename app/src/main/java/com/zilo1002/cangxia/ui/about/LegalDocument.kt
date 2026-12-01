@@ -1,14 +1,23 @@
 package com.zilo1002.cangxia.ui.about
 
+import com.zilo1002.cangxia.R
+
 /**
  * The privacy policy and terms of service are bundled as small Markdown files in assets/legal/
  * (the same text as PRIVACY.md / TERMS.md in the repo root, kept identical by LegalDocumentTest), so they are
  * easy to edit and readable offline. This parser understands only what those files use: #/##/### headings,
  * "- " bullets (indented for a second level), "1. " numbered items, blank-line separated paragraphs and **bold**.
  */
-enum class LegalDoc(val asset: String, val title: String, val route: String) {
-    PRIVACY("legal/privacy.md", "隐私政策", "privacy"),
-    TERMS("legal/terms.md", "服务条款", "terms");
+enum class LegalDoc(
+    /** String resource holding this language's asset path (values/ → English, values-zh → 简体中文, …). */
+    @androidx.annotation.StringRes val assetRes: Int,
+    @androidx.annotation.StringRes val titleRes: Int,
+    /** Simplified Chinese original, which prevails over translations. */
+    val chineseAsset: String,
+    val route: String,
+) {
+    PRIVACY(R.string.legal_privacy_asset, R.string.privacy_policy, "legal/privacy.md", "privacy"),
+    TERMS(R.string.legal_terms_asset, R.string.terms, "legal/terms.md", "terms");
 
     companion object {
         fun fromRoute(route: String?): LegalDoc? = values().firstOrNull { it.route == route }

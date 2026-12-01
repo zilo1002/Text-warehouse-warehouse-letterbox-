@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -213,13 +215,13 @@ fun VoiceRecorderSheet(
             isRecording = true
         }.onFailure {
             file.delete()
-            error = "系统声音录制无法启动；部分应用会禁止被录制。"
+            error = tr(R.string.sys_audio_start_failed)
         }
     }
     val playbackCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == android.app.Activity.RESULT_OK && data != null) startSystemRecording(result.resultCode, data)
-        else error = "你取消了系统声音录制授权。"
+        else error = tr(R.string.sys_audio_cancelled)
     }
 
     fun startRecording() {
@@ -285,7 +287,7 @@ fun VoiceRecorderSheet(
             tempFile = null
             isReadyToSave = false
             error = if (finalized && file != null && isPlayableRecording(file) && !capturedAudioSignal)
-                "没有录到可用声音；请检查播放源后重试。"
+                tr(R.string.sys_audio_no_signal)
             else context.getString(R.string.m2_voice_failed)
         }
     }
@@ -331,10 +333,10 @@ fun VoiceRecorderSheet(
             }
             Spacer(modifier = Modifier.height(8.dp))
             if (!isRecording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Text("系统声音需确认系统授权；部分应用会禁止捕获。", fontSize = 12.sp, color = CangxiaMuted)
+                Text(tr(R.string.sys_audio_hint), fontSize = 12.sp, color = CangxiaMuted)
             }
             if (isRecording && systemAudioMode) {
-                Text("正在捕获允许录制的应用声音", fontSize = 12.sp, color = CangxiaAccentDark)
+                Text(tr(R.string.sys_audio_capturing), fontSize = 12.sp, color = CangxiaAccentDark)
             }
             if (isRecording) {
                 Text(
@@ -394,7 +396,7 @@ fun VoiceRecorderSheet(
                                     MediaFiles.delete(context, file.name)
                                     tempFile = null
                                     isReadyToSave = false
-                                    error = if (!capturedAudioSignal && !systemAudioMode) "没有检测到声音，这段录音未保存；请检查麦克风后重试。" else context.getString(R.string.m2_voice_failed)
+                                    error = if (!capturedAudioSignal && !systemAudioMode) tr(R.string.mic_no_signal) else context.getString(R.string.m2_voice_failed)
                                     return@Button
                                 }
                                 saved = true
@@ -424,10 +426,10 @@ fun VoiceRecorderSheet(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             Spacer(modifier = Modifier.width(10.dp))
                             TextButton(onClick = {
-                                if (!hasPermission) { error = "请先允许麦克风权限。"; return@TextButton }
+                                if (!hasPermission) { error = tr(R.string.mic_permission_first); return@TextButton }
                                 val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                                 playbackCaptureLauncher.launch(manager.createScreenCaptureIntent())
-                            }, enabled = hasPermission) { Text("录系统声音") }
+                            }, enabled = hasPermission) { Text(tr(R.string.record_system_audio)) }
                         }
                     }
                 }

@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.util.tr
+
+import com.zilo1002.cangxia.R
+
 import com.zilo1002.cangxia.data.Note
 import kotlin.random.Random
 
@@ -102,7 +106,7 @@ internal fun letterStackPayloadJson(
 ): String = envelopeStackNotes(notes).joinToString(separator = ",", prefix = "[", postfix = "]") { note ->
     buildString {
         append("{\"id\":").append(jsonString(note.id.toString()))
-        append(",\"title\":").append(jsonString(note.title.trim().ifBlank { "未命名" }))
+        append(",\"title\":").append(jsonString(note.title.trim().ifBlank { tr(R.string.untitled_short) }))
         append(",\"color\":").append(jsonString(normalizeEnvelopeHex(envelopeColorHex(note))))
         append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
         append('}')

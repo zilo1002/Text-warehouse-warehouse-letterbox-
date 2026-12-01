@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,9 +85,9 @@ fun FontPanel(
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((align, icon, description) in listOf(
-                Triple("left", Icons.Default.FormatAlignLeft, "左对齐"),
-                Triple("center", Icons.Default.FormatAlignCenter, "居中"),
-                Triple("right", Icons.Default.FormatAlignRight, "右对齐"),
+                Triple("left", Icons.Default.FormatAlignLeft, tr(R.string.align_left)),
+                Triple("center", Icons.Default.FormatAlignCenter, tr(R.string.align_center)),
+                Triple("right", Icons.Default.FormatAlignRight, tr(R.string.align_right)),
             )) {
                 IconButton(
                     onClick = { onAlign(align) },

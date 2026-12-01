@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.util.tr
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,29 +28,31 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 /** One bullet style: the symbol passed to [onPicked] and its label. */
 data class BulletStyle(
     val symbol: String,
-    val label: String,
-)
+    @androidx.annotation.StringRes val labelRes: Int,
+) {
+    val label: String get() = tr(labelRes)
+}
 
 /**
  * The bullet styles. "123" is the numbers style: [bulletForLine] turns it
  * into the line's number; every other symbol repeats as-is.
  */
 val BulletStyles: List<BulletStyle> = listOf(
-    BulletStyle("●", "圆点"),
-    BulletStyle("123", "数字"),
-    BulletStyle("★", "星星"),
-    BulletStyle("🌲", "树"),
-    BulletStyle("☁", "云"),
-    BulletStyle("🌸", "花"),
-    BulletStyle("❤", "爱心"),
-    BulletStyle("🎁", "礼物"),
-    BulletStyle("🐾", "爪印"),
-    BulletStyle("🌈", "彩虹"),
-    BulletStyle("🍀", "四叶草"),
-    BulletStyle("🎀", "蝴蝶结"),
-    BulletStyle("☀", "太阳"),
-    BulletStyle("🍓", "草莓"),
-    BulletStyle("✓", "对勾"),
+    BulletStyle("●", R.string.bullet_dot),
+    BulletStyle("123", R.string.bullet_numbers),
+    BulletStyle("★", R.string.bullet_star),
+    BulletStyle("🌲", R.string.bullet_tree),
+    BulletStyle("☁", R.string.bullet_cloud),
+    BulletStyle("🌸", R.string.bullet_flower),
+    BulletStyle("❤", R.string.bullet_heart),
+    BulletStyle("🎁", R.string.bullet_gift),
+    BulletStyle("🐾", R.string.bullet_paw),
+    BulletStyle("🌈", R.string.bullet_rainbow),
+    BulletStyle("🍀", R.string.bullet_clover),
+    BulletStyle("🎀", R.string.bullet_bow),
+    BulletStyle("☀", R.string.bullet_sun),
+    BulletStyle("🍓", R.string.bullet_strawberry),
+    BulletStyle("✓", R.string.bullet_check),
 )
 
 /**
