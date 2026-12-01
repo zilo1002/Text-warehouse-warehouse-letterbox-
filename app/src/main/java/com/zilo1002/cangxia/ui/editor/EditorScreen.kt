@@ -35,6 +35,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -134,6 +136,12 @@ fun EditorScreen(
     var timeInputError by remember { mutableStateOf(false) }
     val localZone = remember { ZoneId.systemDefault() }
     var loaded by remember { mutableStateOf(false) }
+    // 1.6.2: the title and body also live in saved instance state, so a configuration change (fold/unfold,
+    // rotation, window resize) can't drop text typed in the moments before the debounced draft auto-save.
+    // After the draft reloads, these win. Very long bodies rely on the draft alone (saved-state size limit).
+    var instanceTitle by rememberSaveable { mutableStateOf<String?>(null) }
+    var instanceBody by rememberSaveable { mutableStateOf<String?>(null) }
+    var instanceCursor by rememberSaveable { mutableStateOf(-1) }
     var draftSaved by remember { mutableStateOf(false) }
     var showBodyError by remember { mutableStateOf(false) }
     var showDraftPreview by remember { mutableStateOf(false) }
@@ -241,7 +249,16 @@ fun EditorScreen(
                 }
             }
         }
+        instanceTitle?.let { title = it }
+        instanceBody?.let { body -> bodyState = TextFieldValue(body, TextRange(instanceCursor.coerceIn(0, body.length))) }
         loaded = true
+    }
+    SideEffect {
+        if (loaded) {
+            instanceTitle = title
+            instanceBody = bodyState.text.takeIf { it.length <= EDITOR_INSTANCE_TEXT_MAX_CHARS }
+            instanceCursor = bodyState.selection.end
+        }
     }
 
     // Rich local draft auto-save, including metadata and media placement.
@@ -537,6 +554,7 @@ fun EditorScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .readableWidth()
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -893,3 +911,6 @@ fun EditorScreen(
         )
     }
 }
+
+/** Longest body kept in saved instance state; longer text is still safe in the local draft. */
+internal const val EDITOR_INSTANCE_TEXT_MAX_CHARS = 100_000

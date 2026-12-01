@@ -40,6 +40,11 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
+import androidx.compose.material.icons.filled.VerticalSplit
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
 
 @Composable
 internal fun HomeTopBar(
@@ -63,6 +68,9 @@ internal fun HomeTopBar(
     showBackupReminder: Boolean,
     onReminderBackup: () -> Unit,
     onReminderDismiss: () -> Unit,
+    twoPaneToggleVisible: Boolean = false,
+    twoPaneEnabled: Boolean = false,
+    onTwoPaneChange: (Boolean) -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -101,6 +109,21 @@ internal fun HomeTopBar(
                     Icon(Icons.Default.MoreVert, contentDescription = "更多选项", tint = CangxiaInk)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    if (twoPaneToggleVisible) {
+                        // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
+                        DropdownMenuItem(
+                            text = { Text("双栏阅读") },
+                            leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
+                            trailingIcon = {
+                                Icon(
+                                    if (twoPaneEnabled) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                    contentDescription = if (twoPaneEnabled) "已开启" else "已关闭（仅列表）",
+                                )
+                            },
+                            onClick = { onTwoPaneChange(!twoPaneEnabled); menuExpanded = false },
+                        )
+                        HorizontalDivider()
+                    }
                     DropdownMenuItem(text = { Text("列表视图") }, onClick = { onViewModeChange("list"); menuExpanded = false })
                     DropdownMenuItem(text = { Text("时间轴视图") }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
                     DropdownMenuItem(text = { Text("思维导图（${if (mindMapGrouping == "tag") "标签" else "时间"}）") }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
@@ -116,7 +139,7 @@ internal fun HomeTopBar(
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.readableWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 singleLine = true,
                 label = { Text("搜索标题、正文或标签") },
                 trailingIcon = if (query.isNotEmpty()) {

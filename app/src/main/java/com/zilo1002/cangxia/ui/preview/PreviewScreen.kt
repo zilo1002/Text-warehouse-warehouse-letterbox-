@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
@@ -145,6 +147,8 @@ fun PreviewScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDeleted: () -> Unit,
+    /** True in the right-hand pane of 双栏阅读: the back arrow becomes a close button that empties the pane. */
+    inPane: Boolean = false,
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
@@ -288,8 +292,8 @@ fun PreviewScreen(
             ) {
                 IconButton(onClick = onBack) {
                     Icon(
-                        Icons.Default.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
+                        if (inPane) Icons.Default.Close else Icons.Default.ArrowBack,
+                        contentDescription = if (inPane) "关闭阅读" else stringResource(R.string.back),
                         tint = CangxiaInk,
                     )
                 }
@@ -369,6 +373,7 @@ fun PreviewScreen(
                     .fillMaxSize()
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
+                    .readableWidth()
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.height(8.dp))

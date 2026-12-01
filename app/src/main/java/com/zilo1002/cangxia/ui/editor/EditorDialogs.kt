@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -71,7 +72,7 @@ internal fun EditorDraftPreviewDialog(
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(pageBackground)) {
+        Column(Modifier.fillMaxSize().background(pageBackground).readableWidth()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("预览 · 保存后的样子", style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismiss) { Text("返回编辑") }

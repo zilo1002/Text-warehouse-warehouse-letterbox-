@@ -73,6 +73,8 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.CangxiaViewModel
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
+import androidx.compose.runtime.saveable.listSaver
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.toHexRgb
@@ -103,6 +105,9 @@ fun HomeScreen(
     onPaletteChange: (String) -> Unit,
     diaryLockEnabled: Boolean,
     onDiaryLockChange: (Boolean) -> Unit,
+    twoPaneToggleVisible: Boolean = false,
+    twoPaneEnabled: Boolean = false,
+    onTwoPaneChange: (Boolean) -> Unit = {},
 ) {
     val notes by viewModel.notes.collectAsState()
     val galleryAttachments by viewModel.galleryAttachments.collectAsState()
@@ -116,22 +121,22 @@ fun HomeScreen(
     var tagBrowserOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var settingsSection by remember { mutableStateOf("about") }
-    var selectedTag by remember { mutableStateOf<String?>(null) }
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
     var renameTagSource by remember { mutableStateOf<String?>(null) }
     var renameTagInput by remember { mutableStateOf("") }
     var deleteTagTarget by remember { mutableStateOf<String?>(null) }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    var searchOpen by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     // Saved instance state may still hold 1.5.x's "stack" (信封叠放, the random draw): it opens as 信封抽取.
     var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(HomeViewMode.LIST) }
-    var oldestFirst by remember { mutableStateOf(false) }
-    var dateGrouping by remember { mutableStateOf("day") }
+    var oldestFirst by rememberSaveable { mutableStateOf(false) }
+    var dateGrouping by rememberSaveable { mutableStateOf("day") }
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
-    var selectedNoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var selectedNoteIds by rememberSaveable(stateSaver = SelectedNoteIdsSaver) { mutableStateOf<Set<Long>>(emptySet()) }
     var deleteSelectionOpen by remember { mutableStateOf(false) }
-    var mindMapGrouping by remember { mutableStateOf("tag") }
+    var mindMapGrouping by rememberSaveable { mutableStateOf("tag") }
     // Search input is debounced; keyword filtering runs on a background dispatcher so typing
     // stays smooth with many letters. Without a query the cheap tag/sort result is used directly.
     var debouncedQuery by remember { mutableStateOf("") }
@@ -393,6 +398,9 @@ fun HomeScreen(
                 showBackupReminder = backupStatus?.showReminder == true,
                 onReminderBackup = { backupDialogOpen = true },
                 onReminderDismiss = { viewModel.dismissBackupReminder() },
+                twoPaneToggleVisible = twoPaneToggleVisible,
+                twoPaneEnabled = twoPaneEnabled,
+                onTwoPaneChange = onTwoPaneChange,
             )
         },
         floatingActionButton = {
@@ -439,7 +447,7 @@ fun HomeScreen(
                 val groups = visibleGalleryAttachments.groupBy { attachment ->
                     Instant.ofEpochMilli(attachment.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
                 }
-                LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
+                LazyColumn(Modifier.fillMaxSize().padding(padding).readableWidth().padding(horizontal = 16.dp)) {
                     groups.forEach { (month, monthItems) ->
                         item(key = "media-month-$month") {
                             Text(month.format(DateTimeFormatter.ofPattern("yyyy年M月")), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
@@ -488,7 +496,7 @@ fun HomeScreen(
             )
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxSize().padding(padding).readableWidth().padding(horizontal = 16.dp),
             ) {
                 when (viewMode) {
                     "timeline" -> {
@@ -569,3 +577,9 @@ fun HomeScreen(
     }
     }
 }
+
+/** Multi-select survives rotation and fold/unfold; ids are stored as a plain list. */
+internal val SelectedNoteIdsSaver = listSaver<Set<Long>, Long>(
+    save = { it.toList() },
+    restore = { it.toSet() },
+)

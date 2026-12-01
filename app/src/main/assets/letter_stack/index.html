@@ -272,6 +272,14 @@ body.empty .letter-nav{display:none!important;}
 @media (max-width:560px){
   .stage{transform:translate(-50%,-50%) scale(.5) rotateX(52deg) rotateZ(6deg);}
 }
+/* 仓匣 1.6.2：横屏手机、分屏等矮窗口里滚轮矮一点；挑信时提示文字让位给「抽出这封」按钮，不再重叠 */
+@media (max-height:480px){
+  #reel{height:210px;}
+  .reel-actions{flex-direction:row;justify-content:center;gap:14px;}
+  .reel-strip{position:absolute;inset:0 -14px;overflow:hidden;}
+  .reel-item{left:14px;right:14px;}
+  body.choosing #hint{opacity:0;animation:none;}
+}
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.01s!important;animation-duration:.01s!important;}
 }

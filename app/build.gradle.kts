@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 46
-        versionName = "1.6.1"
+        versionCode = 47
+        versionName = "1.6.2"
     }
 
     buildTypes {
@@ -82,6 +82,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    // 1.6.2 large screens: window size classes and fold/hinge info (tablets, foldables, dual screens).
+    implementation("androidx.compose.material3:material3-window-size-class")
+    implementation("androidx.window:window:1.3.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.7.7")
 

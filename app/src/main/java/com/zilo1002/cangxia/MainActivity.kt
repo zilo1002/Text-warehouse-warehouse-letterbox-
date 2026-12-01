@@ -42,6 +42,21 @@ import com.zilo1002.cangxia.ui.home.editorSaveReturnDestination
 import com.zilo1002.cangxia.ui.preview.PreviewScreen
 import com.zilo1002.cangxia.ui.theme.CangxiaTheme
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.CangxiaBackground
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.adaptive.ListDetailLayout
+import com.zilo1002.cangxia.ui.adaptive.TwoPanePreference
+import com.zilo1002.cangxia.ui.adaptive.rememberFoldingFeatures
+import com.zilo1002.cangxia.ui.adaptive.toHeightClass
+import com.zilo1002.cangxia.ui.adaptive.toWidthClass
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 
 /**
  * 仓匣 entry point and navigation.
@@ -50,6 +65,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
  * Calendar is a second way back into the same letters, by date.
  */
 class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
@@ -58,12 +74,17 @@ class MainActivity : ComponentActivity() {
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
         // Imported fonts (「我的字体」): read the small local index so notes using them render.
         com.zilo1002.cangxia.data.UserFontStore.init(applicationContext)
+        // The unlock state lives in a ViewModel: it survives rotation and fold/unfold (the activity is recreated)
+        // without asking for the screen lock again, but never survives process death, so a killed app relocks.
+        val lockSession = ViewModelProvider(this)[DiaryLockSession::class.java]
+        lockSession.initOnce(preferences.getBoolean("diary_lock_enabled", false))
+        val twoPanePreference = TwoPanePreference(preferences)
         setContent {
             var diaryLockEnabled by remember { mutableStateOf(preferences.getBoolean("diary_lock_enabled", false)) }
-            var unlocked by remember { mutableStateOf(!diaryLockEnabled) }
-            var promptRequested by remember { mutableStateOf(diaryLockEnabled) }
-            var promptInFlight by remember { mutableStateOf(false) }
-            var backgroundedAt by remember { mutableStateOf<Long?>(null) }
+            var unlocked by lockSession::unlocked
+            var promptRequested by lockSession::promptRequested
+            var promptInFlight by lockSession::promptInFlight
+            var backgroundedAt by lockSession::backgroundedAt
             val lifecycleOwner = LocalLifecycleOwner.current
             val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 promptInFlight = false
@@ -116,34 +137,89 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 NavHost(navController = navController, startDestination = "home") {
                     composable("home") {
-                        HomeScreen(
-                            viewModel = viewModel,
-                            onCreateClick = { navController.navigate("editor?noteId=-1") },
-                            onNoteClick = { note -> navController.navigate("preview/${note.id}?originView=home") },
-                            onStackNoteClick = { note -> navController.navigate("preview/${note.id}?originView=home") },
-                            onCalendarClick = { navController.navigate("calendar") },
-                            onPaletteChange = { key ->
-                                preferences.edit().putString("interface_palette", key).apply()
-                                CangxiaPalettes.select(key)
+                        // 1.6.2 large screens: on a wide window (tablet, unfolded foldable) home can show the list
+                        // with the reader beside it (双栏阅读) or the list alone (仅列表); phones are unchanged.
+                        val windowSize = calculateWindowSizeClass(this@MainActivity)
+                        val foldingFeatures = rememberFoldingFeatures(this@MainActivity)
+                        var preferTwoPane by remember { mutableStateOf(twoPanePreference.get()) }
+                        var readingNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
+                        var twoPaneShown by remember { mutableStateOf(false) }
+                        BackHandler(enabled = twoPaneShown && readingNoteId != null) { readingNoteId = null }
+                        ListDetailLayout(
+                            widthClass = windowSize.widthSizeClass.toWidthClass(),
+                            heightClass = windowSize.heightSizeClass.toHeightClass(),
+                            foldingFeatures = foldingFeatures,
+                            preferTwoPane = preferTwoPane,
+                            onLayout = { layout ->
+                                twoPaneShown = layout.twoPane
+                                // The window got narrow (folded, split-screen, rotated) while a letter was open in
+                                // the reader pane: keep reading it full screen instead of losing it.
+                                val open = readingNoteId
+                                if (!layout.twoPane && open != null) {
+                                    readingNoteId = null
+                                    navController.navigate("preview/$open?originView=home")
+                                }
                             },
-                            diaryLockEnabled = diaryLockEnabled,
-                            onDiaryLockChange = { enabled ->
-                                if (enabled) {
-                                    val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-                                    if (!keyguard.isDeviceSecure) {
-                                        Toast.makeText(this@MainActivity, "请先在系统设置中设置屏幕锁，再开启日记锁。", Toast.LENGTH_LONG).show()
+                            list = { layout ->
+                                val openNote: (com.zilo1002.cangxia.data.Note) -> Unit = { note ->
+                                    if (layout.twoPane) {
+                                        readingNoteId = note.id
                                     } else {
-                                        diaryLockEnabled = true
-                                        unlocked = false
-                                        promptRequested = true
-                                        preferences.edit().putBoolean("diary_lock_enabled", true).apply()
+                                        navController.navigate("preview/${note.id}?originView=home")
                                     }
-                                } else {
-                                    diaryLockEnabled = false
-                                    unlocked = true
-                                    promptRequested = false
-                                    backgroundedAt = null
-                                    preferences.edit().putBoolean("diary_lock_enabled", false).apply()
+                                }
+                                HomeScreen(
+                                    viewModel = viewModel,
+                                    onCreateClick = { navController.navigate("editor?noteId=-1") },
+                                    onNoteClick = openNote,
+                                    onStackNoteClick = openNote,
+                                    twoPaneToggleVisible = layout.toggleVisible,
+                                    twoPaneEnabled = preferTwoPane,
+                                    onTwoPaneChange = { enabled ->
+                                        if (!enabled) readingNoteId = null
+                                        preferTwoPane = enabled
+                                        twoPanePreference.set(enabled)
+                                    },
+                                    onCalendarClick = { navController.navigate("calendar") },
+                                    onPaletteChange = { key ->
+                                        preferences.edit().putString("interface_palette", key).apply()
+                                        CangxiaPalettes.select(key)
+                                    },
+                                    diaryLockEnabled = diaryLockEnabled,
+                                    onDiaryLockChange = { enabled ->
+                                        if (enabled) {
+                                            val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                                            if (!keyguard.isDeviceSecure) {
+                                                Toast.makeText(this@MainActivity, "请先在系统设置中设置屏幕锁，再开启日记锁。", Toast.LENGTH_LONG).show()
+                                            } else {
+                                                diaryLockEnabled = true
+                                                unlocked = false
+                                                promptRequested = true
+                                                preferences.edit().putBoolean("diary_lock_enabled", true).apply()
+                                            }
+                                        } else {
+                                            diaryLockEnabled = false
+                                            unlocked = true
+                                            promptRequested = false
+                                            backgroundedAt = null
+                                            preferences.edit().putBoolean("diary_lock_enabled", false).apply()
+                                        }
+                                    },
+                                )
+                            },
+                            reader = {
+                                val open = readingNoteId
+                                if (open == null) {
+                                    ReaderPanePlaceholder()
+                                } else key(open) {
+                                    PreviewScreen(
+                                        noteId = open,
+                                        viewModel = viewModel,
+                                        onBack = { readingNoteId = null },
+                                        onEdit = { navController.navigate("editor?noteId=$open&returnView=home") },
+                                        onDeleted = { readingNoteId = null },
+                                        inPane = true,
+                                    )
                                 }
                             },
                         )
@@ -227,9 +303,42 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Empty right-hand pane of 双栏阅读 before a letter is chosen. */
+    @androidx.compose.runtime.Composable
+    private fun ReaderPanePlaceholder() {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxSize().background(CangxiaBackground),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("✉", style = androidx.compose.material3.MaterialTheme.typography.displaySmall, color = CangxiaMuted)
+                Text("在左边选一封信，在这里阅读", color = CangxiaMuted)
+            }
+        }
+    }
+
     /** FLAG_SECURE hides the diary in the recents preview and blocks screenshots/recording. */
     private fun applyDiarySecureFlag(enabled: Boolean) {
         if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+}
+
+/**
+ * Diary-lock session state for one app process. Kept outside the activity so a configuration change (rotation,
+ * fold/unfold, resizing in multi-window) doesn't relock or re-prompt; a new process always starts locked.
+ */
+class DiaryLockSession : ViewModel() {
+    private var initialized = false
+    var unlocked by mutableStateOf(false)
+    var promptRequested by mutableStateOf(false)
+    var promptInFlight by mutableStateOf(false)
+    var backgroundedAt by mutableStateOf<Long?>(null)
+
+    fun initOnce(lockEnabled: Boolean) {
+        if (initialized) return
+        initialized = true
+        unlocked = !lockEnabled
+        promptRequested = lockEnabled
     }
 }

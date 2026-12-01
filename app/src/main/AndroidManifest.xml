@@ -15,6 +15,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:resizeableActivity="true"
         android:theme="@style/Theme.Cangxia">
 
         <provider
@@ -39,7 +40,11 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- 1.6.2: no orientation lock and resizeable, so tablets, foldables, dual screens and
+                 multi-window / split-screen all work. Fold, unfold and rotation recreate the activity;
+                 home state, the open letter and editor drafts are restored (see MainActivity / EditorScreen). -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
