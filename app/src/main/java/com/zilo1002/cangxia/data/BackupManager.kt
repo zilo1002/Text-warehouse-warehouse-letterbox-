@@ -26,7 +26,9 @@ object BackupManager {
                 val notes = db.noteDao().getAllOnce()
                 val manifest = JSONObject().put("formatVersion", 2).put("notes", JSONArray())
                 val mediaWritten = mutableSetOf<String>()
+                val usedUserFonts = mutableSetOf<String>()
                 for (note in notes) {
+                    if (UserFontStore.isUserFontId(note.fontFamily)) usedUserFonts += note.fontFamily
                     val attachments = JSONArray()
                     for (attachment in db.attachmentDao().getByNote(note.id)) {
                         val entryName = "media/${attachment.path.substringAfterLast('/')}"
@@ -63,6 +65,7 @@ object BackupManager {
                     for (revision in revisions) {
                         val snapshot = JSONObject(revision.snapshotJson)
                         val revisionNote = snapshot.optJSONObject("note")
+                        revisionNote?.optString("fontFamily")?.takeIf { UserFontStore.isUserFontId(it) }?.let(usedUserFonts::add)
                         val paths = mutableSetOf<String>()
                         revisionNote?.optString("envelopeBackgroundPath")?.takeIf { it.isNotBlank() }?.let(paths::add)
                         val revisionAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
@@ -84,6 +87,20 @@ object BackupManager {
                     manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments)
                         .put("envelopeBackgroundFileEntry", backgroundEntry).put("revisions", revisionArray))
                 }
+                // 1.6.1: imported fonts that a note (or one of its versions) uses travel with the backup,
+                // under their original id. Older versions ignore the extra "fonts/" entries and key.
+                val fontArray = JSONArray()
+                for (font in UserFontStore.list(context)) {
+                    if (font.id !in usedUserFonts) continue
+                    val file = UserFontStore.fileOf(context, font)
+                    if (!file.isFile) continue
+                    val entryName = "fonts/${font.file}"
+                    zip.putNextEntry(ZipEntry(entryName))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                    fontArray.put(JSONObject().put("id", font.id).put("name", font.name).put("fileEntry", entryName))
+                }
+                manifest.put("userFonts", fontArray)
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -121,6 +138,7 @@ object BackupManager {
         var replaced = 0
         val tempDir = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
         val mediaFiles = mutableMapOf<String, File>()
+        val fontFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
         val installedPaths = mutableMapOf<String, String>()
         fun installMedia(entryName: String, originalName: String): String {
@@ -146,6 +164,10 @@ object BackupManager {
                             val out = File(tempDir, UUID.randomUUID().toString())
                             out.outputStream().use { zip.copyTo(it) }
                             mediaFiles[name] = out
+                        } else if (!entry.isDirectory && name.matches(USER_FONT_ENTRY)) {
+                            val out = File(tempDir, UUID.randomUUID().toString())
+                            out.outputStream().use { zip.copyTo(it) }
+                            fontFiles[name] = out
                         }
                         zip.closeEntry()
                         entry = zip.nextEntry
@@ -216,6 +238,14 @@ object BackupManager {
                             title = rev.optString("title", note.title), body = rev.optString("body", note.body), snapshotJson = snapshot.toString()))
                     }
                 }
+            }
+            // Imported fonts are best effort and outside the database transaction: a font that is
+            // already installed or unreadable is skipped and notes simply fall back to the default font.
+            val userFonts = manifest.optJSONArray("userFonts") ?: JSONArray()
+            for (i in 0 until userFonts.length()) {
+                val font = userFonts.optJSONObject(i) ?: continue
+                val temp = fontFiles[font.optString("fileEntry")] ?: continue
+                runCatching { UserFontStore.installFromBackup(context, font.optString("id"), font.optString("name"), temp) }
             }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
@@ -300,10 +330,19 @@ object BackupManager {
                 }
             }
         }
+        val userFonts = manifest.optJSONArray("userFonts") ?: JSONArray()
+        for (i in 0 until userFonts.length()) {
+            val font = userFonts.optJSONObject(i) ?: error("备份中的字体信息无效")
+            require(UserFontStore.isUserFontId(font.optString("id"))) { "备份中的字体编号无效" }
+            val entry = font.optString("fileEntry")
+            require(entry.matches(USER_FONT_ENTRY)) { "备份中的字体路径无效" }
+            require(entry in entries) { "备份缺少记录引用的字体文件" }
+        }
         return manifest
     }
 
     private const val SUPPORTED_FORMAT_VERSION = 2
+    private val USER_FONT_ENTRY = Regex("fonts/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "sticker")
 

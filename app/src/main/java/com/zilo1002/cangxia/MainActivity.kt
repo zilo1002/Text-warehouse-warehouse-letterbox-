@@ -56,6 +56,8 @@ class MainActivity : ComponentActivity() {
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
         // Secure the window before the first frame so a locked diary never shows in recents.
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
+        // Imported fonts (「我的字体」): read the small local index so notes using them render.
+        com.zilo1002.cangxia.data.UserFontStore.init(applicationContext)
         setContent {
             var diaryLockEnabled by remember { mutableStateOf(preferences.getBoolean("diary_lock_enabled", false)) }
             var unlocked by remember { mutableStateOf(!diaryLockEnabled) }

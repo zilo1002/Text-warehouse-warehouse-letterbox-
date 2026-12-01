@@ -1,22 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 仓匣 icon concept C foreground: Pile: three offset envelopes gold/sand/cream with fine flap lines on warm black -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- White envelope body on the warm paper background. -->
     <path
-        android:fillColor="#FBFAF6"
-        android:strokeColor="#1F1E1D"
-        android:strokeWidth="3"
-        android:pathData="M22,40 L86,40 L86,76 L22,76 Z" />
-    <!-- Envelope flap. -->
+        android:fillColor="#000000"
+        android:fillAlpha="0.28"
+        android:pathData="M33.91,39.49A2.4,2.4 0 0,1 35.95,36.78L66.85,32.44A2.4,2.4 0 0,1 69.56,34.48L72.09,52.51A2.4,2.4 0 0,1 70.05,55.22L39.15,59.56A2.4,2.4 0 0,1 36.44,57.52Z" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#1F1E1D"
-        android:strokeWidth="3"
-        android:pathData="M22,40 L54,62 L86,40" />
-    <!-- Small terracotta wax seal (circle drawn as a path: AAPT has no <circle> element). -->
+        android:pathData="M33.91,37.99A2.4,2.4 0 0,1 35.95,35.28L66.85,30.94A2.4,2.4 0 0,1 69.56,32.98L72.09,51.01A2.4,2.4 0 0,1 70.05,53.72L39.15,58.06A2.4,2.4 0 0,1 36.44,56.02Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="51.4"
+                android:startY="33.11"
+                android:endX="54.6"
+                android:endY="55.89">
+                    <item android:offset="0" android:color="#D6B36D" />
+                    <item android:offset="1" android:color="#B48C49" />
+            </gradient>
+        </aapt:attr>
+    </path>
     <path
-        android:fillColor="#D97757"
-        android:pathData="M48,62 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z" />
+        android:fillColor="none"
+        android:strokeColor="#7E6130"
+        android:strokeWidth="1.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.45"
+        android:pathData="M36.29,37.66 L53.19,45.87 L67.18,33.32" />
+    <path
+        android:fillColor="#000000"
+        android:fillAlpha="0.28"
+        android:pathData="M37.86,44.37A2.4,2.4 0 0,1 40.46,42.18L71.54,44.9A2.4,2.4 0 0,1 73.72,47.5L72.14,65.63A2.4,2.4 0 0,1 69.54,67.82L38.46,65.1A2.4,2.4 0 0,1 36.28,62.5Z" />
+    <path
+        android:pathData="M37.86,42.87A2.4,2.4 0 0,1 40.46,40.68L71.54,43.4A2.4,2.4 0 0,1 73.72,46L72.14,64.13A2.4,2.4 0 0,1 69.54,66.32L38.46,63.6A2.4,2.4 0 0,1 36.28,61Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="56"
+                android:startY="42.04"
+                android:endX="54"
+                android:endY="64.96">
+                    <item android:offset="0" android:color="#F0E6D0" />
+                    <item android:offset="1" android:color="#DCCBA6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="none"
+        android:strokeColor="#9A8458"
+        android:strokeWidth="1.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.45"
+        android:pathData="M40.25,43.07 L54.88,54.87 L71.33,45.79" />
+    <path
+        android:fillColor="#000000"
+        android:fillAlpha="0.28"
+        android:pathData="M35.19,56.53A2.4,2.4 0 0,1 37.51,54.05L68.69,52.96A2.4,2.4 0 0,1 71.17,55.28L71.81,73.47A2.4,2.4 0 0,1 69.49,75.95L38.31,77.04A2.4,2.4 0 0,1 35.83,74.72Z" />
+    <path
+        android:pathData="M35.19,55.03A2.4,2.4 0 0,1 37.51,52.55L68.69,51.46A2.4,2.4 0 0,1 71.17,53.78L71.81,71.97A2.4,2.4 0 0,1 69.49,74.45L38.31,75.54A2.4,2.4 0 0,1 35.83,73.22Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="53.1"
+                android:startY="52.01"
+                android:endX="53.9"
+                android:endY="74.99">
+                    <item android:offset="0" android:color="#FFFFFF" />
+                    <item android:offset="1" android:color="#F0EBE0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="none"
+        android:strokeColor="#3B3631"
+        android:strokeWidth="1.15"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeAlpha="0.75"
+        android:pathData="M37.59,54.95 L53.55,64.88 L68.77,53.86" />
 </vector>

@@ -21,32 +21,49 @@ class FontChoicesTest {
             "default", "sans", "sansLight", "sansMedium", "sansCondensed", "sansBlack",
             "serif", "serifMono", "cursive", "casual", "monospace", "bold",
         )
-        assertEquals(legacy, FontChoices.take(legacy.size).map { it.first })
+        val v160 = listOf("maShanZheng", "zhiMangXing", "longCang", "liuJianMaoCao", "zcoolKuaiLe", "zcoolXiaoWei")
+        assertEquals(legacy + v160, FontChoices.take(legacy.size + v160.size).map { it.first })
         legacy.forEach { assertNull("$it must stay a system family", bundledFontRes(it)) }
         assertEquals(FontChoices.size, FontChoices.map { it.first }.toSet().size)
+        // 1.6.0 labels and resources are unchanged so existing notes render identically.
+        val v160Files = listOf(
+            "cx_ma_shan_zheng.ttf", "cx_zhi_mang_xing.ttf", "cx_long_cang.ttf",
+            "cx_liu_jian_mao_cao.ttf", "cx_zcool_kuaile.ttf", "cx_zcool_xiaowei.ttf",
+        )
+        assertEquals(v160Files, v160.map { bundledFont(it)!!.file })
+        assertTrue(FontChoices.none { it.first.startsWith("user:") })
     }
 
     @Test
-    fun bundledChineseFontsHaveAResourceAndTheirLicenceInTheRepo() {
-        val bundled = FontChoices.map { it.first }.filter { it in BundledFontKeys }
-        assertEquals(BundledFontKeys, bundled.toSet())
-        assertTrue(bundled.size >= 5)
-        bundled.forEach { assertNotNull(it, bundledFontRes(it)) }
-        val files = mapOf(
-            "maShanZheng" to ("cx_ma_shan_zheng.ttf" to "MaShanZheng-OFL.txt"),
-            "zhiMangXing" to ("cx_zhi_mang_xing.ttf" to "ZhiMangXing-OFL.txt"),
-            "longCang" to ("cx_long_cang.ttf" to "LongCang-OFL.txt"),
-            "liuJianMaoCao" to ("cx_liu_jian_mao_cao.ttf" to "LiuJianMaoCao-OFL.txt"),
-            "zcoolKuaiLe" to ("cx_zcool_kuaile.ttf" to "ZCOOLKuaiLe-OFL.txt"),
-            "zcoolXiaoWei" to ("cx_zcool_xiaowei.ttf" to "ZCOOLXiaoWei-OFL.txt"),
-        )
-        assertEquals(BundledFontKeys, files.keys)
+    fun manyChineseAndEnglishFontsAreBundled() {
+        assertTrue(BundledFonts.count { it.group == FontGroup.Chinese } >= 11)
+        assertTrue(BundledFonts.count { it.group == FontGroup.English } >= 15)
+        assertEquals(BundledFontKeys, FontChoices.map { it.first }.filter { it in BundledFontKeys }.toSet())
+    }
+
+    @Test
+    fun everyBundledFontHasAResourceAndItsLicenceInTheRepo() {
         val module = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
-        files.values.forEach { (font, licence) ->
-            val f = File(module, "res/font/$font")
-            assertTrue("$font missing", f.isFile && f.length() in 1_000_000L..9_000_000L)
-            val text = File(module, "assets/licenses/fonts/$licence").readText()
-            assertTrue("$licence must be SIL OFL", text.contains("SIL Open Font License, Version 1.1"))
+        assertEquals(BundledFonts.size, BundledFonts.map { it.file }.toSet().size)
+        BundledFonts.forEach { font ->
+            assertNotNull(font.key, bundledFontRes(font.key))
+            val f = File(module, "res/font/${font.file}")
+            assertTrue("${font.file} missing", f.isFile && f.length() in 20_000L..15_000_000L)
+            val text = File(module, "assets/licenses/fonts/${font.licence}").readText()
+            assertTrue(
+                "${font.licence} must be SIL OFL 1.1 or Apache 2.0",
+                text.contains("SIL Open Font License, Version 1.1") || text.contains("Apache License") && text.contains("Version 2.0"),
+            )
         }
+    }
+
+    @Test
+    fun pickerOpensOnTheTabOfTheCurrentFont() {
+        assertEquals(0, fontPickerTabFor("default"))
+        assertEquals(0, fontPickerTabFor("maShanZheng"))
+        assertEquals(0, fontPickerTabFor("lxgwWenKai"))
+        assertEquals(1, fontPickerTabFor("enDancingScript"))
+        assertEquals(2, fontPickerTabFor("user:123e4567-e89b-12d3-a456-426614174000"))
+        assertEquals(0, fontPickerTabFor("somethingUnknown"))
     }
 }

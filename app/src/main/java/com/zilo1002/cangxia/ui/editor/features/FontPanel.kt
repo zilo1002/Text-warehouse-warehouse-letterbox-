@@ -1,6 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
 
-import android.graphics.Typeface as AndroidTypeface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,9 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
@@ -52,77 +48,6 @@ val FontColors: List<Pair<String, Color>> = listOf(
     "#3E6B8A" to Color(0xFF3E6B8A),
     "#A8576B" to Color(0xFFA8576B),
 )
-
-/** Font choices: key, label, and the family/weight [fontFamilyFor] returns. */
-val FontChoices: List<Pair<String, String>> = listOf(
-    "default" to "系统默认",
-    "sans" to "清爽无衬线",
-    "sansLight" to "轻盈细黑体",
-    "sansMedium" to "圆润中黑体",
-    "sansCondensed" to "紧凑窄黑体",
-    "sansBlack" to "厚重黑体",
-    "serif" to "典雅衬线",
-    "serifMono" to "衬线等宽",
-    "cursive" to "手写风格",
-    "casual" to "随性手写",
-    "monospace" to "代码等宽",
-    "bold" to "醒目粗体",
-    // 1.6.0: bundled open-licensed (SIL OFL 1.1) Chinese fonts in res/font, offline. Keys are stored per note:
-    // never rename or reorder-dependent; new fonts only ever append.
-    "maShanZheng" to "马善政楷书",
-    "zhiMangXing" to "志莽行书",
-    "longCang" to "龙藏手书",
-    "liuJianMaoCao" to "刘建毛草",
-    "zcoolKuaiLe" to "站酷快乐体",
-    "zcoolXiaoWei" to "站酷小薇",
-)
-
-/** Keys of the bundled Chinese fonts (each needs its own licence in assets/licenses/fonts). */
-val BundledFontKeys: Set<String> = setOf("maShanZheng", "zhiMangXing", "longCang", "liuJianMaoCao", "zcoolKuaiLe", "zcoolXiaoWei")
-
-/** Bundled font resource for [key], or null for the system families. */
-fun bundledFontRes(key: String): Int? = when (key) {
-    "maShanZheng" -> R.font.cx_ma_shan_zheng
-    "zhiMangXing" -> R.font.cx_zhi_mang_xing
-    "longCang" -> R.font.cx_long_cang
-    "liuJianMaoCao" -> R.font.cx_liu_jian_mao_cao
-    "zcoolKuaiLe" -> R.font.cx_zcool_kuaile
-    "zcoolXiaoWei" -> R.font.cx_zcool_xiaowei
-    else -> null
-}
-
-// One FontFamily per bundled font, created once so Compose's typeface cache is reused across screens.
-private val bundledFamilies = HashMap<Int, FontFamily>()
-
-private fun bundledFamily(res: Int): FontFamily = synchronized(bundledFamilies) {
-    bundledFamilies.getOrPut(res) { FontFamily(Font(res)) }
-}
-
-/**
- * Maps a font key to the (family, weight) the caller applies to the text:
- * - "default" -> (Default, Normal)
- * - "bold" -> (Default, Bold)
- * - "serif" -> (Serif, Normal)
- * - "monospace" -> (Monospace, Normal)
- *
- * Unknown keys fall back to default.
- */
-fun fontFamilyFor(key: String): Pair<FontFamily, FontWeight> = bundledFontRes(key)?.let { bundledFamily(it) to FontWeight.Normal } ?: when (key) {
-    // These Android system families stay lightweight and use the platform's
-    // glyph fallback for scripts not present in the selected Latin typeface.
-    "sansLight" -> FontFamily(AndroidTypeface.create("sans-serif-light", AndroidTypeface.NORMAL)) to FontWeight.Normal
-    "sansMedium" -> FontFamily(AndroidTypeface.create("sans-serif-medium", AndroidTypeface.NORMAL)) to FontWeight.Normal
-    "sansCondensed" -> FontFamily(AndroidTypeface.create("sans-serif-condensed", AndroidTypeface.NORMAL)) to FontWeight.Normal
-    "sansBlack" -> FontFamily(AndroidTypeface.create("sans-serif-black", AndroidTypeface.NORMAL)) to FontWeight.Normal
-    "serifMono" -> FontFamily(AndroidTypeface.create("serif-monospace", AndroidTypeface.NORMAL)) to FontWeight.Normal
-    "casual" -> FontFamily(AndroidTypeface.create("casual", AndroidTypeface.NORMAL)) to FontWeight.Normal
-    "bold" -> FontFamily.Default to FontWeight.Bold
-    "sans" -> FontFamily.SansSerif to FontWeight.Normal
-    "serif" -> FontFamily.Serif to FontWeight.Normal
-    "cursive" -> FontFamily.Cursive to FontWeight.Normal
-    "monospace" -> FontFamily.Monospace to FontWeight.Normal
-    else -> FontFamily.Default to FontWeight.Normal
-}
 
 /**
  * Font panel: alignment (left / center / right), size slider (14–24sp),
@@ -244,38 +169,7 @@ fun FontPanel(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Font list with a preview line in each font.
-        for ((key, label) in FontChoices) {
-            val (family, weight) = fontFamilyFor(key)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onFamily(key) }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (key in BundledFontKeys) "见字如面，展信佳" else "仓匣 · 你好 · Hello · नमस्ते · こんにちは · مرحباً",
-                    fontFamily = family,
-                    fontWeight = weight,
-                    fontSize = 18.sp,
-                    color = CangxiaInk,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
-                // Each font's name is shown in its own style.
-                Text(text = label, fontFamily = family, fontWeight = weight, fontSize = 15.sp, color = CangxiaMuted)
-                if (currentFamily == key) {
-                    Spacer(modifier = Modifier.size(8.dp))
-                    Icon(
-                        Icons.Default.Check,
-                        contentDescription = null,
-                        tint = CangxiaAccentDark,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
+        // Font picker: 中文 / English / 我的字体, each row previewed in its own font (loaded lazily).
+        FontPicker(currentFamily = currentFamily, onFamily = onFamily)
     }
 }

@@ -1,11 +1,11 @@
-# 仓匣 1.6.0
+# 仓匣 1.6.1
 
 本地优先的个人文字收藏 App：点 + 直接写，写完放进信桶里，以后按时间找回来。在「信封抽取」和「信封叠放」里，每封信都装进一个信封，信封颜色跟着信纸自己的颜色走；数据只存在本机，可本地备份、恢复、带走。
 
 ## 功能亮点
 
 - 点 + 直接进编辑器：信纸背景（预设、自选颜色、图片）；信纸可以不折叠、二折叠、三折叠，可选 A4 / A5 / Letter 纸张
-- 富文本信件：标题可不写、正文必填；字体（含 6 款内置中文字体，离线可用）、字号、颜色、对齐；项目符号、表情、贴纸、心情、标签
+- 富文本信件：标题可不写、正文必填；字体（11 款内置中文字体 + 17 款英文字体，离线可用；也可以导入自己的 .ttf / .otf 字体）、字号、颜色、对齐；项目符号、表情、贴纸、心情、标签
 - 媒体都放进正文里：录音、手绘（贴纸或整幅画）、照片、视频，按正文位置显示
 - 草稿自动保存（包括样式和媒体位置）；保存前可预览；可修改记录的日期和时间
 - 每次保存留一个历史版本，可以恢复到旧版本
@@ -16,6 +16,15 @@
 - 本地备份与恢复：带版本号，恢复前先看冲突预览，重复的跳过或替换，损坏的文件直接中止恢复、原数据不动
 - 防丢信：可开启「自动备份到文件夹」，每周一次自动备份到你选的文件夹，只保留最近 5 份；超过 30 天没备份时首页会温和提醒
 - 编辑不改创建时间、不改排序；预览是最后一步：只读，带护眼模式
+
+## 1.6.1 更新
+
+- 新图标「信堆」：暖黑底上三封错落叠放的信封（金 / 沙 / 米白），自适应图标，支持 Android 13+ 主题图标（单色）
+- 字体再扩充：新增 5 款中文字体——霞鹜文楷 Lite（楷体）、思源宋体（宋体）、小赖手写（可爱手写）、站酷庆科黄油体（粗圆黑）、得意黑（斜体黑）；新增 17 款英文字体——手写 / 花体（Dancing Script、Great Vibes、Sacramento、Parisienne、Homemade Apple、Caveat、Indie Flower、Shadows Into Light、Patrick Hand）、文学衬线（Playfair Display、EB Garamond、Lora、Libre Baskerville）、打字机（Special Elite、Courier Prime）、圆润（Quicksand、Comfortaa）。全部随 App 打包、离线可用；许可证见下方「字体与许可证」
+- 字体面板分成「中文 / English / 我的字体」三栏，每款字体都用它自己的字体显示示例（中文「见字如面」、英文 "Dear you,"）和名字；字体在滚动到眼前时才在后台加载，打开面板不会一次读入几十 MB 字体
+- 导入字体：「我的字体」里点「导入字体」，用系统文件选择器选 .ttf / .otf（上限 60 MB）；先检查确实是系统能加载的字体（WOFF 网页字体会提示不支持），再复制到 App 私有目录（不上传、不联网），名字自动读取字体自带的中文名或英文名；每款都有自己的预览，可删除。删除后用它写的信自动改用系统默认字体显示，文字不受影响
+- 备份：被信（含历史版本）用到的导入字体会一起写进备份，恢复时以原来的 id 装回，信的字体照旧；没被用到的导入字体不进备份（避免每份自动备份都重复带上大字体文件）。备份格式版本不变，旧版 App 恢复新备份时会忽略字体部分
+- 已有字体（系统字体和 1.6.0 的 6 款）的 id、文件、名字都不变，用旧字体写的信显示不变；不需要数据库迁移
 
 ## 1.6.0 更新
 
@@ -44,18 +53,55 @@
 
 ## 字体与许可证
 
-内置中文字体全部来自 [google/fonts](https://github.com/google/fonts)（`ofl/` 目录），SIL Open Font License 1.1，可免费商用、可随 App 分发；字体文件未做修改。许可证全文在 `app/src/main/assets/licenses/fonts/`，也随 APK 一起打包。
+所有内置字体都是开源字体，可免费商用、可随 App 分发：SIL Open Font License 1.1 或 Apache License 2.0。许可证全文在 `app/src/main/assets/licenses/fonts/`，也随 APK 一起打包。字体文件都在 `app/src/main/res/font/`。
 
-| 字体 | 风格 | 文件（`app/src/main/res/font/`） | 大小 | 作者 | 许可证 |
+### 中文
+
+| 字体 | 风格 | 文件 | 大小 | 作者 | 许可证 | 子集化 / 修改 | 来源 |
+|---|---|---|---|---|---|---|---|
+| 马善政楷书 Ma Shan Zheng | 毛笔楷书 | cx_ma_shan_zheng.ttf | 5.6 MB | Ma ShanZheng | SIL OFL 1.1 | 否 | google/fonts |
+| 志莽行书 Zhi Mang Xing | 行书 | cx_zhi_mang_xing.ttf | 3.9 MB | Wei Zhimang | SIL OFL 1.1 | 否 | google/fonts |
+| 龙藏手书 Long Cang | 钢笔手写 | cx_long_cang.ttf | 4.9 MB | Chen Xiaomin | SIL OFL 1.1 | 否 | google/fonts |
+| 刘建毛草 Liu Jian Mao Cao | 草书 | cx_liu_jian_mao_cao.ttf | 4.7 MB | Liu Zhengjiang, Kimberly Geswein, ZhongQi | SIL OFL 1.1 | 否 | google/fonts |
+| 站酷快乐体 ZCOOL KuaiLe | 圆润可爱 | cx_zcool_kuaile.ttf | 1.4 MB | Liu Bingke, Yang Kang, Wu Shaojie | SIL OFL 1.1 | 否 | google/fonts |
+| 站酷小薇 ZCOOL XiaoWei | 文艺宋体 | cx_zcool_xiaowei.ttf | 6.0 MB | Li Dawei | SIL OFL 1.1 | 否 | google/fonts |
+| 霞鹜文楷 Lite LXGW WenKai Lite | 楷体 | cx_lxgw_wenkai_lite.ttf | 13.3 MB | LXGW（基于 Fontworks Klee One） | SIL OFL 1.1（保留字体名：霞鹜 / LXGW） | 否：作者官方 Lite 版原样打包 | lxgw/LxgwWenKai-Lite v1.530 |
+| 思源宋体 Noto Serif SC | 宋体 | cx_noto_serif_sc.ttf | 3.2 MB | Google / Adobe | SIL OFL 1.1（无保留字体名） | 是：固定为 Regular(400) 字重 + GB2312 子集 | google/fonts |
+| 小赖手写 Xiaolai | 可爱手写 | cx_xiaolai.ttf | 3.0 MB | LXGW（基于濑户字体） | SIL OFL 1.1（无保留字体名） | 是：GB2312 子集 | lxgw/kose-font v3.126 |
+| 站酷庆科黄油体 ZCOOL QingKe HuangYou | 粗圆黑 | cx_zcool_qingke_huangyou.ttf | 3.8 MB | ZCOOL / 庆科 | SIL OFL 1.1（无保留字体名） | 是：GB2312 子集 | google/fonts |
+| 得意黑 Smiley Sans | 斜体黑 | cx_smiley_sans.ttf | 2.5 MB | atelierAnchor | SIL OFL 1.1（保留字体名：Smiley / 得意黑） | 否 | atelier-anchor/smiley-sans v2.0.1 |
+
+关于子集化和「保留字体名」（Reserved Font Name）：OFL 规定，声明了保留字体名的字体，修改（包括子集化）后的版本不能再用这个名字。所以声明了保留字体名的霞鹜文楷、得意黑都**原样打包、没有子集化**（霞鹜文楷用的是作者自己发布的 Lite 精简版，作者许可里额外允许的子集化只限网页字体，不适用于 App）；思源宋体、小赖、站酷庆科黄油体没有声明保留字体名，才做了子集化：用 fontTools `pyftsubset` 保留 GB2312 全部字符（6763 个汉字 + 符号）、ASCII、全角字符和常用中文标点（「」『』·…—“”‘’《》、。，！？：；（）等），去掉 hinting。1.6.0 的 6 款保持原样。生僻字和个别缺的标点（例如站酷庆科黄油体没有「·」）由系统字体补齐。
+
+### English
+
+英文字体全部来自 [google/fonts](https://github.com/google/fonts)，原样打包未做修改；可变字体（文件名在上游带 `[wght]`）在 App 里按 Regular（400）字重显示。
+
+| 字体 | 风格 | 文件 | 大小 | 许可证 | 子集化 |
 |---|---|---|---|---|---|
-| 马善政楷书 Ma Shan Zheng | 毛笔楷书 | cx_ma_shan_zheng.ttf | 5.6 MB | Ma ShanZheng | SIL OFL 1.1 |
-| 志莽行书 Zhi Mang Xing | 行书 | cx_zhi_mang_xing.ttf | 3.9 MB | Wei Zhimang | SIL OFL 1.1 |
-| 龙藏手书 Long Cang | 钢笔手写 | cx_long_cang.ttf | 4.9 MB | Chen Xiaomin | SIL OFL 1.1 |
-| 刘建毛草 Liu Jian Mao Cao | 草书 | cx_liu_jian_mao_cao.ttf | 4.7 MB | Liu Zhengjiang, Kimberly Geswein, ZhongQi | SIL OFL 1.1 |
-| 站酷快乐体 ZCOOL KuaiLe | 圆润可爱 | cx_zcool_kuaile.ttf | 1.4 MB | Liu Bingke, Yang Kang, Wu Shaojie | SIL OFL 1.1 |
-| 站酷小薇 ZCOOL XiaoWei | 文艺宋体 | cx_zcool_xiaowei.ttf | 6.0 MB | Li Dawei | SIL OFL 1.1 |
+| Dancing Script | 手写连笔 | cx_en_dancing_script.ttf | 130 KB | SIL OFL 1.1 | 否 |
+| Great Vibes | 花体 | cx_en_great_vibes.ttf | 446 KB | SIL OFL 1.1 | 否 |
+| Sacramento | 细花体 | cx_en_sacramento.ttf | 77 KB | SIL OFL 1.1 | 否 |
+| Parisienne | 法式花体 | cx_en_parisienne.ttf | 59 KB | SIL OFL 1.1 | 否 |
+| Homemade Apple | 钢笔手写 | cx_en_homemade_apple.ttf | 107 KB | Apache 2.0 | 否 |
+| Caveat | 随手记 | cx_en_caveat.ttf | 394 KB | SIL OFL 1.1 | 否 |
+| Indie Flower | 圆珠笔手写 | cx_en_indie_flower.ttf | 105 KB | SIL OFL 1.1 | 否 |
+| Shadows Into Light | 马克笔手写 | cx_en_shadows_into_light.ttf | 53 KB | SIL OFL 1.1 | 否 |
+| Patrick Hand | 工整手写 | cx_en_patrick_hand.ttf | 209 KB | SIL OFL 1.1 | 否 |
+| Playfair Display | 杂志衬线 | cx_en_playfair_display.ttf | 293 KB | SIL OFL 1.1 | 否 |
+| EB Garamond | 古典书籍 | cx_en_eb_garamond.ttf | 831 KB | SIL OFL 1.1 | 否 |
+| Lora | 文学衬线 | cx_en_lora.ttf | 207 KB | SIL OFL 1.1 | 否 |
+| Libre Baskerville | 经典衬线 | cx_en_libre_baskerville.ttf | 167 KB | SIL OFL 1.1 | 否 |
+| Special Elite | 旧打字机 | cx_en_special_elite.ttf | 162 KB | Apache 2.0 | 否 |
+| Courier Prime | 打字机等宽 | cx_en_courier_prime.ttf | 69 KB | SIL OFL 1.1 | 否 |
+| Quicksand | 圆润 | cx_en_quicksand.ttf | 121 KB | SIL OFL 1.1 | 否 |
+| Comfortaa | 圆润可爱 | cx_en_comfortaa.ttf | 197 KB | SIL OFL 1.1 | 否 |
 
-六款合计约 26.6 MB（未压缩）。每款覆盖 GB2312 常用字（约 6763 个汉字），生僻字由系统字体补齐。
+内置字体合计约 55.9 MB（未压缩）。
+
+### 导入的字体
+
+「我的字体」里导入的字体只保存在本机 App 私有目录（`files/fonts/`），App 不会上传或分发它们；请只导入你有权使用的字体。
 
 ## 支持格式一览
 
@@ -98,7 +144,7 @@ app/src/main/java/com/zilo1002/cangxia/
     preview/                 预览（只读 + 护眼）+ 分享卡片
   util/                      时间格式
 app/src/main/assets/letter_stack/   信封抽取 / 信封叠放共用的 3D 信堆页面（仅本地，无网络）
-app/src/main/res/font/       内置中文字体（SIL OFL 1.1）
+app/src/main/res/font/       内置中英文字体（SIL OFL 1.1 / Apache 2.0）
 app/src/main/assets/licenses/fonts/  字体许可证全文
 app/schemas/                 Room 导出的数据库 schema（构建时生成）
 app/src/test/                单元测试（含数据库迁移、备份、搜索、自动备份规则）
@@ -119,4 +165,4 @@ app/src/test/                单元测试（含数据库迁移、备份、搜索
 
 ## License
 
-代码：MIT。内置字体：SIL Open Font License 1.1（见「字体与许可证」）。
+代码：MIT。内置字体：SIL Open Font License 1.1 或 Apache License 2.0（见「字体与许可证」）。

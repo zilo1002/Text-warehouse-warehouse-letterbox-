@@ -1,0 +1,307 @@
+package com.zilo1002.cangxia.ui.editor.features
+
+import android.content.Context
+import android.util.LruCache
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.res.ResourcesCompat
+import com.zilo1002.cangxia.data.UserFontStore
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Picker tabs. Index is saved across recomposition. */
+internal val FontPickerTabs = listOf("中文", "English", "我的字体")
+
+private const val SAMPLE_ZH = "「见字如面」"
+private const val SAMPLE_EN = "Dear you,"
+
+// Picker previews only: a small LRU so scrolling through ~40 fonts never keeps them all in memory.
+private val previewFamilies by lazy { LruCache<String, FontFamily>(10) }
+
+/** Loads the preview family for a bundled or imported font. Blocking: call off the main thread. */
+private fun loadPreviewFamily(context: Context, key: String): FontFamily? {
+    previewFamilies.get(key)?.let { return it }
+    val family = when {
+        UserFontStore.isUserFontId(key) -> userFontFamily(key)
+        else -> bundledFontRes(key)?.let { res ->
+            runCatching { ResourcesCompat.getFont(context, res) }.getOrNull()?.let { FontFamily(it) }
+        }
+    } ?: return null
+    previewFamilies.put(key, family)
+    return family
+}
+
+/**
+ * The family to preview [key] in. System families are immediate; bundled and imported fonts load on
+ * a background thread when their row first scrolls into view, so opening the picker reads no font files.
+ * Null while loading (or when an imported font cannot be read).
+ */
+@Composable
+private fun rememberPreviewFamily(key: String): FontFamily? {
+    val context = LocalContext.current.applicationContext
+    val needsLoading = bundledFontRes(key) != null || UserFontStore.isUserFontId(key)
+    val initial = remember(key) { if (needsLoading) previewFamilies.get(key) else fontFamilyFor(key).first }
+    val state = produceState(initial, key) {
+        if (value == null && needsLoading) {
+            value = withContext(Dispatchers.IO) { loadPreviewFamily(context, key) }
+        }
+    }
+    return state.value
+}
+
+@Composable
+internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
+    val context = LocalContext.current
+    remember { UserFontStore.init(context) }
+    val userFonts by UserFontStore.fonts.collectAsState()
+    var tab by rememberSaveable { mutableStateOf(fontPickerTabFor(currentFamily)) }
+    var importing by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<UserFontStore.UserFont?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            importing = true
+            scope.launch {
+                try {
+                    val font = UserFontStore.import(context, uri)
+                    tab = 2
+                    onFamily(font.id)
+                    Toast.makeText(context, "已导入「${font.name}」", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    val message = (e as? IllegalArgumentException)?.message ?: "导入失败，请换一个字体文件"
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                } finally {
+                    importing = false
+                }
+            }
+        }
+    }
+
+    // Tabs.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp)),
+    ) {
+        FontPickerTabs.forEachIndexed { index, title ->
+            val selected = tab == index
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(if (selected) CangxiaAccentDark else Color.Transparent)
+                    .clickable { tab = index }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = title, fontSize = 14.sp, color = if (selected) CangxiaPaper else CangxiaInk)
+            }
+        }
+    }
+    Spacer(modifier = Modifier.size(8.dp))
+
+    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+        when (tab) {
+            0 -> {
+                item(key = "h-system") { SectionHeader("系统字体") }
+                items(SystemFontChoices, key = { it.first }) { (key, label) ->
+                    FontRow(key, label, null, "见字如面 · Hello", currentFamily == key, onClick = { onFamily(key) })
+                }
+                item(key = "h-zh") { SectionHeader("内置中文字体 · 离线可用") }
+                items(BundledFonts.filter { it.group == FontGroup.Chinese }, key = { it.key }) { font ->
+                    FontRow(font.key, font.label, font.style, SAMPLE_ZH, currentFamily == font.key, onClick = { onFamily(font.key) })
+                }
+            }
+            1 -> {
+                item(key = "h-en") { SectionHeader("English · 中文字符由系统字体补齐") }
+                items(BundledFonts.filter { it.group == FontGroup.English }, key = { it.key }) { font ->
+                    FontRow(font.key, font.label, font.style, SAMPLE_EN, currentFamily == font.key, onClick = { onFamily(font.key) })
+                }
+            }
+            else -> {
+                item(key = "import") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = !importing) { importLauncher.launch(UserFontStore.PICKER_MIME_TYPES) }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaAccentDark, modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (importing) "正在导入…" else "导入字体",
+                            fontSize = 16.sp,
+                            color = CangxiaAccentDark,
+                        )
+                    }
+                }
+                item(key = "import-hint") {
+                    Text(
+                        text = "支持 .ttf / .otf。字体只复制到本机的 App 私有目录，不会上传。",
+                        fontSize = 12.sp,
+                        color = CangxiaMuted,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                if (userFonts.isEmpty()) {
+                    item(key = "empty") {
+                        Text(text = "还没有导入的字体", fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                } else {
+                    item(key = "h-mine") { SectionHeader("我的字体") }
+                    items(userFonts, key = { it.id }) { font ->
+                        FontRow(
+                            key = font.id,
+                            label = font.name,
+                            style = null,
+                            sample = "见字如面 Dear you,",
+                            selected = currentFamily == font.id,
+                            onClick = { onFamily(font.id) },
+                            onDelete = { pendingDelete = font },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { font ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("删除字体") },
+            text = { Text("删除「${font.name}」？用这个字体写的信会改用系统默认字体显示，文字内容不受影响。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    scope.launch {
+                        UserFontStore.delete(context, font.id)
+                        previewFamilies.remove(font.id)
+                        if (currentFamily == font.id) onFamily("default")
+                    }
+                }) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
+        )
+    }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        color = CangxiaMuted,
+        modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun FontRow(
+    key: String,
+    label: String,
+    style: String?,
+    sample: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null,
+) {
+    val family = rememberPreviewFamily(key)
+    val weight = if (key == "bold") FontWeight.Bold else FontWeight.Normal
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) CangxiaBorder.copy(alpha = 0.35f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            // Sample and name in the font itself; a faint default-font placeholder while it loads.
+            Text(
+                text = sample,
+                fontFamily = family ?: FontFamily.Default,
+                fontWeight = weight,
+                fontSize = 22.sp,
+                color = if (family == null) CangxiaMuted.copy(alpha = 0.4f) else CangxiaInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = label,
+                    fontFamily = family ?: FontFamily.Default,
+                    fontWeight = weight,
+                    fontSize = 15.sp,
+                    color = CangxiaMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (style != null) Text(text = style, fontSize = 11.sp, color = CangxiaMuted.copy(alpha = 0.8f), maxLines = 1)
+            }
+        }
+        if (selected) {
+            Icon(Icons.Default.Check, contentDescription = "已选", tint = CangxiaAccentDark, modifier = Modifier.size(18.dp))
+        }
+        if (onDelete != null) {
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = "删除字体", tint = CangxiaMuted)
+            }
+        }
+    }
+}
