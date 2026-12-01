@@ -30,7 +30,7 @@ object L10n {
     }
 
     val resources: Resources
-        get() = (activity?.get() ?: appContext ?: currentApplication()?.also { appContext = it }
+        get() = (activity?.get() ?: appContext ?: currentApplication()
             ?: error("L10n used before any context was attached")).resources
 
     @SuppressLint("PrivateApi", "DiscouragedPrivateApi")

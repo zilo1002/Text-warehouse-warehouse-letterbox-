@@ -5,8 +5,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.random.Random
 
+// Robolectric: an untitled letter gets the localised "untitled" label from string resources (1.6.2).
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class StackNavigationTest {
     @Test
     fun envelopesAreNewestFirstAndEveryNoteRemainsSelectableByItsPosition() {
@@ -48,13 +54,15 @@ class StackNavigationTest {
             Note(id = 1, title = "old", createdAt = 100, backgroundKey = "cream"),
             Note(id = 9_007_199_254_740_993L, title = "  ", createdAt = 300, backgroundKey = "navy"),
         )
+        val untitled = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getString(com.zilo1002.cangxia.R.string.untitled_short)
         val json = letterStackPayloadJson(
             notes,
             envelopeColorHex = { if (it.backgroundKey == "navy") "#26324a" else "oops" },
             formatDate = { "d$it" },
         )
         assertEquals(
-            "[{\"id\":\"9007199254740993\",\"title\":\"未命名\",\"color\":\"#26324A\",\"date\":\"d300\"}," +
+            "[{\"id\":\"9007199254740993\",\"title\":\"" + untitled + "\",\"color\":\"#26324A\",\"date\":\"d300\"}," +
                 "{\"id\":\"1\",\"title\":\"old\",\"color\":\"#FFFFFF\",\"date\":\"d100\"}]",
             json,
         )

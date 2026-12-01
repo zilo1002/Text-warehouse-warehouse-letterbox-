@@ -59,6 +59,8 @@ android {
         compose = true
     }
     testOptions {
+        // 1.6.2 i18n: Robolectric tests read the app's own string resources (messages now come from res/values*).
+        unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
         }
