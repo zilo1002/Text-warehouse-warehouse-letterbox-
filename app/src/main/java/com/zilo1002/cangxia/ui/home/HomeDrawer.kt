@@ -26,7 +26,6 @@ internal fun HomeDrawerContent(
     onTags: () -> Unit,
     onBackup: () -> Unit,
     onExportText: () -> Unit,
-    onInstallUpdate: () -> Unit,
     onShare: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -40,8 +39,7 @@ internal fun HomeDrawerContent(
         NavigationDrawerItem(label = { Text("标签管理") }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text("备份与恢复") }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text("另存为文本文件") }, selected = false, onClick = onExportText, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("安装更新包") }, selected = false, onClick = onInstallUpdate, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text("分享应用程序") }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text("设置 / 关于") }, selected = false, onClick = onAbout, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text("关于仓匣") }, selected = false, onClick = onAbout, modifier = Modifier.padding(horizontal = 12.dp))
     }
 }

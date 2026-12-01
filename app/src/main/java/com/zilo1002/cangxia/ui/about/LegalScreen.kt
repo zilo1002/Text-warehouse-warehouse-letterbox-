@@ -1,0 +1,130 @@
+package com.zilo1002.cangxia.ui.about
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBackground
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+
+/** 隐私政策 / 服务条款, read from the bundled Markdown in assets/legal/ (offline). */
+@Composable
+fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val blocks = remember(doc) {
+        runCatching { context.assets.open(doc.asset).bufferedReader(Charsets.UTF_8).use { it.readText() } }
+            .map(::parseLegalMarkdown)
+            .getOrElse { listOf(LegalBlock.Paragraph("无法读取${doc.title}。")) }
+    }
+    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = CangxiaInk, fontSize = 16.sp, lineHeight = 27.sp)
+    Scaffold(
+        containerColor = CangxiaBackground,
+        topBar = {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = CangxiaInk)
+                }
+                Text(doc.title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+            }
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .readableWidth()
+                .padding(horizontal = 20.dp),
+        ) {
+            blocks.forEachIndexed { index, block ->
+                when (block) {
+                    is LegalBlock.Heading -> {
+                        if (index > 0) Spacer(Modifier.height(if (block.level <= 2) 22.dp else 14.dp))
+                        Text(
+                            block.text,
+                            style = when (block.level) {
+                                1 -> MaterialTheme.typography.headlineSmall
+                                2 -> MaterialTheme.typography.titleLarge
+                                else -> MaterialTheme.typography.titleMedium
+                            },
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (block.level == 1) CangxiaInk else CangxiaAccentDark,
+                        )
+                        if (block.level == 1) {
+                            Spacer(Modifier.height(8.dp))
+                            HorizontalDivider()
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    is LegalBlock.Paragraph -> {
+                        LegalText(block.text, bodyStyle, onEmail = { emailDeveloper(context) })
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    is LegalBlock.Item -> Row(Modifier.padding(start = (block.depth * 20).dp, bottom = 6.dp)) {
+                        Text(block.marker, style = bodyStyle, color = CangxiaMuted, modifier = Modifier.width(if (block.marker == "•") 16.dp else 26.dp))
+                        Column(Modifier.weight(1f)) { LegalText(block.text, bodyStyle, onEmail = { emailDeveloper(context) }) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(40.dp))
+        }
+    }
+}
+
+/** Body text with **bold** spans; the developer e-mail address is tappable (opens the mail app). */
+@Composable
+private fun LegalText(text: String, style: TextStyle, onEmail: () -> Unit) {
+    val annotated: AnnotatedString = remember(text, CangxiaAccentDark) {
+        buildAnnotatedString {
+            for ((segment, bold) in splitBold(text)) {
+                var rest = segment
+                while (true) {
+                    val at = rest.indexOf(DEVELOPER_EMAIL)
+                    val before = if (at < 0) rest else rest.substring(0, at)
+                    if (bold) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(before) } else append(before)
+                    if (at < 0) break
+                    pushStringAnnotation("email", DEVELOPER_EMAIL)
+                    withStyle(SpanStyle(color = CangxiaAccentDark, textDecoration = TextDecoration.Underline)) { append(DEVELOPER_EMAIL) }
+                    pop()
+                    rest = rest.substring(at + DEVELOPER_EMAIL.length)
+                }
+            }
+        }
+    }
+    @Suppress("DEPRECATION")
+    ClickableText(text = annotated, style = style, onClick = { offset ->
+        if (annotated.getStringAnnotations("email", offset, offset).isNotEmpty()) onEmail()
+    })
+}

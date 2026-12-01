@@ -36,6 +36,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.calendar.CalendarScreen
+import com.zilo1002.cangxia.ui.about.AboutScreen
+import com.zilo1002.cangxia.ui.about.LegalDoc
+import com.zilo1002.cangxia.ui.about.LegalScreen
 import com.zilo1002.cangxia.ui.editor.EditorScreen
 import com.zilo1002.cangxia.ui.home.HomeScreen
 import com.zilo1002.cangxia.ui.home.editorSaveReturnDestination
@@ -181,6 +184,7 @@ class MainActivity : ComponentActivity() {
                                         twoPanePreference.set(enabled)
                                     },
                                     onCalendarClick = { navController.navigate("calendar") },
+                                    onAboutClick = { navController.navigate("about") },
                                     onPaletteChange = { key ->
                                         preferences.edit().putString("interface_palette", key).apply()
                                         CangxiaPalettes.select(key)
@@ -223,6 +227,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                         )
+                    }
+                    composable("about") {
+                        AboutScreen(
+                            onBack = { navController.popBackStack() },
+                            onOpenDocument = { doc -> navController.navigate("legal/${doc.route}") },
+                        )
+                    }
+                    composable(
+                        route = "legal/{doc}",
+                        arguments = listOf(navArgument("doc") { type = NavType.StringType }),
+                    ) { backStackEntry ->
+                        val doc = LegalDoc.fromRoute(backStackEntry.arguments?.getString("doc")) ?: LegalDoc.PRIVACY
+                        LegalScreen(doc = doc, onBack = { navController.popBackStack() })
                     }
                     composable("calendar") {
                         CalendarScreen(

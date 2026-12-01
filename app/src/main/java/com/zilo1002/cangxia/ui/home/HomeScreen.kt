@@ -56,8 +56,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.content.Intent
-import android.provider.Settings
-import com.zilo1002.cangxia.UpdateInstaller
 import android.animation.ValueAnimator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -108,6 +106,7 @@ fun HomeScreen(
     twoPaneToggleVisible: Boolean = false,
     twoPaneEnabled: Boolean = false,
     onTwoPaneChange: (Boolean) -> Unit = {},
+    onAboutClick: () -> Unit = {},
 ) {
     val notes by viewModel.notes.collectAsState()
     val galleryAttachments by viewModel.galleryAttachments.collectAsState()
@@ -210,13 +209,6 @@ fun HomeScreen(
                 .onSuccess { Toast.makeText(context, "自动备份已开启，已完成第一次备份", Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, "自动备份失败：${it.message ?: "文件夹不可写"}", Toast.LENGTH_LONG).show() }
             backupBusy = false
-        }
-    }
-    val updateApkLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val uri = result.data?.data
-        if (result.resultCode == android.app.Activity.RESULT_OK && uri != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { UpdateInstaller.installSelected(context, uri) } }
-                .onFailure { Toast.makeText(context, it.message ?: "无法启动更新安装", Toast.LENGTH_LONG).show() }
         }
     }
     if (deleteSelectionOpen) {
@@ -344,21 +336,6 @@ fun HomeScreen(
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
                 onExportText = { scope.launch { drawerState.close(); exportTextLauncher.launch("仓匣-记录.txt") } },
-                onInstallUpdate = {
-                    scope.launch { drawerState.close() }
-                    if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
-                        Toast.makeText(context, "请允许仓匣安装外部更新包，返回后再选择 APK。", Toast.LENGTH_LONG).show()
-                        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
-                    } else {
-                        updateApkLauncher.launch(
-                            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                addCategory(Intent.CATEGORY_OPENABLE)
-                                type = "application/vnd.android.package-archive"
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                            },
-                        )
-                    }
-                },
                 onShare = {
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -367,7 +344,7 @@ fun HomeScreen(
                     }
                     context.startActivity(Intent.createChooser(shareIntent, "分享仓匣"))
                 },
-                onAbout = { settingsSection = "about"; settingsOpen = true; scope.launch { drawerState.close() } },
+                onAbout = { scope.launch { drawerState.close() }; onAboutClick() },
             )
         },
     ) {
