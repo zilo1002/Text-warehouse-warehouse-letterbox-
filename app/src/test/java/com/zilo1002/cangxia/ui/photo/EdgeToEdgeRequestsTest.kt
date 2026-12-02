@@ -51,8 +51,9 @@ class EdgeToEdgeRequestsTest {
         r.enterState(reader, false)
         r.enterState(editor, true)
         assertEquals(Action.None, r.updateState(reader, true))    // a screen underneath does not repaint the bars
-        assertEquals(Action.Apply(false), r.resumeState(reader))  // until it is on top again
-        assertEquals(Action.Apply(true), r.leaveState(reader))    // editor's own colour comes back
+        assertEquals(Action.Apply(true), r.resumeState(reader))   // until it is on top again (with its new colour)
+        assertEquals(Action.None, r.updateState(editor, false))   // now the editor is underneath
+        assertEquals(Action.Apply(false), r.leaveState(reader))   // editor's own (updated) colour comes back
     }
 
     @Test
