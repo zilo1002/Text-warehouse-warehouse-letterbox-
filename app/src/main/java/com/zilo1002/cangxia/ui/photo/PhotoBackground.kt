@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -40,7 +41,8 @@ import kotlin.math.roundToInt
  *
  *  - Editor and reader: the picture covers the WHOLE screen (or the whole reader pane in 双栏阅读), fixed behind the
  *    scrolling text, with a light or dark scrim so the text stays readable.
- *  - Home cards (列表 / 网格 / 瀑布流 / 卡片 / 动态 …): the picture is only a cropped strip painted behind the card.
+ *  - Home cards (列表 / 网格 / 卡片 / 动态 …): the picture is only a cropped strip painted behind the card (1.6.5: in
+ *    瀑布流 it is the card's cover instead, see WaterfallCover.kt).
  *    It is drawn with [photoBackground], a draw-only modifier, so by construction it can never change a card's
  *    size: a card with a picture is exactly as tall as the same card without one.
  */
@@ -213,36 +215,147 @@ fun FullPhotoBackdrop(backdrop: PhotoBackdrop?, scrim: Color, focusX: Float, foc
 }
 
 /**
+ * 1.6.5: who currently wants the window edge to edge. Every screen showing an uploaded picture full screen (editor,
+ * reader) registers here while it is shown; the newest registration decides the bar icon colour. The window goes
+ * back to normal only when the LAST one leaves.
+ *
+ * 1.6.4 had each screen save the window state on enter and put it back on leave. Going reader → editor, the editor
+ * entered first (saving the reader's edge-to-edge state) and the reader left afterwards, at the end of the
+ * transition, restoring the pre-reader state: fitsSystemWindows again and the opaque paper-coloured status bar
+ * with dark icons. That was the cream strip above the editor's picture, and the flash when going back home.
+ */
+object EdgeToEdgeRequests {
+    /** Window state before the first request; put back when the last request leaves. */
+    class Baseline(val statusColor: Int, val navColor: Int, val lightStatus: Boolean, val lightNav: Boolean)
+
+    private class Request(val token: Any, var lightIcons: Boolean)
+
+    private val requests = mutableListOf<Request>()
+    private var baseline: Baseline? = null
+
+    /** Tokens currently registered, oldest first (for tests). */
+    val activeTokens: List<Any> get() = requests.map { it.token }
+
+    /** Pure bookkeeping, separated from the window calls so it can be unit-tested. Returns what to apply. */
+    sealed interface Action {
+        /** Go (or stay) edge to edge with these icons. */
+        data class Apply(val lightIcons: Boolean) : Action
+        /** Nobody wants edge to edge any more: put the window back. */
+        data object Restore : Action
+        data object None : Action
+    }
+
+    fun enterState(token: Any, lightIcons: Boolean): Action {
+        requests.removeAll { it.token === token }
+        requests += Request(token, lightIcons)
+        return Action.Apply(lightIcons)
+    }
+
+    fun updateState(token: Any, lightIcons: Boolean): Action {
+        val request = requests.firstOrNull { it.token === token } ?: return Action.None
+        if (request.lightIcons == lightIcons) return Action.None
+        request.lightIcons = lightIcons
+        return if (requests.last() === request) Action.Apply(lightIcons) else Action.None
+    }
+
+    /** The screen holding [token] is on top again (ON_RESUME, back navigation): it decides, and is re-applied. */
+    fun resumeState(token: Any): Action {
+        val request = requests.firstOrNull { it.token === token } ?: return Action.None
+        requests.remove(request)
+        requests += request
+        return Action.Apply(request.lightIcons)
+    }
+
+    fun leaveState(token: Any): Action {
+        val removed = requests.removeAll { it.token === token }
+        if (!removed) return Action.None
+        return requests.lastOrNull()?.let { Action.Apply(it.lightIcons) } ?: Action.Restore
+    }
+
+    internal fun resetForTests() { requests.clear(); baseline = null }
+
+    fun enter(window: android.view.Window, view: android.view.View, token: Any, lightIcons: Boolean) {
+        if (baseline == null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            baseline = Baseline(window.statusBarColor, window.navigationBarColor, controller.isAppearanceLightStatusBars, controller.isAppearanceLightNavigationBars)
+        }
+        perform(window, view, enterState(token, lightIcons))
+    }
+
+    fun update(window: android.view.Window, view: android.view.View, token: Any, lightIcons: Boolean) =
+        perform(window, view, updateState(token, lightIcons))
+
+    fun resume(window: android.view.Window, view: android.view.View, token: Any) =
+        perform(window, view, resumeState(token))
+
+    fun leave(window: android.view.Window, view: android.view.View, token: Any) =
+        perform(window, view, leaveState(token))
+
+    private fun perform(window: android.view.Window, view: android.view.View, action: Action) {
+        val controller = WindowCompat.getInsetsController(window, view)
+        when (action) {
+            is Action.Apply -> {
+                WindowCompat.setDecorFitsSystemWindows(window, false)
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    window.isNavigationBarContrastEnforced = false
+                    window.isStatusBarContrastEnforced = false
+                }
+                controller.isAppearanceLightStatusBars = !action.lightIcons
+                controller.isAppearanceLightNavigationBars = !action.lightIcons
+            }
+            Action.Restore -> {
+                val saved = baseline ?: return
+                baseline = null
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+                window.statusBarColor = saved.statusColor
+                window.navigationBarColor = saved.navColor
+                controller.isAppearanceLightStatusBars = saved.lightStatus
+                controller.isAppearanceLightNavigationBars = saved.lightNav
+            }
+            Action.None -> Unit
+        }
+    }
+}
+
+/**
  * While [enabled], the window draws edge to edge (the picture goes behind the status and navigation bars) with
- * bar icons matching the picture; the screen pads its own bars with the window insets. Restored on leave.
+ * bar icons matching the picture; the screen pads its own bars with the window insets. One shared helper for the
+ * editor and the reader ([EdgeToEdgeRequests]): the window is restored only after the last such screen has left,
+ * so moving between reader and editor never shows the paper-coloured status bar.
  */
 @Composable
 fun EdgeToEdgeWhile(enabled: Boolean, lightIcons: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    DisposableEffect(enabled, lightIcons) {
-        val activity = view.context.findActivity()
-        val window = activity?.window
+    val token = remember { Any() }
+    val window = remember(view) { view.context.findActivity()?.window }
+    DisposableEffect(enabled, window) {
         if (!enabled || window == null) return@DisposableEffect onDispose { }
-        val oldStatus = window.statusBarColor
-        val oldNav = window.navigationBarColor
-        val controller = WindowCompat.getInsetsController(window, view)
-        val oldLightStatus = controller.isAppearanceLightStatusBars
-        val oldLightNav = controller.isAppearanceLightNavigationBars
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        controller.isAppearanceLightStatusBars = !lightIcons
-        controller.isAppearanceLightNavigationBars = !lightIcons
-        onDispose {
-            WindowCompat.setDecorFitsSystemWindows(window, true)
-            window.statusBarColor = oldStatus
-            window.navigationBarColor = oldNav
-            controller.isAppearanceLightStatusBars = oldLightStatus
-            controller.isAppearanceLightNavigationBars = oldLightNav
+        EdgeToEdgeRequests.enter(window, view, token, lightIcons)
+        onDispose { EdgeToEdgeRequests.leave(window, view, token) }
+    }
+    // Icon colour changes (picture finished loading, scrim moved) update in place: no leave / enter, no flash.
+    SideEffect { if (enabled && window != null) EdgeToEdgeRequests.update(window, view, token, lightIcons) }
+    // Whenever this screen is resumed (back from the editor, back from the photo picker or another app, after a
+    // rotation) it takes the top again and re-applies edge to edge, whatever happened to the window meanwhile.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, enabled, window) {
+        if (!enabled || window == null) return@DisposableEffect onDispose { }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) EdgeToEdgeRequests.resume(window, view, token)
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 }
+
+/** The editor toolbar over an uploaded picture: a translucent ink or paper scrim (74 %) instead of an opaque slab. */
+fun toolbarScrimOver(palette: PhotoPalette): Color =
+    (if (palette.lightText) PhotoInk else PhotoLight).copy(alpha = TOOLBAR_SCRIM_ALPHA)
+
+const val TOOLBAR_SCRIM_ALPHA = .74f
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

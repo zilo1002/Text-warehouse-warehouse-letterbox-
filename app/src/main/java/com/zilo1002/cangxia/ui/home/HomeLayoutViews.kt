@@ -80,6 +80,10 @@ import com.zilo1002.cangxia.ui.photo.photoBackground
 import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberPhotoBackdrop
+import com.zilo1002.cangxia.ui.photo.PhotoBackdrop
+import com.zilo1002.cangxia.ui.photo.PhotoBackdropCache
+import com.zilo1002.cangxia.ui.photo.CARD_MAX_PX
+import androidx.compose.ui.BiasAlignment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
@@ -198,13 +202,15 @@ private fun EnvelopeGridCard(note: Note, isSelected: Boolean, searchTerms: List<
 
 // ───────────────────────────── 瀑布流 Waterfall ─────────────────────────────
 
-/** Preview lines a 瀑布流 card shows at most: short letters stay short, long ones grow to this. */
+/** Preview lines a text-only 瀑布流 card shows at most: short letters stay short, long ones grow to this. */
 internal const val WATERFALL_MAX_PREVIEW_LINES = 9
 
 /**
- * 瀑布流: a staggered masonry. Each card is as tall as its own content: a cover from the letter's first picture or
- * video frame (when it has one), the title, and a preview of up to [WATERFALL_MAX_PREVIEW_LINES] lines.
- * Two columns on a phone, more on wide windows.
+ * 瀑布流 (1.6.5): a real masonry like 小红书 / Pinterest. Each card is as tall as its own content: a cover at the
+ * picture's own shape (2:3 … 16:9) taken from the letter's first photo / drawing / video, or else from its uploaded
+ * background picture; under it the title and a short caption on plain paper. Letters without any picture are text
+ * cards whose height follows the preview (up to [WATERFALL_MAX_PREVIEW_LINES] lines). Exactly two columns on a phone
+ * (and in the narrow 双栏阅读 list pane), more on wide windows; each new card goes into the shortest column.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -217,26 +223,37 @@ internal fun LetterWaterfall(
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 88.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalItemSpacing = 8.dp,
-    ) {
-        items(notes, key = { it.id }) { note ->
-            val cover = remember(attachmentsByNote[note.id]) { waterfallCover(attachmentsByNote[note.id].orEmpty()) }
-            WaterfallCard(note, cover, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // 1.6.4 used Adaptive(160dp) everywhere, which gave a single column in the 320dp 双栏阅读 list pane.
+        val columns = if (maxWidth < WATERFALL_FIXED_COLUMNS_BELOW_DP.dp) StaggeredGridCells.Fixed(WATERFALL_PHONE_COLUMNS)
+        else StaggeredGridCells.Adaptive(minSize = WATERFALL_MIN_COLUMN_DP.dp)
+        LazyVerticalStaggeredGrid(
+            columns = columns,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 88.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalItemSpacing = 8.dp,
+        ) {
+            items(
+                notes,
+                key = { it.id },
+                contentType = { note ->
+                    if (waterfallCoverSource(note, attachmentsByNote[note.id].orEmpty()) != null) "waterfall-cover" else "waterfall-text"
+                },
+            ) { note ->
+                val attachments = attachmentsByNote[note.id]
+                val cover = remember(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY, attachments) {
+                    waterfallCoverSource(note, attachments.orEmpty())
+                }
+                WaterfallCard(note, cover, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WaterfallCard(note: Note, cover: Attachment?, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
-    val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
-    val ink = photo?.palette?.text ?: CangxiaInk
-    val muted = photo?.palette?.muted ?: CangxiaMuted
+private fun WaterfallCard(note: Note, cover: WaterfallCoverSource?, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
     Column(
@@ -244,26 +261,33 @@ private fun WaterfallCard(note: Note, cover: Attachment?, isSelected: Boolean, s
             .fillMaxWidth()
             .clip(shape)
             .background(CangxiaPaper)
-            .cardPhoto(photo)
-            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else if (photo != null) ink.copy(alpha = .35f) else CangxiaBorder, shape)
+            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
     ) {
-        if (cover != null) WaterfallCoverImage(cover)
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        when (cover) {
+            is WaterfallCoverSource.Media -> WaterfallMediaCover(cover.attachment)
+            is WaterfallCoverSource.Background -> WaterfallBackgroundCover(cover)
+            null -> Unit
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (cover != null) 10.dp else 12.dp)) {
             Text(
                 highlightedTitle(note, searchTerms),
                 style = MaterialTheme.typography.titleSmall,
                 fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
-                color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                color = CangxiaInk, maxLines = if (cover != null) 2 else 3, overflow = TextOverflow.Ellipsis,
             )
             val preview = highlightedPreview(note, searchTerms)
             if (preview.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
-                Text(preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = ink.copy(alpha = .86f), maxLines = WATERFALL_MAX_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+                Text(
+                    preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = CangxiaInk.copy(alpha = .86f),
+                    maxLines = if (cover != null) WATERFALL_COVER_PREVIEW_LINES else WATERFALL_MAX_PREVIEW_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.weight(1f), maxLines = 1)
                 val mood = moodEmoji(note.mood)
                 if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
             }
@@ -271,23 +295,50 @@ private fun WaterfallCard(note: Note, cover: Attachment?, isSelected: Boolean, s
     }
 }
 
-/** First picture, drawing or video in the letter, used as the 瀑布流 cover (the letter's own media, not its background). */
-internal fun waterfallCover(attachments: List<Attachment>): Attachment? =
-    attachments.firstOrNull { it.kind in setOf("photo", "drawing", "video") && it.path.isNotBlank() }
+/** A cover decode: [done] once the decode finished; a finished decode with no bitmap means the file is unreadable. */
+private class WaterfallCoverLoad<T>(val value: T?, val done: Boolean)
 
+/** Cover from the letter's own picture / drawing / video, at its own shape (clamped 2:3 … 16:9). */
 @Composable
-private fun WaterfallCoverImage(attachment: Attachment) {
+private fun WaterfallMediaCover(attachment: Attachment) {
     val context = LocalContext.current
-    val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
-        value = withContext(Dispatchers.IO) { loadAttachmentThumbnail(context, attachment) }
+    val load by produceState(
+        initialValue = WaterfallThumbCache.peek(attachment)?.let { WaterfallCoverLoad(it, true) } ?: WaterfallCoverLoad<ImageBitmap>(null, false),
+        attachment.path, attachment.kind,
+    ) {
+        if (!value.done) value = WaterfallCoverLoad(withContext(Dispatchers.IO) { WaterfallThumbCache.load(context, attachment) }, true)
     }
-    val bitmap = thumbnail ?: return
-    // Keeps the picture's shape between 3:4 and 16:9 so one tall photo cannot take over the column.
-    val ratio = (bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)).coerceIn(0.75f, 1.78f)
-    Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
-        Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    if (load.done && load.value == null) return
+    val bitmap = load.value
+    val ratio = if (bitmap != null) waterfallCoverRatio(bitmap.width, bitmap.height) else WATERFALL_PLACEHOLDER_RATIO
+    Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(CangxiaBorder.copy(alpha = .35f))) {
+        if (bitmap != null) Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         if (attachment.kind == "video") {
             Text("▶", color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+        }
+    }
+}
+
+/** Cover from the uploaded 背景图: the picture itself on top of the card, cropped around the chosen focus point. */
+@Composable
+private fun WaterfallBackgroundCover(cover: WaterfallCoverSource.Background) {
+    val context = LocalContext.current
+    val load by produceState(
+        initialValue = PhotoBackdropCache.peek(cover.path, CARD_MAX_PX)?.let { WaterfallCoverLoad(it, true) } ?: WaterfallCoverLoad<PhotoBackdrop>(null, false),
+        cover.path,
+    ) {
+        if (!value.done) value = WaterfallCoverLoad(withContext(Dispatchers.IO) { PhotoBackdropCache.load(context, cover.path, CARD_MAX_PX) }, true)
+    }
+    if (load.done && load.value == null) return
+    val bitmap = load.value?.bitmap
+    val ratio = if (bitmap != null) waterfallCoverRatio(bitmap.width, bitmap.height) else WATERFALL_PLACEHOLDER_RATIO
+    Box(Modifier.fillMaxWidth().aspectRatio(ratio).background(CangxiaBorder.copy(alpha = .35f))) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                alignment = BiasAlignment(cover.focusX * 2 - 1, cover.focusY * 2 - 1),
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }

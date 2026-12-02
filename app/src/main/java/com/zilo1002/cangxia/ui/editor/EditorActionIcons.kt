@@ -66,6 +66,7 @@ internal fun EditorToolButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    tint: androidx.compose.ui.graphics.Color = CangxiaInk,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -76,14 +77,14 @@ internal fun EditorToolButton(
         Icon(
             icon,
             contentDescription = label,
-            tint = CangxiaInk,
+            tint = tint,
             modifier = Modifier.size(24.dp),
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontSize = 11.sp,
-            color = CangxiaInk,
+            color = tint,
             maxLines = 1,
         )
     }

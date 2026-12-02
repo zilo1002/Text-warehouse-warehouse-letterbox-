@@ -575,6 +575,7 @@ fun EditorScreen(
                 onMediaPicked = ::onMediaPicked,
                 onToggleTags = { showTags = !showTags },
                 onOpenSheet = { sheet = it },
+                photoPalette = photoColors,
             )
         },
     ) { padding ->

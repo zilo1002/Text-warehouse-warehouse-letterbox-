@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.zilo1002.cangxia.util.tr
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -132,11 +133,15 @@ internal fun EditorToolbar(
     onMediaPicked: (List<Uri>) -> Unit,
     onToggleTags: () -> Unit,
     onOpenSheet: (String) -> Unit,
+    photoPalette: com.zilo1002.cangxia.ui.photo.PhotoPalette? = null,
 ) {
+    // 1.6.5: over an uploaded picture the bar is a translucent scrim (not an opaque slab) and its tint is
+    // painted under the gesture / navigation bar too, so the picture still reads as full screen.
+    val tint = photoPalette?.text ?: CangxiaInk
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CangxiaPaper)
+            .background(if (photoPalette != null) com.zilo1002.cangxia.ui.photo.toolbarScrimOver(photoPalette) else CangxiaPaper)
             // Edge to edge (uploaded picture) the bar keeps clear of the navigation bar; otherwise these are zero.
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
@@ -144,7 +149,7 @@ internal fun EditorToolbar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(CangxiaBorder),
+                .background(if (photoPalette != null) tint.copy(alpha = .18f) else CangxiaBorder),
         )
         Row(
             modifier = Modifier
@@ -157,54 +162,64 @@ internal fun EditorToolbar(
                 icon = EditorActionIcons.voice,
                 label = stringResource(R.string.m2_tool_voice),
                 onClick = onVoice,
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.draw,
                 label = stringResource(R.string.m2_tool_draw),
                 onClick = { onOpenSheet("drawChooser") },
+                tint = tint,
             )
             // The photo/video picker owns its own launcher, so the
             // button itself is the toolbar item (not a plain icon).
-            MediaPickerButton(onPicked = onMediaPicked)
+            MediaPickerButton(onPicked = onMediaPicked, tint = tint, labelColor = if (photoPalette != null) photoPalette.muted else CangxiaMuted)
             EditorToolButton(
                 icon = EditorActionIcons.background,
                 label = tr(R.string.tool_background),
                 onClick = { onOpenSheet("noteBackground") },
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.paper,
                 label = tr(R.string.tool_paper),
                 onClick = { onOpenSheet("paper") },
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.fold,
                 label = tr(R.string.tool_fold),
                 onClick = { onOpenSheet("fold") },
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.bullet,
                 label = stringResource(R.string.m2_tool_bullet),
                 onClick = { onOpenSheet("bullet") },
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.emoji,
                 label = stringResource(R.string.m2_tool_emoji),
                 onClick = { onOpenSheet("emoji") },
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.tag,
                 label = stringResource(R.string.m2_tool_tag),
                 onClick = onToggleTags,
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.font,
                 label = stringResource(R.string.m2_tool_font),
                 onClick = { onOpenSheet("font") },
+                tint = tint,
             )
             EditorToolButton(
                 icon = EditorActionIcons.sticker,
                 label = stringResource(R.string.m2_tool_sticker),
                 onClick = { onOpenSheet("sticker") },
+                tint = tint,
             )
         }
     }

@@ -76,7 +76,11 @@ import java.io.File
  * into filesDir/media and keeps the file names.
  */
 @Composable
-fun MediaPickerButton(onPicked: (uris: List<Uri>) -> Unit) {
+fun MediaPickerButton(
+    onPicked: (uris: List<Uri>) -> Unit,
+    tint: androidx.compose.ui.graphics.Color = CangxiaInk,
+    labelColor: androidx.compose.ui.graphics.Color = CangxiaMuted,
+) {
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
     ) { uris -> if (uris.isNotEmpty()) onPicked(uris) }
@@ -86,11 +90,11 @@ fun MediaPickerButton(onPicked: (uris: List<Uri>) -> Unit) {
             modifier = Modifier.size(48.dp).semantics { contentDescription = tr(R.string.media_library) },
         ) {
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Collections, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
-                Icon(Icons.Default.Videocam, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(21.dp))
+                Icon(Icons.Default.Collections, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
+                Icon(Icons.Default.Videocam, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
             }
         }
-        Text(tr(R.string.media_library), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+        Text(tr(R.string.media_library), style = MaterialTheme.typography.labelSmall, color = labelColor)
     }
 }
 
