@@ -126,8 +126,8 @@ body.s2 .letter3d{opacity:1;transform:translateZ(2px) translateY(-54px);}
     rgba(0,0,0,var(--cs)) var(--band),
     rgba(255,255,255,var(--ch)) var(--band),
     rgba(255,255,255,0) calc(var(--band) + var(--hi)));}
-.creases .crease::after{content:"";position:absolute;left:0;right:0;top:calc(var(--band) - 6px);height:10px;opacity:var(--cf);
-  background:repeating-linear-gradient(97deg,#000 0 1px,transparent 1px 11px,#000 11px 11.6px,transparent 11.6px 23px);
+.creases .crease::after{content:"";position:absolute;left:0;right:0;top:calc(var(--band) - 3px);height:6px;opacity:calc(var(--cf) * .7);
+  background:repeating-linear-gradient(103deg,#000 0 .5px,transparent .5px 17.3px),repeating-linear-gradient(79deg,#000 0 .4px,transparent .4px 29.7px),repeating-linear-gradient(92deg,transparent 0 6.1px,#000 6.1px 6.5px,transparent 6.5px 41px);
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 40%,#000 60%,transparent);mask-image:linear-gradient(180deg,transparent,#000 40%,#000 60%,transparent);}
 .paper{position:relative;}
 /* ---------- 桌面阴影 ---------- */
