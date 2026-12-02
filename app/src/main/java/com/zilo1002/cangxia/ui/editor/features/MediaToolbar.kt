@@ -128,7 +128,7 @@ fun EditableMedia(
         }
     }
     if (showMore) {
-        MediaLayoutSheet(layout = layout, isVideo = isVideo, onChange = onLayoutChange, onDismiss = { showMore = false }, moreOnly = true)
+        MediaLayoutSheet(layout = layout, isVideo = isVideo, onChange = onLayoutChange, onDismiss = { showMore = false })
     }
     if (showFull) {
         if (isVideo) FullscreenVideoPlayer(fileName) { showFull = false }
