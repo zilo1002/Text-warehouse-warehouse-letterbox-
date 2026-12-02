@@ -1,12 +1,12 @@
 package com.zilo1002.cangxia.ui.editor
 
 import androidx.compose.ui.graphics.Color
-androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-com.zilo1002.cangxia.util.tr
+import com.zilo1002.cangxia.util.tr
 
 import android.net.Uri
 import androidx.compose.foundation.background
