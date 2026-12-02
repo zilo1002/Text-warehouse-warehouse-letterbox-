@@ -609,7 +609,7 @@
     <string name="media_tool_more">その他</string>
     <string name="media_tool_close">ツールバーを閉じる</string>
     <string name="media_view_large">拡大表示</string>
-    <string name="editor_add_title">＋ タイトル</string>
+    <string name="editor_add_title">タイトルを表示</string>
     <string name="editor_remove_title">タイトルなしにする</string>
     <string name="align_selected_lines_only">選択した行だけに適用</string>
     <string name="align_select_lines_hint">1行または数行を選択すると、その行だけ揃えを変えられます</string>

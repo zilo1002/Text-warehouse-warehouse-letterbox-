@@ -600,6 +600,8 @@ fun EditorScreen(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 },
                 onSave = ::save,
+                showTitle = showTitle,
+                onToggleTitle = { if (showTitle) { title = ""; showTitle = false } else showTitle = true },
             )
         },
         bottomBar = {
@@ -662,24 +664,10 @@ fun EditorScreen(
                     )
                 }
             }
-            if (!showTitle) {
-                TextButton(onClick = { showTitle = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                    Text(stringResource(R.string.editor_add_title), style = MaterialTheme.typography.labelMedium, color = hintColor)
-                }
-            }
             if (showTitle) {
             TextField(
                 value = title,
                 onValueChange = { title = it },
-                trailingIcon = {
-                    androidx.compose.material3.IconButton(onClick = { title = ""; showTitle = false }) {
-                        androidx.compose.material3.Icon(
-                            androidx.compose.material.icons.Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.editor_remove_title),
-                            tint = hintColor,
-                        )
-                    }
-                },
                 placeholder = {
                     Text(
                         text = stringResource(R.string.editor_title_hint),

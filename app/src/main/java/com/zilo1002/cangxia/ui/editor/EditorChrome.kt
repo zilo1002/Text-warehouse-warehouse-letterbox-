@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.editor.features.MediaPickerButton
@@ -58,6 +59,9 @@ internal fun EditorTopBar(
     onPreviewClick: () -> Unit,
     onToggleEyeProtection: () -> Unit,
     onSave: () -> Unit,
+    /** 1.6.7: the ⋮ menu offers to drop the title (or bring it back). */
+    showTitle: Boolean = true,
+    onToggleTitle: () -> Unit = {},
     /** 1.6.4: icon and title colour; over an uploaded picture it follows the picture (light or ink). */
     contentColor: Color = CangxiaInk,
     modifier: Modifier = Modifier,
@@ -122,6 +126,18 @@ internal fun EditorTopBar(
                 style = MaterialTheme.typography.titleMedium,
                 color = CangxiaAccentDark,
             )
+        }
+        var menuOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.media_tool_more), tint = contentColor)
+            }
+            androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title)) },
+                    onClick = { menuOpen = false; onToggleTitle() },
+                )
+            }
         }
     }
 }
