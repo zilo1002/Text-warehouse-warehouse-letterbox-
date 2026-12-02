@@ -288,8 +288,8 @@ fun CalendarScreen(
                             }, onLongClick = { selectionMode = true; selectedIds = toggleSelectedNote(selectedIds, note.id) })
                             .padding(16.dp),
                     ) {
-                        Text(
-                            text = com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: stringResource(R.string.untitled),
+                        if (note.title.isNotBlank()) Text(
+                            text = note.title.trim(),
                             style = MaterialTheme.typography.titleMedium,
                             color = CangxiaInk,
                             maxLines = 1,

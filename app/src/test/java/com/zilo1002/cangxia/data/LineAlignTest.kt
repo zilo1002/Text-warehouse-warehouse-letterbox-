@@ -1,10 +1,9 @@
 package com.zilo1002.cangxia.data
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 1.6.7: alignment of selected lines only, its storage, keeping it on its line while editing; titles may be empty. */
+/** 1.6.7: alignment of selected lines only, its storage, keeping it on its line while editing. */
 class LineAlignTest {
     private val text = "one\ntwo\nthree\nfour"
 
@@ -47,14 +46,5 @@ class LineAlignTest {
         assertEquals(spec, spec.remapped(text, "one\ntwo!\nthree\nfour"))
         // Editing below leaves it alone.
         assertEquals(mapOf(2 to "center"), spec.remapped(text, text + "\nfive").lines)
-    }
-
-    @Test
-    fun emptyTitleShowsTheFirstLineOfText() {
-        assertEquals("Hi", NoteTitle.shown("  Hi ", "body"))
-        assertEquals("first line", NoteTitle.shown("", "\n  first line \nsecond"))
-        assertEquals("after", NoteTitle.shown("", InlineMediaAnchors.token("photo", "0123456789ab") + "\nafter"))
-        assertNull(NoteTitle.shown("", "  \n "))
-        assertEquals(NoteTitle.MAX_CHARS + 1, NoteTitle.shown("", "x".repeat(99))!!.length)
     }
 }

@@ -598,7 +598,7 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
     var y = 126f
     canvas.drawText(tr(R.string.card_eyebrow), margin, y, eyebrow)
     y += 58f
-    wrapPdfText(com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: tr(R.string.untitled_short), titlePaint, 880f).take(2).forEach { line ->
+    wrapPdfText(note.title.trim(), titlePaint, 880f).filter { it.isNotBlank() }.take(2).forEach { line ->
         canvas.drawText(line, margin, y + titlePaint.textSize, titlePaint)
         y += 60f
     }

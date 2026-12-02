@@ -144,9 +144,8 @@ internal fun NoteCard(
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val noteTextColor = photo?.palette?.text ?: paperTextColor
     val highlightStyle = SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold)
-    val untitled = stringResource(R.string.untitled)
-    val titleText = remember(note.title, note.body, untitled, searchTerms) {
-        highlightSearchMatches(com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: untitled, searchTerms, highlightStyle)
+    val titleText = remember(note.title, searchTerms) {
+        highlightSearchMatches(note.title.trim(), searchTerms, highlightStyle)
     }
     val bodyText = remember(note.body, searchTerms) {
         if (searchTerms.isEmpty()) AnnotatedString(note.body)
@@ -175,8 +174,8 @@ internal fun NoteCard(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
+        if (titleText.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
+        if (titleText.isNotEmpty()) Text(
             text = titleText,
             style = MaterialTheme.typography.titleMedium,
             color = noteTextColor,

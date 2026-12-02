@@ -105,9 +105,8 @@ private fun rememberHighlight(): SpanStyle = remember { SpanStyle(background = C
 
 @Composable
 private fun highlightedTitle(note: Note, searchTerms: List<String>): AnnotatedString {
-    val untitled = stringResource(R.string.untitled)
     val style = rememberHighlight()
-    return remember(note.title, note.body, untitled, searchTerms) { highlightSearchMatches(com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: untitled, searchTerms, style) }
+    return remember(note.title, searchTerms) { highlightSearchMatches(note.title.trim(), searchTerms, style) }
 }
 
 /** Preview text: the line-broken body, or the excerpt around the first match while searching. */
@@ -187,7 +186,7 @@ private fun EnvelopeGridCard(note: Note, isSelected: Boolean, searchTerms: List<
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
         }
         Spacer(Modifier.height(4.dp))
-        Text(
+        if (note.title.isNotBlank()) Text(
             highlightedTitle(note, searchTerms),
             style = MaterialTheme.typography.titleSmall,
             fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
@@ -296,7 +295,7 @@ private fun WaterfallCard(
         ) {
             if (cover != null) WaterfallMediaCover(cover, seam = colors?.let { background })
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (cover != null) 10.dp else 12.dp)) {
-                Text(
+                if (note.title.isNotBlank()) Text(
                     highlightedTitle(note, searchTerms),
                     style = MaterialTheme.typography.titleSmall,
                     fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
@@ -421,7 +420,7 @@ private fun BigLetterCard(note: Note, isSelected: Boolean, searchTerms: List<Str
             if (mood.isNotEmpty()) Text(mood, fontSize = 22.sp)
         }
         Spacer(Modifier.height(8.dp))
-        Text(
+        if (note.title.isNotBlank()) Text(
             highlightedTitle(note, searchTerms),
             style = MaterialTheme.typography.headlineSmall,
             fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.Bold else weight,
@@ -627,7 +626,7 @@ private fun FeedItem(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Text(
+            if (note.title.isNotBlank()) Text(
                 highlightedTitle(note, searchTerms),
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = family,

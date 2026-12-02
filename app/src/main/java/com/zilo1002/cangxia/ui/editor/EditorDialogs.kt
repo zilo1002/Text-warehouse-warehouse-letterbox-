@@ -91,7 +91,7 @@ internal fun EditorDraftPreviewDialog(
                     com.zilo1002.cangxia.ui.photo.FullPhotoBackdrop(backdrop, colors?.scrim ?: Color.Transparent, focusX, focusY, fallback = pageBackground)
                 }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-                    Text(title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
+                    if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
                     Text(tr(R.string.created_at, formatDateTime(createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
                     Spacer(Modifier.height(16.dp))
                     Text(com.zilo1002.cangxia.ui.editor.features.lineAlignedText(body, 0, lineAlign), style = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment))

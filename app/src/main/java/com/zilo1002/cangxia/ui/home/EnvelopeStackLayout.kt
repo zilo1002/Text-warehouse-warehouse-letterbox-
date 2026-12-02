@@ -106,7 +106,7 @@ internal fun letterStackPayloadJson(
 ): String = envelopeStackNotes(notes).joinToString(separator = ",", prefix = "[", postfix = "]") { note ->
     buildString {
         append("{\"id\":").append(jsonString(note.id.toString()))
-        append(",\"title\":").append(jsonString(com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: tr(R.string.untitled_short)))
+        append(",\"title\":").append(jsonString(note.title.trim()))
         append(",\"color\":").append(jsonString(normalizeEnvelopeHex(envelopeColorHex(note))))
         append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
         // 1.6.6: the pulled letter shows real fold creases ("none" | "bi" | "tri").

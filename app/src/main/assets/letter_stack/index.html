@@ -548,7 +548,7 @@ body.empty .letter-nav{display:none!important;}
     var l = letters[i];
     if (!l) return;
     tintEnvelope(l.color);
-    letterTitle.textContent = l.title || T.untitled;
+    letterTitle.textContent = l.title || '';
     letterDate.textContent = l.date || '';
     var sheet = pulledEl.querySelector('.letter3d');
     drawCreases(sheet && sheet.querySelector('.creases'), sheet, l.fold);
