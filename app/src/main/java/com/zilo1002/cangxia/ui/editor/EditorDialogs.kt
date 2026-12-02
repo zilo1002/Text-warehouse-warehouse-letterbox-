@@ -72,6 +72,8 @@ internal fun EditorDraftPreviewDialog(
     fontSizeSp: Float,
     textAlignment: TextAlign,
     onDismiss: () -> Unit,
+    focusX: Float = .5f,
+    focusY: Float = .5f,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(pageBackground).readableWidth()) {
@@ -80,7 +82,12 @@ internal fun EditorDraftPreviewDialog(
                 TextButton(onClick = onDismiss) { Text(tr(R.string.back_to_editing)) }
             }
             Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(backgroundColors(backgroundKey).first)) {
-                if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) NoteBackgroundImage(envelopeBackgroundPath, Modifier.fillMaxSize())
+                if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) {
+                    val backdrop = com.zilo1002.cangxia.ui.photo.rememberPhotoBackdrop(envelopeBackgroundPath, com.zilo1002.cangxia.ui.photo.FULL_SCREEN_MAX_PX)
+                    val scrim = com.zilo1002.cangxia.ui.photo.rememberPhotoScrimPercent()
+                    val colors = backdrop?.let { com.zilo1002.cangxia.ui.photo.photoPalette(it.luminance, scrim) }
+                    com.zilo1002.cangxia.ui.photo.FullPhotoBackdrop(backdrop, colors?.scrim ?: Color.Transparent, focusX, focusY, fallback = pageBackground)
+                }
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
                     Text(title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
                     Text(tr(R.string.created_at, formatDateTime(createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)

@@ -133,6 +133,8 @@ internal fun HomeTopBar(
                     }
                     DropdownMenuItem(text = { Text(tr(R.string.view_list)) }, onClick = { onViewModeChange("list"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(R.string.view_grid)) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_waterfall)) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
+                    DropdownMenuItem(text = { Text(tr(R.string.view_cards)) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(R.string.view_table)) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(R.string.view_feed)) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(R.string.view_timeline)) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })

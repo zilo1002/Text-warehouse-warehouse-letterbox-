@@ -1,5 +1,15 @@
 package com.zilo1002.cangxia.ui.preview
 
+import com.zilo1002.cangxia.ui.photo.EdgeToEdgeWhile
+import com.zilo1002.cangxia.ui.photo.FULL_SCREEN_MAX_PX
+import com.zilo1002.cangxia.ui.photo.FullPhotoBackdrop
+import com.zilo1002.cangxia.ui.photo.hasPhotoBackground
+import com.zilo1002.cangxia.ui.photo.photoPalette
+import com.zilo1002.cangxia.ui.photo.rememberPhotoBackdrop
+import com.zilo1002.cangxia.ui.photo.rememberPhotoScrimPercent
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.Brush
 import com.zilo1002.cangxia.util.tr
 
 import android.graphics.Bitmap
@@ -179,7 +189,17 @@ fun PreviewScreen(
 
     val current = note
     val backgroundKey = current?.backgroundKey ?: "paper"
-    val (backgroundColor, backgroundTextColor) = backgroundColors(backgroundKey)
+    val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)
+    // 1.6.4: an uploaded picture covers the whole reader (the whole pane in 双栏阅读), fixed behind the scrolling text.
+    val photoPath = current?.envelopeBackgroundPath.orEmpty()
+    val hasPhoto = hasPhotoBackground(backgroundKey, photoPath)
+    val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(photoPath, FULL_SCREEN_MAX_PX) else null
+    val scrimPercent = rememberPhotoScrimPercent()
+    val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
+    val backgroundTextColor = photoColors?.text ?: paperTextColor
+    val chromeColor = photoColors?.text ?: CangxiaInk
+    // In the reader pane the list sits beside it, so the window stays as it is; full screen goes edge to edge.
+    EdgeToEdgeWhile(enabled = hasPhoto && !inPane, lightIcons = photoColors?.lightText ?: false)
     // Keep the selected paper while applying the warm eye-protection tint to every background.
     val pageBackground = if (eyeProtection) {
         Color(
@@ -283,11 +303,17 @@ fun PreviewScreen(
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
+    if (hasPhoto) {
+        FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, current?.envelopeCropX ?: .5f, current?.envelopeCropY ?: .5f, fallback = pageBackground)
+    }
     Scaffold(
-        containerColor = pageBackground,
+        containerColor = if (hasPhoto) Color.Transparent else pageBackground,
         topBar = {
             Row(
                 modifier = Modifier
+                    .then(if (photoColors != null) Modifier.background(Brush.verticalGradient(listOf(photoColors.scrim.copy(alpha = (photoColors.scrim.alpha + .25f).coerceAtMost(.7f)), Color.Transparent))) else Modifier)
+                    .statusBarsPadding()
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -296,13 +322,13 @@ fun PreviewScreen(
                     Icon(
                         if (inPane) Icons.Default.Close else Icons.Default.ArrowBack,
                         contentDescription = if (inPane) tr(R.string.close_reader) else stringResource(R.string.back),
-                        tint = CangxiaInk,
+                        tint = chromeColor,
                     )
                 }
                 Text(
                     text = tr(R.string.reader_title),
                     style = MaterialTheme.typography.titleLarge,
-                    color = CangxiaInk,
+                    color = chromeColor,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(
@@ -319,7 +345,7 @@ fun PreviewScreen(
                     Icon(
                         if (eyeProtection) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = stringResource(R.string.eye_protection),
-                        tint = CangxiaInk,
+                        tint = chromeColor,
                     )
                 }
                 IconButton(onClick = {
@@ -328,14 +354,14 @@ fun PreviewScreen(
                         showHistoryDialog = true
                     }
                 }) {
-                    Icon(Icons.Default.History, contentDescription = tr(R.string.history_cd), tint = CangxiaInk)
+                    Icon(Icons.Default.History, contentDescription = tr(R.string.history_cd), tint = chromeColor)
                 }
                 IconButton(onClick = { if (note != null) onEdit() }) {
-                    Icon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = CangxiaAccentDark)
+                    Icon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = if (hasPhoto) chromeColor else CangxiaAccentDark)
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = CangxiaInk)
+                        Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text(tr(R.string.share_card)) }, onClick = {
@@ -438,11 +464,8 @@ fun PreviewScreen(
                         .heightIn(min = foldPaperHeightDp(current.foldPaperSize))
                         .align(Alignment.CenterHorizontally),
                 ) {
-                    Box(Modifier.matchParentSize().background(backgroundColor))
-                    if (backgroundKey == "photo" && current.envelopeBackgroundPath.isNotBlank()) {
-                        NoteBackgroundImage(current.envelopeBackgroundPath, Modifier.matchParentSize(), ContentScale.Crop)
-                        Box(Modifier.matchParentSize().background(Color(0xAAFFFFFF)))
-                    }
+                    // With an uploaded picture there is no boxed page: the text sits on the full-screen picture.
+                    if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                     Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)) {
                         for (segment in inlineSegments) {
@@ -517,8 +540,10 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
+                Spacer(Modifier.navigationBarsPadding())
             }
         }
+    }
     }
 }
 

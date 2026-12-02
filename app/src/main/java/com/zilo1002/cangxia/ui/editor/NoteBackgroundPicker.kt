@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor
 
+import kotlin.math.roundToInt
 import com.zilo1002.cangxia.util.tr
 
 import com.zilo1002.cangxia.R
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Slider
@@ -50,6 +52,9 @@ fun NoteBackgroundPickerSheet(
     onUploadImage: () -> Unit,
     onRemoveImage: () -> Unit,
     onDismiss: () -> Unit,
+    focusX: Float = .5f,
+    focusY: Float = .5f,
+    onFocusChanged: (Float, Float) -> Unit = { _, _ -> },
 ) {
     val hsv = remember(colorHex) {
         val values = FloatArray(3)
@@ -64,7 +69,7 @@ fun NoteBackgroundPickerSheet(
         onColorChanged("#%06X".format(color and 0xFFFFFF))
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
             Text(tr(R.string.note_background), fontSize = 19.sp, color = CangxiaInk)
             Spacer(Modifier.height(8.dp))
             Text(tr(R.string.pick_color_freely), fontSize = 14.sp, color = CangxiaInk)
@@ -83,6 +88,24 @@ fun NoteBackgroundPickerSheet(
             Button(onClick = onUploadImage, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.bg_pick_photo)) }
             if (imageSelected) {
                 androidx.compose.material3.TextButton(onClick = onRemoveImage, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.bg_remove_photo)) }
+                // 1.6.4: the picture covers the whole page; choose which part stays in view, and how strongly it is dimmed.
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scrim = com.zilo1002.cangxia.ui.photo.rememberPhotoScrimPercent()
+                Text(tr(R.string.bg_photo_scrim) + "  " + scrim + "%", fontSize = 12.sp, color = CangxiaMuted)
+                Slider(
+                    value = scrim.toFloat(),
+                    onValueChange = { com.zilo1002.cangxia.ui.photo.PhotoScrim.set(context, it.roundToInt()) },
+                    valueRange = 0f..com.zilo1002.cangxia.ui.photo.PhotoScrim.MAX.toFloat(),
+                    steps = com.zilo1002.cangxia.ui.photo.PhotoScrim.MAX / 5 - 1,
+                )
+                Text(tr(R.string.bg_photo_scrim_hint), fontSize = 12.sp, color = CangxiaMuted)
+                Spacer(Modifier.height(8.dp))
+                var fx by remember(focusX) { mutableFloatStateOf(focusX) }
+                var fy by remember(focusY) { mutableFloatStateOf(focusY) }
+                Text(tr(R.string.bg_photo_position_x), fontSize = 12.sp, color = CangxiaMuted)
+                Slider(value = fx, onValueChange = { fx = it; onFocusChanged(it, fy) }, valueRange = 0f..1f)
+                Text(tr(R.string.bg_photo_position_y), fontSize = 12.sp, color = CangxiaMuted)
+                Slider(value = fy, onValueChange = { fy = it; onFocusChanged(fx, it) }, valueRange = 0f..1f)
             }
             Text(tr(R.string.bg_photo_hint), fontSize = 12.sp, color = CangxiaMuted)
         }

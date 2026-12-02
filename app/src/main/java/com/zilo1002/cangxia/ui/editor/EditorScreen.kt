@@ -1,5 +1,14 @@
 package com.zilo1002.cangxia.ui.editor
 
+import com.zilo1002.cangxia.ui.photo.EdgeToEdgeWhile
+import com.zilo1002.cangxia.ui.photo.FULL_SCREEN_MAX_PX
+import com.zilo1002.cangxia.ui.photo.FullPhotoBackdrop
+import com.zilo1002.cangxia.ui.photo.hasPhotoBackground
+import com.zilo1002.cangxia.ui.photo.photoPalette
+import com.zilo1002.cangxia.ui.photo.rememberPhotoBackdrop
+import com.zilo1002.cangxia.ui.photo.rememberPhotoScrimPercent
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.Brush
 import com.zilo1002.cangxia.util.tr
 
 import android.Manifest
@@ -169,6 +178,8 @@ fun EditorScreen(
             if (copied != null) {
                 envelopeBackgroundPath = copied
                 backgroundKey = "photo"
+                envelopeCropX = 0.5f
+                envelopeCropY = 0.5f
             } else Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
         }
     }
@@ -485,7 +496,15 @@ fun EditorScreen(
     val hasRenderableInlineMedia = inlineAttachmentIndexes.isNotEmpty()
 
     // Page background + text colour (see the precedence note above).
-    val (backgroundColor, backgroundTextColor) = backgroundColors(backgroundKey)
+    val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)
+    // 1.6.4: an uploaded picture covers the whole screen behind the editor; text colour follows the picture.
+    val hasPhoto = hasPhotoBackground(backgroundKey, envelopeBackgroundPath)
+    val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(envelopeBackgroundPath, FULL_SCREEN_MAX_PX) else null
+    val scrimPercent = rememberPhotoScrimPercent()
+    val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
+    val backgroundTextColor = photoColors?.text ?: paperTextColor
+    val chromeColor = photoColors?.text ?: CangxiaInk
+    EdgeToEdgeWhile(enabled = hasPhoto, lightIcons = photoColors?.lightText ?: false)
     // Eye protection applies to every selected paper, not just the default one.
     // Blend a warm paper tone underneath the chosen color so its texture and identity remain visible.
     val pageBackground = if (eyeProtection) {
@@ -520,10 +539,18 @@ fun EditorScreen(
         else -> TextAlign.Start
     }
 
+    Box(Modifier.fillMaxSize()) {
+    if (hasPhoto) {
+        FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
+    }
     Scaffold(
-        containerColor = pageBackground,
+        containerColor = if (hasPhoto) Color.Transparent else pageBackground,
         topBar = {
             EditorTopBar(
+                contentColor = chromeColor,
+                modifier = if (photoColors != null) Modifier
+                    .background(Brush.verticalGradient(listOf(photoColors.scrim.copy(alpha = (photoColors.scrim.alpha + .25f).coerceAtMost(.7f)), Color.Transparent)))
+                    .statusBarsPadding() else Modifier.statusBarsPadding(),
                 isEditing = noteId != null && noteId > 0,
                 mood = mood,
                 eyeProtection = eyeProtection,
@@ -562,7 +589,7 @@ fun EditorScreen(
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { showCreatedDatePicker = true }) {
-                    Text(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = CangxiaAccentDark)
+                    Text(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
                 }
                 TextButton(onClick = {
                     timeInput = java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
@@ -571,7 +598,7 @@ fun EditorScreen(
                     showCreatedTimeDialog = true
                 }) {
                     Text(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)), style = MaterialTheme.typography.labelMedium, color = CangxiaAccentDark)
+                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 if (draftSaved) {
@@ -629,11 +656,9 @@ fun EditorScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(640.dp)
-                    .background(backgroundColors(backgroundKey).first),
+                    // With an uploaded picture the page is transparent: the picture behind the whole screen shows.
+                    .background(if (hasPhoto) Color.Transparent else backgroundColors(backgroundKey).first),
             ) {
-                if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) {
-                    NoteBackgroundImage(envelopeBackgroundPath, Modifier.matchParentSize())
-                }
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                 }
@@ -763,6 +788,8 @@ fun EditorScreen(
         }
     }
 
+    }
+
     if (showDraftPreview) {
         EditorDraftPreviewDialog(
             title = title,
@@ -779,6 +806,8 @@ fun EditorScreen(
             fontSizeSp = fontSizeSp,
             textAlignment = textAlignment,
             onDismiss = { showDraftPreview = false },
+            focusX = envelopeCropX,
+            focusY = envelopeCropY,
         )
     }
 
@@ -855,6 +884,9 @@ fun EditorScreen(
                 onSuccess = { "#%06X".format(it and 0xFFFFFF) }, onFailure = { "#FBFAF6" },
             ),
             imageSelected = backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank(),
+            focusX = envelopeCropX,
+            focusY = envelopeCropY,
+            onFocusChanged = { x, y -> envelopeCropX = x.coerceIn(0f, 1f); envelopeCropY = y.coerceIn(0f, 1f) },
             onColorChanged = { backgroundKey = "custom:$it" },
             onUploadImage = {
                 sheet = null

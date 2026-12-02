@@ -110,7 +110,7 @@ class LetterLayoutsTest {
 
     @Test
     fun onlyListTypeLayoutsAreRemembered() {
-        assertEquals(listOf("list", "grid", "table", "feed"), PersistedLayoutModes)
+        assertEquals(listOf("list", "grid", "table", "feed", "waterfall", "cards"), PersistedLayoutModes)
         assertFalse(HomeViewMode.DRAW in PersistedLayoutModes)
         assertFalse(HomeViewMode.PILE in PersistedLayoutModes)
         assertFalse(HomeViewMode.MEDIA in PersistedLayoutModes)

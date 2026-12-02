@@ -571,4 +571,10 @@
     <plurals name="selected_count">
         <item quantity="other">%1$d개 선택됨</item>
     </plurals>
+    <string name="view_waterfall">워터폴 보기</string>
+    <string name="view_cards">카드 보기</string>
+    <string name="bg_photo_scrim">사진 어둡게/밝게</string>
+    <string name="bg_photo_position_x">사진 위치: 왼쪽 – 오른쪽</string>
+    <string name="bg_photo_position_y">사진 위치: 위 – 아래</string>
+    <string name="bg_photo_scrim_hint">어떤 사진 위에서도 글자가 잘 보이게 합니다. 사진을 올린 모든 편지에 적용됩니다.</string>
 </resources>

@@ -16,8 +16,10 @@ import java.util.Locale
  * 「（已编辑）」 rule, the feed date label, the 署名 fallback and the remembered layout.
  */
 
-/** The four list-type layouts. Only these are remembered across launches; the pile/draw/media views are not. */
-internal val PersistedLayoutModes: List<String> = listOf(HomeViewMode.LIST, HomeViewMode.GRID, HomeViewMode.TABLE, HomeViewMode.FEED)
+/** The list-type layouts (1.6.4: + 瀑布流, 卡片). Only these are remembered across launches; the pile/draw/media views are not. */
+internal val PersistedLayoutModes: List<String> = listOf(
+    HomeViewMode.LIST, HomeViewMode.GRID, HomeViewMode.TABLE, HomeViewMode.FEED, HomeViewMode.WATERFALL, HomeViewMode.CARDS,
+)
 
 /** The last list-type layout the user chose, kept in "cangxia_preferences" under its own new key. */
 class HomeLayoutPreference(private val prefs: SharedPreferences) {

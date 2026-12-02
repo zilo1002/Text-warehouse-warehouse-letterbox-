@@ -44,6 +44,18 @@ class HomeLayoutPreferenceTest {
     }
 
     @Test
+    fun waterfallAndCardsAreRememberedAcrossLaunches() {
+        val pref = HomeLayoutPreference(prefs())
+        assertTrue(pref.remember(HomeViewMode.WATERFALL))
+        assertEquals(HomeViewMode.WATERFALL, HomeLayoutPreference(prefs()).get())
+        assertTrue(pref.remember(HomeViewMode.CARDS))
+        assertEquals(HomeViewMode.CARDS, HomeLayoutPreference(prefs()).get())
+        assertEquals("cards", prefs().getString(HomeLayoutPreference.KEY, null))
+        assertTrue(pref.remember(HomeViewMode.GRID))
+        assertEquals(HomeViewMode.GRID, HomeLayoutPreference(prefs()).get())
+    }
+
+    @Test
     fun unknownStoredValueFallsBackToTheList() {
         prefs().edit().putString(HomeLayoutPreference.KEY, "pile").commit()
         assertEquals(HomeViewMode.LIST, HomeLayoutPreference(prefs()).get())

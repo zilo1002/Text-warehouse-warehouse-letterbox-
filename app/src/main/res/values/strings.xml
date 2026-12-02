@@ -575,4 +575,10 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
+    <string name="view_waterfall">Waterfall view</string>
+    <string name="view_cards">Cards view</string>
+    <string name="bg_photo_scrim">Picture dimming</string>
+    <string name="bg_photo_position_x">Picture position: left – right</string>
+    <string name="bg_photo_position_y">Picture position: top – bottom</string>
+    <string name="bg_photo_scrim_hint">Dimming keeps the text readable on every picture; it applies to all letters with an uploaded picture.</string>
 </resources>

@@ -1,6 +1,12 @@
 package com.zilo1002.cangxia.ui.editor
 
-import com.zilo1002.cangxia.util.tr
+import androidx.compose.ui.graphics.Color
+androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+com.zilo1002.cangxia.util.tr
 
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -51,9 +57,12 @@ internal fun EditorTopBar(
     onPreviewClick: () -> Unit,
     onToggleEyeProtection: () -> Unit,
     onSave: () -> Unit,
+    /** 1.6.4: icon and title colour; over an uploaded picture it follows the picture (light or ink). */
+    contentColor: Color = CangxiaInk,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -62,7 +71,7 @@ internal fun EditorTopBar(
             Icon(
                 Icons.Default.ArrowBack,
                 contentDescription = stringResource(R.string.back),
-                tint = CangxiaInk,
+                tint = contentColor,
             )
         }
         Text(
@@ -72,7 +81,7 @@ internal fun EditorTopBar(
                 stringResource(R.string.create_note)
             },
             style = MaterialTheme.typography.titleLarge,
-            color = CangxiaInk,
+            color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -92,18 +101,18 @@ internal fun EditorTopBar(
                 Icon(
                     EditorActionIcons.mood,
                     contentDescription = stringResource(R.string.m2_mood_button),
-                    tint = CangxiaInk,
+                    tint = contentColor,
                 )
             }
         }
         IconButton(onClick = onPreviewClick) {
-            Icon(EditorActionIcons.preview, contentDescription = tr(R.string.preview_saved_look), tint = CangxiaInk)
+            Icon(EditorActionIcons.preview, contentDescription = tr(R.string.preview_saved_look), tint = contentColor)
         }
         IconButton(onClick = onToggleEyeProtection) {
             Icon(
                 EditorActionIcons.eyeProtection(eyeProtection),
                 contentDescription = stringResource(R.string.eye_protection),
-                tint = CangxiaInk,
+                tint = contentColor,
             )
         }
         TextButton(onClick = onSave) {
@@ -128,7 +137,8 @@ internal fun EditorToolbar(
         modifier = Modifier
             .fillMaxWidth()
             .background(CangxiaPaper)
-            .imePadding(),
+            // Edge to edge (uploaded picture) the bar keeps clear of the navigation bar; otherwise these are zero.
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
         Box(
             modifier = Modifier

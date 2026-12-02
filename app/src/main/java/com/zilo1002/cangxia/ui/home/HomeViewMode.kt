@@ -22,11 +22,14 @@ internal object HomeViewMode {
     const val GRID = "grid"
     const val TABLE = "table"
     const val FEED = "feed"
+    /** 1.6.4: 瀑布流 (staggered masonry) and 卡片 (one large card per row); remembered like the others. */
+    const val WATERFALL = "waterfall"
+    const val CARDS = "cards"
 
     /** Value used by 1.5.x for 信封叠放. */
     const val LEGACY_STACK = "stack"
 
-    val all = listOf(LIST, TIMELINE, MINDMAP, DRAW, PILE, MEDIA, GRID, TABLE, FEED)
+    val all = listOf(LIST, TIMELINE, MINDMAP, DRAW, PILE, MEDIA, GRID, TABLE, FEED, WATERFALL, CARDS)
 }
 
 /** Restores a saved view mode: the 1.5.x "stack" becomes 信封抽取, anything unknown falls back to the list. */

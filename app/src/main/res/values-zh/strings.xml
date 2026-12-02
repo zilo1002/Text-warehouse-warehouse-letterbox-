@@ -571,4 +571,10 @@
     <plurals name="selected_count">
         <item quantity="other">已选 %1$d 条</item>
     </plurals>
+    <string name="view_waterfall">瀑布流视图</string>
+    <string name="view_cards">卡片视图</string>
+    <string name="bg_photo_scrim">图片遮罩</string>
+    <string name="bg_photo_position_x">图片位置：左 – 右</string>
+    <string name="bg_photo_position_y">图片位置：上 – 下</string>
+    <string name="bg_photo_scrim_hint">遮罩让文字在任何图片上都看得清；对所有上传图片的信都生效。</string>
 </resources>

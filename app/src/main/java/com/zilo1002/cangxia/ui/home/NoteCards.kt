@@ -54,7 +54,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
-import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
+import com.zilo1002.cangxia.ui.photo.cardPhoto
+import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.util.formatDateTime
 import kotlinx.coroutines.Dispatchers
@@ -136,7 +137,10 @@ internal fun NoteCard(
     isSelected: Boolean = false,
     searchTerms: List<String> = emptyList(),
 ) {
-    val (noteSurfaceColor, noteTextColor) = backgroundColors(note.backgroundKey)
+    val (noteSurfaceColor, paperTextColor) = backgroundColors(note.backgroundKey)
+    // 1.6.4: an uploaded picture is painted behind the card, cropped to the card's own (text-sized) bounds.
+    val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
+    val noteTextColor = photo?.palette?.text ?: paperTextColor
     val highlightStyle = SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold)
     val untitled = stringResource(R.string.untitled)
     val titleText = remember(note.title, untitled, searchTerms) {
@@ -151,13 +155,10 @@ internal fun NoteCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(noteSurfaceColor)
+            .cardPhoto(photo)
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        if (note.backgroundKey == "photo" && note.envelopeBackgroundPath.isNotBlank()) {
-            NoteBackgroundImage(note.envelopeBackgroundPath, Modifier.fillMaxSize(), ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0xAAFFFFFF)))
-        }
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -216,7 +217,7 @@ internal fun NoteCard(
                 for (tag in tags) {
                     Box(
                         modifier = Modifier
-                            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
+                            .border(1.dp, if (photo != null) noteTextColor.copy(alpha = .45f) else CangxiaBorder, RoundedCornerShape(12.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text(

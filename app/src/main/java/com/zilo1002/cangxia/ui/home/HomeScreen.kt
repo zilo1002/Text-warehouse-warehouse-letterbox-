@@ -480,6 +480,18 @@ fun HomeScreen(
                 onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
                 modifier = Modifier.padding(padding),
             )
+        } else if (viewMode == HomeViewMode.WATERFALL) {
+            LetterWaterfall(
+                notes = visibleNotes, attachmentsByNote = attachmentsByNote, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                modifier = Modifier.padding(padding),
+            )
+        } else if (viewMode == HomeViewMode.CARDS) {
+            LetterCards(
+                notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                modifier = Modifier.padding(padding),
+            )
         } else if (viewMode == HomeViewMode.TABLE) {
             LetterTable(
                 notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
