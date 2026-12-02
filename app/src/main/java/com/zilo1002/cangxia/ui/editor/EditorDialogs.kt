@@ -71,6 +71,8 @@ internal fun EditorDraftPreviewDialog(
     textFontWeight: FontWeight,
     fontSizeSp: Float,
     textAlignment: TextAlign,
+    /** 1.6.7: lines aligned on their own. */
+    lineAlign: com.zilo1002.cangxia.data.LineAlign = com.zilo1002.cangxia.data.LineAlign(),
     onDismiss: () -> Unit,
     focusX: Float = .5f,
     focusY: Float = .5f,
@@ -92,7 +94,7 @@ internal fun EditorDraftPreviewDialog(
                     Text(title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
                     Text(tr(R.string.created_at, formatDateTime(createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
                     Spacer(Modifier.height(16.dp))
-                    Text(body, style = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment))
+                    Text(com.zilo1002.cangxia.ui.editor.features.lineAlignedText(body, 0, lineAlign), style = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment))
                     Spacer(Modifier.height(16.dp))
                     attachments.forEach { item ->
                         when (item.kind) {

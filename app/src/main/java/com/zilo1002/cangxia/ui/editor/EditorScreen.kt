@@ -1,5 +1,9 @@
 package com.zilo1002.cangxia.ui.editor
 
+import com.zilo1002.cangxia.data.LineAlign
+import com.zilo1002.cangxia.data.PastedAlignment
+import com.zilo1002.cangxia.ui.editor.features.lineAlignTransformation
+import com.zilo1002.cangxia.ui.editor.features.textAlignOf
 import com.zilo1002.cangxia.ui.editor.features.closeMediaToolbarOnOutsideTouch
 import com.zilo1002.cangxia.ui.editor.features.windowBoundsOrNull
 import com.zilo1002.cangxia.ui.photo.EdgeToEdgeWhile
@@ -172,6 +176,8 @@ fun EditorScreen(
     var fontSizeSp by remember { mutableStateOf(18f) }
     var fontColorHex by remember { mutableStateOf("#1F1E1D") }
     var textAlign by remember { mutableStateOf("left") }
+    // 1.6.7: 取消标题 — a letter without a title hides the title field (an empty title is stored as before).
+    var showTitle by remember { mutableStateOf(true) }
     var fold by remember { mutableStateOf("none") }
     var foldPaperSize by remember { mutableStateOf("a4") }
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
@@ -273,7 +279,27 @@ fun EditorScreen(
         }
         instanceTitle?.let { title = it }
         instanceBody?.let { body -> bodyState = TextFieldValue(body, TextRange(instanceCursor.coerceIn(0, body.length))) }
+        showTitle = title.isNotBlank() || bodyState.text.isEmpty()
         loaded = true
+    }
+    // 1.6.7: lines aligned on their own keep their alignment while lines are added or removed above them.
+    val alignTrackedText = remember { arrayOfNulls<String>(1) }
+    LaunchedEffect(bodyState.text, loaded) {
+        val now = bodyState.text
+        if (!loaded) { alignTrackedText[0] = null; return@LaunchedEffect }
+        val previous = alignTrackedText[0]
+        alignTrackedText[0] = now
+        if (previous != null && previous != now) {
+            var spec = LineAlign.parse(textAlign)
+            if (spec.lines.isNotEmpty()) spec = spec.remapped(previous, now)
+            // Pasted several lines: keep each line's alignment from where it was copied (quote left, author right).
+            val inserted = PastedAlignment.insertedText(previous, now)
+            if (inserted.length >= 2 && inserted.contains('\n')) {
+                clipboardWithHtml(context)?.let { (plain, html) -> spec = PastedAlignment.apply(spec, previous, now, plain, html) }
+            }
+            val encoded = spec.encode()
+            if (encoded != textAlign) textAlign = encoded
+        }
     }
     SideEffect {
         if (loaded) {
@@ -543,11 +569,8 @@ fun EditorScreen(
         CangxiaMuted
     }
     val (textFontFamily, textFontWeight) = fontFamilyFor(fontFamily)
-    val textAlignment = when (textAlign) {
-        "center" -> TextAlign.Center
-        "right" -> TextAlign.End
-        else -> TextAlign.Start
-    }
+    val lineAlign = LineAlign.parse(textAlign)
+    val textAlignment = textAlignOf(lineAlign.base)
 
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
@@ -639,9 +662,24 @@ fun EditorScreen(
                     )
                 }
             }
+            if (!showTitle) {
+                TextButton(onClick = { showTitle = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.editor_add_title), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                }
+            }
+            if (showTitle) {
             TextField(
                 value = title,
                 onValueChange = { title = it },
+                trailingIcon = {
+                    androidx.compose.material3.IconButton(onClick = { title = ""; showTitle = false }) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.editor_remove_title),
+                            tint = hintColor,
+                        )
+                    }
+                },
                 placeholder = {
                     Text(
                         text = stringResource(R.string.editor_title_hint),
@@ -667,6 +705,7 @@ fun EditorScreen(
                     .height(1.dp)
                     .background(CangxiaBorder),
             )
+            }
             if (showTags || tags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 TagEditor(tags = tags, onTagsChange = { tags = it })
@@ -686,6 +725,7 @@ fun EditorScreen(
                     TextField(
                         value = bodyState,
                         onValueChange = { onBodyChange(it) },
+                        visualTransformation = lineAlignTransformation(0, lineAlign),
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.editor_body_hint),
@@ -747,6 +787,7 @@ fun EditorScreen(
                                             text = shownText,
                                             selection = TextRange(localStart, localEnd),
                                         ),
+                                        visualTransformation = lineAlignTransformation(LineAlign.lineOf(bodyState.text, sourceStart), lineAlign),
                                         onValueChange = { localValue ->
                                             val raw = bodyState.text
                                             val updated = raw.substring(0, sourceStart) + localValue.text + raw.substring(sourceEnd)
@@ -841,6 +882,7 @@ fun EditorScreen(
             textFontWeight = textFontWeight,
             fontSizeSp = fontSizeSp,
             textAlignment = textAlignment,
+            lineAlign = lineAlign,
             onDismiss = { showDraftPreview = false },
             focusX = envelopeCropX,
             focusY = envelopeCropY,
@@ -956,11 +998,18 @@ fun EditorScreen(
                 currentFamily = fontFamily,
                 currentSizeSp = fontSizeSp,
                 currentColorHex = fontColorHex,
-                currentAlign = textAlign,
+                // 1.6.7: with text selected the alignment applies to the selected lines only.
+                currentAlign = bodyState.selection.let { sel ->
+                    if (sel.collapsed) lineAlign.base else lineAlign.alignOf(LineAlign.lineOf(bodyState.text, sel.min))
+                },
+                selectionOnly = !bodyState.selection.collapsed,
                 onFamily = { fontFamily = it },
                 onSize = { fontSizeSp = it },
                 onColor = { fontColorHex = it },
-                onAlign = { textAlign = it },
+                onAlign = { align ->
+                    val sel = bodyState.selection
+                    textAlign = lineAlign.applied(align, bodyState.text, sel.start, sel.end).encode()
+                },
             )
         }
         "sticker" -> StickerPickerSheet(
@@ -984,3 +1033,14 @@ fun EditorScreen(
 
 /** Longest body kept in saved instance state; longer text is still safe in the local draft. */
 internal const val EDITOR_INSTANCE_TEXT_MAX_CHARS = 100_000
+
+/** 1.6.7: the clipboard's plain text and HTML, when it carries HTML (only read right after a multi-line paste). */
+private fun clipboardWithHtml(context: android.content.Context): Pair<String, String>? = runCatching {
+    val manager = context.getSystemService(android.content.ClipboardManager::class.java) ?: return@runCatching null
+    val description = manager.primaryClipDescription ?: return@runCatching null
+    if (!description.hasMimeType(android.content.ClipDescription.MIMETYPE_TEXT_HTML)) return@runCatching null
+    val item = manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0) ?: return@runCatching null
+    val html = item.htmlText ?: return@runCatching null
+    val plain = (item.text ?: item.coerceToText(context))?.toString() ?: return@runCatching null
+    plain to html
+}.getOrNull()

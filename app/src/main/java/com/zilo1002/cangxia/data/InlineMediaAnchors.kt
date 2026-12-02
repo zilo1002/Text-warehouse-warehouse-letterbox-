@@ -58,6 +58,9 @@ object InlineMediaAnchors {
         return result
     }
 
+    /** 1.6.7: the body without media tokens (for a title taken from the first line). */
+    fun withoutTokens(body: String): String = tokenPattern.replace(body, "")
+
     fun remove(body: String, anchorId: String): String =
         body.replace(tokenPattern) { match ->
             if (match.groupValues[2].equals(anchorId, ignoreCase = true)) "" else match.value

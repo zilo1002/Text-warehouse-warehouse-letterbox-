@@ -62,6 +62,8 @@ fun FontPanel(
     currentSizeSp: Float,
     currentColorHex: String,
     currentAlign: String,
+    /** 1.6.7: text is selected, so the alignment buttons change only the selected lines. */
+    selectionOnly: Boolean = false,
     onFamily: (String) -> Unit,
     onSize: (Float) -> Unit,
     onColor: (String) -> Unit,
@@ -82,6 +84,11 @@ fun FontPanel(
 
         // Alignment.
         Text(text = stringResource(R.string.m2_font_align), fontSize = 14.sp, color = CangxiaMuted)
+        Text(
+            text = stringResource(if (selectionOnly) R.string.align_selected_lines_only else R.string.align_select_lines_hint),
+            fontSize = 12.sp,
+            color = if (selectionOnly) CangxiaAccentDark else CangxiaMuted,
+        )
         Spacer(modifier = Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((align, icon, description) in listOf(

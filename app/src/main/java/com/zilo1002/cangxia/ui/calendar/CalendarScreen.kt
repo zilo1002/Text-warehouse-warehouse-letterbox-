@@ -289,7 +289,7 @@ fun CalendarScreen(
                             .padding(16.dp),
                     ) {
                         Text(
-                            text = note.title.ifBlank { stringResource(R.string.untitled) },
+                            text = com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: stringResource(R.string.untitled),
                             style = MaterialTheme.typography.titleMedium,
                             color = CangxiaInk,
                             maxLines = 1,

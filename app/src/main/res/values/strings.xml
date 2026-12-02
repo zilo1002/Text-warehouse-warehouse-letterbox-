@@ -613,4 +613,8 @@
     <string name="media_tool_more">More</string>
     <string name="media_tool_close">Close toolbar</string>
     <string name="media_view_large">View large</string>
+    <string name="editor_add_title">+ Title</string>
+    <string name="editor_remove_title">Remove title</string>
+    <string name="align_selected_lines_only">Applies to the selected lines only</string>
+    <string name="align_select_lines_hint">Select one or more lines to align them on their own</string>
 </resources>

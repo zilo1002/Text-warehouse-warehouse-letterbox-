@@ -239,11 +239,8 @@ fun PreviewScreen(
         CangxiaMuted
     }
     val (textFontFamily, textFontWeight) = fontFamilyFor(current?.fontFamily ?: "default")
-    val textAlignment = when (current?.textAlign) {
-        "center" -> TextAlign.Center
-        "right" -> TextAlign.End
-        else -> TextAlign.Start
-    }
+    val lineAlign = com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign)
+    val textAlignment = com.zilo1002.cangxia.ui.editor.features.textAlignOf(lineAlign.base)
     val fontSizeSp = current?.fontSizeSp ?: 18f
 
     if (showDeleteDialog) {
@@ -420,8 +417,9 @@ fun PreviewScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = current.title.ifBlank { stringResource(R.string.untitled) },
+                    // 1.6.7: a letter without a title shows no title line (no 无标题 placeholder).
+                    if (current.title.isBlank()) Spacer(Modifier.weight(1f)) else Text(
+                        text = current.title,
                         style = MaterialTheme.typography.titleLarge.copy(
                             color = effectiveTextColor,
                             fontFamily = textFontFamily,
@@ -486,7 +484,10 @@ fun PreviewScreen(
                             if (segment.anchorId == null) {
                                 val text = segment.text.orEmpty()
                                 if (text.isNotEmpty()) Text(
-                                    text = text,
+                                    // 1.6.7: lines aligned on their own.
+                                    text = com.zilo1002.cangxia.ui.editor.features.lineAlignedText(
+                                        text, com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start), lineAlign,
+                                    ),
                                     style = MaterialTheme.typography.bodyLarge.copy(
                                         color = effectiveTextColor,
                                         fontFamily = textFontFamily,
@@ -597,7 +598,7 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
     var y = 126f
     canvas.drawText(tr(R.string.card_eyebrow), margin, y, eyebrow)
     y += 58f
-    wrapPdfText(note.title.ifBlank { tr(R.string.untitled_short) }, titlePaint, 880f).take(2).forEach { line ->
+    wrapPdfText(com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: tr(R.string.untitled_short), titlePaint, 880f).take(2).forEach { line ->
         canvas.drawText(line, margin, y + titlePaint.textSize, titlePaint)
         y += 60f
     }
@@ -763,8 +764,10 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         y = margin
     }
     try {
-        canvas.drawText(note.title.ifBlank { tr(R.string.untitled_short) }.take(50), margin, y + titlePaint.textSize, titlePaint)
-        y += titlePaint.textSize + 12f
+        if (note.title.isNotBlank()) {
+            canvas.drawText(note.title.take(50), margin, y + titlePaint.textSize, titlePaint)
+            y += titlePaint.textSize + 12f
+        }
         canvas.drawText(formatDateTime(note.createdAt), margin, y + metaPaint.textSize, metaPaint)
         y += metaPaint.textSize + 24f
         val anchored = attachments.mapNotNull { attachment ->

@@ -107,7 +107,7 @@ private fun rememberHighlight(): SpanStyle = remember { SpanStyle(background = C
 private fun highlightedTitle(note: Note, searchTerms: List<String>): AnnotatedString {
     val untitled = stringResource(R.string.untitled)
     val style = rememberHighlight()
-    return remember(note.title, untitled, searchTerms) { highlightSearchMatches(note.title.ifBlank { untitled }, searchTerms, style) }
+    return remember(note.title, note.body, untitled, searchTerms) { highlightSearchMatches(com.zilo1002.cangxia.data.NoteTitle.shown(note.title, note.body) ?: untitled, searchTerms, style) }
 }
 
 /** Preview text: the line-broken body, or the excerpt around the first match while searching. */

@@ -609,4 +609,8 @@
     <string name="media_tool_more">더보기</string>
     <string name="media_tool_close">도구 모음 닫기</string>
     <string name="media_view_large">크게 보기</string>
+    <string name="editor_add_title">＋ 제목</string>
+    <string name="editor_remove_title">제목 없애기</string>
+    <string name="align_selected_lines_only">선택한 줄에만 적용</string>
+    <string name="align_select_lines_hint">한 줄 이상을 선택하면 그 줄만 따로 정렬할 수 있어요</string>
 </resources>

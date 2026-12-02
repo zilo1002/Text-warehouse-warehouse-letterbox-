@@ -609,4 +609,8 @@
     <string name="media_tool_more">更多</string>
     <string name="media_tool_close">关闭工具栏</string>
     <string name="media_view_large">查看大图</string>
+    <string name="editor_add_title">＋ 标题</string>
+    <string name="editor_remove_title">取消标题</string>
+    <string name="align_selected_lines_only">只对选中的行生效</string>
+    <string name="align_select_lines_hint">选中一行或几行文字，可以单独设置对齐</string>
 </resources>
