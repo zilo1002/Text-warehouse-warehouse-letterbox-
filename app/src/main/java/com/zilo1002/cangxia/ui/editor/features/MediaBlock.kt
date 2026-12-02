@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import com.zilo1002.cangxia.util.tr
 
 import android.graphics.Bitmap
@@ -238,7 +239,7 @@ fun VideoBlock(
             if (onSurfaceTap != null) {
                 // Sits between the VideoView and the play button, so the platform view never swallows the tap.
                 Box(Modifier.matchParentSize().pointerInput(onSurfaceTap) {
-                    androidx.compose.foundation.gestures.detectTapGestures(onTap = { onSurfaceTap() })
+                    detectTapGestures(onTap = { onSurfaceTap() })
                 })
             }
             IconButton(
