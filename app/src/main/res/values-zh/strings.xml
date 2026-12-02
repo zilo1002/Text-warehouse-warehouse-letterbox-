@@ -602,4 +602,11 @@
     <string name="media_frame_shadow">阴影</string>
     <string name="media_layout_caption">图片说明（可不写）</string>
     <string name="media_layout_reset">恢复默认</string>
+    <string name="media_tool_fit">适应</string>
+    <string name="media_tool_rotate">旋转</string>
+    <string name="media_tool_left">左</string>
+    <string name="media_tool_right">右</string>
+    <string name="media_tool_more">更多</string>
+    <string name="media_tool_close">关闭工具栏</string>
+    <string name="media_view_large">查看大图</string>
 </resources>

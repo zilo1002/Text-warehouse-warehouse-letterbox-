@@ -510,6 +510,7 @@ fun PreviewScreen(
                                             kind = attachment.kind, fileName = attachment.path,
                                             layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
                                             captionColor = effectiveTextColor.copy(alpha = .72f),
+                                            rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
                                         )
                                         "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                         else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
@@ -545,6 +546,7 @@ fun PreviewScreen(
                                 kind = attachment.kind, fileName = attachment.path,
                                 layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
                                 captionColor = effectiveTextColor.copy(alpha = .72f),
+                                rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
                             )
                             "sticker" -> Text(
                                 text = attachment.extra.substringBefore("|"),
@@ -803,6 +805,10 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                     }
                     val rect = RectF(left, y, left + drawWidth, y + drawHeight)
                     val radius = if (layout.rounded && layout.frame != MediaFrame.POLAROID) 8f else 0f
+                    // 1.6.7: the picture's turn (旋转, 15° steps) around its centre, frame included.
+                    val turn = if (attachment.kind == "photo" || attachment.kind == "video") com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra) else 0f
+                    val turnSave = canvas.save()
+                    if (turn != 0f) canvas.rotate(turn, rect.centerX(), rect.centerY())
                     when (layout.frame) {
                         MediaFrame.POLAROID -> canvas.drawRect(RectF(rect.left - 6f, rect.top - 6f, rect.right + 6f, rect.bottom + 18f),
                             Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(250, 249, 245); setShadowLayer(3f, 0f, 1f, android.graphics.Color.argb(60, 0, 0, 0)) })
@@ -816,6 +822,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                     canvas.restore()
                     if (layout.frame == MediaFrame.THIN) canvas.drawRoundRect(rect, radius, radius,
                         Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = android.graphics.Color.argb(80, 31, 30, 29) })
+                    canvas.restoreToCount(turnSave)
                     y += drawHeight + (if (layout.frame == MediaFrame.POLAROID) 24f else 14f)
                     if (layout.caption.isNotBlank()) {
                         val captionPaint = Paint(bodyPaint).apply { textSize = bodyPaint.textSize * .82f; color = android.graphics.Color.rgb(110, 105, 96) }

@@ -189,6 +189,8 @@ fun VideoBlock(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
     /** true: the old fixed 240dp height; false: 16:9 of its (possibly narrower) width. */
     fixedHeight: Boolean = true,
+    /** 1.6.7: a tap on the picture area (not the play button) selects the video for the floating toolbar. */
+    onSurfaceTap: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
@@ -233,6 +235,12 @@ fun VideoBlock(
                 },
                 modifier = (if (fullScreen) Modifier.fillMaxSize() else if (fixedHeight) Modifier.fillMaxWidth().height(240.dp) else Modifier.fillMaxWidth().aspectRatio(16f / 9f)).background(CangxiaBorder),
             )
+            if (onSurfaceTap != null) {
+                // Sits between the VideoView and the play button, so the platform view never swallows the tap.
+                Box(Modifier.matchParentSize().pointerInput(onSurfaceTap) {
+                    androidx.compose.foundation.gestures.detectTapGestures(onTap = { onSurfaceTap() })
+                })
+            }
             IconButton(
                 onClick = {
                     val view = videoView ?: return@IconButton

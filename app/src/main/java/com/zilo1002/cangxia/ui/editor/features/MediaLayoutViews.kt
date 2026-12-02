@@ -116,6 +116,10 @@ fun LaidOutMedia(
     spec: MediaLayout,
     captionColor: Color = CangxiaMuted,
     onTap: (() -> Unit)? = null,
+    /** 1.6.7: turn (degrees, clockwise) of the picture with its frame; the caption stays level. */
+    rotation: Float = 0f,
+    /** 1.6.7: drawn over the picture, inside its clip (magnifier, selection outline, toolbar anchor). */
+    overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val bleed = LocalMediaBleed.current
@@ -145,8 +149,12 @@ fun LaidOutMedia(
             MediaFrame.SHADOW -> Modifier.padding(4.dp).shadow(10.dp, shape)
         }
         val tap = if (onTap != null) Modifier.pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) } else Modifier
-        Column(Modifier.fillMaxWidth(spec.widthFraction).then(framed)) {
-            Box(Modifier.fillMaxWidth().clip(shape).then(tap)) { content() }
+        val turned = if (rotation != 0f) Modifier.graphicsLayer { rotationZ = rotation } else Modifier
+        Column(Modifier.fillMaxWidth(spec.widthFraction).then(turned).then(framed)) {
+            Box(Modifier.fillMaxWidth().clip(shape).then(tap)) {
+                content()
+                overlay?.invoke(this)
+            }
             if (spec.frame == MediaFrame.POLAROID) {
                 // The instant-photo frame keeps its wide bottom edge; the caption is written there.
                 Text(
@@ -173,14 +181,17 @@ fun MediaLayoutSheet(
     isVideo: Boolean,
     onChange: (MediaLayout) -> Unit,
     onDismiss: () -> Unit,
+    /** 1.6.7: only 圆角 / 相框 / 说明 (alignment and size live on the floating toolbar). */
+    moreOnly: Boolean = false,
 ) {
     var current by remember { mutableStateOf(layout) }
     var caption by remember { mutableStateOf(layout.caption) }
     fun update(next: MediaLayout) { current = next; onChange(next) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(tr(if (isVideo) R.string.media_layout_title_video else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk)
+            Text(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk)
             Spacer(Modifier.height(14.dp))
+            if (!moreOnly) {
             Text(tr(R.string.media_layout_align), fontSize = 13.sp, color = CangxiaMuted)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -209,6 +220,7 @@ fun MediaLayoutSheet(
             }
             if (!current.align.usesWidth) Text(tr(R.string.media_layout_size_hint), fontSize = 12.sp, color = CangxiaMuted)
             Spacer(Modifier.height(10.dp))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.media_layout_rounded), fontSize = 15.sp, color = CangxiaInk, modifier = Modifier.weight(1f))
                 Switch(checked = current.rounded, onCheckedChange = { update(current.copy(rounded = it)) })
@@ -232,7 +244,10 @@ fun MediaLayoutSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.TextButton(onClick = { caption = ""; update(MediaLayout.DEFAULT) }) { Text(tr(R.string.media_layout_reset)) }
+            androidx.compose.material3.TextButton(onClick = {
+                caption = ""
+                update(if (moreOnly) current.copy(rounded = true, frame = MediaFrame.NONE, caption = "") else MediaLayout.DEFAULT)
+            }) { Text(tr(R.string.media_layout_reset)) }
         }
     }
 }
@@ -297,10 +312,10 @@ fun FullscreenVideoPlayer(fileName: String, onDismiss: () -> Unit) {
 
 /** Read-only picture / video in the reader, laid out by its saved layout; tap opens it full screen. */
 @Composable
-fun ReaderMedia(kind: String, fileName: String, layout: MediaLayout, captionColor: Color) {
+fun ReaderMedia(kind: String, fileName: String, layout: MediaLayout, captionColor: Color, rotation: Float = 0f) {
     var full by remember { mutableStateOf(false) }
     if (kind == "video") {
-        LaidOutMedia(layout, captionColor) {
+        LaidOutMedia(layout, captionColor, rotation = rotation) {
             Box {
                 VideoBlock(fileName = fileName, onDelete = null, shape = mediaShape(layout), fixedHeight = layout.isDefault || layout.widthFraction == 1f)
                 IconButton(
@@ -311,7 +326,7 @@ fun ReaderMedia(kind: String, fileName: String, layout: MediaLayout, captionColo
         }
         if (full) FullscreenVideoPlayer(fileName) { full = false }
     } else {
-        LaidOutMedia(layout, captionColor, onTap = { full = true }) {
+        LaidOutMedia(layout, captionColor, onTap = { full = true }, rotation = rotation) {
             PhotoBlock(fileName = fileName, onDelete = null, shape = mediaShape(layout))
         }
         if (full) FullscreenPhotoViewer(fileName) { full = false }

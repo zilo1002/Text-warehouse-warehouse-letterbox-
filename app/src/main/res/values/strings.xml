@@ -606,4 +606,11 @@
     <string name="media_frame_shadow">Shadow</string>
     <string name="media_layout_caption">Caption (optional)</string>
     <string name="media_layout_reset">Reset to default</string>
+    <string name="media_tool_fit">Fit</string>
+    <string name="media_tool_rotate">Rotate</string>
+    <string name="media_tool_left">Left</string>
+    <string name="media_tool_right">Right</string>
+    <string name="media_tool_more">More</string>
+    <string name="media_tool_close">Close toolbar</string>
+    <string name="media_view_large">View large</string>
 </resources>

@@ -1,0 +1,277 @@
+package com.zilo1002.cangxia.ui.editor.features
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FitScreen
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.MediaLayout
+import com.zilo1002.cangxia.data.MediaTools
+import com.zilo1002.cangxia.util.tr
+
+/*
+ * 1.6.7: tap a picture / video in the editor and a toolbar floats right next to it:
+ *   适应 · 放大 · 缩小 · 旋转 · 删除 · 左 · 右 · 更多 (相框、说明), ✕ in its top-right corner closes it.
+ * A tap anywhere else in the editor closes it too. The 🔍 in the picture's corner opens it full screen.
+ */
+
+val MediaToolbarGreen = Color(0xFF2F6B55)
+
+/** One editable picture / video, with the selection outline, the corner magnifier and the floating toolbar. */
+@Composable
+fun EditableMedia(
+    isVideo: Boolean,
+    fileName: String,
+    layout: MediaLayout,
+    rotation: Float,
+    selected: Boolean,
+    captionColor: Color,
+    onSelect: () -> Unit,
+    onClose: () -> Unit,
+    /** The picture's layout coordinates (taps inside the selected picture don't close the toolbar). */
+    onPositioned: (LayoutCoordinates) -> Unit,
+    onLayoutChange: (MediaLayout) -> Unit,
+    onRotationChange: (Float) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var showMore by remember { mutableStateOf(false) }
+    var showFull by remember { mutableStateOf(false) }
+    val shape = mediaShape(layout)
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        LaidOutMedia(
+            spec = layout,
+            captionColor = captionColor,
+            onTap = onSelect,
+            rotation = rotation,
+            overlay = {
+                Box(
+                    Modifier.matchParentSize()
+                        .onGloballyPositioned { onPositioned(it) }
+                        .then(if (selected) Modifier.border(2.dp, MediaToolbarGreen, shape) else Modifier),
+                )
+                MagnifierBadge(Modifier.align(Alignment.TopEnd)) { showFull = true }
+                if (selected) {
+                    MediaToolbarPopup(
+                        layout = layout,
+                        onFit = { onLayoutChange(MediaTools.fit(layout)); onRotationChange(0f) },
+                        onZoomIn = { onLayoutChange(MediaTools.zoomIn(layout)) },
+                        onZoomOut = { onLayoutChange(MediaTools.zoomOut(layout)) },
+                        onRotate = { onRotationChange(MediaTools.rotate(rotation)) },
+                        onDelete = { onClose(); onDelete() },
+                        onLeft = { onLayoutChange(MediaTools.moveLeft(layout)) },
+                        onRight = { onLayoutChange(MediaTools.moveRight(layout)) },
+                        onMore = { showMore = true },
+                        onClose = onClose,
+                    )
+                }
+            },
+        ) {
+            if (isVideo) VideoBlock(fileName = fileName, onDelete = null, shape = shape,
+                fixedHeight = layout.isDefault || layout.widthFraction == 1f, onSurfaceTap = onSelect)
+            else PhotoBlock(fileName = fileName, onDelete = null, shape = shape)
+        }
+    }
+    if (showMore) {
+        MediaLayoutSheet(layout = layout, isVideo = isVideo, onChange = onLayoutChange, onDismiss = { showMore = false }, moreOnly = true)
+    }
+    if (showFull) {
+        if (isVideo) FullscreenVideoPlayer(fileName) { showFull = false }
+        else FullscreenPhotoViewer(fileName) { showFull = false }
+    }
+}
+
+@Composable
+private fun MagnifierBadge(modifier: Modifier, onClick: () -> Unit) {
+    val label = tr(R.string.media_view_large)
+    Box(
+        modifier
+            .padding(6.dp)
+            .size(30.dp)
+            .background(Color(0x66000000), CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Below the picture when there is room, otherwise above it; kept inside the window horizontally. */
+private class NextToAnchor(private val gapPx: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, maxX)
+        val below = anchorBounds.bottom + gapPx
+        val above = anchorBounds.top - gapPx - popupContentSize.height
+        val y = when {
+            below + popupContentSize.height <= windowSize.height -> below
+            above >= 0 -> above
+            // Tall picture filling the screen: float over its lower edge.
+            else -> (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+        }
+        return IntOffset(x, y)
+    }
+}
+
+@Composable
+private fun MediaToolbarPopup(
+    layout: MediaLayout,
+    onFit: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onRotate: () -> Unit,
+    onDelete: () -> Unit,
+    onLeft: () -> Unit,
+    onRight: () -> Unit,
+    onMore: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+    val provider = remember(gap) { NextToAnchor(gap) }
+    // Not focusable: the keyboard and the text field under it keep working; outside taps are handled by the editor.
+    Popup(popupPositionProvider = provider, onDismissRequest = onClose, properties = PopupProperties(focusable = false)) {
+        MediaToolbar(layout, onFit, onZoomIn, onZoomOut, onRotate, onDelete, onLeft, onRight, onMore, onClose)
+    }
+}
+
+@Composable
+fun MediaToolbar(
+    layout: MediaLayout,
+    onFit: () -> Unit,
+    onZoomIn: () -> Unit,
+    onZoomOut: () -> Unit,
+    onRotate: () -> Unit,
+    onDelete: () -> Unit,
+    onLeft: () -> Unit,
+    onRight: () -> Unit,
+    onMore: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Box(Modifier.padding(horizontal = 8.dp)) {
+        Row(
+            Modifier
+                .padding(top = 10.dp, end = 10.dp)
+                .shadow(6.dp, RoundedCornerShape(10.dp))
+                .background(MediaToolbarGreen, RoundedCornerShape(10.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ToolItem(Icons.Filled.FitScreen, tr(R.string.media_tool_fit), true, onFit)
+            ToolItem(Icons.Filled.ZoomIn, tr(R.string.zoom_in), MediaTools.canZoomIn(layout), onZoomIn)
+            ToolItem(Icons.Filled.ZoomOut, tr(R.string.zoom_out), MediaTools.canZoomOut(layout), onZoomOut)
+            ToolItem(Icons.Filled.RotateRight, tr(R.string.media_tool_rotate), true, onRotate)
+            ToolItem(Icons.Filled.Delete, tr(R.string.m2_media_delete), true, onDelete)
+            ToolItem(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.media_tool_left), MediaTools.canMoveLeft(layout), onLeft)
+            ToolItem(Icons.AutoMirrored.Filled.ArrowForward, tr(R.string.media_tool_right), MediaTools.canMoveRight(layout), onRight)
+            ToolItem(Icons.Filled.MoreHoriz, tr(R.string.media_tool_more), true, onMore)
+        }
+        val closeLabel = tr(R.string.media_tool_close)
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(24.dp)
+                .background(Color.White, CircleShape)
+                .border(1.dp, MediaToolbarGreen, CircleShape)
+                .clickable(onClick = onClose)
+                .semantics { contentDescription = closeLabel },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = null, tint = Color(0xFF1F1E1D), modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ToolItem(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val tint = if (enabled) Color.White else Color.White.copy(alpha = .38f)
+    Column(
+        Modifier
+            .widthIn(min = 52.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, color = tint, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
+/**
+ * Closes the media toolbar on any touch that starts outside the selected picture ([inside], window px).
+ * Watches the initial pass, so the text field / button under the finger still gets its tap. The toolbar
+ * itself is a popup window, so its own taps never reach here.
+ */
+/** Window bounds of a picture reported through [EditableMedia]'s onPositioned, or null once it left the screen tree. */
+fun LayoutCoordinates.windowBoundsOrNull(): Rect? = if (isAttached) boundsInWindow() else null
+
+fun Modifier.closeMediaToolbarOnOutsideTouch(active: Boolean, inside: () -> Rect?, onClose: () -> Unit): Modifier =
+    if (!active) this else composed {
+        var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val currentInside by rememberUpdatedState(inside)
+        val currentClose by rememberUpdatedState(onClose)
+        onGloballyPositioned { coordinates = it }.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val where = coordinates?.takeIf { it.isAttached }?.localToWindow(down.position) ?: return@awaitEachGesture
+                val bounds = currentInside()
+                if (bounds == null || !bounds.contains(where)) currentClose()
+            }
+        }
+    }

@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -17,13 +15,9 @@ import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.data.MediaLayout
 import com.zilo1002.cangxia.ui.editor.features.MovableBlock
-import com.zilo1002.cangxia.ui.editor.features.LaidOutMedia
-import com.zilo1002.cangxia.ui.editor.features.MediaLayoutSheet
-import com.zilo1002.cangxia.ui.editor.features.mediaShape
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import com.zilo1002.cangxia.ui.editor.features.EditableMedia
+import com.zilo1002.cangxia.data.MediaTools
 import com.zilo1002.cangxia.ui.editor.features.PhotoBlock
-import com.zilo1002.cangxia.ui.editor.features.VideoBlock
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 
 /**
@@ -47,6 +41,9 @@ internal data class EditorAttachment(
     /** 1.6.6: alignment, size, corners, frame and caption (photos and videos only; default = the old look). */
     val layout: MediaLayout = MediaLayout.DEFAULT,
 ) {
+    /** 1.6.7: stable key of this item in the editor (selection of the floating toolbar). */
+    val mediaKey: String get() = anchorId ?: "$kind:$path"
+
     fun toPending(position: Int): PendingAttachment {
         val base = if (kind == "sticker") stickerEmoji else InlineMediaAnchors.semanticExtra(extra)
         val anchored = anchorId?.let { "$base|anchor=$it" } ?: base
@@ -89,6 +86,11 @@ internal fun EditorAttachmentBlock(
     /** 1.6.6: a picture's / video's new layout (alignment, size, corners, frame, caption). */
     onLayoutChange: (MediaLayout) -> Unit = {},
     captionColor: Color = com.zilo1002.cangxia.ui.theme.CangxiaMuted,
+    /** 1.6.7: this picture / video shows the floating toolbar. */
+    selected: Boolean = false,
+    onSelect: () -> Unit = {},
+    onDeselect: () -> Unit = {},
+    onPositioned: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {},
 ) {
     when (item.kind) {
         "voice" -> VoicePlayer(
@@ -110,50 +112,38 @@ internal fun EditorAttachmentBlock(
             allowRotation = false,
             nudgeControls = true,
         )
-        "drawing", "photo", "video" -> {
-            val hasLayout = item.kind in EditorAttachment.LAYOUT_KINDS
-            var showLayout by remember { mutableStateOf(false) }
-            MovableBlock(
-                content = {
-                    // 1.6.6: exactly ONE delete button (MovableBlock's); the inner blocks no longer draw their own.
-                    Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {
-                        if (hasLayout) {
-                            LaidOutMedia(item.layout, captionColor, onTap = if (item.kind == "photo") ({ showLayout = true }) else null) {
-                                if (item.kind == "photo") PhotoBlock(fileName = item.path, onDelete = null, shape = mediaShape(item.layout))
-                                else VideoBlock(fileName = item.path, onDelete = null, shape = mediaShape(item.layout), fixedHeight = item.layout.isDefault || item.layout.widthFraction == 1f)
-                            }
-                        } else {
-                            PhotoBlock(fileName = item.path, onDelete = null)
-                        }
-                    }
-                },
-                fullScreenContent = {
-                    when (item.kind) {
-                        "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = null, fullScreen = true)
-                        else -> VideoBlock(fileName = item.path, onDelete = null, fullScreen = true)
-                    }
-                },
-                onDelete = onDelete,
-                initialScale = item.scale,
-                initialRotation = item.rotation,
-                initialOffsetX = item.offsetX,
-                initialOffsetY = item.offsetY,
-                onTransformChange = onTransformChange,
-                allowPan = false,
-                allowRotation = false,
-                mediaControls = item.kind == "photo" || item.kind == "video",
-                nudgeControls = item.kind == "drawing",
-                onLayoutClick = if (hasLayout) ({ showLayout = true }) else null,
-            )
-            if (showLayout) {
-                MediaLayoutSheet(
-                    layout = item.layout,
-                    isVideo = item.kind == "video",
-                    onChange = onLayoutChange,
-                    onDismiss = { showLayout = false },
-                )
-            }
-        }
+        "photo", "video" -> EditableMedia(
+            // 1.6.7: tap → floating toolbar next to it (适应、放大、缩小、旋转、删除、左、右、更多); 🔍 = full screen.
+            isVideo = item.kind == "video",
+            fileName = item.path,
+            layout = item.layout,
+            rotation = MediaTools.normalize(item.rotation),
+            selected = selected,
+            captionColor = captionColor,
+            onSelect = onSelect,
+            onClose = onDeselect,
+            onPositioned = onPositioned,
+            onLayoutChange = onLayoutChange,
+            onRotationChange = { onTransformChange(item.scale, it, item.offsetX, item.offsetY) },
+            onDelete = onDelete,
+        )
+        "drawing" -> MovableBlock(
+            content = {
+                Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {
+                    PhotoBlock(fileName = item.path, onDelete = null)
+                }
+            },
+            fullScreenContent = { PhotoBlock(fileName = item.path, onDelete = null, fullScreen = true) },
+            onDelete = onDelete,
+            initialScale = item.scale,
+            initialRotation = item.rotation,
+            initialOffsetX = item.offsetX,
+            initialOffsetY = item.offsetY,
+            onTransformChange = onTransformChange,
+            allowPan = false,
+            allowRotation = false,
+            nudgeControls = true,
+        )
     }
 }
 

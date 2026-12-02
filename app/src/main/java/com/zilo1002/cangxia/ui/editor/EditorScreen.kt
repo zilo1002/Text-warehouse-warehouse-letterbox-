@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor
 
+import com.zilo1002.cangxia.ui.editor.features.closeMediaToolbarOnOutsideTouch
+import com.zilo1002.cangxia.ui.editor.features.windowBoundsOrNull
 import com.zilo1002.cangxia.ui.photo.EdgeToEdgeWhile
 import com.zilo1002.cangxia.ui.photo.FULL_SCREEN_MAX_PX
 import com.zilo1002.cangxia.ui.photo.FullPhotoBackdrop
@@ -173,6 +175,9 @@ fun EditorScreen(
     var fold by remember { mutableStateOf("none") }
     var foldPaperSize by remember { mutableStateOf("a4") }
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
+    // 1.6.7: which inserted picture / video shows the floating toolbar, and where each one is on screen.
+    var selectedMedia by remember { mutableStateOf<String?>(null) }
+    val mediaCoordinates = remember { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
     var sheet by remember { mutableStateOf<String?>(null) }
     var drawMode by remember { mutableStateOf("sticker") }
     val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -590,6 +595,12 @@ fun EditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .mediaBleedHost(bleedBounds)
+                // 1.6.7: a touch anywhere outside the selected picture / video closes its floating toolbar.
+                .closeMediaToolbarOnOutsideTouch(
+                    active = selectedMedia != null,
+                    inside = { selectedMedia?.let { mediaCoordinates[it] }?.windowBoundsOrNull() },
+                    onClose = { selectedMedia = null },
+                )
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .readableWidth()
@@ -717,6 +728,10 @@ fun EditorScreen(
                                         attachments.getOrNull(attachmentIndex)?.let { current -> attachments[attachmentIndex] = current.copy(layout = layout) }
                                     },
                                     captionColor = effectiveTextColor.copy(alpha = .72f),
+                                    selected = selectedMedia == inlineItem.mediaKey,
+                                    onSelect = { selectedMedia = inlineItem.mediaKey },
+                                    onDeselect = { selectedMedia = null },
+                                    onPositioned = { mediaCoordinates[inlineItem.mediaKey] = it },
                                 )
                             } else {
                                 val shownText = segment.text ?: segment.token.orEmpty()
@@ -797,6 +812,10 @@ fun EditorScreen(
                         onLayoutChange = { layout ->
                             attachments.getOrNull(index)?.let { current -> attachments[index] = current.copy(layout = layout) }
                         },
+                        selected = selectedMedia == item.mediaKey,
+                        onSelect = { selectedMedia = item.mediaKey },
+                        onDeselect = { selectedMedia = null },
+                        onPositioned = { mediaCoordinates[item.mediaKey] = it },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }

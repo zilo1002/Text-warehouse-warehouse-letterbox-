@@ -602,4 +602,11 @@
     <string name="media_frame_shadow">그림자</string>
     <string name="media_layout_caption">설명(선택)</string>
     <string name="media_layout_reset">기본값으로</string>
+    <string name="media_tool_fit">맞춤</string>
+    <string name="media_tool_rotate">회전</string>
+    <string name="media_tool_left">왼쪽</string>
+    <string name="media_tool_right">오른쪽</string>
+    <string name="media_tool_more">더보기</string>
+    <string name="media_tool_close">도구 모음 닫기</string>
+    <string name="media_view_large">크게 보기</string>
 </resources>
