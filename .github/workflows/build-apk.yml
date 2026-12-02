@@ -103,6 +103,18 @@ jobs:
             gh release create "v$VERSION" "cangxia-$VERSION.apk" --title "仓匣 $VERSION" --notes "仓匣 $VERSION" --target "$GITHUB_SHA"
           fi
 
+      # Keep the newest signed APK on branch apk-out so Hark can fetch it with git and mirror it to Gitee.
+      - name: Push APK to apk-out branch
+        if: steps.signing.outputs.available == 'true' && github.ref == 'refs/heads/main'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          OUT="$RUNNER_TEMP/apk-out" && mkdir -p "$OUT" && cp "cangxia-$VERSION.apk" "$OUT/"
+          cd "$OUT" && git init -q -b apk-out
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git add . && git commit -qm "apk $VERSION"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk-out
+
       # Optional: mirror the release to Gitee (the in-app update source) when a GITEE_TOKEN secret exists.
       - name: Publish Gitee Release for this version
         if: steps.signing.outputs.available == 'true' && github.ref == 'refs/heads/main'
