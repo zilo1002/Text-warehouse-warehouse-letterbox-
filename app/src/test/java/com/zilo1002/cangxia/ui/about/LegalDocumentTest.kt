@@ -59,12 +59,13 @@ class LegalDocumentTest {
     }
 
     @Test
-    fun privacyPolicyExplainsEveryRequestedPermissionAndTheAppHasNoInternet() {
+    fun privacyPolicyExplainsEveryRequestedPermissionIncludingInternetForCheckUpdate() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
         val permissions = Regex("""uses-permission\s+android:name="android\.permission\.([A-Z_]+)"""")
             .findAll(manifest).map { it.groupValues[1] }.toList()
         assertTrue(permissions.isNotEmpty())
-        assertFalse("The privacy policy promises no network access", "INTERNET" in permissions)
+        // 1.6.9: INTERNET exists only for 检查更新; the policy must say so (checked by the loop below).
+        assertTrue("INTERNET" in permissions)
         for (file in variants(LegalDoc.PRIVACY)) {
             val privacy = file.readText()
             for (permission in permissions) assertTrue("${file.name} must explain $permission", privacy.contains(permission))

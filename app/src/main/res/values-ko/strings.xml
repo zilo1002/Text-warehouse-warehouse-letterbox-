@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from the 1.6.2 string table: values/ = English (fallback for every other system language), values-zh = 简体中文, values-zh-rTW / values-zh-rHK = 繁體中文, values-ja = 日本語, values-ko = 한국어. Keep keys and format arguments identical in every file. -->
 <resources>
-    <string name="about_intro">내 글을 모아 두는 로컬 우선 앱입니다. 인터넷 연결도 계정도 필요 없고 기록은 이 기기에만 저장됩니다. 백업 위치는 직접 고르며 아무것도 자동으로 업로드되지 않습니다.</string>
+    <string name="about_intro">내 글을 모아 두는 로컬 우선 앱입니다. 계정이 필요 없고 기록은 이 기기에만 저장됩니다. 「업데이트 확인」을 누를 때만 인터넷에 연결하며, 쓴 내용은 업로드되지 않습니다.</string>
     <string name="about_local_note">기록은 이 기기에 저장됩니다. 백업 위치는 직접 선택하며 앱이 기록을 자동으로 업로드하지 않습니다.</string>
     <string name="about_title">Cangxia 정보</string>
     <string name="about_version">버전 %1$s (%2$d)</string>
@@ -263,8 +263,8 @@
     <string name="hue">색상</string>
     <string name="image_missing">이미지를 찾을 수 없습니다</string>
     <string name="image_unreadable">이 이미지를 읽을 수 없습니다</string>
-    <string name="install_update">업데이트 설치</string>
-    <string name="install_update_sub">다운로드 폴더에서 최신 Cangxia 설치 파일을 자동으로 찾습니다(현재 버전과 같은 서명 필요)</string>
+    <string name="install_update">업데이트 확인</string>
+    <string name="install_update_sub">Gitee에서 새 버전이 있는지 확인합니다</string>
     <string name="kind_drawing">그림</string>
     <string name="kind_media">미디어</string>
     <string name="kind_photo">사진</string>
@@ -613,4 +613,14 @@
     <string name="editor_remove_title">제목 없애기</string>
     <string name="align_selected_lines_only">선택한 줄에만 적용</string>
     <string name="align_select_lines_hint">한 줄 이상을 선택하면 그 줄만 따로 정렬할 수 있어요</string>
+    <string name="update_checking">업데이트 확인 중…</string>
+    <string name="update_latest_is">최신 버전: %1$s</string>
+    <string name="update_new_available">새 버전 %1$s이(가) 있습니다</string>
+    <string name="update_download_install">다운로드 후 업데이트</string>
+    <string name="update_downloading">새 버전을 다운로드하는 중…</string>
+    <string name="update_check_failed">업데이트를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.</string>
+    <string name="update_download_failed">다운로드에 실패했습니다. 잠시 후 다시 시도하세요.</string>
+    <string name="update_bad_package">다운로드한 파일이 Cangxia가 아니거나 현재 버전과 서명이 달라 설치하지 않았습니다.</string>
+    <string name="update_install_from_file">파일에서 설치</string>
+    <string name="update_retry">다시 시도</string>
 </resources>

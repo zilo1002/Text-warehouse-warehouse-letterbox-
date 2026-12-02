@@ -7,7 +7,7 @@ Contact email: 898298758m@gmail.com
 
 This policy is available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean. If the language versions differ, the Simplified Chinese version prevails.
 
-Cangxia (仓匣) is a local-first app for keeping your own writing and diary. We have tried to make this policy as concrete as possible: it explains what Cangxia stores on your device, why it needs certain system permissions, when data can leave the app, and how you delete it. In one sentence: **Cangxia has no internet access and no accounts, collects no personal information, and everything you write stays on your own device.**
+Cangxia (仓匣) is a local-first app for keeping your own writing and diary. We have tried to make this policy as concrete as possible: it explains what Cangxia stores on your device, why it needs certain system permissions, when data can leave the app, and how you delete it. In one sentence: **Cangxia goes online only when you tap "Check for updates", has no accounts, collects no personal information, and everything you write stays on your own device.**
 
 ## 1. Scope
 
@@ -20,7 +20,7 @@ Cangxia (仓匣) is a local-first app for keeping your own writing and diary. We
 **We collect no information at all.**
 
 1. Cangxia has no account system. You never sign up or sign in, and you are never asked for your name, phone number, email address or any other identity information.
-2. Cangxia **does not request the network permission (android.permission.INTERNET)**. It technically cannot connect to the internet, so it cannot upload any of your data to us or to any third party. We do not run any servers.
+2. Cangxia requests the **network permission (android.permission.INTERNET)** only for "Check for updates" on the "About Cangxia" screen: only when you tap it does Cangxia read the latest version from Cangxia's public release page on Gitee (gitee.com), and, if you agree, download the new install package. The request carries none of your data, no account and no device identifier; what you write is never uploaded. We do not run any servers.
 3. Cangxia contains no advertising, analytics, crash reporting, push messaging, social login or any other third-party SDK. It does not read device identifiers (such as IMEI, Android ID or the advertising ID), does not access your location, and does not read your contacts, messages or call log.
 4. We cannot see, and have no way of obtaining, anything you write in Cangxia.
 
@@ -46,7 +46,7 @@ Cangxia requests only the following permissions, and uses each one only when you
 2. **Foreground service / media-projection foreground service (FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PROJECTION)**: for the "Record system audio" feature, which records the sound your device is playing after you agree. Every time before recording starts, Android shows its own confirmation dialog and you decide whether to allow it. While recording, a foreground service runs (the system may show a notification "Cangxia is recording system audio"). The result is stored only on your device.
 3. **Install apps (REQUEST_INSTALL_PACKAGES)**: for "Install update package" on the "About Cangxia" screen, which lets you update Cangxia from a newer APK file. The first time, you allow it yourself in system settings. Cangxia only hands the package to Android's own installer, and only to update Cangxia itself (it checks the package name; Android also checks the signature). After a successful install, Cangxia tries to delete the package file it used, so it doesn't take up space.
 
-Cangxia **does not need and does not request** storage, camera, location, contacts or network permissions:
+Cangxia **does not need and does not request** storage, camera, location or contacts permissions:
 
 - Photos and videos are chosen with the Android system photo picker; you grant access only to the files you select.
 - Importing fonts, exporting / restoring backups, choosing the auto-backup folder, saving as text, saving as PDF and choosing an update package all go through the Android system file picker (Storage Access Framework). Cangxia can only access the file or folder you select there yourself.

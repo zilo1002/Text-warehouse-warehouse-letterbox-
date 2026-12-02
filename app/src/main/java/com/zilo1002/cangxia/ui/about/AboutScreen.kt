@@ -47,6 +47,9 @@ import androidx.compose.runtime.setValue
 import com.zilo1002.cangxia.data.ApkCandidate
 import com.zilo1002.cangxia.data.UpdatePackages
 import com.zilo1002.cangxia.data.updateVerdict
+import com.zilo1002.cangxia.data.OnlineUpdate
+import com.zilo1002.cangxia.data.RemoteRelease
+import com.zilo1002.cangxia.data.compareVersionNames
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +72,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * 关于仓匣 (1.6.2): app name, the 信堆 icon, version name + code, and the entries that used to be scattered:
- * 安装更新包 (moved here from the drawer; same UpdateInstaller logic), 隐私政策, 服务条款, 联系开发者.
+ * 检查更新 (1.6.9: checks Gitee for the latest release; the old folder flow still serves the home banner), 隐私政策, 服务条款, 联系开发者.
  */
 @Composable
 fun AboutScreen(
@@ -140,6 +143,59 @@ fun AboutScreen(
             scanFolder()
         }
     }
+    // 检查更新 (1.6.9): the only network use; asks Gitee for the latest release when the user taps it.
+    var checkState by remember { mutableStateOf<CheckUpdateState?>(null) }
+    fun checkForUpdate() {
+        checkState = CheckUpdateState.Checking
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.fetchLatest() } }
+            if (checkState != CheckUpdateState.Checking) return@launch
+            val release = result.getOrNull()
+            checkState = when {
+                release == null -> CheckUpdateState.Failed(tr(R.string.update_check_failed))
+                compareVersionNames(release.versionName, version.first) > 0 -> CheckUpdateState.Available(release)
+                else -> CheckUpdateState.UpToDate(release.versionName)
+            }
+        }
+    }
+    fun downloadAndInstall(release: RemoteRelease) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(context, tr(R.string.update_allow_install), Toast.LENGTH_LONG).show()
+            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+            return
+        }
+        checkState = CheckUpdateState.Downloading
+        scope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.download(context, release) }.getOrNull() }
+            if (checkState != CheckUpdateState.Downloading) { file?.delete(); return@launch }
+            if (file == null) {
+                checkState = CheckUpdateState.Failed(tr(R.string.update_download_failed))
+                return@launch
+            }
+            val candidate = withContext(Dispatchers.IO) {
+                runCatching { UpdatePackages.probe(context, Uri.fromFile(file), file.name) }.getOrNull()
+            }
+            if (candidate == null || candidate.packageName != context.packageName || candidate.sameSignature == false) {
+                file.delete()
+                checkState = null
+                Toast.makeText(context, tr(R.string.update_bad_package), Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            checkState = null
+            install(candidate)
+        }
+    }
+    checkState?.let { state ->
+        CheckUpdateDialog(
+            state = state,
+            installedName = version.first,
+            installedCode = version.second,
+            onDownload = ::downloadAndInstall,
+            onRetry = ::checkForUpdate,
+            onPickFile = { checkState = null; pickFile() },
+            onDismiss = { checkState = null },
+        )
+    }
     var autoStarted by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(autoStartUpdate) {
         if (autoStartUpdate && !autoStarted) {
@@ -196,7 +252,7 @@ fun AboutScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub)) { installUpdate() }
+            AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub)) { checkForUpdate() }
             HorizontalDivider()
             AboutEntry(Icons.Default.Policy, tr(LegalDoc.PRIVACY.titleRes), tr(R.string.privacy_policy_sub)) { onOpenDocument(LegalDoc.PRIVACY) }
             HorizontalDivider()

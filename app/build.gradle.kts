@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 53
-        versionName = "1.6.8"
+        versionCode = 54
+        versionName = "1.6.9"
         // 1.6.2 i18n: ship only the app's own languages (drops unused library translations).
         // values/ = English (fallback), values-zh = 简体中文, zh-rTW / zh-rHK = 繁體中文, ja, ko.
         resourceConfigurations += listOf("en", "zh", "zh-rTW", "zh-rHK", "ja", "ko")

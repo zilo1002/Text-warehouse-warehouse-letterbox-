@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from the 1.6.2 string table: values/ = English (fallback for every other system language), values-zh = 简体中文, values-zh-rTW / values-zh-rHK = 繁體中文, values-ja = 日本語, values-ko = 한국어. Keep keys and format arguments identical in every file. -->
 <resources>
-    <string name="about_intro">本地优先的个人文字收藏 App。不联网、不注册账号，记录只保存在这台设备上；备份文件由你选择保存位置，应用不会自动上传任何内容。</string>
+    <string name="about_intro">本地优先的个人文字收藏 App。不注册账号，记录只保存在这台设备上；只在你点「检查更新」时联网，备份文件由你选择保存位置，你写的内容不会上传。</string>
     <string name="about_local_note">记录默认保存在此设备。备份文件由你选择保存位置；应用不会自动上传记录。</string>
     <string name="about_title">关于仓匣</string>
     <string name="about_version">版本 %1$s（%2$d）</string>
@@ -263,8 +263,8 @@
     <string name="hue">色相</string>
     <string name="image_missing">图片找不到了</string>
     <string name="image_unreadable">无法读取这张图片</string>
-    <string name="install_update">安装更新包</string>
-    <string name="install_update_sub">自动找出下载文件夹里最新的仓匣安装包（需与当前版本签名一致）</string>
+    <string name="install_update">检查更新</string>
+    <string name="install_update_sub">在 Gitee 上查看有没有新版本</string>
     <string name="kind_drawing">手绘</string>
     <string name="kind_media">媒体</string>
     <string name="kind_photo">照片</string>
@@ -613,4 +613,14 @@
     <string name="editor_remove_title">取消标题</string>
     <string name="align_selected_lines_only">只对选中的行生效</string>
     <string name="align_select_lines_hint">选中一行或几行文字，可以单独设置对齐</string>
+    <string name="update_checking">正在检查更新…</string>
+    <string name="update_latest_is">最新版本：%1$s</string>
+    <string name="update_new_available">有新版本 %1$s</string>
+    <string name="update_download_install">下载并更新</string>
+    <string name="update_downloading">正在下载新版本…</string>
+    <string name="update_check_failed">检查更新失败，请确认网络后再试</string>
+    <string name="update_download_failed">下载失败，请稍后再试</string>
+    <string name="update_bad_package">下载的安装包不是仓匣，或签名与当前版本不同，没有安装</string>
+    <string name="update_install_from_file">从文件安装</string>
+    <string name="update_retry">重试</string>
 </resources>

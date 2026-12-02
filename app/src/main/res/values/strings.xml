@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from the 1.6.2 string table: values/ = English (fallback for every other system language), values-zh = 简体中文, values-zh-rTW / values-zh-rHK = 繁體中文, values-ja = 日本語, values-ko = 한국어. Keep keys and format arguments identical in every file. -->
 <resources>
-    <string name="about_intro">A local-first app for keeping your own writing. No internet, no account: your letters stay on this device. You choose where backups go, and nothing is ever uploaded.</string>
+    <string name="about_intro">A local-first app for keeping your own writing. No account: your letters stay on this device. It goes online only when you tap Check for updates, you choose where backups go, and nothing you write is ever uploaded.</string>
     <string name="about_local_note">Your letters are stored on this device. You choose where backups go; nothing is ever uploaded.</string>
     <string name="about_title">About Cangxia</string>
     <string name="about_version">Version %1$s (%2$d)</string>
@@ -263,8 +263,8 @@
     <string name="hue">Hue</string>
     <string name="image_missing">Image not found</string>
     <string name="image_unreadable">Couldn\'t read this image</string>
-    <string name="install_update">Install update package</string>
-    <string name="install_update_sub">Finds the newest Cangxia package in your downloads folder (must be signed like this version)</string>
+    <string name="install_update">Check for updates</string>
+    <string name="install_update_sub">See on Gitee whether a newer Cangxia is out</string>
     <string name="kind_drawing">Drawing</string>
     <string name="kind_media">Media</string>
     <string name="kind_photo">Photo</string>
@@ -617,4 +617,14 @@
     <string name="editor_remove_title">Remove title</string>
     <string name="align_selected_lines_only">Applies to the selected lines only</string>
     <string name="align_select_lines_hint">Select one or more lines to align them on their own</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_latest_is">Latest version: %1$s</string>
+    <string name="update_new_available">New version %1$s is available</string>
+    <string name="update_download_install">Download and update</string>
+    <string name="update_downloading">Downloading the new version…</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Check your connection and try again.</string>
+    <string name="update_download_failed">Download failed. Please try again later.</string>
+    <string name="update_bad_package">The downloaded package isn\'t Cangxia or is signed differently from this version, so it wasn\'t installed.</string>
+    <string name="update_install_from_file">Install from a file</string>
+    <string name="update_retry">Try again</string>
 </resources>
