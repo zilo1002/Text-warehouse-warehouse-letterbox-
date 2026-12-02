@@ -64,6 +64,7 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.MediaLayout
 import com.zilo1002.cangxia.data.MediaTools
 import com.zilo1002.cangxia.util.tr
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 
 /*
  * 1.6.7: tap a picture / video in the editor and a toolbar floats right next to it:
@@ -71,7 +72,16 @@ import com.zilo1002.cangxia.util.tr
  * A tap anywhere else in the editor closes it too. The 🔍 in the picture's corner opens it full screen.
  */
 
-val MediaToolbarGreen = Color(0xFF2F6B55)
+/*
+ * 1.6.7: the toolbar follows the interface palette (设置 → 界面颜色) and changes with it:
+ * light palettes = deep accent bar with paper-coloured icons; dark palettes = light accent bar with dark ink.
+ * These read snapshot state, so switching the palette recolours an open toolbar at once.
+ */
+internal val MediaToolbarColor: Color
+    get() = CangxiaPalettes.current.let { if (it.isDark) it.accent else it.accentDark }
+internal val MediaToolbarOnColor: Color
+    get() = CangxiaPalettes.current.let { if (it.isDark) CangxiaDarkOnAccentInk else it.paper }
+private val CangxiaDarkOnAccentInk = Color(0xFF211C12)
 
 /** One editable picture / video, with the selection outline, the corner magnifier and the floating toolbar. */
 @Composable
@@ -103,7 +113,7 @@ fun EditableMedia(
                 Box(
                     Modifier.matchParentSize()
                         .onGloballyPositioned { onPositioned(it) }
-                        .then(if (selected) Modifier.border(2.dp, MediaToolbarGreen, shape) else Modifier),
+                        .then(if (selected) Modifier.border(2.dp, MediaToolbarColor, shape) else Modifier),
                 )
                 MagnifierBadge(Modifier.align(Alignment.TopEnd)) { showFull = true }
                 if (selected) {
@@ -208,7 +218,7 @@ fun MediaToolbar(
             Modifier
                 .padding(top = 10.dp, end = 10.dp)
                 .shadow(6.dp, RoundedCornerShape(10.dp))
-                .background(MediaToolbarGreen, RoundedCornerShape(10.dp))
+                .background(MediaToolbarColor, RoundedCornerShape(10.dp))
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -227,20 +237,21 @@ fun MediaToolbar(
             Modifier
                 .align(Alignment.TopEnd)
                 .size(24.dp)
-                .background(Color.White, CircleShape)
-                .border(1.dp, MediaToolbarGreen, CircleShape)
+                .background(CangxiaPalettes.current.paper, CircleShape)
+                .border(1.dp, MediaToolbarColor, CircleShape)
                 .clickable(onClick = onClose)
                 .semantics { contentDescription = closeLabel },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Close, contentDescription = null, tint = Color(0xFF1F1E1D), modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Close, contentDescription = null, tint = CangxiaPalettes.current.ink, modifier = Modifier.size(16.dp))
         }
     }
 }
 
 @Composable
 private fun ToolItem(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val tint = if (enabled) Color.White else Color.White.copy(alpha = .38f)
+    val on = MediaToolbarOnColor
+    val tint = if (enabled) on else on.copy(alpha = .38f)
     Column(
         Modifier
             .widthIn(min = 52.dp)
