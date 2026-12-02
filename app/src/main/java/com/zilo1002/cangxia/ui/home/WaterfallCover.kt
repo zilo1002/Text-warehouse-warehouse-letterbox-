@@ -1,29 +1,15 @@
 package com.zilo1002.cangxia.ui.home
 
 import com.zilo1002.cangxia.data.Attachment
-import com.zilo1002.cangxia.data.Note
-import com.zilo1002.cangxia.ui.photo.hasPhotoBackground
 
 /*
- * 1.6.5 瀑布流 cover rules (pure logic, unit-tested in WaterfallCoverTest).
+ * 瀑布流 cover rules (pure logic, unit-tested in WaterfallCoverTest).
  *
- * 1.6.4 only used the letter's own body media as a cover. Most letters carry an uploaded 背景图 instead, which was
- * painted as a tint behind the card (draw-only, so it never changed the card's height). With short bodies every
- * card then had about the same height and the masonry looked like a plain grid. Now the cover is, in order:
- *   1. the first photo / drawing / video in the letter (by its position in the letter),
- *   2. otherwise the letter's uploaded background picture (cropped around its focus point),
- *   3. otherwise none: a text card whose height follows its preview (up to 9 lines).
- * The cover keeps the picture's own shape, clamped between 2:3 (tall) and 16:9 (wide).
+ * 1.6.6: the cover is ONLY a picture the user inserted into the letter body: the first photo / drawing / video by
+ * its position in the letter (small drawn stickers excluded). The uploaded 背景图 is no longer a cover (1.6.5 used
+ * it as one); it now only gives the card its colour (see WaterfallTint.kt). No inserted picture → no cover, the card
+ * is text only. The cover keeps the picture's own shape, clamped between 2:3 (tall) and 16:9 (wide).
  */
-
-/** What sits on top of a 瀑布流 card. */
-internal sealed interface WaterfallCoverSource {
-    /** A picture, drawing or video from the letter body. */
-    data class Media(val attachment: Attachment) : WaterfallCoverSource
-
-    /** The letter's uploaded background picture, shown as the cover (not as a card tint). */
-    data class Background(val path: String, val focusX: Float, val focusY: Float) : WaterfallCoverSource
-}
 
 private val CoverKinds = setOf("photo", "drawing", "video")
 
@@ -32,19 +18,6 @@ internal fun waterfallCover(attachments: List<Attachment>): Attachment? =
     attachments
         .filter { it.kind in CoverKinds && it.path.isNotBlank() && !(it.kind == "drawing" && it.extra == "sticker") }
         .minWithOrNull(compareBy<Attachment> { it.position }.thenBy { it.createdAt }.thenBy { it.id })
-
-/** Body media first, then the uploaded background picture, else no cover. */
-internal fun waterfallCoverSource(note: Note, attachments: List<Attachment>): WaterfallCoverSource? {
-    waterfallCover(attachments)?.let { return WaterfallCoverSource.Media(it) }
-    if (hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) {
-        return WaterfallCoverSource.Background(
-            note.envelopeBackgroundPath,
-            note.envelopeCropX.coerceIn(0f, 1f),
-            note.envelopeCropY.coerceIn(0f, 1f),
-        )
-    }
-    return null
-}
 
 /** Tallest cover shape (width / height): 2:3. */
 internal const val WATERFALL_MIN_RATIO = 2f / 3f

@@ -129,9 +129,10 @@ class PhotoBackgroundTest {
             if (text.contains("rememberCardPhoto(")) assertTrue("$name loads a card picture but does not paint it with cardPhoto", text.contains(".cardPhoto("))
         }
         val cards = sources.getValue("NoteCards.kt") + sources.getValue("HomeLayoutViews.kt")
-        // 列表, 网格, 卡片 and 动态 paint the card picture; 1.6.5 瀑布流 shows it as the card's cover instead (by design).
+        // 列表, 网格, 卡片 and 动态 paint the card picture; 1.6.6 瀑布流 only takes the card colour from it.
         assertTrue(Regex("rememberCardPhoto\\(").findAll(cards).count() >= 4)
-        assertTrue(sources.getValue("HomeLayoutViews.kt").contains("WaterfallBackgroundCover("))
+        assertFalse(sources.getValue("HomeLayoutViews.kt").contains("WaterfallBackgroundCover("))
+        assertTrue(sources.getValue("HomeLayoutViews.kt").contains("rememberWaterfallTint("))
         val modifier = File("src/main/java/com/zilo1002/cangxia/ui/photo/PhotoBackground.kt").readText()
         assertTrue(modifier.contains("if (backdrop == null) this else drawBehind {"))
     }

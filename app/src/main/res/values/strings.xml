@@ -581,4 +581,29 @@
     <string name="bg_photo_position_x">Picture position: left – right</string>
     <string name="bg_photo_position_y">Picture position: top – bottom</string>
     <string name="bg_photo_scrim_hint">Dimming keeps the text readable on every picture; it applies to all letters with an uploaded picture.</string>
+    <!-- 1.6.6 -->
+    <string name="voice_too_short">Too short (under 0.5 s), not kept.</string>
+    <string name="voice_quiet_hint">Recorded, but it sounded very quiet. Play it back before saving.</string>
+    <string name="voice_recorded_length">Recorded %1$s</string>
+    <string name="voice_play_failed">Can\'t play this recording</string>
+    <string name="fold_only_stack_hint">The fold only shows in Envelope draw and Envelope pile (and when you read a letter opened from there). Other views and the editor show the letter flat.</string>
+    <string name="media_layout_button">Layout</string>
+    <string name="media_layout_title">Picture layout</string>
+    <string name="media_layout_title_video">Video layout</string>
+    <string name="media_layout_align">Alignment</string>
+    <string name="media_align_left">Left</string>
+    <string name="media_align_center">Centre</string>
+    <string name="media_align_right">Right</string>
+    <string name="media_align_fill">Fill</string>
+    <string name="media_align_bleed">Full width</string>
+    <string name="media_layout_size">Size</string>
+    <string name="media_layout_size_hint">Size applies to left, centre and right.</string>
+    <string name="media_layout_rounded">Rounded corners</string>
+    <string name="media_layout_frame">Frame</string>
+    <string name="media_frame_none">None</string>
+    <string name="media_frame_thin">Thin line</string>
+    <string name="media_frame_polaroid">Instant photo</string>
+    <string name="media_frame_shadow">Shadow</string>
+    <string name="media_layout_caption">Caption (optional)</string>
+    <string name="media_layout_reset">Reset to default</string>
 </resources>

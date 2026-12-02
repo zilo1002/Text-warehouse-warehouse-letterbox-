@@ -109,9 +109,14 @@ internal fun letterStackPayloadJson(
         append(",\"title\":").append(jsonString(note.title.trim().ifBlank { tr(R.string.untitled_short) }))
         append(",\"color\":").append(jsonString(normalizeEnvelopeHex(envelopeColorHex(note))))
         append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
+        // 1.6.6: the pulled letter shows real fold creases ("none" | "bi" | "tri").
+        append(",\"fold\":").append(jsonString(letterStackFold(note.fold)))
         append('}')
     }
 }
+
+/** Fold sent to the page: only the values it knows, anything else is unfolded. */
+internal fun letterStackFold(fold: String): String = if (fold == "bi" || fold == "tri") fold else "none"
 
 /** Accepts #RRGGBB or #AARRGGBB; anything else becomes the page's default (white = original paper look). */
 internal fun normalizeEnvelopeHex(hex: String): String {

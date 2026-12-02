@@ -51,8 +51,8 @@ class StackNavigationTest {
     @Test
     fun payloadIsNewestFirstWithIdsAsStringsAndDerivedEnvelopeColours() {
         val notes = listOf(
-            Note(id = 1, title = "old", createdAt = 100, backgroundKey = "cream"),
-            Note(id = 9_007_199_254_740_993L, title = "  ", createdAt = 300, backgroundKey = "navy"),
+            Note(id = 1, title = "old", createdAt = 100, backgroundKey = "cream", fold = "tri"),
+            Note(id = 9_007_199_254_740_993L, title = "  ", createdAt = 300, backgroundKey = "navy", fold = "weird"),
         )
         val untitled = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
             .getString(com.zilo1002.cangxia.R.string.untitled_short)
@@ -62,8 +62,8 @@ class StackNavigationTest {
             formatDate = { "d$it" },
         )
         assertEquals(
-            "[{\"id\":\"9007199254740993\",\"title\":\"" + untitled + "\",\"color\":\"#26324A\",\"date\":\"d300\"}," +
-                "{\"id\":\"1\",\"title\":\"old\",\"color\":\"#FFFFFF\",\"date\":\"d100\"}]",
+            "[{\"id\":\"9007199254740993\",\"title\":\"" + untitled + "\",\"color\":\"#26324A\",\"date\":\"d300\",\"fold\":\"none\"}," +
+                "{\"id\":\"1\",\"title\":\"old\",\"color\":\"#FFFFFF\",\"date\":\"d100\",\"fold\":\"tri\"}]",
             json,
         )
         assertEquals("[]", letterStackPayloadJson(emptyList(), { "#FFFFFF" }, { "" }))

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.preview
 
+import com.zilo1002.cangxia.ui.editor.features.voiceDurationFromExtra
+
 import com.zilo1002.cangxia.ui.photo.EdgeToEdgeWhile
 import com.zilo1002.cangxia.ui.photo.FULL_SCREEN_MAX_PX
 import com.zilo1002.cangxia.ui.photo.FullPhotoBackdrop
@@ -97,7 +99,14 @@ import com.zilo1002.cangxia.data.NoteRevision
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.editor.NoteBackgroundImage
-import com.zilo1002.cangxia.ui.editor.features.FoldDivider
+import com.zilo1002.cangxia.ui.editor.features.paperCreases
+import com.zilo1002.cangxia.ui.editor.features.ReaderMedia
+import com.zilo1002.cangxia.ui.editor.features.MediaBleedBounds
+import com.zilo1002.cangxia.ui.editor.features.ProvideMediaBleed
+import com.zilo1002.cangxia.ui.editor.features.mediaBleedHost
+import com.zilo1002.cangxia.data.MediaLayout
+import com.zilo1002.cangxia.data.MediaAlign
+import com.zilo1002.cangxia.data.MediaFrame
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.foldPanels
@@ -161,6 +170,8 @@ fun PreviewScreen(
     onDeleted: () -> Unit,
     /** True in the right-hand pane of 双栏阅读: the back arrow becomes a close button that empties the pane. */
     inPane: Boolean = false,
+    /** 1.6.6: show the paper's fold creases (only for a letter opened from 信封抽取 / 信封叠放). */
+    showFold: Boolean = false,
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
@@ -396,9 +407,12 @@ fun PreviewScreen(
                 )
             }
         } else {
+            val bleedBounds = remember { MediaBleedBounds() }
+            ProvideMediaBleed(bleedBounds) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .mediaBleedHost(bleedBounds)
                     .padding(padding)
                     .verticalScroll(rememberScrollState())
                     .readableWidth()
@@ -489,11 +503,14 @@ fun PreviewScreen(
                                     when (attachment.kind) {
                                         "voice" -> VoicePlayer(
                                             fileName = attachment.path,
-                                            durationSec = attachment.extra.substringBefore("|anchor=").substringBefore("|xfm=").toIntOrNull() ?: 0,
+                                            durationSec = voiceDurationFromExtra(attachment.extra),
                                             onDelete = null,
                                         )
-                                        "drawing", "photo" -> ReadOnlyPhotoBlock(fileName = attachment.path)
-                                        "video" -> ReadOnlyVideoBlock(fileName = attachment.path)
+                                        "drawing", "photo", "video" -> ReaderMedia(
+                                            kind = attachment.kind, fileName = attachment.path,
+                                            layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
+                                            captionColor = effectiveTextColor.copy(alpha = .72f),
+                                        )
                                         "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                         else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
                                     }
@@ -503,16 +520,11 @@ fun PreviewScreen(
                         }
                     }
                     if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
-                    // Fold lines over the body, same as in the editor.
+                    // 1.6.6: real paper creases (not a dashed line), only when the letter was pulled from
+                    // 信封抽取 / 信封叠放 — the fold belongs to the letter-in-an-envelope experience.
                     val panels = foldPanels(current.fold)
-                    if (panels > 1) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            for (i in 1 until panels) {
-                                Spacer(modifier = Modifier.weight(1f))
-                                FoldDivider()
-                            }
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                    if (showFold && panels > 1) {
+                        Box(Modifier.matchParentSize().paperCreases(panels, if (hasPhoto) Color(0xFF808080) else backgroundColor))
                     }
                 }
                 val unanchoredAttachments = attachments.filter { attachment ->
@@ -526,11 +538,14 @@ fun PreviewScreen(
                             // but its editor-only delete action is hidden.
                             "voice" -> VoicePlayer(
                                 fileName = attachment.path,
-                                durationSec = attachment.extra.substringBefore("|xfm=").toIntOrNull() ?: 0,
+                                durationSec = voiceDurationFromExtra(attachment.extra),
                                 onDelete = null,
                             )
-                            "drawing", "photo" -> ReadOnlyPhotoBlock(fileName = attachment.path)
-                            "video" -> ReadOnlyVideoBlock(fileName = attachment.path)
+                            "drawing", "photo", "video" -> ReaderMedia(
+                                kind = attachment.kind, fileName = attachment.path,
+                                layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
+                                captionColor = effectiveTextColor.copy(alpha = .72f),
+                            )
                             "sticker" -> Text(
                                 text = attachment.extra.substringBefore("|"),
                                 fontSize = 48.sp,
@@ -541,6 +556,7 @@ fun PreviewScreen(
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 Spacer(Modifier.navigationBarsPadding())
+            }
             }
         }
     }
@@ -651,7 +667,7 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
                         val amplitude = 10f + ((i * 17 + attachment.id.toInt()) % 31)
                         canvas.drawLine(x, centerY - amplitude, x, centerY + amplitude, wavePaint)
                     }
-                    val seconds = InlineMediaAnchors.semanticExtra(attachment.extra).toIntOrNull()
+                    val seconds = voiceDurationFromExtra(attachment.extra).takeIf { it > 0 }
                     if (seconds != null) canvas.drawText(tr(R.string.seconds_short, seconds), tile.right - 90f, centerY + 10f, fallbackPaint)
                 }
             }
@@ -766,9 +782,11 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             canvas.drawText(attachmentLabel(attachment), margin, y + mediaPaint.textSize, mediaPaint)
             y += mediaPaint.textSize + 8f
             val bitmap = loadPdfAttachmentBitmap(context, attachment)
+            // 1.6.6: the picture's own layout (width, alignment, frame, caption); BLEED = full content width here.
+            val layout = if (attachment.kind == "photo" || attachment.kind == "video") MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT
             if (bitmap != null) {
                 try {
-                    val maxWidth = contentWidth
+                    val maxWidth = contentWidth * layout.widthFraction
                     var maxHeight = minOf(250f, pageHeight - margin - y)
                     if (maxHeight < 48f) {
                         newPage()
@@ -778,15 +796,44 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                     val drawWidth = bitmap.width * scale
                     val drawHeight = bitmap.height * scale
                     if (y + drawHeight > pageHeight - margin) newPage()
-                    val left = margin + (contentWidth - drawWidth) / 2f
-                    canvas.drawBitmap(bitmap, null, RectF(left, y, left + drawWidth, y + drawHeight), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                    y += drawHeight + 14f
+                    val left = when (layout.align) {
+                        MediaAlign.LEFT -> margin
+                        MediaAlign.RIGHT -> margin + contentWidth - drawWidth
+                        else -> margin + (contentWidth - drawWidth) / 2f
+                    }
+                    val rect = RectF(left, y, left + drawWidth, y + drawHeight)
+                    val radius = if (layout.rounded && layout.frame != MediaFrame.POLAROID) 8f else 0f
+                    when (layout.frame) {
+                        MediaFrame.POLAROID -> canvas.drawRect(RectF(rect.left - 6f, rect.top - 6f, rect.right + 6f, rect.bottom + 18f),
+                            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(250, 249, 245); setShadowLayer(3f, 0f, 1f, android.graphics.Color.argb(60, 0, 0, 0)) })
+                        MediaFrame.SHADOW -> canvas.drawRoundRect(RectF(rect.left + 2f, rect.top + 3f, rect.right + 2f, rect.bottom + 4f), radius, radius,
+                            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(40, 0, 0, 0) })
+                        else -> Unit
+                    }
+                    canvas.save()
+                    if (radius > 0f) canvas.clipPath(android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) })
+                    canvas.drawBitmap(bitmap, null, rect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    canvas.restore()
+                    if (layout.frame == MediaFrame.THIN) canvas.drawRoundRect(rect, radius, radius,
+                        Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = android.graphics.Color.argb(80, 31, 30, 29) })
+                    y += drawHeight + (if (layout.frame == MediaFrame.POLAROID) 24f else 14f)
+                    if (layout.caption.isNotBlank()) {
+                        val captionPaint = Paint(bodyPaint).apply { textSize = bodyPaint.textSize * .82f; color = android.graphics.Color.rgb(110, 105, 96) }
+                        wrapPdfText(layout.caption, captionPaint, maxWidth).forEach { line ->
+                            if (y + lineHeight > pageHeight - margin) newPage()
+                            val w = captionPaint.measureText(line)
+                            val x = when (layout.align) { MediaAlign.LEFT -> margin; MediaAlign.RIGHT -> margin + contentWidth - w; else -> margin + (contentWidth - w) / 2f }
+                            canvas.drawText(line, x, y + captionPaint.textSize, captionPaint)
+                            y += captionPaint.textSize + 6f
+                        }
+                        y += 8f
+                    }
                 } finally {
                     bitmap.recycle()
                 }
             } else {
                 val detail = when (attachment.kind) {
-                    "voice" -> tr(R.string.pdf_voice_duration, attachment.extra.substringBefore("|anchor=").substringBefore("|xfm=").toIntOrNull() ?: 0)
+                    "voice" -> tr(R.string.pdf_voice_duration, voiceDurationFromExtra(attachment.extra))
                     "sticker" -> attachment.extra.substringBefore("|").ifBlank { tr(R.string.kind_sticker) }
                     "video" -> tr(R.string.pdf_video_unavailable)
                     else -> tr(R.string.pdf_media_unavailable)
@@ -885,144 +932,4 @@ private fun wrapPdfText(text: String, paint: Paint, maxWidth: Float): List<Strin
         }
     }
     return result
-}
-
-/**
- * Read-only image from filesDir/media, downsampled so the longest side
- * is at most 1024px. Same decoding as PhotoBlock, without its delete button.
- */
-@Composable
-private fun ReadOnlyPhotoBlock(fileName: String) {
-    val context = LocalContext.current
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var missing by remember { mutableStateOf(false) }
-
-    LaunchedEffect(fileName) {
-        bitmap = withContext(Dispatchers.IO) {
-            val file = File(context.filesDir, "media/$fileName")
-            if (!file.exists()) {
-                missing = true
-                return@withContext null
-            }
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.absolutePath, bounds)
-            var sample = 1
-            while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) {
-                sample *= 2
-            }
-            BitmapFactory.decodeFile(
-                file.absolutePath,
-                BitmapFactory.Options().apply { inSampleSize = sample },
-            )
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
-    ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap!!.asImageBitmap(),
-                contentDescription = fileName,
-                contentScale = ContentScale.FillWidth,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .background(CangxiaPaper),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (missing) tr(R.string.image_missing) else tr(R.string.loading),
-                    fontSize = 14.sp,
-                    color = CangxiaMuted,
-                )
-            }
-        }
-    }
-}
-
-/** Read-only video from filesDir/media with a play/pause overlay, no delete. */
-@Composable
-private fun ReadOnlyVideoBlock(fileName: String) {
-    val context = LocalContext.current
-    val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
-    var videoView by remember { mutableStateOf<VideoView?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
-
-    val currentVideoView by rememberUpdatedState(videoView)
-    DisposableEffect(Unit) {
-        onDispose {
-            try {
-                currentVideoView?.stopPlayback()
-            } catch (ignored: Exception) {
-            }
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
-    ) {
-        if (!file.exists()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .background(CangxiaPaper),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text = tr(R.string.video_missing), fontSize = 14.sp, color = CangxiaMuted)
-            }
-        } else {
-            AndroidView(
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoPath(file.absolutePath)
-                        setOnPreparedListener { it.isLooping = false }
-                        setOnCompletionListener { isPlaying = false }
-                        setOnErrorListener { _, _, _ -> true }
-                        videoView = this
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(240.dp)
-                    .background(CangxiaBorder),
-            )
-            IconButton(
-                onClick = {
-                    val view = videoView ?: return@IconButton
-                    if (view.isPlaying) {
-                        view.pause()
-                        isPlaying = false
-                    } else {
-                        view.start()
-                        isPlaying = true
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(56.dp)
-                    .background(CangxiaPaper, androidx.compose.foundation.shape.CircleShape),
-            ) {
-                Icon(
-                    if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) {
-                        stringResource(R.string.m2_media_pause)
-                    } else {
-                        stringResource(R.string.m2_media_play)
-                    },
-                    tint = CangxiaInk,
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-        }
-    }
 }

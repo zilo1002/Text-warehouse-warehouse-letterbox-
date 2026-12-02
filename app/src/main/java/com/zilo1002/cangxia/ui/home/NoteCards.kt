@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.editor.features.voiceDurationFromExtra
+
 import com.zilo1002.cangxia.util.tr
 
 import androidx.compose.foundation.background
@@ -195,7 +197,7 @@ internal fun NoteCard(
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 voices.forEach { voice ->
-                    val seconds = voice.extra.substringBefore("|xfm=").toIntOrNull() ?: 0
+                    val seconds = voiceDurationFromExtra(voice.extra)
                     Text("♫ ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
                 }
                 media.forEach { attachment ->

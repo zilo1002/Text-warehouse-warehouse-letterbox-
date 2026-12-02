@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
                         val foldingFeatures = rememberFoldingFeatures(this@MainActivity)
                         var preferTwoPane by remember { mutableStateOf(twoPanePreference.get()) }
                         var readingNoteId by rememberSaveable { mutableStateOf<Long?>(null) }
+                        var readingFromStack by rememberSaveable { mutableStateOf(false) }
                         var twoPaneShown by remember { mutableStateOf(false) }
                         BackHandler(enabled = twoPaneShown && readingNoteId != null) { readingNoteId = null }
                         ListDetailLayout(
@@ -164,7 +165,7 @@ class MainActivity : ComponentActivity() {
                                 val open = readingNoteId
                                 if (!layout.twoPane && open != null) {
                                     readingNoteId = null
-                                    navController.navigate("preview/$open?originView=home")
+                                    navController.navigate("preview/$open?originView=${if (readingFromStack) "stack" else "home"}")
                                 }
                             },
                             list = { layout ->
@@ -175,11 +176,20 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate("preview/${note.id}?originView=home")
                                     }
                                 }
+                                // 1.6.6: a letter pulled from 信封抽取 / 信封叠放 is read with its fold creases.
+                                val openStackNote: (com.zilo1002.cangxia.data.Note) -> Unit = { note ->
+                                    if (layout.twoPane) {
+                                        readingFromStack = true
+                                        readingNoteId = note.id
+                                    } else {
+                                        navController.navigate("preview/${note.id}?originView=stack")
+                                    }
+                                }
                                 HomeScreen(
                                     viewModel = viewModel,
                                     onCreateClick = { navController.navigate("editor?noteId=-1") },
-                                    onNoteClick = openNote,
-                                    onStackNoteClick = openNote,
+                                    onNoteClick = { note -> readingFromStack = false; openNote(note) },
+                                    onStackNoteClick = openStackNote,
                                     twoPaneToggleVisible = layout.toggleVisible,
                                     twoPaneEnabled = preferTwoPane,
                                     onTwoPaneChange = { enabled ->
@@ -228,6 +238,7 @@ class MainActivity : ComponentActivity() {
                                         onEdit = { navController.navigate("editor?noteId=$open&returnView=home") },
                                         onDeleted = { readingNoteId = null },
                                         inPane = true,
+                                        showFold = readingFromStack,
                                     )
                                 }
                             },
@@ -308,6 +319,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             onDeleted = { navController.popBackStack("home", inclusive = false) },
+                            showFold = originView == "stack",
                         )
                     }
                 }

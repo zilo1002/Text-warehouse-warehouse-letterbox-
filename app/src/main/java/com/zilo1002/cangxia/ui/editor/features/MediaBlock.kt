@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,8 +106,10 @@ fun MediaPickerButton(
 @Composable
 fun PhotoBlock(
     fileName: String,
-    onDelete: () -> Unit,
+    /** 1.6.6: null = no delete button here (inside MovableBlock, which has the one delete button; reader). */
+    onDelete: (() -> Unit)?,
     fullScreen: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
 ) {
     val context = LocalContext.current
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -135,7 +138,7 @@ fun PhotoBlock(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(shape),
     ) {
         if (bitmap != null) {
             Image(
@@ -156,7 +159,7 @@ fun PhotoBlock(
                 )
             }
         }
-        IconButton(
+        if (onDelete != null) IconButton(
             onClick = onDelete,
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -180,8 +183,12 @@ fun PhotoBlock(
 @Composable
 fun VideoBlock(
     fileName: String,
-    onDelete: () -> Unit,
+    /** 1.6.6: null = no delete button here (MovableBlock / reader). */
+    onDelete: (() -> Unit)?,
     fullScreen: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
+    /** true: the old fixed 240dp height; false: 16:9 of its (possibly narrower) width. */
+    fixedHeight: Boolean = true,
 ) {
     val context = LocalContext.current
     val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
@@ -201,7 +208,7 @@ fun VideoBlock(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(shape),
     ) {
         if (!file.exists()) {
             Box(
@@ -224,7 +231,7 @@ fun VideoBlock(
                         videoView = this
                     }
                 },
-                modifier = (if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth().height(240.dp)).background(CangxiaBorder),
+                modifier = (if (fullScreen) Modifier.fillMaxSize() else if (fixedHeight) Modifier.fillMaxWidth().height(240.dp) else Modifier.fillMaxWidth().aspectRatio(16f / 9f)).background(CangxiaBorder),
             )
             IconButton(
                 onClick = {
@@ -254,7 +261,7 @@ fun VideoBlock(
                 )
             }
         }
-        IconButton(
+        if (onDelete != null) IconButton(
             onClick = {
                 try {
                     videoView?.stopPlayback()
@@ -298,6 +305,8 @@ fun MovableBlock(
     allowRotation: Boolean = true,
     mediaControls: Boolean = false,
     nudgeControls: Boolean = false,
+    /** 1.6.6: opens the picture / video layout options (对齐、大小、圆角、相框、说明). */
+    onLayoutClick: (() -> Unit)? = null,
 ) {
     var scale by remember { mutableFloatStateOf(initialScale.coerceIn(0.5f, 3f)) }
     var rotation by remember { mutableFloatStateOf(if (allowRotation) initialRotation else 0f) }
@@ -334,6 +343,7 @@ fun MovableBlock(
                         androidx.compose.material3.TextButton(onClick = { scale = (scale * 1.2f).coerceAtMost(3f); publish() }) { Text(tr(R.string.zoom_in)) }
                         androidx.compose.material3.TextButton(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.5f); publish() }) { Text(tr(R.string.zoom_out)) }
                         androidx.compose.material3.TextButton(onClick = { showFullScreen = true }) { Text(tr(R.string.fullscreen)) }
+                        if (onLayoutClick != null) androidx.compose.material3.TextButton(onClick = onLayoutClick) { Text(tr(R.string.media_layout_button)) }
                     }
                     if (nudgeControls) {
                         androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x - 20f).coerceAtLeast(-80f), 0f); publish() }) { Text(tr(R.string.move_left)) }

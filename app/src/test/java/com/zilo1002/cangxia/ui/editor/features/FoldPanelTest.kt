@@ -15,4 +15,32 @@ class FoldPanelTest {
         assertTrue(foldPaperWidthFraction("a5") < foldPaperWidthFraction("a4"))
         assertEquals(foldPaperHeightDp("a4"), foldPaperHeightDp("unknown"))
     }
+
+    @Test fun creasesSitBetweenEqualPanels() {
+        assertEquals(emptyList<Float>(), creaseFractions(1))
+        assertEquals(listOf(.5f), creaseFractions(2))
+        assertEquals(listOf(1f / 3, 2f / 3), creaseFractions(3))
+        assertEquals(emptyList<Float>(), creaseFractions(0))
+    }
+
+    @Test fun creasesAreStrongerShadowsOnDarkPaperAndBrighterHighlightsOnLightPaper() {
+        val light = creaseStyle(.95f)
+        val dark = creaseStyle(.03f)
+        assertTrue(dark.shadow > light.shadow)
+        assertTrue(light.highlight > dark.highlight)
+        assertTrue(dark.panelShade > light.panelShade)
+        // Subtle on any paper: never a hard line.
+        listOf(light, dark, creaseStyle(-1f), creaseStyle(2f)).forEach {
+            assertTrue(it.shadow in .05f..0.35f); assertTrue(it.highlight in .05f..0.45f); assertTrue(it.panelShade < .1f)
+        }
+    }
+
+    @Test fun foldIsExplainedAndNoLongerADashedLine() {
+        val src = java.io.File("src/main/java/com/zilo1002/cangxia/ui/editor/features/FoldPanel.kt").readText()
+        assertTrue(src.contains("R.string.fold_only_stack_hint"))
+        assertTrue(!src.contains("dashPathEffect"))
+        val page = java.io.File("src/main/assets/letter_stack/index.html").readText()
+        assertTrue(page.contains("function drawCreases("))
+        assertTrue(page.contains(".creases .crease"))
+    }
 }

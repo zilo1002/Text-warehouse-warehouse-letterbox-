@@ -81,6 +81,9 @@ import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.StickerPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.TagEditor
 import com.zilo1002.cangxia.ui.editor.features.VoiceRecorderSheet
+import com.zilo1002.cangxia.ui.editor.features.MediaBleedBounds
+import com.zilo1002.cangxia.ui.editor.features.ProvideMediaBleed
+import com.zilo1002.cangxia.ui.editor.features.mediaBleedHost
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.bulletForLine
 import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
@@ -256,6 +259,7 @@ fun EditorScreen(
                         rotation = entry.optDouble("rotation", 0.0).toFloat(),
                         offsetX = entry.optDouble("offsetX", 0.0).toFloat(),
                         offsetY = entry.optDouble("offsetY", 0.0).toFloat(),
+                        layout = com.zilo1002.cangxia.data.MediaLayout.parse(entry.optString("layout")),
                         saved = savedAttachments.firstOrNull { saved -> saved.kind == entry.optString("kind") && saved.path == entry.optString("path") && (saved.kind != "sticker" || saved.extra.substringBefore("|") == entry.optString("stickerEmoji")) },
                     )
                     attachments.add(item)
@@ -295,7 +299,8 @@ fun EditorScreen(
                     .put("extra", item.extra).put("stickerEmoji", item.stickerEmoji)
                     .put("anchorId", item.anchorId ?: "")
                     .put("scale", item.scale).put("rotation", item.rotation)
-                    .put("offsetX", item.offsetX).put("offsetY", item.offsetY))
+                    .put("offsetX", item.offsetX).put("offsetY", item.offsetY)
+                    .put("layout", item.layout.encode()))
             }
             rich.put("attachments", attachmentJson)
             viewModel.saveDraft(key, title, bodyState.text, envelopeStyle, rich.toString())
@@ -579,9 +584,12 @@ fun EditorScreen(
             )
         },
     ) { padding ->
+        val bleedBounds = remember { MediaBleedBounds() }
+        ProvideMediaBleed(bleedBounds) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .mediaBleedHost(bleedBounds)
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .readableWidth()
@@ -705,6 +713,10 @@ fun EditorScreen(
                                             )
                                         }
                                     },
+                                    onLayoutChange = { layout ->
+                                        attachments.getOrNull(attachmentIndex)?.let { current -> attachments[attachmentIndex] = current.copy(layout = layout) }
+                                    },
+                                    captionColor = effectiveTextColor.copy(alpha = .72f),
                                 )
                             } else {
                                 val shownText = segment.text ?: segment.token.orEmpty()
@@ -782,10 +794,14 @@ fun EditorScreen(
                                 attachments[index] = current.copy(scale = scale, rotation = rotation, offsetX = x, offsetY = y)
                             }
                         },
+                        onLayoutChange = { layout ->
+                            attachments.getOrNull(index)?.let { current -> attachments[index] = current.copy(layout = layout) }
+                        },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
+        }
         }
     }
 

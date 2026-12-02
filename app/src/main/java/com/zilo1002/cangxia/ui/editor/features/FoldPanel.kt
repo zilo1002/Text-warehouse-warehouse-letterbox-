@@ -4,7 +4,6 @@ import com.zilo1002.cangxia.util.tr
 
 import com.zilo1002.cangxia.R
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,24 +129,93 @@ fun FoldPanel(
                 if (option != FoldOptions.last()) Spacer(modifier = Modifier.width(8.dp))
             }
         }
+        // 1.6.6: the fold is only visible where a folded letter is shown.
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(text = tr(R.string.fold_only_stack_hint), fontSize = 12.sp, color = CangxiaMuted)
 
     }
 }
 
-/** A small dashed line marking where the paper folds. */
-@Composable
-fun FoldDivider() {
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(2.dp),
-    ) {
-        drawLine(
-            color = CangxiaMuted,
-            start = Offset(0f, size.height / 2f),
-            end = Offset(size.width, size.height / 2f),
-            strokeWidth = 2.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f),
-        )
+/*
+ * 1.6.6 paper creases (replaces the dashed FoldDivider line).
+ *
+ * A fold is drawn as a real crease, never as a 1px line: around each fold a narrow band where the paper darkens
+ * towards the crease from one side (the valley's shadow) and a thin highlight on the other side (the ridge catching
+ * light), and every other panel is a touch darker, as if the panels tilt a few degrees against each other. A few faint
+ * paper fibres cross the crease. Strengths depend on the paper's luminance so it reads on light and dark papers.
+ * Only shown where the user sees a folded letter: 信封抽取 / 信封叠放 (the page and the letter opened from it).
+ */
+
+/** Crease positions as fractions of the paper height: bi → [1/2], tri → [1/3, 2/3], none → []. */
+fun creaseFractions(panels: Int): List<Float> = (1 until panels.coerceAtLeast(1)).map { it.toFloat() / panels }
+
+/** How strong a crease is drawn on a paper of [paperLuminance] (0 = black … 1 = white). */
+data class CreaseStyle(
+    /** Peak shadow alpha (black) right at the crease. */
+    val shadow: Float,
+    /** Peak highlight alpha (white) just past the crease. */
+    val highlight: Float,
+    /** Extra darkening of every other (tilted) panel. */
+    val panelShade: Float,
+    /** Alpha of the faint fibres. */
+    val fibre: Float,
+)
+
+fun creaseStyle(paperLuminance: Float): CreaseStyle {
+    val l = paperLuminance.coerceIn(0f, 1f)
+    // Dark papers need a stronger shadow and a weaker highlight; light papers the other way round.
+    return CreaseStyle(
+        shadow = 0.10f + (1f - l) * 0.22f,
+        highlight = 0.10f + l * 0.30f,
+        panelShade = 0.018f + (1f - l) * 0.05f,
+        fibre = 0.05f + (1f - l) * 0.05f,
+    )
+}
+
+/** Shadow band above the crease and highlight band below it, as dp. */
+internal const val CREASE_SHADOW_DP = 14f
+internal const val CREASE_HIGHLIGHT_DP = 5f
+
+/** Draw-only crease overlay (it never changes the paper's size). [panels] 2 or 3; 1 draws nothing. */
+fun Modifier.paperCreases(panels: Int, paper: Color): Modifier {
+    if (panels <= 1) return this
+    val style = creaseStyle(paper.luminance())
+    val fractions = creaseFractions(panels)
+    return drawWithContent {
+        drawContent()
+        val shadowPx = CREASE_SHADOW_DP.dp.toPx()
+        val highlightPx = CREASE_HIGHLIGHT_DP.dp.toPx()
+        // Tilted panels: every second panel a little darker.
+        val edges = listOf(0f) + fractions.map { it * size.height } + listOf(size.height)
+        for (i in 1 until edges.size - 1 step 2) {
+            drawRect(Color.Black.copy(alpha = style.panelShade), topLeft = Offset(0f, edges[i]), size = Size(size.width, edges[i + 1] - edges[i]))
+        }
+        for (f in fractions) {
+            val y = f * size.height
+            // Valley shadow: transparent → darkest at the crease.
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.Transparent, 0.65f to Color.Black.copy(alpha = style.shadow * 0.35f), 1f to Color.Black.copy(alpha = style.shadow),
+                    startY = y - shadowPx, endY = y,
+                ),
+                topLeft = Offset(0f, y - shadowPx), size = Size(size.width, shadowPx),
+            )
+            // Ridge highlight just past the crease, fading out quickly.
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = style.highlight), 1f to Color.Transparent,
+                    startY = y, endY = y + highlightPx,
+                ),
+                topLeft = Offset(0f, y), size = Size(size.width, highlightPx),
+            )
+            // Faint paper fibres across the crease (fixed pattern per crease, so it never flickers).
+            val random = java.util.Random((f * 1000).toLong())
+            val fibre = Color.Black.copy(alpha = style.fibre)
+            repeat((size.width / 18f).toInt().coerceIn(6, 60)) {
+                val x = random.nextFloat() * size.width
+                val len = 2f + random.nextFloat() * 5f
+                drawLine(fibre, Offset(x, y - len), Offset(x + random.nextFloat() * 2f - 1f, y + len * 0.6f), strokeWidth = 0.6f)
+            }
+        }
     }
 }

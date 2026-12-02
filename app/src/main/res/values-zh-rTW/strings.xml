@@ -577,4 +577,29 @@
     <string name="bg_photo_position_x">圖片位置：左 – 右</string>
     <string name="bg_photo_position_y">圖片位置：上 – 下</string>
     <string name="bg_photo_scrim_hint">遮罩讓文字在任何圖片上都看得清；對所有上傳圖片的信都生效。</string>
+    <!-- 1.6.6 -->
+    <string name="voice_too_short">太短了（不到 0.5 秒），沒有儲存。</string>
+    <string name="voice_quiet_hint">已錄好，但聲音很小，儲存前可以先聽一下。</string>
+    <string name="voice_recorded_length">已錄 %1$s</string>
+    <string name="voice_play_failed">這段錄音無法播放</string>
+    <string name="fold_only_stack_hint">摺疊效果僅在信封抽取、信封疊放中顯示（以及從那裡打開閱讀時）；其他檢視和編輯頁裡信紙是平的。</string>
+    <string name="media_layout_button">版式</string>
+    <string name="media_layout_title">圖片版式</string>
+    <string name="media_layout_title_video">影片版式</string>
+    <string name="media_layout_align">對齊</string>
+    <string name="media_align_left">靠左</string>
+    <string name="media_align_center">置中</string>
+    <string name="media_align_right">靠右</string>
+    <string name="media_align_fill">填滿</string>
+    <string name="media_align_bleed">全螢幕寬</string>
+    <string name="media_layout_size">大小</string>
+    <string name="media_layout_size_hint">大小只對靠左、置中、靠右有效。</string>
+    <string name="media_layout_rounded">圓角</string>
+    <string name="media_layout_frame">邊框</string>
+    <string name="media_frame_none">無</string>
+    <string name="media_frame_thin">細邊</string>
+    <string name="media_frame_polaroid">拍立得</string>
+    <string name="media_frame_shadow">陰影</string>
+    <string name="media_layout_caption">圖片說明（可不寫）</string>
+    <string name="media_layout_reset">恢復預設</string>
 </resources>

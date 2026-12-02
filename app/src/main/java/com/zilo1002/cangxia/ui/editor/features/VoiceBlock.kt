@@ -14,6 +14,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaRecorder
 import android.media.projection.MediaProjectionManager
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,6 +115,21 @@ private fun isPlayableRecording(file: File): Boolean {
     return hasAudioTrack && durationMs > 0L
 }
 
+/** The finished file's own duration in ms (0 if it cannot be read). */
+private fun recordingDurationMs(file: File): Long = runCatching {
+    MediaMetadataRetriever().let { retriever ->
+        try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } finally {
+            retriever.release()
+        }
+    }
+}.getOrDefault(0L).let { ms ->
+    // WAV from system-audio capture: duration from the data size (16-bit stereo 44.1 kHz is what the capture writes).
+    if (ms > 0 || !file.extension.equals("wav", true)) ms else ((file.length() - 44).coerceAtLeast(0) * 1000 / (44100L * 2 * 2))
+}
+
 internal fun hasCapturedAudioSignal(samples: Iterable<Int>): Boolean = samples.any { it > 0 }
 
 private fun formatMmSs(totalSec: Int): String =
@@ -146,31 +162,24 @@ fun VoiceRecorderSheet(
     var tempFile by remember { mutableStateOf<File?>(null) }
     var isReadyToSave by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var saved by remember { mutableStateOf(false) }
+    // 1.6.6: cleanup state lives outside Compose state (see RecordingSession / VoiceRecording.kt for the root cause).
+    val session = remember { RecordingSession() }
+    var recordedDurationMs by remember { mutableLongStateOf(0L) }
     var capturedAudioSignal by remember { mutableStateOf(false) }
     var systemAudioMode by remember { mutableStateOf(false) }
     val levels = remember { mutableStateListOf<Float>() }
 
-    // Latest values for the dispose block: stop + release the recorder and
-    // delete the temp file if the user never saved it.
-    val currentRecorder by rememberUpdatedState(recorder)
-    val currentTempFile by rememberUpdatedState(tempFile)
-    val currentSaved by rememberUpdatedState(saved)
-    val currentSystemAudioMode by rememberUpdatedState(systemAudioMode)
+    // Stop + release a still-running recorder and delete the take unless it was saved. Reads the plain session
+    // object, which is always current (rememberUpdatedState was stale when 保存 closed the sheet in the same click).
     DisposableEffect(Unit) {
         onDispose {
-            try {
-                currentRecorder?.stop()
-            } catch (ignored: Exception) {
+            session.recorder?.let { active ->
+                try { active.stop() } catch (ignored: Exception) { }
+                try { active.release() } catch (ignored: Exception) { }
             }
-            try {
-                currentRecorder?.release()
-            } catch (ignored: Exception) {
-            }
-            if (currentSystemAudioMode && !currentSaved) PlaybackCaptureService.stopNow()
-            if (!currentSaved) {
-                currentTempFile?.delete()
-            }
+            session.recorder = null
+            if (session.systemAudio && !session.saved) PlaybackCaptureService.stopNow()
+            session.disposeTake { it.delete() }
         }
     }
 
@@ -195,7 +204,7 @@ fun VoiceRecorderSheet(
     fun startSystemRecording(resultCode: Int, resultData: Intent) {
         if (!hasPermission || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         tempFile?.let { MediaFiles.delete(context, it.name) }
-        val file = MediaFiles.file(context, "voice_${System.currentTimeMillis()}_${UUID.randomUUID()}.wav")
+        val file = MediaFiles.file(context, newVoiceFileName(System.currentTimeMillis(), UUID.randomUUID().toString(), systemAudio = true))
         runCatching {
             PlaybackCaptureService.lastError = null
             val serviceIntent = Intent(context, PlaybackCaptureService::class.java).apply {
@@ -206,6 +215,8 @@ fun VoiceRecorderSheet(
             }
             ContextCompat.startForegroundService(context, serviceIntent)
             tempFile = file
+            session.file = file
+            session.systemAudio = true
             systemAudioMode = true
             elapsedMs = 0L
             levels.clear()
@@ -229,28 +240,39 @@ fun VoiceRecorderSheet(
         tempFile?.let { MediaFiles.delete(context, it.name) }
         PlaybackCaptureService.stopNow()
         systemAudioMode = false
+        session.systemAudio = false
         tempFile = null
+        session.file = null
         isReadyToSave = false
-        val file = MediaFiles.file(
-            context,
-            "voice_${System.currentTimeMillis()}_${UUID.randomUUID()}.m4a",
-        )
+        recordedDurationMs = 0L
+        // Written straight into filesDir/media (the note stores only this file name; nothing moves or renames it later).
+        val file = MediaFiles.file(context, newVoiceFileName(System.currentTimeMillis(), UUID.randomUUID().toString()))
+        var created: MediaRecorder? = null
         val rec = try {
+            // Order matters: source → format → encoder (+ rate) → output → prepare → start.
             @Suppress("DEPRECATION")
-            MediaRecorder().apply {
+            val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(context) else MediaRecorder()
+            created = r
+            r.apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioChannels(1)
+                setAudioSamplingRate(44100)
+                setAudioEncodingBitRate(96_000)
                 setOutputFile(file.absolutePath)
                 prepare()
                 start()
             }
         } catch (e: Exception) {
+            runCatching { created?.release() }
             file.delete()
-            error = context.getString(R.string.m2_voice_failed)
+            error = context.getString(R.string.m2_voice_failed) + (e.message?.let { " ($it)" } ?: "")
             return
         }
         tempFile = file
+        session.file = file
+        session.recorder = rec
         recorder = rec
         elapsedMs = 0L
         levels.clear()
@@ -259,36 +281,60 @@ fun VoiceRecorderSheet(
         isRecording = true
     }
 
+    fun discardTake() {
+        tempFile?.let { MediaFiles.delete(context, it.name) }
+        tempFile = null
+        session.file = null
+        isReadyToSave = false
+    }
+
     fun stopRecording() {
         val file = tempFile
-        var finalized = false
+        val tookMs = elapsedMs
+        isRecording = false
         if (systemAudioMode) {
             PlaybackCaptureService.stopNow()
-            capturedAudioSignal = file?.length()?.let { it > 44 } == true
-            finalized = file != null && file.length() > 44
+            val finalized = file != null && file.length() > 44
             PlaybackCaptureService.lastError?.let { error = it }
-        } else {
-            val active = recorder
-            try {
-                active?.stop()
-                finalized = active != null
-            } catch (e: Exception) {
-                error = context.getString(R.string.m2_voice_failed)
-            } finally {
-                try { active?.release() } catch (ignored: Exception) { }
-                recorder = null
+            if (finalized && file != null && isPlayableRecording(file) && tookMs >= MIN_RECORDING_MS) {
+                recordedDurationMs = recordingDurationMs(file)
+                isReadyToSave = true
+            } else {
+                discardTake()
+                if (tookMs < MIN_RECORDING_MS) Toast.makeText(context, tr(R.string.voice_too_short), Toast.LENGTH_SHORT).show()
+                else if (error == null) error = tr(R.string.sys_audio_no_signal)
             }
+            return
         }
-        isRecording = false
-        if (finalized && file != null && isPlayableRecording(file) && (systemAudioMode || capturedAudioSignal)) {
-            isReadyToSave = true
-        } else {
-            file?.let { MediaFiles.delete(context, it.name) }
-            tempFile = null
-            isReadyToSave = false
-            error = if (finalized && file != null && isPlayableRecording(file) && !capturedAudioSignal)
-                tr(R.string.sys_audio_no_signal)
-            else context.getString(R.string.m2_voice_failed)
+        val active = recorder
+        var stopped = false
+        try {
+            active?.stop()
+            stopped = active != null
+        } catch (e: Exception) {
+            // MediaRecorder.stop() throws when (almost) nothing was recorded: handled below, never silently kept.
+            stopped = false
+        } finally {
+            try { active?.release() } catch (ignored: Exception) { }
+            recorder = null
+            session.recorder = null
+        }
+        val fileMs = if (stopped && file != null && isPlayableRecording(file)) recordingDurationMs(file) else 0L
+        when (recordingOutcome(stopped, tookMs, fileMs)) {
+            RecordingOutcome.READY -> {
+                recordedDurationMs = fileMs
+                isReadyToSave = true
+                error = if (!capturedAudioSignal) tr(R.string.voice_quiet_hint) else null
+            }
+            RecordingOutcome.TOO_SHORT -> {
+                discardTake()
+                elapsedMs = 0L
+                Toast.makeText(context, tr(R.string.voice_too_short), Toast.LENGTH_SHORT).show()
+            }
+            RecordingOutcome.FAILED -> {
+                discardTake()
+                error = context.getString(R.string.m2_voice_failed)
+            }
         }
     }
 
@@ -339,11 +385,22 @@ fun VoiceRecorderSheet(
                 Text(tr(R.string.sys_audio_capturing), fontSize = 12.sp, color = CangxiaAccentDark)
             }
             if (isRecording) {
-                Text(
-                    text = stringResource(R.string.m2_voice_recording),
-                    fontSize = 14.sp,
-                    color = CangxiaAccentDark,
-                )
+                // Blinking red dot + "Recording" so it is obvious the microphone is live.
+                val blink = (elapsedMs / 500) % 2 == 0L
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (blink) androidx.compose.ui.graphics.Color(0xFFE5484D) else androidx.compose.ui.graphics.Color(0x55E5484D)),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.m2_voice_recording),
+                        fontSize = 14.sp,
+                        color = CangxiaAccentDark,
+                    )
+                }
+            } else if (isReadyToSave && recordedDurationMs > 0) {
+                Text(tr(R.string.voice_recorded_length, formatMmSs(voiceDurationSec(recordedDurationMs, elapsedMs))), fontSize = 14.sp, color = CangxiaMuted)
             }
             if (!hasPermission) {
                 Text(
@@ -379,8 +436,7 @@ fun VoiceRecorderSheet(
                     }
                     tempFile != null && isReadyToSave -> {
                         TextButton(onClick = {
-                            tempFile?.delete()
-                            tempFile = null
+                            discardTake()
                             onDismiss()
                         }) {
                             Text(
@@ -392,15 +448,14 @@ fun VoiceRecorderSheet(
                         Button(
                             onClick = {
                                 val file = tempFile ?: return@Button
-                                if (!isPlayableRecording(file) || (!systemAudioMode && !capturedAudioSignal)) {
-                                    MediaFiles.delete(context, file.name)
-                                    tempFile = null
-                                    isReadyToSave = false
-                                    error = if (!capturedAudioSignal && !systemAudioMode) tr(R.string.mic_no_signal) else context.getString(R.string.m2_voice_failed)
+                                if (!isPlayableRecording(file)) {
+                                    discardTake()
+                                    error = context.getString(R.string.m2_voice_failed)
                                     return@Button
                                 }
-                                saved = true
-                                onVoiceSaved(file.name, (elapsedMs / 1000).toInt().coerceAtLeast(1))
+                                // Mark saved BEFORE the caller closes the sheet: onDispose must not delete this file.
+                                session.markSaved()
+                                onVoiceSaved(file.name, voiceDurationSec(recordedDurationMs, elapsedMs))
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = CangxiaAccent,
@@ -456,7 +511,9 @@ fun VoicePlayer(
     var isPlaying by remember { mutableStateOf(false) }
     var positionMs by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
-    val durationMs = durationSec * 1000
+    // Old notes may carry 0 / an unreadable duration: fall back to the file's own length once it is prepared.
+    var preparedDurationMs by remember(fileName) { mutableIntStateOf(0) }
+    val durationMs = if (durationSec > 0) durationSec * 1000 else preparedDurationMs
     val progress = if (durationMs > 0) {
         (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
     } else {
@@ -537,6 +594,7 @@ fun VoicePlayer(
                             prepare()
                             setVolume(1f, 1f)
                         }
+                        if (durationSec <= 0) preparedDurationMs = runCatching { p.duration }.getOrDefault(0).coerceAtLeast(0)
                         player = p
                         p.seekTo(positionMs)
                         p.start()
@@ -581,14 +639,14 @@ fun VoicePlayer(
                     Text(text = "/", fontSize = 12.sp, color = CangxiaMuted)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = formatMmSs(durationSec),
+                        text = formatMmSs(if (durationSec > 0) durationSec else (durationMs + 999) / 1000),
                         fontSize = 12.sp,
                         color = CangxiaMuted,
                     )
                     if (failed) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.m2_voice_failed),
+                            text = stringResource(R.string.voice_play_failed),
                             fontSize = 12.sp,
                             color = CangxiaAccentDark,
                         )

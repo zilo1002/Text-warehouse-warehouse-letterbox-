@@ -98,7 +98,7 @@ internal fun EditorDraftPreviewDialog(
                         when (item.kind) {
                             "voice" -> Text(tr(R.string.preview_voice, item.extra), color = effectiveTextColor)
                             "sticker" -> Text(item.stickerEmoji, fontSize = 48.sp)
-                            "photo", "drawing" -> PhotoBlock(fileName = item.path, onDelete = {})
+                            "photo", "drawing" -> PhotoBlock(fileName = item.path, onDelete = null)
                             "video" -> Text(tr(R.string.preview_video), color = effectiveTextColor)
                         }
                         Spacer(Modifier.height(8.dp))

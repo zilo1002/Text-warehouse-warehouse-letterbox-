@@ -3,12 +3,13 @@ package com.zilo1002.cangxia.ui.home
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Note
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** 1.6.5 瀑布流: cover choice (body media > uploaded background > none), cover shape clamping and columns. */
+/** 瀑布流: cover choice (1.6.6: inserted body media only, never the uploaded background), cover shape clamping and columns. */
 class WaterfallCoverTest {
     private fun att(id: Long, kind: String, position: Int, path: String = "m$id.jpg", extra: String = "") =
         Attachment(id = id, noteId = 1, kind = kind, path = path, extra = extra, position = position, createdAt = 1000L - id)
@@ -17,9 +18,9 @@ class WaterfallCoverTest {
     private val plainNote = Note(id = 2, title = "无图", body = "一行")
 
     @Test
-    fun bodyMediaWinsOverTheBackgroundPicture() {
-        val cover = waterfallCoverSource(photoNote, listOf(att(1, "voice", 0), att(2, "photo", 1)))
-        assertEquals(WaterfallCoverSource.Media(att(2, "photo", 1)), cover)
+    fun firstInsertedPictureIsTheCover() {
+        val cover = waterfallCover(listOf(att(1, "voice", 0), att(2, "photo", 1)))
+        assertEquals(att(2, "photo", 1), cover)
     }
 
     @Test
@@ -36,26 +37,23 @@ class WaterfallCoverTest {
     }
 
     @Test
-    fun uploadedBackgroundBecomesTheCoverWithItsFocusPoint() {
-        assertEquals(WaterfallCoverSource.Background("bg.jpg", .2f, .9f), waterfallCoverSource(photoNote, emptyList()))
+    fun uploadedBackgroundIsNeverTheCoverAnyMore() {
+        // 1.6.6: the background picture only colours the card; the cover comes from inserted pictures only.
+        assertNull(waterfallCover(emptyList()))
+        assertNull(waterfallCover(listOf(att(1, "voice", 0))))
+        assertEquals(WaterfallTintSource("bg.jpg"), waterfallTintSource(photoNote))
     }
 
     @Test
-    fun backgroundPathWithoutThePhotoKeyIsNotACover() {
-        assertNull(waterfallCoverSource(photoNote.copy(backgroundKey = "paper"), emptyList()))
-        assertNull(waterfallCoverSource(photoNote.copy(envelopeBackgroundPath = ""), emptyList()))
+    fun insertedVideoIsACoverToo() {
+        assertEquals(7L, waterfallCover(listOf(att(7, "video", 0), att(8, "photo", 1)))?.id)
     }
 
     @Test
-    fun letterWithoutAnyPictureHasNoCover() {
-        assertNull(waterfallCoverSource(plainNote, listOf(att(1, "voice", 0))))
-    }
-
-    @Test
-    fun focusPointIsClampedToThePicture() {
-        val cover = waterfallCoverSource(photoNote.copy(envelopeCropX = -1f, envelopeCropY = 3f), emptyList()) as WaterfallCoverSource.Background
-        assertEquals(0f, cover.focusX, 0f)
-        assertEquals(1f, cover.focusY, 0f)
+    fun backgroundPathWithoutThePhotoKeyGivesNoTint() {
+        assertNull(waterfallTintSource(photoNote.copy(backgroundKey = "paper")))
+        assertNull(waterfallTintSource(photoNote.copy(envelopeBackgroundPath = "")))
+        assertNull(waterfallTintSource(plainNote))
     }
 
     @Test
@@ -82,6 +80,8 @@ class WaterfallCoverTest {
     fun waterfallUsesFixedTwoColumnsBelowSixHundredDp() {
         val src = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeLayoutViews.kt").readText()
         assertTrue(src.contains("StaggeredGridCells.Fixed(WATERFALL_PHONE_COLUMNS)"))
-        assertTrue(src.contains("waterfallCoverSource("))
+        assertTrue(src.contains("waterfallCover("))
+        assertTrue(src.contains("waterfallTintSource("))
+        assertFalse(src.contains("WaterfallBackgroundCover("))
     }
 }

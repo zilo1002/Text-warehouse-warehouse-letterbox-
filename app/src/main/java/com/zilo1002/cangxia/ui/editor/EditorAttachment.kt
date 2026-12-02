@@ -15,7 +15,13 @@ import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.data.InlineMediaAnchors
+import com.zilo1002.cangxia.data.MediaLayout
 import com.zilo1002.cangxia.ui.editor.features.MovableBlock
+import com.zilo1002.cangxia.ui.editor.features.LaidOutMedia
+import com.zilo1002.cangxia.ui.editor.features.MediaLayoutSheet
+import com.zilo1002.cangxia.ui.editor.features.mediaShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.zilo1002.cangxia.ui.editor.features.PhotoBlock
 import com.zilo1002.cangxia.ui.editor.features.VideoBlock
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
@@ -38,18 +44,21 @@ internal data class EditorAttachment(
     val rotation: Float = 0f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
+    /** 1.6.6: alignment, size, corners, frame and caption (photos and videos only; default = the old look). */
+    val layout: MediaLayout = MediaLayout.DEFAULT,
 ) {
     fun toPending(position: Int): PendingAttachment {
         val base = if (kind == "sticker") stickerEmoji else InlineMediaAnchors.semanticExtra(extra)
         val anchored = anchorId?.let { "$base|anchor=$it" } ?: base
-        val metadata = if (kind == "voice") anchored else "$anchored|xfm=$scale,$rotation,$offsetX,$offsetY"
+        val transformed = if (kind == "voice") anchored else "$anchored|xfm=$scale,$rotation,$offsetX,$offsetY"
+        val metadata = if (kind in LAYOUT_KINDS) transformed + layout.encode() else transformed
         return PendingAttachment(kind = kind, path = path, extra = metadata, position = position)
     }
 
     companion object {
         fun fromAttachment(attachment: Attachment): EditorAttachment {
             val base = InlineMediaAnchors.semanticExtra(attachment.extra)
-            val transform = attachment.extra.substringAfter("|xfm=", "")
+            val transform = attachment.extra.substringAfter("|xfm=", "").substringBefore("|")
             val values = transform.takeIf { it.isNotBlank() }?.split(",")?.mapNotNull { it.toFloatOrNull() }.orEmpty()
             val transformed = attachment.kind != "voice" && values.size == 4
             return EditorAttachment(
@@ -63,8 +72,12 @@ internal data class EditorAttachment(
                 rotation = if (transformed) values[1] else 0f,
                 offsetX = if (transformed) values[2] else 0f,
                 offsetY = if (transformed) values[3] else 0f,
+                layout = if (attachment.kind in LAYOUT_KINDS) MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT,
             )
         }
+
+        /** Inserted pictures and videos get the layout options. */
+        val LAYOUT_KINDS = setOf("photo", "video")
     }
 }
 
@@ -73,11 +86,14 @@ internal fun EditorAttachmentBlock(
     item: EditorAttachment,
     onDelete: () -> Unit,
     onTransformChange: (scale: Float, rotation: Float, offsetX: Float, offsetY: Float) -> Unit,
+    /** 1.6.6: a picture's / video's new layout (alignment, size, corners, frame, caption). */
+    onLayoutChange: (MediaLayout) -> Unit = {},
+    captionColor: Color = com.zilo1002.cangxia.ui.theme.CangxiaMuted,
 ) {
     when (item.kind) {
         "voice" -> VoicePlayer(
             fileName = item.path,
-            durationSec = item.extra.toIntOrNull() ?: 0,
+            durationSec = com.zilo1002.cangxia.ui.editor.features.voiceDurationFromExtra(item.extra),
             onDelete = onDelete,
         )
         "sticker" -> MovableBlock(
@@ -94,32 +110,50 @@ internal fun EditorAttachmentBlock(
             allowRotation = false,
             nudgeControls = true,
         )
-        "drawing", "photo", "video" -> MovableBlock(
-            content = {
-                Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {
-                    when (item.kind) {
-                        "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = onDelete)
-                        else -> VideoBlock(fileName = item.path, onDelete = onDelete)
+        "drawing", "photo", "video" -> {
+            val hasLayout = item.kind in EditorAttachment.LAYOUT_KINDS
+            var showLayout by remember { mutableStateOf(false) }
+            MovableBlock(
+                content = {
+                    // 1.6.6: exactly ONE delete button (MovableBlock's); the inner blocks no longer draw their own.
+                    Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {
+                        if (hasLayout) {
+                            LaidOutMedia(item.layout, captionColor, onTap = if (item.kind == "photo") ({ showLayout = true }) else null) {
+                                if (item.kind == "photo") PhotoBlock(fileName = item.path, onDelete = null, shape = mediaShape(item.layout))
+                                else VideoBlock(fileName = item.path, onDelete = null, shape = mediaShape(item.layout), fixedHeight = item.layout.isDefault || item.layout.widthFraction == 1f)
+                            }
+                        } else {
+                            PhotoBlock(fileName = item.path, onDelete = null)
+                        }
                     }
-                }
-            },
-            fullScreenContent = {
-                when (item.kind) {
-                    "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = onDelete, fullScreen = true)
-                    else -> VideoBlock(fileName = item.path, onDelete = onDelete, fullScreen = true)
-                }
-            },
-            onDelete = onDelete,
-            initialScale = item.scale,
-            initialRotation = item.rotation,
-            initialOffsetX = item.offsetX,
-            initialOffsetY = item.offsetY,
-            onTransformChange = onTransformChange,
-            allowPan = false,
-            allowRotation = false,
-            mediaControls = item.kind == "photo" || item.kind == "video",
-            nudgeControls = item.kind == "drawing",
-        )
+                },
+                fullScreenContent = {
+                    when (item.kind) {
+                        "drawing", "photo" -> PhotoBlock(fileName = item.path, onDelete = null, fullScreen = true)
+                        else -> VideoBlock(fileName = item.path, onDelete = null, fullScreen = true)
+                    }
+                },
+                onDelete = onDelete,
+                initialScale = item.scale,
+                initialRotation = item.rotation,
+                initialOffsetX = item.offsetX,
+                initialOffsetY = item.offsetY,
+                onTransformChange = onTransformChange,
+                allowPan = false,
+                allowRotation = false,
+                mediaControls = item.kind == "photo" || item.kind == "video",
+                nudgeControls = item.kind == "drawing",
+                onLayoutClick = if (hasLayout) ({ showLayout = true }) else null,
+            )
+            if (showLayout) {
+                MediaLayoutSheet(
+                    layout = item.layout,
+                    isVideo = item.kind == "video",
+                    onChange = onLayoutChange,
+                    onDismiss = { showLayout = false },
+                )
+            }
+        }
     }
 }
 

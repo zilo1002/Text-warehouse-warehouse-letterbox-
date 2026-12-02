@@ -69,5 +69,5 @@ object InlineMediaAnchors {
             .find(extra)?.groupValues?.get(1)?.lowercase(Locale.ROOT)
 
     fun semanticExtra(extra: String): String =
-        extra.substringBefore("|anchor=").substringBefore("|xfm=")
+        extra.substringBefore("|anchor=").substringBefore("|xfm=").substringBefore("|lay=").substringBefore("|cap=")
 }
