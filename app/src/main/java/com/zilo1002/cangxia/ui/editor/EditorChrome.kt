@@ -59,7 +59,7 @@ internal fun EditorTopBar(
     onPreviewClick: () -> Unit,
     onToggleEyeProtection: () -> Unit,
     onSave: () -> Unit,
-    /** 1.6.7: the ⋮ menu offers to drop the title (or bring it back). */
+    /** 1.6.8: the ⋮ menu offers to drop the title (or bring it back). */
     showTitle: Boolean = true,
     onToggleTitle: () -> Unit = {},
     /** 1.6.4: icon and title colour; over an uploaded picture it follows the picture (light or ink). */

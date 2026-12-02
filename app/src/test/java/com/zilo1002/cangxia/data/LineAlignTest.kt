@@ -3,7 +3,7 @@ package com.zilo1002.cangxia.data
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** 1.6.7: alignment of selected lines only, its storage, keeping it on its line while editing. */
+/** 1.6.8: alignment of selected lines only, its storage, keeping it on its line while editing. */
 class LineAlignTest {
     private val text = "one\ntwo\nthree\nfour"
 

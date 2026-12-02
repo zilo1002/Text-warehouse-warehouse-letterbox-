@@ -9,7 +9,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.zilo1002.cangxia.data.LineAlign
 
 /*
- * 1.6.7 per-line alignment, drawn without touching the stored text.
+ * 1.6.8 per-line alignment, drawn without touching the stored text.
  *
  * Each line becomes its own paragraph with its own alignment. Line breaks inside the drawn copy are swapped for an
  * invisible zero-width space (same length, so cursor and selection offsets map 1:1): Compose already starts every

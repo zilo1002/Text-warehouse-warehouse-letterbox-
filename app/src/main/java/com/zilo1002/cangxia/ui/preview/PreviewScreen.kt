@@ -417,7 +417,7 @@ fun PreviewScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 1.6.7: a letter without a title shows no title line (no 无标题 placeholder).
+                    // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
                     if (current.title.isBlank()) Spacer(Modifier.weight(1f)) else Text(
                         text = current.title,
                         style = MaterialTheme.typography.titleLarge.copy(
@@ -484,7 +484,7 @@ fun PreviewScreen(
                             if (segment.anchorId == null) {
                                 val text = segment.text.orEmpty()
                                 if (text.isNotEmpty()) Text(
-                                    // 1.6.7: lines aligned on their own.
+                                    // 1.6.8: lines aligned on their own.
                                     text = com.zilo1002.cangxia.ui.editor.features.lineAlignedText(
                                         text, com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start), lineAlign,
                                     ),

@@ -1,7 +1,7 @@
 package com.zilo1002.cangxia.data
 
 /**
- * 1.6.7: pasted text keeps each line's alignment (a quote on the left, its author on the right).
+ * 1.6.8: pasted text keeps each line's alignment (a quote on the left, its author on the right).
  *
  * Copying from a browser, notes or document app puts HTML next to the plain text on the clipboard. This reads the
  * alignment of every block (`text-align` / `align=` / `<center>`) and lines it up with the pasted plain lines.

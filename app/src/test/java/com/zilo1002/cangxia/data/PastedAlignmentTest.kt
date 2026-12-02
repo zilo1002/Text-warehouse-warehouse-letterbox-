@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 1.6.7: a pasted quote keeps its line alignment (author on the right), and nothing else from the HTML. */
+/** 1.6.8: a pasted quote keeps its line alignment (author on the right), and nothing else from the HTML. */
 class PastedAlignmentTest {
     private val html = """
         <html><head><style>p{color:red}</style></head><body>

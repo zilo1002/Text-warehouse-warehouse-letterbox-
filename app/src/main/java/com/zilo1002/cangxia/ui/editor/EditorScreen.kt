@@ -176,7 +176,7 @@ fun EditorScreen(
     var fontSizeSp by remember { mutableStateOf(18f) }
     var fontColorHex by remember { mutableStateOf("#1F1E1D") }
     var textAlign by remember { mutableStateOf("left") }
-    // 1.6.7: 取消标题 — a letter without a title hides the title field (an empty title is stored as before).
+    // 1.6.8: 取消标题 — a letter without a title hides the title field (an empty title is stored as before).
     var showTitle by remember { mutableStateOf(true) }
     var fold by remember { mutableStateOf("none") }
     var foldPaperSize by remember { mutableStateOf("a4") }
@@ -282,7 +282,7 @@ fun EditorScreen(
         showTitle = title.isNotBlank() || bodyState.text.isEmpty()
         loaded = true
     }
-    // 1.6.7: lines aligned on their own keep their alignment while lines are added or removed above them.
+    // 1.6.8: lines aligned on their own keep their alignment while lines are added or removed above them.
     val alignTrackedText = remember { arrayOfNulls<String>(1) }
     LaunchedEffect(bodyState.text, loaded) {
         val now = bodyState.text
@@ -986,7 +986,7 @@ fun EditorScreen(
                 currentFamily = fontFamily,
                 currentSizeSp = fontSizeSp,
                 currentColorHex = fontColorHex,
-                // 1.6.7: with text selected the alignment applies to the selected lines only.
+                // 1.6.8: with text selected the alignment applies to the selected lines only.
                 currentAlign = bodyState.selection.let { sel ->
                     if (sel.collapsed) lineAlign.base else lineAlign.alignOf(LineAlign.lineOf(bodyState.text, sel.min))
                 },
@@ -1022,7 +1022,7 @@ fun EditorScreen(
 /** Longest body kept in saved instance state; longer text is still safe in the local draft. */
 internal const val EDITOR_INSTANCE_TEXT_MAX_CHARS = 100_000
 
-/** 1.6.7: the clipboard's plain text and HTML, when it carries HTML (only read right after a multi-line paste). */
+/** 1.6.8: the clipboard's plain text and HTML, when it carries HTML (only read right after a multi-line paste). */
 private fun clipboardWithHtml(context: android.content.Context): Pair<String, String>? = runCatching {
     val manager = context.getSystemService(android.content.ClipboardManager::class.java) ?: return@runCatching null
     val description = manager.primaryClipDescription ?: return@runCatching null

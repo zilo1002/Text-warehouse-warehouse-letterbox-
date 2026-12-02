@@ -62,7 +62,7 @@ fun FontPanel(
     currentSizeSp: Float,
     currentColorHex: String,
     currentAlign: String,
-    /** 1.6.7: text is selected, so the alignment buttons change only the selected lines. */
+    /** 1.6.8: text is selected, so the alignment buttons change only the selected lines. */
     selectionOnly: Boolean = false,
     onFamily: (String) -> Unit,
     onSize: (Float) -> Unit,

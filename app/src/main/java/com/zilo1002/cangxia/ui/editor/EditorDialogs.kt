@@ -71,7 +71,7 @@ internal fun EditorDraftPreviewDialog(
     textFontWeight: FontWeight,
     fontSizeSp: Float,
     textAlignment: TextAlign,
-    /** 1.6.7: lines aligned on their own. */
+    /** 1.6.8: lines aligned on their own. */
     lineAlign: com.zilo1002.cangxia.data.LineAlign = com.zilo1002.cangxia.data.LineAlign(),
     onDismiss: () -> Unit,
     focusX: Float = .5f,

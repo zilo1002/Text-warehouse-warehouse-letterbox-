@@ -1,7 +1,7 @@
 package com.zilo1002.cangxia.data
 
 /*
- * 1.6.7: 对齐方式可以只作用在选中的行上。
+ * 1.6.8: 对齐方式可以只作用在选中的行上。
  *
  * The note's `textAlign` column keeps the whole letter's alignment ("left" / "center" / "right"), exactly as before.
  * Lines aligned on their own are appended after a bar, as 0-based line numbers of the raw body:
