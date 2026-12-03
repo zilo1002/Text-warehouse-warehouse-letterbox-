@@ -81,6 +81,8 @@ class MainActivity : ComponentActivity() {
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
         // Imported fonts (「我的字体」): read the small local index so notes using them render.
         com.zilo1002.cangxia.data.UserFontStore.init(applicationContext)
+        // Chinese fonts downloaded on first use (1.7.1): index the ones already on this device.
+        com.zilo1002.cangxia.data.CloudFonts.init(applicationContext)
         // The unlock state lives in a ViewModel: it survives rotation and fold/unfold (the activity is recreated)
         // without asking for the screen lock again, but never survives process death, so a killed app relocks.
         val lockSession = ViewModelProvider(this)[DiaryLockSession::class.java]

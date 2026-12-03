@@ -92,7 +92,7 @@ import com.zilo1002.cangxia.ui.editor.features.ProvideMediaBleed
 import com.zilo1002.cangxia.ui.editor.features.mediaBleedHost
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.bulletForLine
-import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
@@ -568,7 +568,7 @@ fun EditorScreen(
     } else {
         CangxiaMuted
     }
-    val (textFontFamily, textFontWeight) = fontFamilyFor(fontFamily)
+    val (textFontFamily, textFontWeight) = rememberFontFamily(fontFamily)
     val lineAlign = LineAlign.parse(textAlign)
     val textAlignment = textAlignOf(lineAlign.base)
 

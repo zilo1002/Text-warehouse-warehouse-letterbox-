@@ -7,7 +7,7 @@ Contact email: 898298758m@gmail.com
 
 This policy is available in Simplified Chinese, Traditional Chinese, English, Japanese and Korean. If the language versions differ, the Simplified Chinese version prevails.
 
-Cangxia (仓匣) is a local-first app for keeping your own writing and diary. We have tried to make this policy as concrete as possible: it explains what Cangxia stores on your device, why it needs certain system permissions, when data can leave the app, and how you delete it. In one sentence: **Cangxia goes online only when you tap "Check for updates", has no accounts, collects no personal information, and everything you write stays on your own device.**
+Cangxia (仓匣) is a local-first app for keeping your own writing and diary. We have tried to make this policy as concrete as possible: it explains what Cangxia stores on your device, why it needs certain system permissions, when data can leave the app, and how you delete it. In one sentence: **Cangxia goes online only to check for updates and to download Chinese fonts, has no accounts, collects no personal information, and everything you write stays on your own device.**
 
 ## 1. Scope
 
@@ -20,7 +20,7 @@ Cangxia (仓匣) is a local-first app for keeping your own writing and diary. We
 **We collect no information at all.**
 
 1. Cangxia has no account system. You never sign up or sign in, and you are never asked for your name, phone number, email address or any other identity information.
-2. Cangxia requests the **network permission (android.permission.INTERNET)** only for "Check for updates" on the "About Cangxia" screen: only when you tap it does Cangxia read the latest version from Cangxia's public release page on Gitee (gitee.com), and, if you agree, download the new install package. The request carries none of your data, no account and no device identifier; what you write is never uploaded. We do not run any servers.
+2. Cangxia requests the **network permission (android.permission.INTERNET)** only for "Check for updates" on the "About Cangxia" screen: only when you tap it does Cangxia read the latest version from Cangxia's public release page on Gitee (gitee.com), and, if you agree, download the new install package. The request carries none of your data, no account and no device identifier; what you write is never uploaded. In addition, since 1.7.1 the Chinese fonts are no longer inside the install package: the first time you choose one, or open a letter that uses it, Cangxia downloads that one font file from the same public Gitee release page, verifies it and keeps it on the device for offline use. This request carries none of your data either. We do not run any servers.
 3. Cangxia contains no advertising, analytics, crash reporting, push messaging, social login or any other third-party SDK. It does not read device identifiers (such as IMEI, Android ID or the advertising ID), does not access your location, and does not read your contacts, messages or call log.
 4. We cannot see, and have no way of obtaining, anything you write in Cangxia.
 

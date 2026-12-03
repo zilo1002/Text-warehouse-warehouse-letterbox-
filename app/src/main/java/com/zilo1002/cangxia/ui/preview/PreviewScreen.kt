@@ -113,7 +113,7 @@ import com.zilo1002.cangxia.ui.editor.features.foldPanels
 import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
 import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
-import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -238,7 +238,7 @@ fun PreviewScreen(
     } else {
         CangxiaMuted
     }
-    val (textFontFamily, textFontWeight) = fontFamilyFor(current?.fontFamily ?: "default")
+    val (textFontFamily, textFontWeight) = rememberFontFamily(current?.fontFamily ?: "default")
     val lineAlign = com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign)
     val textAlignment = com.zilo1002.cangxia.ui.editor.features.textAlignOf(lineAlign.base)
     val fontSizeSp = current?.fontSizeSp ?: 18f

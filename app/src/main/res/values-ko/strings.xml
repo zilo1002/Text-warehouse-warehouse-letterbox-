@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from the 1.6.2 string table: values/ = English (fallback for every other system language), values-zh = 简体中文, values-zh-rTW / values-zh-rHK = 繁體中文, values-ja = 日本語, values-ko = 한국어. Keep keys and format arguments identical in every file. -->
 <resources>
-    <string name="about_intro">내 글을 모아 두는 로컬 우선 앱입니다. 계정이 필요 없고 기록은 이 기기에만 저장됩니다. 「업데이트 확인」을 누를 때만 인터넷에 연결하며, 쓴 내용은 업로드되지 않습니다.</string>
+    <string name="about_intro">내 글을 모아 두는 로컬 우선 앱입니다. 계정이 필요 없고 기록은 이 기기에만 저장됩니다. 업데이트 확인과 중국어 글꼴 다운로드 때만 인터넷에 연결하며, 쓴 내용은 업로드되지 않습니다.</string>
     <string name="about_local_note">기록은 이 기기에 저장됩니다. 백업 위치는 직접 선택하며 앱이 기록을 자동으로 업로드하지 않습니다.</string>
     <string name="about_title">Cangxia 정보</string>
     <string name="about_version">버전 %1$s (%2$d)</string>
@@ -188,6 +188,9 @@
     <string name="font_import_hint">.ttf / .otf를 지원합니다. 글꼴은 이 기기의 앱 전용 저장소에만 복사되며 업로드되지 않습니다.</string>
     <string name="font_imported">\"%1$s\" 글꼴을 가져왔습니다</string>
     <string name="font_importing">가져오는 중…</string>
+    <string name="font_cloud_tap_to_download">탭하여 다운로드 · %1$s</string>
+    <string name="font_cloud_downloading">다운로드 중…</string>
+    <string name="font_cloud_failed">글꼴을 내려받지 못했습니다. 네트워크를 확인한 뒤 다시 시도하세요.</string>
     <string name="font_name_liu_jian_mao_cao">Liu Jian Mao Cao</string>
     <string name="font_name_long_cang">Long Cang</string>
     <string name="font_name_lxgw_wen_kai">LXGW WenKai Lite</string>

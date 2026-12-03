@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
+import com.zilo1002.cangxia.data.CloudFonts
 import com.zilo1002.cangxia.data.UserFontStore
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
@@ -78,6 +79,9 @@ private fun loadPreviewFamily(context: Context, key: String): FontFamily? {
     previewFamilies.get(key)?.let { return it }
     val family = when {
         UserFontStore.isUserFontId(key) -> userFontFamily(key)
+        cloudFontSpec(key) != null -> CloudFonts.fileFor(cloudFontSpec(key)!!)?.let { file ->
+            runCatching { android.graphics.Typeface.createFromFile(file) }.getOrNull()?.let { FontFamily(it) }
+        }
         else -> bundledFontRes(key)?.let { res ->
             runCatching { ResourcesCompat.getFont(context, res) }.getOrNull()?.let { FontFamily(it) }
         }
@@ -94,9 +98,13 @@ private fun loadPreviewFamily(context: Context, key: String): FontFamily? {
 @Composable
 private fun rememberPreviewFamily(key: String): FontFamily? {
     val context = LocalContext.current.applicationContext
-    val needsLoading = bundledFontRes(key) != null || UserFontStore.isUserFontId(key)
-    val initial = remember(key) { if (needsLoading) previewFamilies.get(key) else fontFamilyFor(key).first }
-    val state = produceState(initial, key) {
+    val spec = cloudFontSpec(key)
+    val readyFiles by CloudFonts.ready.collectAsState()
+    // A downloadable font that is not on the device yet has nothing to preview (the row says so instead).
+    val cloudReady = spec == null || spec.file in readyFiles
+    val needsLoading = (bundledFontRes(key) != null || spec != null || UserFontStore.isUserFontId(key)) && cloudReady
+    val initial = remember(key, cloudReady) { if (needsLoading) previewFamilies.get(key) else if (spec != null) null else fontFamilyFor(key).first }
+    val state = produceState(initial, key, cloudReady) {
         if (value == null && needsLoading) {
             value = withContext(Dispatchers.IO) { loadPreviewFamily(context, key) }
         }
@@ -109,6 +117,9 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
     val context = LocalContext.current
     remember { UserFontStore.init(context) }
     val userFonts by UserFontStore.fonts.collectAsState()
+    remember { CloudFonts.init(context) }
+    val readyFiles by CloudFonts.ready.collectAsState()
+    val downloadingFiles by CloudFonts.downloading.collectAsState()
     var tab by rememberSaveable { mutableStateOf(fontPickerTabFor(currentFamily)) }
     var importing by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<UserFontStore.UserFont?>(null) }
@@ -165,7 +176,20 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
                 }
                 item(key = "h-zh") { SectionHeader(tr(R.string.font_section_zh)) }
                 items(BundledFonts.filter { it.group == FontGroup.Chinese }, key = { it.key }) { font ->
-                    FontRow(font.key, font.displayName(), font.displayStyle(), SAMPLE_ZH, currentFamily == font.key, onClick = { onFamily(font.key) })
+                    val spec = font.cloud
+                    val ready = spec == null || spec.file in readyFiles
+                    val busy = spec != null && spec.file in downloadingFiles
+                    val status = when {
+                        ready -> null
+                        busy -> tr(R.string.font_cloud_downloading)
+                        else -> tr(R.string.font_cloud_tap_to_download, formatFontSize(spec!!.bytes))
+                    }
+                    FontRow(font.key, font.displayName(), status ?: font.displayStyle(), SAMPLE_ZH, currentFamily == font.key, onClick = {
+                        onFamily(font.key)
+                        if (spec != null && !ready) scope.launch {
+                            if (!CloudFonts.ensure(spec)) Toast.makeText(context, tr(R.string.font_cloud_failed), Toast.LENGTH_LONG).show()
+                        }
+                    })
                 }
             }
             1 -> {
@@ -309,3 +333,6 @@ private fun FontRow(
         }
     }
 }
+
+/** "5.6 MB" style size for the download hint. */
+internal fun formatFontSize(bytes: Long): String = String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1_048_576.0)

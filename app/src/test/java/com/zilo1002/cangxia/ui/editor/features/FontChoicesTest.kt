@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.editor.features
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,9 +46,22 @@ class FontChoicesTest {
     fun everyBundledFontHasAResourceAndItsLicenceInTheRepo() {
         val module = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
         assertEquals(BundledFonts.size, BundledFonts.map { it.file }.toSet().size)
+        val cloudDir = listOf(File("../cloud-fonts"), File("cloud-fonts")).first { it.isDirectory }
         BundledFonts.forEach { font ->
-            assertNotNull(font.key, bundledFontRes(font.key))
-            val f = File(module, "res/font/${font.file}")
+            val spec = font.cloud
+            val f = if (spec == null) {
+                assertNotNull(font.key, bundledFontRes(font.key))
+                File(module, "res/font/${font.file}")
+            } else {
+                // Downloaded on first use (1.7.1): not in the APK; the repo copy is what was published to Gitee.
+                assertNull(font.key, bundledFontRes(font.key))
+                assertFalse("${font.file} must not ship in the APK", File(module, "res/font/${font.file}").exists())
+                assertEquals(font.file, spec.file)
+                File(cloudDir, font.file).also {
+                    assertEquals(font.file, spec.bytes, it.length())
+                    assertEquals(font.file, spec.sha256, sha256(it))
+                }
+            }
             assertTrue("${font.file} missing", f.isFile && f.length() in 20_000L..15_000_000L)
             // Upstream licence files wrap lines differently; compare with whitespace and commas normalised.
             val text = File(module, "assets/licenses/fonts/${font.licence}").readText()
@@ -68,4 +82,18 @@ class FontChoicesTest {
         assertEquals(2, fontPickerTabFor("user:123e4567-e89b-12d3-a456-426614174000"))
         assertEquals(0, fontPickerTabFor("somethingUnknown"))
     }
+
+    @Test
+    fun chineseFontsAreDownloadedAndEnglishFontsStayInTheApk() {
+        BundledFonts.filter { it.group == FontGroup.Chinese }.forEach { assertNotNull(it.key, it.cloud) }
+        BundledFonts.filter { it.group == FontGroup.English }.forEach { assertNull(it.key, it.cloud) }
+        BundledFonts.mapNotNull { it.cloud }.forEach {
+            assertTrue(it.url, it.url.startsWith("https://gitee.com/zilozarael/cangxia/releases/download/fonts-1/"))
+            assertTrue(it.sha256.matches(Regex("[0-9a-f]{64}")))
+        }
+        assertEquals("5.6 MB", formatFontSize(5_857_936L))
+    }
+
+    private fun sha256(file: File): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
 }

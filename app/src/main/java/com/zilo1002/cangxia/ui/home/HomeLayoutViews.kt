@@ -89,7 +89,7 @@ import androidx.compose.animation.core.tween
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
-import com.zilo1002.cangxia.ui.editor.features.fontFamilyFor
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
@@ -161,7 +161,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
     val border = if (photo != null) ink.copy(alpha = .4f) else CangxiaBorder
     val accent = CangxiaAccent
     val shape = RoundedCornerShape(10.dp)
-    val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
+    val (family, weight) = rememberFontFamily(note.fontFamily)
     Column(
         Modifier
             .fillMaxWidth()
@@ -281,7 +281,7 @@ private fun WaterfallCard(
     onLongClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
-    val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
+    val (family, weight) = rememberFontFamily(note.fontFamily)
     val colors = rememberWaterfallTint(tintSource)
     // Only the colours change when the tint arrives (never the size), and they fade in instead of jumping.
     val background by animateColorAsState(colors?.let { Color(it.background) } ?: CangxiaPaper, tween(220), label = "waterfallTint")
@@ -409,7 +409,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
     val ink = photo?.palette?.text ?: paperText
     val muted = photo?.palette?.muted ?: paperText.copy(alpha = .7f)
     val shape = RoundedCornerShape(20.dp)
-    val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
+    val (family, weight) = rememberFontFamily(note.fontFamily)
     Column(
         Modifier
             .widthIn(max = CardsMaxWidth)
@@ -608,7 +608,7 @@ private fun FeedItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val (family, weight) = remember(note.fontFamily) { fontFamilyFor(note.fontFamily) }
+    val (family, weight) = rememberFontFamily(note.fontFamily)
     val edited = isMeaningfullyEdited(note)
     val date = remember(note.createdAt, now) { feedDateLabel(note.createdAt, now) }
     var overflowing by remember(note.id) { mutableStateOf(false) }

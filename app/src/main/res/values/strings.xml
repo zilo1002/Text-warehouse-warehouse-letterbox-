@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from the 1.6.2 string table: values/ = English (fallback for every other system language), values-zh = 简体中文, values-zh-rTW / values-zh-rHK = 繁體中文, values-ja = 日本語, values-ko = 한국어. Keep keys and format arguments identical in every file. -->
 <resources>
-    <string name="about_intro">A local-first app for keeping your own writing. No account: your letters stay on this device. It goes online only when you tap Check for updates, you choose where backups go, and nothing you write is ever uploaded.</string>
+    <string name="about_intro">A local-first app for keeping your own writing. No account: your letters stay on this device. It goes online only to check for updates and download Chinese fonts, you choose where backups go, and nothing you write is ever uploaded.</string>
     <string name="about_local_note">Your letters are stored on this device. You choose where backups go; nothing is ever uploaded.</string>
     <string name="about_title">About Cangxia</string>
     <string name="about_version">Version %1$s (%2$d)</string>
@@ -188,6 +188,9 @@
     <string name="font_import_hint">.ttf / .otf supported. The font is only copied into the app\'s private storage on this device — never uploaded.</string>
     <string name="font_imported">Imported \"%1$s\"</string>
     <string name="font_importing">Importing…</string>
+    <string name="font_cloud_tap_to_download">Tap to download · %1$s</string>
+    <string name="font_cloud_downloading">Downloading…</string>
+    <string name="font_cloud_failed">Font download failed. Check your connection and try again.</string>
     <string name="font_name_liu_jian_mao_cao">Liu Jian Mao Cao</string>
     <string name="font_name_long_cang">Long Cang</string>
     <string name="font_name_lxgw_wen_kai">LXGW WenKai Lite</string>

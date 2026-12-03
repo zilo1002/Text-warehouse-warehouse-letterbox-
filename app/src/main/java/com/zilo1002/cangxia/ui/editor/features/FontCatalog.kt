@@ -7,14 +7,20 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.CloudFonts
 import com.zilo1002.cangxia.data.UserFontStore
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 /** Which tab of the font picker a font belongs to. */
 enum class FontGroup { Chinese, English }
 
 /**
- * A font shipped inside the APK (res/font). [file] is the resource file name and [licence] the
- * licence file in assets/licenses/fonts; both are checked by FontChoicesTest.
+ * A built-in font. English fonts ship inside the APK (res/font, [res]); since 1.7.1 the large Chinese fonts are
+ * downloaded on first use ([cloud], from the Gitee release "fonts-1"; the files live in cloud-fonts/ of the repo).
+ * [file] is the font file name and [licence] the licence file in assets/licenses/fonts; FontChoicesTest checks both.
  */
 data class BundledFont(
     val key: String,
@@ -23,10 +29,11 @@ data class BundledFont(
     @androidx.annotation.StringRes val styleRes: Int,
     /** Localised display name for Chinese fonts; null = [label] in every language. */
     @androidx.annotation.StringRes val nameRes: Int?,
-    val res: Int,
+    val res: Int?,
     val file: String,
     val licence: String,
     val group: FontGroup,
+    val cloud: CloudFonts.Spec? = null,
 )
 
 /**
@@ -35,18 +42,18 @@ data class BundledFont(
  */
 val BundledFonts: List<BundledFont> = listOf(
     // 1.6.0: SIL OFL 1.1 Chinese fonts from google/fonts, unmodified.
-    BundledFont("maShanZheng", "马善政楷书", R.string.font_style_ma_shan_zheng, R.string.font_name_ma_shan_zheng, R.font.cx_ma_shan_zheng, "cx_ma_shan_zheng.ttf", "MaShanZheng-OFL.txt", FontGroup.Chinese),
-    BundledFont("zhiMangXing", "志莽行书", R.string.font_style_zhi_mang_xing, R.string.font_name_zhi_mang_xing, R.font.cx_zhi_mang_xing, "cx_zhi_mang_xing.ttf", "ZhiMangXing-OFL.txt", FontGroup.Chinese),
-    BundledFont("longCang", "龙藏手书", R.string.font_style_long_cang, R.string.font_name_long_cang, R.font.cx_long_cang, "cx_long_cang.ttf", "LongCang-OFL.txt", FontGroup.Chinese),
-    BundledFont("liuJianMaoCao", "刘建毛草", R.string.font_style_liu_jian_mao_cao, R.string.font_name_liu_jian_mao_cao, R.font.cx_liu_jian_mao_cao, "cx_liu_jian_mao_cao.ttf", "LiuJianMaoCao-OFL.txt", FontGroup.Chinese),
-    BundledFont("zcoolKuaiLe", "站酷快乐体", R.string.font_style_zcool_kuai_le, R.string.font_name_zcool_kuai_le, R.font.cx_zcool_kuaile, "cx_zcool_kuaile.ttf", "ZCOOLKuaiLe-OFL.txt", FontGroup.Chinese),
-    BundledFont("zcoolXiaoWei", "站酷小薇", R.string.font_style_zcool_xiao_wei, R.string.font_name_zcool_xiao_wei, R.font.cx_zcool_xiaowei, "cx_zcool_xiaowei.ttf", "ZCOOLXiaoWei-OFL.txt", FontGroup.Chinese),
+    BundledFont("maShanZheng", "马善政楷书", R.string.font_style_ma_shan_zheng, R.string.font_name_ma_shan_zheng, null, "cx_ma_shan_zheng.ttf", "MaShanZheng-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_ma_shan_zheng.ttf", 5857936L, "6d2546bb189c732a8ca29af9e22457b152387d158aa459e4ac2ce1e51788b7fb")),
+    BundledFont("zhiMangXing", "志莽行书", R.string.font_style_zhi_mang_xing, R.string.font_name_zhi_mang_xing, null, "cx_zhi_mang_xing.ttf", "ZhiMangXing-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_zhi_mang_xing.ttf", 4063532L, "644e0cae9b40f0b10ab729a01bd32032e3973bac22be3dccae01bf6ae7fde969")),
+    BundledFont("longCang", "龙藏手书", R.string.font_style_long_cang, R.string.font_name_long_cang, null, "cx_long_cang.ttf", "LongCang-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_long_cang.ttf", 5162508L, "e5bf2c3f24ef2327c6f136d8f73e2f9dfdf44896fdbeb35a9515f44777bb91bc")),
+    BundledFont("liuJianMaoCao", "刘建毛草", R.string.font_style_liu_jian_mao_cao, R.string.font_name_liu_jian_mao_cao, null, "cx_liu_jian_mao_cao.ttf", "LiuJianMaoCao-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_liu_jian_mao_cao.ttf", 4951804L, "cab396b91a5b7c0b4005a35891180d06e6751f5ac261fe680aec65c1ae209033")),
+    BundledFont("zcoolKuaiLe", "站酷快乐体", R.string.font_style_zcool_kuai_le, R.string.font_name_zcool_kuai_le, null, "cx_zcool_kuaile.ttf", "ZCOOLKuaiLe-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_zcool_kuaile.ttf", 1514968L, "812a6fc1fe54b6d73a419245c32dfeba8aa33104d5be90d1cf6af082007cb71d")),
+    BundledFont("zcoolXiaoWei", "站酷小薇", R.string.font_style_zcool_xiao_wei, R.string.font_name_zcool_xiao_wei, null, "cx_zcool_xiaowei.ttf", "ZCOOLXiaoWei-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_zcool_xiaowei.ttf", 6313808L, "a42b620140f493db42f741351dfbf343c0936d58588ee8004b8b2a218d997ff1")),
     // 1.6.1: more Chinese styles.
-    BundledFont("lxgwWenKai", "霞鹜文楷 Lite", R.string.font_style_lxgw_wen_kai, R.string.font_name_lxgw_wen_kai, R.font.cx_lxgw_wenkai_lite, "cx_lxgw_wenkai_lite.ttf", "LXGWWenKaiLite-OFL.txt", FontGroup.Chinese),
-    BundledFont("notoSerifSc", "思源宋体", R.string.font_style_noto_serif_sc, R.string.font_name_noto_serif_sc, R.font.cx_noto_serif_sc, "cx_noto_serif_sc.ttf", "NotoSerifSC-OFL.txt", FontGroup.Chinese),
-    BundledFont("xiaolai", "小赖手写", R.string.font_style_xiaolai, R.string.font_name_xiaolai, R.font.cx_xiaolai, "cx_xiaolai.ttf", "Xiaolai-OFL.txt", FontGroup.Chinese),
-    BundledFont("zcoolQingKe", "站酷庆科黄油体", R.string.font_style_zcool_qing_ke, R.string.font_name_zcool_qing_ke, R.font.cx_zcool_qingke_huangyou, "cx_zcool_qingke_huangyou.ttf", "ZCOOLQingKeHuangYou-OFL.txt", FontGroup.Chinese),
-    BundledFont("smileySans", "得意黑", R.string.font_style_smiley_sans, R.string.font_name_smiley_sans, R.font.cx_smiley_sans, "cx_smiley_sans.ttf", "SmileySans-OFL.txt", FontGroup.Chinese),
+    BundledFont("lxgwWenKai", "霞鹜文楷 Lite", R.string.font_style_lxgw_wen_kai, R.string.font_name_lxgw_wen_kai, null, "cx_lxgw_wenkai_lite.ttf", "LXGWWenKaiLite-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_lxgw_wenkai_lite.ttf", 13949472L, "f799a538a3355877e597a0ae04050e897932c9ae7689eb9227c2953c5dd549ea")),
+    BundledFont("notoSerifSc", "思源宋体", R.string.font_style_noto_serif_sc, R.string.font_name_noto_serif_sc, null, "cx_noto_serif_sc.ttf", "NotoSerifSC-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_noto_serif_sc.ttf", 3380756L, "afeb892eb5786e12e2be5e72d823ea58789be827aba12d5bddd34204321a2e74")),
+    BundledFont("xiaolai", "小赖手写", R.string.font_style_xiaolai, R.string.font_name_xiaolai, null, "cx_xiaolai.ttf", "Xiaolai-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_xiaolai.ttf", 3112628L, "f2ea7493fd100aa022196662f145a2ff73856ef702d22a8744e8947373b60ed8")),
+    BundledFont("zcoolQingKe", "站酷庆科黄油体", R.string.font_style_zcool_qing_ke, R.string.font_name_zcool_qing_ke, null, "cx_zcool_qingke_huangyou.ttf", "ZCOOLQingKeHuangYou-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_zcool_qingke_huangyou.ttf", 3956640L, "24132cfaf2d395403ad02086abaad5d0e8433001eeb730cb23f56157161c2bec")),
+    BundledFont("smileySans", "得意黑", R.string.font_style_smiley_sans, R.string.font_name_smiley_sans, null, "cx_smiley_sans.ttf", "SmileySans-OFL.txt", FontGroup.Chinese, CloudFonts.Spec("cx_smiley_sans.ttf", 2629764L, "b447d7e781f08bc95c4c9f23ba71ed2b8ebb639aa7184485c71c4ca5afcd25c4")),
     // 1.6.1: English fonts from google/fonts, unmodified (SIL OFL 1.1 or Apache 2.0).
     BundledFont("enDancingScript", "Dancing Script", R.string.font_style_en_dancing_script, null, R.font.cx_en_dancing_script, "cx_en_dancing_script.ttf", "DancingScript-OFL.txt", FontGroup.English),
     BundledFont("enGreatVibes", "Great Vibes", R.string.font_style_en_great_vibes, null, R.font.cx_en_great_vibes, "cx_en_great_vibes.ttf", "GreatVibes-OFL.txt", FontGroup.English),
@@ -98,8 +105,25 @@ private val bundledByKey: Map<String, BundledFont> = BundledFonts.associateBy { 
 
 fun bundledFont(key: String): BundledFont? = bundledByKey[key]
 
-/** Bundled font resource for [key], or null for the system families and imported fonts. */
+/** Bundled font resource for [key], or null for the system families, imported fonts and downloadable fonts. */
 fun bundledFontRes(key: String): Int? = bundledByKey[key]?.res
+
+/** Download spec for a Chinese font that is fetched on first use, or null. */
+fun cloudFontSpec(key: String): CloudFonts.Spec? = bundledByKey[key]?.cloud
+
+private val cloudFamilies = HashMap<String, FontFamily>()
+
+/** Family of a downloadable font once its file is ready; otherwise starts the download and returns null. */
+private fun cloudFamily(spec: CloudFonts.Spec): FontFamily? {
+    val file = CloudFonts.fileFor(spec)
+    if (file == null) {
+        CloudFonts.request(spec)
+        return null
+    }
+    return synchronized(cloudFamilies) {
+        cloudFamilies[spec.file] ?: runCatching { FontFamily(AndroidTypeface.createFromFile(file)) }.getOrNull()?.also { cloudFamilies[spec.file] = it }
+    }
+}
 
 // One FontFamily per bundled font, created once so Compose's typeface cache is reused across screens.
 // FontFamily(Font(res)) is lazy: the file is only read the first time text is laid out with it.
@@ -126,13 +150,14 @@ fun userFontFamily(id: String): FontFamily? {
 /**
  * Maps a font key to the (family, weight) the caller applies to the text:
  * - system keys ("default", "bold", "serif", ...) -> platform families
- * - bundled keys -> the font in res/font
+ * - bundled keys -> the font in res/font, or the downloaded Chinese font (default family until it is ready)
  * - "user:<uuid>" -> a font the user imported; if it was deleted, the default family
  *
  * Unknown keys fall back to default.
  */
 fun fontFamilyFor(key: String): Pair<FontFamily, FontWeight> {
     bundledFontRes(key)?.let { return bundledFamily(it) to FontWeight.Normal }
+    cloudFontSpec(key)?.let { return (cloudFamily(it) ?: FontFamily.Default) to FontWeight.Normal }
     if (UserFontStore.isUserFontId(key)) {
         return (userFontFamily(key) ?: FontFamily.Default) to FontWeight.Normal
     }
@@ -159,4 +184,13 @@ internal fun fontPickerTabFor(key: String): Int = when {
     UserFontStore.isUserFontId(key) -> 2
     bundledFont(key)?.group == FontGroup.English -> 1
     else -> 0
+}
+
+/** [fontFamilyFor] for composables: switches to a downloadable font by itself once its file arrives. */
+@Composable
+fun rememberFontFamily(key: String): Pair<FontFamily, FontWeight> {
+    val ready by CloudFonts.ready.collectAsState()
+    val spec = cloudFontSpec(key)
+    val isReady = spec != null && spec.file in ready
+    return remember(key, isReady) { fontFamilyFor(key) }
 }

@@ -10,7 +10,7 @@ import java.net.URL
 data class RemoteRelease(val versionName: String, val apkUrl: String, val apkName: String)
 
 /**
- * 检查更新 (1.6.9): asks Gitee for the latest release of zilozarael/cangxia. This is the app's only network use,
+ * 检查更新 (1.6.9): asks Gitee for the latest release of zilozarael/cangxia. Besides downloading Chinese fonts on first use (CloudFonts), this is the app's only network use,
  * and it happens only when the user taps 检查更新. Nothing about the user or their letters is sent.
  */
 object OnlineUpdate {

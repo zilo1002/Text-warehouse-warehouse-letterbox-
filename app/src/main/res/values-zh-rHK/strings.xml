@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Generated from the 1.6.2 string table: values/ = English (fallback for every other system language), values-zh = 简体中文, values-zh-rTW / values-zh-rHK = 繁體中文, values-ja = 日本語, values-ko = 한국어. Keep keys and format arguments identical in every file. -->
 <resources>
-    <string name="about_intro">本地優先的個人文字收藏 App。不註冊帳號，記錄只保存在這台設備上；只在你點「檢查更新」時聯網，備份文件由你選擇保存位置，你寫的內容不會上傳。</string>
+    <string name="about_intro">本地優先的個人文字收藏 App。不註冊帳號，記錄只保存在這台設備上；只在檢查更新和下載中文字型時聯網，備份文件由你選擇保存位置，你寫的內容不會上傳。</string>
     <string name="about_local_note">記錄默認保存在此設備。備份文件由你選擇保存位置；應用不會自動上傳記錄。</string>
     <string name="about_title">關於倉匣</string>
     <string name="about_version">版本 %1$s（%2$d）</string>
@@ -188,6 +188,9 @@
     <string name="font_import_hint">支持 .ttf / .otf。字體只複製到本機的 App 私有目錄，不會上傳。</string>
     <string name="font_imported">已導入「%1$s」</string>
     <string name="font_importing">正在導入…</string>
+    <string name="font_cloud_tap_to_download">點按下載 · %1$s</string>
+    <string name="font_cloud_downloading">下載中…</string>
+    <string name="font_cloud_failed">字型下載失敗，請檢查網絡後重試</string>
     <string name="font_name_liu_jian_mao_cao">劉建毛草</string>
     <string name="font_name_long_cang">龍藏手書</string>
     <string name="font_name_lxgw_wen_kai">霞鶩文楷 Lite</string>
