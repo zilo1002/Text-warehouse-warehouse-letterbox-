@@ -40,7 +40,10 @@ android {
                     keyPassword = cangxiaSigningKeyPassword
                 }
             }
-            isMinifyEnabled = false
+            // 1.7.2: R8 drops unused code (mostly material-icons-extended): the APK goes from ~46 MB to a fraction, so
+            // in-app updates download faster and the Gitee upload fits. Names are kept (-dontobfuscate) to stay safe.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
