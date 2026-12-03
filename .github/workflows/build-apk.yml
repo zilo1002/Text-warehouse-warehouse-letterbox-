@@ -115,16 +115,45 @@ jobs:
           git add . && git commit -qm "apk $VERSION"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk-out
 
-      # Optional: mirror the release to Gitee (the in-app update source) when a GITEE_TOKEN secret exists.
-      - name: Publish Gitee Release for this version
+      # Mirror to Gitee (the in-app update source) when a GITEE_TOKEN secret exists. Idempotent: re-running
+      # uploads only what is missing — the Chinese fonts (release fonts-1, downloaded by the app on first use)
+      # and this version's APK — and keeps the version release as Gitee's "latest".
+      - name: Publish fonts and release to Gitee
         if: steps.signing.outputs.available == 'true' && github.ref == 'refs/heads/main'
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           if [ -z "$GITEE_TOKEN" ]; then echo "GITEE_TOKEN not set; skipping Gitee."; exit 0; fi
-          API="https://gitee.com/api/v5/repos/zilozarael/cangxia"
-          if curl -sf "$API/releases/tags/$VERSION?access_token=$GITEE_TOKEN" | grep -q '"id"'; then echo "Gitee $VERSION exists."; exit 0; fi
-          BRANCH="$(curl -sf "$API?access_token=$GITEE_TOKEN" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("default_branch") or "master")')"
-          ID="$(curl -sf -X POST "$API/releases" -F access_token="$GITEE_TOKEN" -F tag_name="$VERSION" -F name="仓匣 $VERSION" -F body="仓匣 $VERSION" -F target_commitish="$BRANCH" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')"
-          curl -sf -X POST "$API/releases/$ID/attach_files" -F access_token="$GITEE_TOKEN" -F file=@"cangxia-$VERSION.apk"
+          python3 - <<'PY'
+          import json, os, subprocess, glob
+          T = os.environ["GITEE_TOKEN"]; V = os.environ["VERSION"]
+          API = "https://gitee.com/api/v5/repos/zilozarael/cangxia"
+          def call(*args):
+              out = subprocess.run(["curl", "-s", "--retry", "3", *args], capture_output=True, text=True).stdout
+              try: return json.loads(out)
+              except Exception: return {}
+          def release(tag, body, prerelease):
+              r = call(f"{API}/releases/tags/{tag}?access_token={T}")
+              if r.get("id"): return r
+              return call("-X", "POST", f"{API}/releases", "-F", f"access_token={T}", "-F", f"tag_name={tag}",
+                          "-F", f"name={body}", "-F", f"body={body}", "-F", "target_commitish=master",
+                          "-F", f"prerelease={'true' if prerelease else 'false'}")
+          def attach(rel, path):
+              names = {a.get("name") for a in rel.get("assets", [])}
+              name = os.path.basename(path)
+              if name in names: print(name, "present"); return
+              r = call("-X", "POST", f"{API}/releases/{rel['id']}/attach_files", "-F", f"access_token={T}", "-F", f"file=@{path}")
+              print(name, "uploaded" if r.get("name") == name else f"FAILED {r}")
+              if r.get("name") != name: raise SystemExit(1)
+          fonts = release("fonts-1", "仓匣字体包 fonts-1", True)
+          for f in sorted(glob.glob("cloud-fonts/*.ttf")): attach(fonts, f)
+          rel = release(V, f"仓匣 {V}", False)
+          latest = call(f"{API}/releases/latest?access_token={T}")
+          if latest.get("tag_name") != V:
+              # A release created after this one (e.g. fonts-1) would hide it from the in-app update check.
+              call("-X", "DELETE", f"{API}/releases/{rel['id']}?access_token={T}")
+              rel = release(V, f"仓匣 {V}", False)
+          attach(rel, f"cangxia-{V}.apk")
+          print("latest:", call(f"{API}/releases/latest?access_token={T}").get("tag_name"))
+          PY
