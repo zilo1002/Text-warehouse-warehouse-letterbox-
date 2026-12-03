@@ -187,26 +187,23 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
         }
         Spacer(Modifier.height(4.dp))
-        if (note.title.isNotBlank()) Text(
-            highlightedTitle(note, searchTerms),
-            style = MaterialTheme.typography.titleSmall,
-            fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
-            color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        val hasThumbs = remember(attachments) { letterThumbMedia(attachments).isNotEmpty() }
-        val preview = highlightedPreview(note, searchTerms)
-        if (preview.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            // Fixed cell: the preview takes what is left and ends in an ellipsis (1.7.1: shorter above thumbnails).
-            Text(
-                preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = ink.copy(alpha = .86f),
-                maxLines = if (hasThumbs) 2 else 4, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        }
-        if (hasThumbs) {
-            Spacer(Modifier.height(6.dp))
-            LetterThumbStrip(attachments, GRID_THUMBS, GridThumbSize, moreColor = muted)
+        // 1.7.2: one small thumbnail to the right of the text (never a full-width strip).
+        Row(Modifier.weight(1f, fill = false)) {
+            Column(Modifier.weight(1f)) {
+                if (note.title.isNotBlank()) Text(
+                    highlightedTitle(note, searchTerms),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
+                    color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                val preview = highlightedPreview(note, searchTerms)
+                if (preview.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    // Fixed cell: the preview takes what is left and ends in an ellipsis.
+                    Text(preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = ink.copy(alpha = .86f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            LetterSideThumb(attachments, GridThumbSize, Modifier.padding(start = 8.dp, top = 2.dp))
         }
     }
 }
@@ -431,20 +428,21 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             if (mood.isNotEmpty()) Text(mood, fontSize = 22.sp)
         }
         Spacer(Modifier.height(8.dp))
-        if (note.title.isNotBlank()) Text(
-            highlightedTitle(note, searchTerms),
-            style = MaterialTheme.typography.headlineSmall,
-            fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.Bold else weight,
-            color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
-        val preview = highlightedPreview(note, searchTerms)
-        if (preview.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text(preview, style = MaterialTheme.typography.bodyLarge, fontFamily = family, color = ink.copy(alpha = .88f), lineHeight = 26.sp, maxLines = CARDS_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
-        }
-        if (remember(attachments) { letterThumbMedia(attachments).isNotEmpty() }) {
-            Spacer(Modifier.height(14.dp))
-            LetterThumbStrip(attachments, CARDS_THUMBS, CardsThumbSize, moreColor = muted)
+        Row {
+            Column(Modifier.weight(1f)) {
+                if (note.title.isNotBlank()) Text(
+                    highlightedTitle(note, searchTerms),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.Bold else weight,
+                    color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                val preview = highlightedPreview(note, searchTerms)
+                if (preview.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(preview, style = MaterialTheme.typography.bodyLarge, fontFamily = family, color = ink.copy(alpha = .88f), lineHeight = 26.sp, maxLines = CARDS_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            LetterSideThumb(attachments, CardsThumbSize, Modifier.padding(start = 14.dp, top = 4.dp))
         }
         val tags = tagsOf(note)
         if (tags.isNotEmpty()) {
@@ -679,10 +677,8 @@ private fun FeedItem(
                         },
                 )
             }
-            if (remember(attachments) { letterThumbMedia(attachments).isNotEmpty() }) {
-                Spacer(Modifier.height(12.dp))
-                LetterThumbStrip(attachments, FEED_THUMBS, FeedThumbSize, moreColor = muted)
-            }
         }
+        // 1.7.2: thumbnail at the right edge, level with the title, so the text keeps its width.
+        LetterSideThumb(attachments, FeedThumbSize, Modifier.padding(start = 12.dp, top = 30.dp))
     }
 }

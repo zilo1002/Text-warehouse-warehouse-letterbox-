@@ -2,9 +2,7 @@ package com.zilo1002.cangxia.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,7 +33,7 @@ import kotlinx.coroutines.withContext
 /*
  * 1.7.1: picture / video thumbnails on the outside of a letter in 网格, 卡片 and 动态 (the list already had them,
  * 瀑布流 has its cover). Same media as the 瀑布流 cover: photos, drawings and videos inserted into the letter, in
- * letter order, small drawn stickers excluded. A strip shows the first few; the rest are counted as "+N".
+ * letter order, small drawn stickers excluded. 1.7.2: shown as one small square beside the text, the rest as "+N".
  */
 
 private val ThumbKinds = setOf("photo", "drawing", "video")
@@ -55,35 +53,35 @@ internal fun thumbStrip(attachments: List<Attachment>, max: Int): ThumbStrip {
     return ThumbStrip(shown, media.size - shown.size)
 }
 
-/** Grid cards keep their fixed height: up to 3 small thumbnails. */
-internal const val GRID_THUMBS = 3
-internal val GridThumbSize = 34.dp
-/** 卡片: up to 4. */
-internal const val CARDS_THUMBS = 4
-internal val CardsThumbSize = 76.dp
-/** 动态: up to 3, like a social post. */
-internal const val FEED_THUMBS = 3
-internal val FeedThumbSize = 92.dp
+/** 1.7.2: one thumbnail on the right of the text; its size per view. */
+internal val GridThumbSize = 44.dp
+internal val CardsThumbSize = 72.dp
+internal val FeedThumbSize = 64.dp
 
-/** A row of thumbnails, or nothing when the letter has no picture / video. Taps go to the card underneath. */
+/**
+ * 1.7.2: the letter's first picture / video as ONE small square to the right of the text, with "+N" on its corner
+ * when there are more (1.7.1 put a full-width strip under the text, which took over the screen). Nothing when the
+ * letter has no picture / video. Taps go to the card underneath.
+ */
 @Composable
-internal fun LetterThumbStrip(attachments: List<Attachment>, max: Int, size: Dp, moreColor: Color, modifier: Modifier = Modifier) {
-    val strip = remember(attachments, max) { thumbStrip(attachments, max) }
-    if (strip.shown.isEmpty()) return
-    val corner = RoundedCornerShape(if (size < 48.dp) 6.dp else 10.dp)
-    Row(modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        strip.shown.forEach { attachment ->
-            Box(Modifier.size(size).clip(corner).background(CangxiaBorder.copy(alpha = .35f)), contentAlignment = Alignment.Center) {
-                LetterThumbImage(attachment)
-                if (attachment.kind == "video") {
-                    Text(
-                        "▶", color = Color.White, fontSize = if (size < 48.dp) 9.sp else 13.sp,
-                        modifier = Modifier.background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-            }
+internal fun LetterSideThumb(attachments: List<Attachment>, size: Dp, modifier: Modifier = Modifier) {
+    val strip = remember(attachments) { thumbStrip(attachments, 1) }
+    val first = strip.shown.firstOrNull() ?: return
+    val small = size < 56.dp
+    Box(modifier.size(size).clip(RoundedCornerShape(if (small) 6.dp else 10.dp)).background(CangxiaBorder.copy(alpha = .35f)).clearAndSetSemantics { }) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LetterThumbImage(first) }
+        if (first.kind == "video") {
+            Text(
+                "▶", color = Color.White, fontSize = if (small) 9.sp else 12.sp,
+                modifier = Modifier.align(Alignment.Center).background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+            )
         }
-        if (strip.more > 0) Text("+${strip.more}", style = MaterialTheme.typography.labelMedium, color = moreColor)
+        if (strip.more > 0) {
+            Text(
+                "+${strip.more}", color = Color.White, fontSize = if (small) 9.sp else 11.sp,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp).background(Color(0x99000000), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp),
+            )
+        }
     }
 }
 

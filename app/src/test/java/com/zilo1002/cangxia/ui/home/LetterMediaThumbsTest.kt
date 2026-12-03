@@ -24,11 +24,18 @@ class LetterMediaThumbsTest {
     @Test
     fun stripCountsTheRest() {
         val list = (1L..6L).map { att(it, "photo", it.toInt()) }
-        val strip = thumbStrip(list, GRID_THUMBS)
+        val strip = thumbStrip(list, 3)
         assertEquals(listOf(1L, 2L, 3L), strip.shown.map { it.id })
         assertEquals(3, strip.more)
-        assertEquals(0, thumbStrip(list.take(2), GRID_THUMBS).more)
-        assertTrue(thumbStrip(emptyList(), FEED_THUMBS).shown.isEmpty())
+        assertEquals(0, thumbStrip(list.take(2), 3).more)
+        assertTrue(thumbStrip(emptyList(), 1).shown.isEmpty())
+    }
+
+    @Test
+    fun sideThumbShowsOneAndCountsTheRest() {
+        val strip = thumbStrip((1L..4L).map { att(it, "photo", it.toInt()) }, 1)
+        assertEquals(listOf(1L), strip.shown.map { it.id })
+        assertEquals(3, strip.more)
     }
 
     @Test
