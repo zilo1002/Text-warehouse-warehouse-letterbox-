@@ -132,6 +132,7 @@ internal val GridCardHeight = 188.dp
 @Composable
 internal fun LetterGrid(
     notes: List<Note>,
+    attachmentsByNote: Map<Long, List<Attachment>>,
     selectedIds: Set<Long>,
     searchTerms: List<String>,
     onClick: (Note) -> Unit,
@@ -146,14 +147,14 @@ internal fun LetterGrid(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(notes, key = { it.id }) { note ->
-            EnvelopeGridCard(note, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            EnvelopeGridCard(note, attachmentsByNote[note.id].orEmpty(), note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EnvelopeGridCard(note: Note, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val ink = photo?.palette?.text ?: CangxiaInk
     val muted = photo?.palette?.muted ?: CangxiaMuted
@@ -192,11 +193,20 @@ private fun EnvelopeGridCard(note: Note, isSelected: Boolean, searchTerms: List<
             fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
             color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
+        val hasThumbs = remember(attachments) { letterThumbMedia(attachments).isNotEmpty() }
         val preview = highlightedPreview(note, searchTerms)
         if (preview.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            // Fixed cell: the preview takes what is left and ends in an ellipsis.
-            Text(preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = ink.copy(alpha = .86f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+            // Fixed cell: the preview takes what is left and ends in an ellipsis (1.7.1: shorter above thumbnails).
+            Text(
+                preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = ink.copy(alpha = .86f),
+                maxLines = if (hasThumbs) 2 else 4, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (hasThumbs) {
+            Spacer(Modifier.height(6.dp))
+            LetterThumbStrip(attachments, GRID_THUMBS, GridThumbSize, moreColor = muted)
         }
     }
 }
@@ -375,6 +385,7 @@ internal const val CARDS_PREVIEW_LINES = 6
 @Composable
 internal fun LetterCards(
     notes: List<Note>,
+    attachmentsByNote: Map<Long, List<Attachment>>,
     selectedIds: Set<Long>,
     searchTerms: List<String>,
     onClick: (Note) -> Unit,
@@ -388,14 +399,14 @@ internal fun LetterCards(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(notes, key = { it.id }) { note ->
-            BigLetterCard(note, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            BigLetterCard(note, attachmentsByNote[note.id].orEmpty(), note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BigLetterCard(note: Note, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val (paper, paperText) = remember(note.backgroundKey) { backgroundColors(note.backgroundKey) }
     val ink = photo?.palette?.text ?: paperText
@@ -430,6 +441,10 @@ private fun BigLetterCard(note: Note, isSelected: Boolean, searchTerms: List<Str
         if (preview.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text(preview, style = MaterialTheme.typography.bodyLarge, fontFamily = family, color = ink.copy(alpha = .88f), lineHeight = 26.sp, maxLines = CARDS_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+        }
+        if (remember(attachments) { letterThumbMedia(attachments).isNotEmpty() }) {
+            Spacer(Modifier.height(14.dp))
+            LetterThumbStrip(attachments, CARDS_THUMBS, CardsThumbSize, moreColor = muted)
         }
         val tags = tagsOf(note)
         if (tags.isNotEmpty()) {
@@ -563,6 +578,7 @@ private fun HeaderCell(
 @Composable
 internal fun LetterFeed(
     notes: List<Note>,
+    attachmentsByNote: Map<Long, List<Attachment>>,
     author: String,
     selectedIds: Set<Long>,
     searchTerms: List<String>,
@@ -574,7 +590,7 @@ internal fun LetterFeed(
     val initial = remember(author) { avatarInitial(author) }
     LazyColumn(modifier.fillMaxSize().readableWidth()) {
         items(notes, key = { it.id }) { note ->
-            FeedItem(note, author, initial, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            FeedItem(note, attachmentsByNote[note.id].orEmpty(), author, initial, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
         }
         item(key = "feed-bottom") { Spacer(Modifier.height(88.dp)) }
@@ -585,6 +601,7 @@ internal fun LetterFeed(
 @Composable
 private fun FeedItem(
     note: Note,
+    attachments: List<Attachment>,
     author: String,
     initial: String,
     now: Long,
@@ -661,6 +678,10 @@ private fun FeedItem(
                             }
                         },
                 )
+            }
+            if (remember(attachments) { letterThumbMedia(attachments).isNotEmpty() }) {
+                Spacer(Modifier.height(12.dp))
+                LetterThumbStrip(attachments, FEED_THUMBS, FeedThumbSize, moreColor = muted)
             }
         }
     }

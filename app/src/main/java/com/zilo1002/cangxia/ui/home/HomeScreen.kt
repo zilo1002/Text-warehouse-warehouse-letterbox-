@@ -476,7 +476,7 @@ fun HomeScreen(
             }
         } else if (viewMode == HomeViewMode.GRID) {
             LetterGrid(
-                notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                notes = visibleNotes, attachmentsByNote = attachmentsByNote, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
                 onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
                 modifier = Modifier.padding(padding),
             )
@@ -488,7 +488,7 @@ fun HomeScreen(
             )
         } else if (viewMode == HomeViewMode.CARDS) {
             LetterCards(
-                notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                notes = visibleNotes, attachmentsByNote = attachmentsByNote, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
                 onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
                 modifier = Modifier.padding(padding),
             )
@@ -501,6 +501,7 @@ fun HomeScreen(
         } else if (viewMode == HomeViewMode.FEED) {
             LetterFeed(
                 notes = visibleNotes,
+                attachmentsByNote = attachmentsByNote,
                 author = displayAuthor(signature, stringResource(R.string.feed_default_author)),
                 selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
                 onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
