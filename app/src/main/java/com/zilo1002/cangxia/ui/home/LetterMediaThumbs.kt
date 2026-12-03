@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 /*
  * 1.7.1: picture / video thumbnails on the outside of a letter in 网格, 卡片 and 动态 (the list already had them,
  * 瀑布流 has its cover). Same media as the 瀑布流 cover: photos, drawings and videos inserted into the letter, in
- * letter order, small drawn stickers excluded. 1.7.2: shown as one small square beside the text, the rest as "+N".
+ * letter order, small drawn stickers excluded. shown as one small square beside the text, the rest as "+N".
  */
 
 private val ThumbKinds = setOf("photo", "drawing", "video")
@@ -53,14 +53,14 @@ internal fun thumbStrip(attachments: List<Attachment>, max: Int): ThumbStrip {
     return ThumbStrip(shown, media.size - shown.size)
 }
 
-/** 1.7.2: one thumbnail on the right of the text; its size per view. */
+/** One thumbnail on the right of the text; its size per view. */
 internal val GridThumbSize = 44.dp
 internal val CardsThumbSize = 72.dp
 internal val FeedThumbSize = 64.dp
 
 /**
- * 1.7.2: the letter's first picture / video as ONE small square to the right of the text, with "+N" on its corner
- * when there are more (1.7.1 put a full-width strip under the text, which took over the screen). Nothing when the
+ * The letter's first picture / video as ONE small square to the right of the text, with "+N" on its corner
+ * when there are more. Nothing when the
  * letter has no picture / video. Taps go to the card underneath.
  */
 @Composable

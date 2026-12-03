@@ -187,7 +187,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
         }
         Spacer(Modifier.height(4.dp))
-        // 1.7.2: one small thumbnail to the right of the text (never a full-width strip).
+        // 1.7.1: one small thumbnail to the right of the text (never a full-width strip).
         Row(Modifier.weight(1f, fill = false)) {
             Column(Modifier.weight(1f)) {
                 if (note.title.isNotBlank()) Text(
@@ -678,7 +678,7 @@ private fun FeedItem(
                 )
             }
         }
-        // 1.7.2: thumbnail at the right edge, level with the title, so the text keeps its width.
+        // 1.7.1: thumbnail at the right edge, level with the title, so the text keeps its width.
         LetterSideThumb(attachments, FeedThumbSize, Modifier.padding(start = 12.dp, top = 30.dp))
     }
 }

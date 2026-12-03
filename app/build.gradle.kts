@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 57
-        versionName = "1.7.2"
+        versionCode = 56
+        versionName = "1.7.1"
         // 1.6.2 i18n: ship only the app's own languages (drops unused library translations).
         // values/ = English (fallback), values-zh = 简体中文, zh-rTW / zh-rHK = 繁體中文, ja, ko.
         resourceConfigurations += listOf("en", "zh", "zh-rTW", "zh-rHK", "ja", "ko")
@@ -40,7 +40,7 @@ android {
                     keyPassword = cangxiaSigningKeyPassword
                 }
             }
-            // 1.7.2: R8 drops unused code (mostly material-icons-extended): the APK goes from ~46 MB to a fraction, so
+            // 1.7.1: R8 drops unused code (mostly material-icons-extended): the APK goes from ~46 MB to a fraction, so
             // in-app updates download faster and the Gitee upload fits. Names are kept (-dontobfuscate) to stay safe.
             isMinifyEnabled = true
             isShrinkResources = true
