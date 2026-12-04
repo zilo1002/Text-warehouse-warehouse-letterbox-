@@ -295,9 +295,10 @@ fun CalendarScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = note.body,
+                        val calendarBody = com.zilo1002.cangxia.ui.home.previewBody(note.body)
+                        if (calendarBody.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
+                        if (calendarBody.isNotEmpty()) Text(
+                            text = calendarBody,
                             style = MaterialTheme.typography.bodyMedium,
                             color = CangxiaInk,
                             maxLines = 2,

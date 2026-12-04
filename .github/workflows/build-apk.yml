@@ -115,6 +115,32 @@ jobs:
           git add . && git commit -qm "apk $VERSION"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk-out
 
+      # 1.7.2: overseas update source. The source repo is private, so APK and fonts are mirrored to the public
+      # repo zilo1002/cangxia (needs secret CANGXIA_PUBLIC_RELEASE_TOKEN, contents:write on that repo). Runs before
+      # Gitee because it is fast; idempotent like the Gitee step. fonts-1 is a prerelease so it never becomes "latest".
+      - name: Publish fonts and release to public GitHub repo
+        if: steps.signing.outputs.available == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.CANGXIA_PUBLIC_RELEASE_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "CANGXIA_PUBLIC_RELEASE_TOKEN not set; skipping public GitHub."; exit 0; fi
+          R=zilo1002/cangxia
+          if ! gh release view fonts-1 -R "$R" >/dev/null 2>&1; then
+            gh release create fonts-1 -R "$R" --prerelease --title "仓匣字体包 fonts-1" --notes "仓匣按需下载的中文字体"
+          fi
+          have="$(gh release view fonts-1 -R "$R" --json assets -q '.assets[].name')"
+          for f in cloud-fonts/*.ttf; do
+            n="$(basename "$f")"
+            if printf '%s\n' "$have" | grep -qx "$n"; then echo "$n present"; else gh release upload fonts-1 "$f" -R "$R"; fi
+          done
+          if gh release view "v$VERSION" -R "$R" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "cangxia-$VERSION.apk" -R "$R" --clobber
+          else
+            gh release create "v$VERSION" "cangxia-$VERSION.apk" -R "$R" --title "仓匣 $VERSION" --notes "仓匣 $VERSION" --latest
+          fi
+          gh release view -R "$R" --json tagName -q .tagName
+
       # Mirror to Gitee (the in-app update source) when a GITEE_TOKEN secret exists. Idempotent: re-running
       # uploads only what is missing — the Chinese fonts (release fonts-1, downloaded by the app on first use)
       # and this version's APK — and keeps the version release as Gitee's "latest".

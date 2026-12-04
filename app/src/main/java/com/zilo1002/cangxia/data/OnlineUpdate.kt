@@ -6,19 +6,32 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** The newest release published on Gitee: its version name (from the tag) and the APK to download. */
+/** The newest published release: its version name (from the tag) and the APK to download. */
 data class RemoteRelease(val versionName: String, val apkUrl: String, val apkName: String)
 
 /**
- * 检查更新 (1.6.9): asks Gitee for the latest release of zilozarael/cangxia. Besides downloading Chinese fonts on first use (CloudFonts), this is the app's only network use,
+ * 检查更新 (1.6.9): asks for the latest public release of 仓匣 — 1.7.2: Gitee in mainland China, GitHub elsewhere,
+ * the other as fallback ([DownloadSource]). Besides downloading Chinese fonts on first use (CloudFonts), this is the app's only network use,
  * and it happens only when the user taps 检查更新. Nothing about the user or their letters is sent.
  */
 object OnlineUpdate {
-    const val LATEST_RELEASE_API = "https://gitee.com/api/v5/repos/zilozarael/cangxia/releases/latest"
     private const val MAX_APK_BYTES = 300L * 1024 * 1024
 
-    /** Call off the main thread. Throws on network or parse failure; null when the release has no APK. */
-    fun fetchLatest(): RemoteRelease? = parseLatestRelease(httpGet(LATEST_RELEASE_API))
+    /**
+     * Call off the main thread. Tries each source in order and returns the first release that carries an APK
+     * (a release still uploading has none yet, so the next source is asked). Throws when every source fails.
+     */
+    fun fetchLatest(context: Context): RemoteRelease? {
+        var failure: Throwable? = null
+        for (source in DownloadSource.order(context)) {
+            val release = runCatching { parseLatestRelease(httpGet(source.latestReleaseApi)) }
+                .onFailure { failure = it }
+                .getOrNull()
+            if (release != null) return release
+        }
+        failure?.let { throw it }
+        return null
+    }
 
     /** Downloads [release] into the cache and returns the file. Call off the main thread. */
     fun download(context: Context, release: RemoteRelease): File {
@@ -66,12 +79,13 @@ object OnlineUpdate {
             readTimeout = 30_000
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "Cangxia")
+            setRequestProperty("Accept", "application/json, application/octet-stream, */*")
         }
 
     private fun safeName(name: String) = name.replace(Regex("[^0-9A-Za-z._-]"), "_")
 }
 
-/** Reads Gitee's latest-release JSON. Pure, unit-tested. */
+/** Reads a Gitee or GitHub latest-release JSON (same tag_name / assets[].browser_download_url shape). Pure, unit-tested. */
 fun parseLatestRelease(json: String): RemoteRelease? {
     val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
     val version = root.optString("tag_name").trim().removePrefix("v").removePrefix("V")

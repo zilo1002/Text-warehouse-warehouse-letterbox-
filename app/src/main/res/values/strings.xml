@@ -267,7 +267,7 @@
     <string name="image_missing">Image not found</string>
     <string name="image_unreadable">Couldn\'t read this image</string>
     <string name="install_update">Check for updates</string>
-    <string name="install_update_sub">See on Gitee whether a newer Cangxia is out</string>
+    <string name="install_update_sub">See whether a newer Cangxia is out</string>
     <string name="kind_drawing">Drawing</string>
     <string name="kind_media">Media</string>
     <string name="kind_photo">Photo</string>

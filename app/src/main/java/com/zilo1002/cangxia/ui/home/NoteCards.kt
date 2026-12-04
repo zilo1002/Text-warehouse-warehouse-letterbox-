@@ -148,7 +148,7 @@ internal fun NoteCard(
         highlightSearchMatches(note.title.trim(), searchTerms, highlightStyle)
     }
     val bodyText = remember(note.body, searchTerms) {
-        if (searchTerms.isEmpty()) AnnotatedString(note.body)
+        if (searchTerms.isEmpty()) AnnotatedString(previewBody(note.body))
         else highlightSearchMatches(searchSnippet(searchableBody(note.body), searchTerms), searchTerms, highlightStyle)
     }
     Box(
@@ -182,14 +182,17 @@ internal fun NoteCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = bodyText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = noteTextColor,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        // 1.7.2: a media-only letter shows just its thumbnails, never the 〔媒体:…〕 placeholder.
+        if (bodyText.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = bodyText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = noteTextColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         val voices = attachments.filter { it.kind == "voice" }
         val media = attachments.filter { it.kind in setOf("drawing", "photo", "video") }.take(3)
         if (voices.isNotEmpty() || media.isNotEmpty()) {

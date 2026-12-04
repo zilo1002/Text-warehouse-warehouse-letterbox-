@@ -6,7 +6,12 @@ import com.zilo1002.cangxia.util.tr
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.widget.VideoView
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -178,8 +183,12 @@ fun PhotoBlock(
 }
 
 /**
- * Plays a video file from filesDir/media inline with a [VideoView].
- * Tapping the overlay button toggles play / pause.
+ * Plays a video file from filesDir/media inline.
+ *
+ * 1.7.2: no player exists until the play button is tapped; until then the first frame
+ * (read off the main thread) stands in. The player draws into a [TextureView] and is
+ * released on a background thread, so leaving a note with a video never blocks the UI
+ * (VideoView released its MediaPlayer on the main thread, which froze the screen on exit).
  */
 @Composable
 fun VideoBlock(
@@ -195,25 +204,25 @@ fun VideoBlock(
 ) {
     val context = LocalContext.current
     val file = remember(fileName) { File(context.filesDir, "media/$fileName") }
-    var videoView by remember { mutableStateOf<VideoView?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
-
-    val currentVideoView by rememberUpdatedState(videoView)
-    DisposableEffect(Unit) {
-        onDispose {
-            try {
-                currentVideoView?.stopPlayback()
-            } catch (ignored: Exception) {
-            }
-        }
+    val exists = remember(fileName) { file.exists() }
+    var started by remember(fileName) { mutableStateOf(false) }
+    var isPlaying by remember(fileName) { mutableStateOf(false) }
+    val player = remember(fileName) { VideoPlayerHolder() }
+    var poster by remember(fileName) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(fileName) {
+        if (exists) poster = withContext(Dispatchers.IO) { loadVideoPoster(file) }
     }
+    DisposableEffect(player) {
+        onDispose { player.releaseAsync() }
+    }
+    val sizeModifier = if (fullScreen) Modifier.fillMaxSize() else if (fixedHeight) Modifier.fillMaxWidth().height(240.dp) else Modifier.fillMaxWidth().aspectRatio(16f / 9f)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape),
     ) {
-        if (!file.exists()) {
+        if (!exists) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -224,32 +233,39 @@ fun VideoBlock(
                 Text(text = tr(R.string.video_missing), fontSize = 14.sp, color = CangxiaMuted)
             }
         } else {
-            AndroidView(
-                factory = { ctx ->
-                    VideoView(ctx).apply {
-                        setVideoPath(file.absolutePath)
-                        setOnPreparedListener { it.isLooping = false }
-                        setOnCompletionListener { isPlaying = false }
-                        setOnErrorListener { _, _, _ -> true }
-                        videoView = this
+            Box(sizeModifier.background(if (fullScreen) androidx.compose.ui.graphics.Color.Black else CangxiaBorder)) {
+                if (started) {
+                    AndroidView(
+                        factory = { ctx ->
+                            TextureView(ctx).also { view ->
+                                player.attach(view, file.absolutePath, onCompletion = { isPlaying = false })
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (!isPlaying && !player.hasFirstFrame) {
+                    poster?.let {
+                        Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                     }
-                },
-                modifier = (if (fullScreen) Modifier.fillMaxSize() else if (fixedHeight) Modifier.fillMaxWidth().height(240.dp) else Modifier.fillMaxWidth().aspectRatio(16f / 9f)).background(CangxiaBorder),
-            )
+                }
+            }
             if (onSurfaceTap != null) {
-                // Sits between the VideoView and the play button, so the platform view never swallows the tap.
                 Box(Modifier.matchParentSize().pointerInput(onSurfaceTap) {
                     detectTapGestures(onTap = { onSurfaceTap() })
                 })
             }
             IconButton(
                 onClick = {
-                    val view = videoView ?: return@IconButton
-                    if (view.isPlaying) {
-                        view.pause()
+                    if (!started) {
+                        started = true
+                        player.playWhenReady = true
+                        isPlaying = true
+                    } else if (player.isPlaying()) {
+                        player.pause()
                         isPlaying = false
                     } else {
-                        view.start()
+                        player.play()
                         isPlaying = true
                     }
                 },
@@ -272,10 +288,7 @@ fun VideoBlock(
         }
         if (onDelete != null) IconButton(
             onClick = {
-                try {
-                    videoView?.stopPlayback()
-                } catch (ignored: Exception) {
-                }
+                player.releaseAsync()
                 onDelete()
             },
             modifier = Modifier
@@ -290,6 +303,115 @@ fun VideoBlock(
                 tint = CangxiaInk,
             )
         }
+    }
+}
+
+/** First frame of a video, scaled down; null when it cannot be read. Call off the main thread. */
+internal fun loadVideoPoster(file: File): androidx.compose.ui.graphics.ImageBitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.absolutePath)
+        val frame = if (android.os.Build.VERSION.SDK_INT >= 27) {
+            retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 960, 960)
+        } else {
+            retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+        }
+        frame?.asImageBitmap()
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+/**
+ * A MediaPlayer bound to a TextureView, letterboxed to the video's aspect ratio.
+ * [releaseAsync] hands the player to a background thread, so disposal never blocks the UI.
+ */
+internal class VideoPlayerHolder {
+    private var mediaPlayer: MediaPlayer? = null
+    private var surface: Surface? = null
+    private var prepared = false
+    private var videoWidth = 0
+    private var videoHeight = 0
+    var playWhenReady = false
+    var hasFirstFrame by mutableStateOf(false)
+        private set
+
+    fun attach(view: TextureView, path: String, onCompletion: () -> Unit) {
+        view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> fit(v as TextureView) }
+        view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                val s = Surface(texture)
+                surface = s
+                val mp = MediaPlayer()
+                mediaPlayer = mp
+                try {
+                    mp.setSurface(s)
+                    mp.setDataSource(path)
+                    mp.setOnVideoSizeChangedListener { _, w, h ->
+                        videoWidth = w; videoHeight = h; fit(view)
+                    }
+                    mp.setOnPreparedListener {
+                        prepared = true
+                        if (playWhenReady) it.start()
+                    }
+                    mp.setOnInfoListener { _, what, _ ->
+                        if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) hasFirstFrame = true
+                        false
+                    }
+                    mp.setOnCompletionListener { onCompletion() }
+                    mp.setOnErrorListener { _, _, _ -> onCompletion(); true }
+                    mp.prepareAsync()
+                } catch (_: Exception) {
+                    onCompletion()
+                }
+            }
+
+            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = fit(view)
+            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                releaseAsync()
+                onCompletion()
+                return true
+            }
+            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+        }
+    }
+
+    private fun fit(view: TextureView) {
+        val w = view.width.toFloat()
+        val h = view.height.toFloat()
+        if (w <= 0f || h <= 0f || videoWidth <= 0 || videoHeight <= 0) return
+        val scale = minOf(w / videoWidth, h / videoHeight)
+        val matrix = Matrix()
+        matrix.setScale(videoWidth * scale / w, videoHeight * scale / h, w / 2f, h / 2f)
+        view.setTransform(matrix)
+    }
+
+    fun isPlaying(): Boolean = runCatching { mediaPlayer?.isPlaying == true }.getOrDefault(false)
+
+    fun play() {
+        playWhenReady = true
+        if (prepared) runCatching { mediaPlayer?.start() }
+    }
+
+    fun pause() {
+        playWhenReady = false
+        if (prepared) runCatching { mediaPlayer?.pause() }
+    }
+
+    fun releaseAsync() {
+        val mp = mediaPlayer ?: return
+        val s = surface
+        mediaPlayer = null
+        surface = null
+        prepared = false
+        playWhenReady = false
+        Thread {
+            runCatching { mp.reset() }
+            runCatching { mp.release() }
+            runCatching { s?.release() }
+        }.apply { name = "cangxia-video-release" }.start()
     }
 }
 

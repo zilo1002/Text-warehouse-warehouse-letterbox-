@@ -267,7 +267,7 @@
     <string name="image_missing">画像が見つかりません</string>
     <string name="image_unreadable">この画像を読み込めません</string>
     <string name="install_update">アップデートを確認</string>
-    <string name="install_update_sub">Gitee で新しいバージョンがあるか確認します</string>
+    <string name="install_update_sub">新しいバージョンがあるか確認します</string>
     <string name="kind_drawing">手描き</string>
     <string name="kind_media">メディア</string>
     <string name="kind_photo">写真</string>

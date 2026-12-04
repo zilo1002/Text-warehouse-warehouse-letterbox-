@@ -267,7 +267,7 @@
     <string name="image_missing">圖片找不到了</string>
     <string name="image_unreadable">無法讀取這張圖片</string>
     <string name="install_update">檢查更新</string>
-    <string name="install_update_sub">在 Gitee 上查看有沒有新版本</string>
+    <string name="install_update_sub">查看有沒有新版本</string>
     <string name="kind_drawing">手繪</string>
     <string name="kind_media">媒體</string>
     <string name="kind_photo">照片</string>

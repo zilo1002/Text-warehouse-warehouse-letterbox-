@@ -148,7 +148,7 @@ fun AboutScreen(
     fun checkForUpdate() {
         checkState = CheckUpdateState.Checking
         scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.fetchLatest() } }
+            val result = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.fetchLatest(context) } }
             if (checkState != CheckUpdateState.Checking) return@launch
             val release = result.getOrNull()
             checkState = when {

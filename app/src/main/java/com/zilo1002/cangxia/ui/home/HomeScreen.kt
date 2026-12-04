@@ -212,7 +212,7 @@ fun HomeScreen(
                         buildString {
                             append(formatDateTime(note.createdAt)).append("\n")
                             if (note.title.isNotBlank()) append(note.title).append("\n")
-                            append(note.body)
+                            append(com.zilo1002.cangxia.data.InlineMediaAnchors.withoutTokens(note.body).trim())
                             if (note.tags.isNotBlank()) append("\n\n").append(tagsLabel).append(note.tags)
                         }
                     }

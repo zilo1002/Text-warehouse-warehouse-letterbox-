@@ -22,7 +22,7 @@ internal fun searchTerms(query: String): List<String> =
 internal fun noteMatchesSearch(note: Note, terms: List<String>): Boolean =
     terms.all { term ->
         note.title.contains(term, ignoreCase = true) ||
-            note.body.contains(term, ignoreCase = true) ||
+            searchableBody(note.body).contains(term, ignoreCase = true) ||
             note.tags.contains(term, ignoreCase = true)
     }
 

@@ -16,12 +16,14 @@ import java.security.MessageDigest
 
 /**
  * 1.7.1: the large Chinese fonts are no longer inside the APK (they were ~54 MB of a 46 MB package).
- * Each one is downloaded from Cangxia's public Gitee release "fonts-1" the first time it is chosen or a letter
+ * Each one is downloaded from Cangxia's public release "fonts-1" (1.7.2: Gitee in mainland China, GitHub elsewhere) the first time it is chosen or a letter
  * using it is shown, checked against its size and SHA-256, and kept in the app's private files for offline use.
  * Until it is ready, text falls back to the default font; nothing in the letter changes.
  */
 object CloudFonts {
     const val BASE_URL = "https://gitee.com/zilozarael/cangxia/releases/download/fonts-1/"
+    /** 1.7.2: sources in the order to try (Gitee in mainland China, GitHub elsewhere); set by [init]. */
+    @Volatile private var sources: List<DownloadSource> = listOf(DownloadSource.GITEE, DownloadSource.GITHUB)
     private const val DIR = "fonts-cloud"
     /** An automatic (not user-tapped) retry waits this long after a failure, so offline lists never hammer. */
     private const val AUTO_RETRY_MS = 60_000L
@@ -29,6 +31,7 @@ object CloudFonts {
     /** A downloadable font file: its name on the release, exact size and SHA-256 (hex). */
     data class Spec(val file: String, val bytes: Long, val sha256: String) {
         val url: String get() = BASE_URL + file
+        fun urlFrom(source: DownloadSource): String = source.fontsBaseUrl + file
     }
 
     private var dir: File? = null
@@ -45,6 +48,7 @@ object CloudFonts {
     val downloading: StateFlow<Set<String>> = _downloading
 
     fun init(context: Context) {
+        sources = runCatching { DownloadSource.order(context) }.getOrDefault(sources)
         if (dir != null) return
         val d = File(context.applicationContext.filesDir, DIR).apply { mkdirs() }
         d.listFiles()?.filter { it.name.endsWith(".part") }?.forEach { it.delete() }
@@ -76,7 +80,7 @@ object CloudFonts {
             running.getOrPut(spec.file) {
                 _downloading.value = _downloading.value + spec.file
                 scope.async {
-                    val ok = runCatching { download(d, spec) }.isSuccess
+                    val ok = sources.any { source -> runCatching { download(d, spec, spec.urlFrom(source)) }.isSuccess }
                     synchronized(running) {
                         running.remove(spec.file)
                         if (ok) lastFailure.remove(spec.file) else lastFailure[spec.file] = System.currentTimeMillis()
@@ -90,9 +94,9 @@ object CloudFonts {
         return job.await()
     }
 
-    private fun download(dir: File, spec: Spec) {
+    private fun download(dir: File, spec: Spec, url: String) {
         val part = File(dir, spec.file + ".part")
-        val connection = (URL(spec.url).openConnection() as HttpURLConnection).apply {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
             instanceFollowRedirects = true

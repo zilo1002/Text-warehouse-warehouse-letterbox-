@@ -106,6 +106,9 @@ class LetterLayoutsTest {
     @Test
     fun previewKeepsLineBreaksButDropsBlankLines() {
         assertEquals("长安回望绣成堆，\n山顶千门次第开。", previewBody("长安回望绣成堆，\n\n\n山顶千门次第开。  \n"))
+        // 1.7.2: a media-only letter has no preview text (no 〔媒体:…〕 placeholder on its card).
+        assertEquals("", previewBody(com.zilo1002.cangxia.data.InlineMediaAnchors.token("photo", "cec8b4bcc818")))
+        assertEquals("看", previewBody("看" + com.zilo1002.cangxia.data.InlineMediaAnchors.token("video", "08e67dcdf080")))
     }
 
     @Test
