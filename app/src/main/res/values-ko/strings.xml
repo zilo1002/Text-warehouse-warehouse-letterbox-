@@ -291,7 +291,8 @@
     <string name="ls_hint1">편지 더미를 눌러 편지를 꺼내세요</string>
     <string name="ls_hint2">한 번 더 눌러 편지지를 꺼내세요</string>
     <string name="ls_hint3">마지막으로 눌러 편지지를 펼치세요</string>
-    <string name="ls_hint4">편지지 바깥을 누르면 처음부터, 아래 버튼으로 다른 편지를 볼 수 있습니다</string>
+    <string name="ls_hint4">편지지를 누르면 전문을 열고, 바깥을 누르면 처음부터, 아래 버튼으로 다른 편지를 볼 수 있습니다</string>
+    <string name="ls_reset">처음부터</string>
     <string name="ls_idle_draw">편지 더미를 누르면 무작위로 한 통을 뽑습니다</string>
     <string name="ls_idle_pile">편지 더미를 눌러 편지를 고르세요</string>
     <string name="ls_lang">ko</string>

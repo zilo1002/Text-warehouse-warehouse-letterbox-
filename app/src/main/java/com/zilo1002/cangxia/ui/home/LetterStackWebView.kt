@@ -15,7 +15,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,9 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.editor.sampleEnvelopeColor
 import com.zilo1002.cangxia.ui.editor.stackEnvelopeColorHex
@@ -95,7 +91,8 @@ internal class LetterStackBridge(private val main: Handler) {
  * 信封抽取 / 信封叠放: hosts the bundled CSS-3D letter pile (assets/letter_stack/index.html). The pile keeps
  * the 10-letter height above 10 letters. In [LetterStackMode.DRAW] tap 1 spins the blind-draw reel and pulls a
  * random note; in [LetterStackMode.PILE] tap 1 opens a freely scrollable reel and the centred card is pulled.
- * Then tap 2 opens the flap, tap 3 hands the note to [onOpenNote] (the app's own reader).
+ * Then tap 2 opens the flap, tap 3 unfolds the letter on a paper card (1.7.3); tapping the card hands the note to
+ * [onOpenNote] (the app's own reader).
  * Local asset only: no network, no file access.
  */
 @SuppressLint("SetJavaScriptEnabled")
@@ -178,17 +175,7 @@ internal fun LetterStackWebView(
         webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
     }
 
-    // Returning from the reader: put the opened letter back.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && pileState == LETTER_STACK_STATE_READING) {
-                webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+    // 1.7.3: the opened letter stays on its card while the full reader is open, so coming back shows it again.
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -271,4 +258,5 @@ internal fun letterStackStringsJson(): String = org.json.JSONObject()
     .put("hint2", tr(R.string.ls_hint2))
     .put("hint3", tr(R.string.ls_hint3))
     .put("hint4", tr(R.string.ls_hint4))
+    .put("reset", tr(R.string.ls_reset))
     .toString()

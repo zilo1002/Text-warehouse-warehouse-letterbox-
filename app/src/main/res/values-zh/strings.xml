@@ -291,7 +291,8 @@
     <string name="ls_hint1">点一下信堆，抽出一封信</string>
     <string name="ls_hint2">再点一下，抽出信纸</string>
     <string name="ls_hint3">最后点一下，展开信纸</string>
-    <string name="ls_hint4">点信纸以外的地方重新开始，也可以用下面的按钮换一封</string>
+    <string name="ls_hint4">点信纸打开全文，点信纸以外的地方重新开始，也可以用下面的按钮换一封</string>
+    <string name="ls_reset">重新开始</string>
     <string name="ls_idle_draw">点一下信堆，随机抽一封</string>
     <string name="ls_idle_pile">点一下信堆，挑一封信</string>
     <string name="ls_lang">zh-CN</string>

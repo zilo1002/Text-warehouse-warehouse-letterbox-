@@ -250,6 +250,18 @@ body.s3 .paper .body{opacity:1;}
 .paper p{font-size:17px;line-height:1.95;margin-bottom:14px;}
 .paper .sign{margin-top:26px;text-align:right;line-height:1.8;}
 
+/* 仓匣 1.7.3：App 里也在页面内展开信纸（不全屏）；点信纸打开完整阅读页 */
+.paper .body p{white-space:pre-wrap;overflow-wrap:break-word;}
+body.in-app .paper{cursor:pointer;-webkit-overflow-scrolling:touch;}
+body.dark-theme #letter-full{background:rgba(0,0,0,.35);}
+#reset{
+  position:fixed;top:20px;right:20px;z-index:60;display:none;
+  padding:12px 24px;border-radius:999px;border:1px solid #d5d5da;
+  background:rgba(255,255,255,.85);color:#555;font-size:14px;cursor:pointer;font-family:inherit;
+}
+body.s3 #reset{display:block;}
+#reset:focus-visible{outline:2px solid #888;outline-offset:2px;}
+
 /* ---------- 信纸切换按钮 ---------- */
 .letter-nav{
   display:none;align-items:center;gap:18px;z-index:55;
@@ -361,6 +373,7 @@ body.empty .letter-nav{display:none!important;}
   </div>
 
   <p id="hint"></p>
+  <button id="reset" type="button">重新开始</button>
 </div>
 
 <script>
@@ -399,7 +412,7 @@ body.empty .letter-nav{display:none!important;}
     scene: '点击信堆进行拆信互动', drawing: '抽信中……', choosing: '上下滑动挑一封，点中间那封抽出来',
     empty: '这里还没有信', idleDraw: '点一下信堆，随机抽一封', idlePile: '点一下信堆，挑一封信',
     hint1: '点一下信堆，抽出一封信', hint2: '再点一下，抽出信纸', hint3: '最后点一下，展开信纸',
-    hint4: '点信纸以外的地方重新开始，也可以用下面的按钮换一封'
+    hint4: '点信纸以外的地方重新开始，也可以用下面的按钮换一封', reset: '重新开始'
   };
   if (bridge && typeof bridge.getStrings === 'function'){
     try {
@@ -413,6 +426,7 @@ body.empty .letter-nav{display:none!important;}
     var prevBtn = document.getElementById('prev-letter'); if (prevBtn) prevBtn.textContent = T.prev;
     var nextBtn = document.getElementById('next-letter'); if (nextBtn) nextBtn.textContent = T.next;
     var sceneEl = document.getElementById('scene'); if (sceneEl) sceneEl.setAttribute('aria-label', T.scene);
+    var resetEl = document.getElementById('reset'); if (resetEl) resetEl.textContent = T.reset;
   })();
   var hints = [T.hint1, T.hint2, T.hint3, T.hint4];
 
@@ -439,6 +453,7 @@ body.empty .letter-nav{display:none!important;}
         color: typeof it.color === 'string' ? it.color : '',
         date: typeof it.date === 'string' ? it.date : (typeof it.sign === 'string' ? it.sign : ''),
         html: typeof it.html === 'string' ? it.html : '',
+        body: typeof it.body === 'string' ? it.body : '',
         fold: it.fold === 'bi' || it.fold === 'tri' ? it.fold : 'none'
       };
     }
@@ -559,13 +574,13 @@ body.empty .letter-nav{display:none!important;}
     document.body.classList.toggle('choosing', choosing);
     document.body.classList.toggle('s1', state >= 1 && !drawing);
     document.body.classList.toggle('s2', state >= 2);
-    document.body.classList.toggle('s3', state >= 3 && !bridge);
+    document.body.classList.toggle('s3', state >= 3);
     if (drawing) hint.textContent = T.drawing;
     else if (choosing) hint.textContent = T.choosing;
     else if (state === 0 && !letters.length) hint.textContent = T.empty;
     else if (state === 0 && mode === 'draw') hint.textContent = T.idleDraw;
     else if (state === 0) hint.textContent = T.idlePile;
-    else hint.textContent = hints[Math.min(state, bridge ? 2 : 3)];
+    else hint.textContent = hints[Math.min(state, 3)];
     notifyState();
   }
 
@@ -865,16 +880,7 @@ body.empty .letter-nav{display:none!important;}
     if (state === 1) {
       // 第二下：开封（只是切换样式，见下面 state++）
     } else if (state === 2) {
-      // 第三下：App 里交给仓匣自己的阅读页打开（背景、字体、图片都按原样显示）
-      if (bridge){
-        var l = letters[letterIndex];
-        state = 3;
-        sync();
-        if (l && typeof bridge.openLetter === 'function'){
-          try { bridge.openLetter(String(l.id)); } catch (err){}
-        }
-        return;
-      }
+      // 第三下：在页面里展开信纸（App 里也一样，1.7.3）；App 里点信纸再打开仓匣自己的阅读页
       showPaper(letterIndex);
     }
     state++;
@@ -903,12 +909,23 @@ body.empty .letter-nav{display:none!important;}
   // ---- 网页自带的全屏信纸（仅在浏览器单独打开时使用） ----
   function paperNode(l){
     var frag = document.createDocumentFragment();
-    var h = document.createElement('h2');
-    h.textContent = l.title || T.untitled;
-    frag.appendChild(h);
+    // App 里没标题的信不显示标题行（和阅读页一致）；浏览器演示仍显示「未命名」
+    if (l.title || !bridge){
+      var h = document.createElement('h2');
+      h.textContent = l.title || T.untitled;
+      frag.appendChild(h);
+    }
+    if (l.body){
+      var lines = l.body.split('\n');
+      for (var k = 0; k < lines.length; k++){
+        var bp = document.createElement('p');
+        bp.textContent = lines[k]; // 纯文本，绝不当 HTML 解析
+        frag.appendChild(bp);
+      }
+    }
     if (l.html){
       var div = document.createElement('div');
-      div.innerHTML = l.html; // 只有本页内置的演示信会带 html
+      div.innerHTML = l.html; // 只有本页内置的演示信会带 html（App 传来的 html 不用）
       frag.appendChild(div);
     }
     if (l.date){
@@ -923,6 +940,7 @@ body.empty .letter-nav{display:none!important;}
     paperBody.textContent = '';
     if (letters[i]) paperBody.appendChild(paperNode(letters[i]));
     var paperEl = document.querySelector('.paper');
+    paperEl.scrollTop = 0; // 换信或重新展开时回到信纸开头
     var host = paperEl.querySelector(':scope > .creases');
     if (!host){ host = document.createElement('div'); host.className = 'creases'; paperEl.appendChild(host); }
     drawCreases(host, paperEl, letters[i] ? letters[i].fold : 'none');
@@ -939,7 +957,6 @@ body.empty .letter-nav{display:none!important;}
     paperBody.style.opacity = '0';
     setTimeout(function(){
       showPaper(letterIndex);
-      paperBody.scrollTop = 0;
       paperBody.style.opacity = '';
     }, 260);
   }
@@ -950,6 +967,10 @@ body.empty .letter-nav{display:none!important;}
   nextBtn.addEventListener('click', function(e){
     e.stopPropagation();
     showLetter(letterIndex + 1);
+  });
+  document.getElementById('reset').addEventListener('click', function(e){
+    e.stopPropagation();
+    reset();
   });
 
   function setLetters(items){
@@ -1007,6 +1028,7 @@ body.empty .letter-nav{display:none!important;}
     try { applyTheme(bridge.getTheme()); } catch (err){}
   }
 
+  if (bridge) document.body.classList.add('in-app');
   if (bridge) letters = lettersFromBridge();
   else if (Object.prototype.toString.call(window.LETTERS) === '[object Array]') letters = normalizeList(window.LETTERS);
   else letters = normalizeList(demoLetters);
@@ -1042,7 +1064,16 @@ body.empty .letter-nav{display:none!important;}
     if (drawing) return; // 滚轮转动中不响应点击；返回键可中途放弃
     if (choosing){ reset(); return; } // 叠放：点滚轮以外的地方收起滚轮
     if (state >= 3) {
-      if (bridge || !e.target.closest('.paper, .letter-nav')) reset();
+      if (e.target.closest('#reset, .letter-nav')) return;
+      if (e.target.closest('.paper')){
+        // App：点信纸打开完整阅读页（背景、字体、图片、视频都按原样）
+        var cur = letters[letterIndex];
+        if (bridge && cur && typeof bridge.openLetter === 'function'){
+          try { bridge.openLetter(String(cur.id)); } catch (err){}
+        }
+        return;
+      }
+      reset();
       return;
     }
     advance(e);

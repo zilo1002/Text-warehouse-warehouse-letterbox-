@@ -59,7 +59,20 @@ internal const val LETTER_STACK_STATE_CHOOSING = 4
 
 /** System back first closes the chooser reel / puts a pulled (or drawing) envelope back. */
 internal fun letterStackBackResets(state: Int): Boolean =
-    state == LETTER_STACK_STATE_PULLED || state == LETTER_STACK_STATE_FLAP_OPEN || state == LETTER_STACK_STATE_CHOOSING
+    state == LETTER_STACK_STATE_PULLED || state == LETTER_STACK_STATE_FLAP_OPEN ||
+        state == LETTER_STACK_STATE_CHOOSING || state == LETTER_STACK_STATE_READING
+
+/** Longest body text sent to the page per letter; the card scrolls, and the full reader shows the rest. */
+internal const val LETTER_STACK_BODY_MAX = 4000
+
+/**
+ * The letter card's text: media placeholders removed, one line per paragraph, blank lines dropped, capped at
+ * [LETTER_STACK_BODY_MAX] characters ("…" marks a cut).
+ */
+internal fun letterStackBodyText(body: String): String {
+    val text = searchableBody(body).lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
+    return if (text.length <= LETTER_STACK_BODY_MAX) text else text.take(LETTER_STACK_BODY_MAX).trimEnd() + "…"
+}
 
 /**
  * The blind draw's pick: a uniformly random pile index (0 = newest) over every note, or -1 for an empty pile.
@@ -111,6 +124,9 @@ internal fun letterStackPayloadJson(
         append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
         // 1.6.6: the pulled letter shows real fold creases ("none" | "bi" | "tri").
         append(",\"fold\":").append(jsonString(letterStackFold(note.fold)))
+        // 1.7.3: the opened letter shows on a paper card inside the page (not full screen); tapping the card
+        // opens the full reader with media. Plain text only, written with textContent.
+        append(",\"body\":").append(jsonString(letterStackBodyText(note.body)))
         append('}')
     }
 }

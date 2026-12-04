@@ -291,7 +291,8 @@
     <string name="ls_hint1">手紙の山をタップして 1 通引き出します</string>
     <string name="ls_hint2">もう一度タップして便箋を取り出します</string>
     <string name="ls_hint3">最後にタップして便箋を広げます</string>
-    <string name="ls_hint4">便箋の外をタップすると最初から、下のボタンで別の手紙に替えられます</string>
+    <string name="ls_hint4">便箋をタップすると全文を開き、便箋の外をタップすると最初から、下のボタンで別の手紙に替えられます</string>
+    <string name="ls_reset">最初から</string>
     <string name="ls_idle_draw">手紙の山をタップすると、ランダムに 1 通引きます</string>
     <string name="ls_idle_pile">手紙の山をタップして 1 通選びます</string>
     <string name="ls_lang">ja</string>

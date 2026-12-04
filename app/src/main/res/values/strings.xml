@@ -291,7 +291,8 @@
     <string name="ls_hint1">Tap the pile to take out a letter</string>
     <string name="ls_hint2">Tap again to take out the letter paper</string>
     <string name="ls_hint3">Tap once more to unfold it</string>
-    <string name="ls_hint4">Tap outside the paper to start over, or use the buttons below for another letter</string>
+    <string name="ls_hint4">Tap the paper to open the full letter, tap outside it to start over, or use the buttons below for another letter</string>
+    <string name="ls_reset">Start over</string>
     <string name="ls_idle_draw">Tap the pile to draw a random letter</string>
     <string name="ls_idle_pile">Tap the pile to choose a letter</string>
     <string name="ls_lang">en</string>

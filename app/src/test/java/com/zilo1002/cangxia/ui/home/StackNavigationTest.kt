@@ -60,8 +60,8 @@ class StackNavigationTest {
             formatDate = { "d$it" },
         )
         assertEquals(
-            "[{\"id\":\"9007199254740993\",\"title\":\"\",\"color\":\"#26324A\",\"date\":\"d300\",\"fold\":\"none\"}," +
-                "{\"id\":\"1\",\"title\":\"old\",\"color\":\"#FFFFFF\",\"date\":\"d100\",\"fold\":\"tri\"}]",
+            "[{\"id\":\"9007199254740993\",\"title\":\"\",\"color\":\"#26324A\",\"date\":\"d300\",\"fold\":\"none\",\"body\":\"\"}," +
+                "{\"id\":\"1\",\"title\":\"old\",\"color\":\"#FFFFFF\",\"date\":\"d100\",\"fold\":\"tri\",\"body\":\"\"}]",
             json,
         )
         assertEquals("[]", letterStackPayloadJson(emptyList(), { "#FFFFFF" }, { "" }))
@@ -133,12 +133,24 @@ class StackNavigationTest {
     }
 
     @Test
-    fun backClosesTheReelOrPutsTheEnvelopeBackButNotWhileIdleOrReading() {
+    fun backClosesTheReelTheCardOrPutsTheEnvelopeBackButNotWhileIdle() {
         assertFalse(letterStackBackResets(LETTER_STACK_STATE_IDLE))
         assertTrue(letterStackBackResets(LETTER_STACK_STATE_PULLED))
         assertTrue(letterStackBackResets(LETTER_STACK_STATE_FLAP_OPEN))
-        assertFalse(letterStackBackResets(LETTER_STACK_STATE_READING))
+        // 1.7.3: the opened letter is a card inside the page, so back folds it away.
+        assertTrue(letterStackBackResets(LETTER_STACK_STATE_READING))
         assertTrue(letterStackBackResets(LETTER_STACK_STATE_CHOOSING))
+    }
+
+    @Test
+    fun letterCardBodyIsPlainParagraphsWithoutMediaPlaceholders() {
+        assertEquals("", letterStackBodyText(""))
+        assertEquals("第一段\n第二段", letterStackBodyText("  第一段  \n\n\n第二段\n"))
+        assertEquals("前", letterStackBodyText("前〔媒体:图片:0123456789ab〕\n〔媒体:视频:0123456789ab〕"))
+        val long = "字".repeat(LETTER_STACK_BODY_MAX + 10)
+        val cut = letterStackBodyText(long)
+        assertEquals(LETTER_STACK_BODY_MAX + 1, cut.length)
+        assertTrue(cut.endsWith("…"))
     }
 
     @Test
