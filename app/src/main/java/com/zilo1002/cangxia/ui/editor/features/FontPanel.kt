@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,8 +41,12 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 
-/** Colour swatches: the hex string handed back through [onColor], and its colour. */
+/**
+ * Colour swatches: the hex string handed back through [onColor], and its colour.
+ * 1.7.3: three rows of seven — deep inks (the original set), bright colours, and light colours for dark paper.
+ */
 val FontColors: List<Pair<String, Color>> = listOf(
+    // 深色
     "#1F1E1D" to Color(0xFF1F1E1D),
     "#6B675E" to Color(0xFF6B675E),
     "#9C4A2E" to Color(0xFF9C4A2E),
@@ -49,7 +54,26 @@ val FontColors: List<Pair<String, Color>> = listOf(
     "#5F7A61" to Color(0xFF5F7A61),
     "#3E6B8A" to Color(0xFF3E6B8A),
     "#A8576B" to Color(0xFFA8576B),
+    // 鲜艳
+    "#E0752D" to Color(0xFFE0752D),
+    "#D4A017" to Color(0xFFD4A017),
+    "#2E8B57" to Color(0xFF2E8B57),
+    "#00897B" to Color(0xFF00897B),
+    "#1E88E5" to Color(0xFF1E88E5),
+    "#7E57C2" to Color(0xFF7E57C2),
+    "#E91E63" to Color(0xFFE91E63),
+    // 浅色
+    "#FFFFFF" to Color(0xFFFFFFFF),
+    "#F3EDE2" to Color(0xFFF3EDE2),
+    "#C9C5BC" to Color(0xFFC9C5BC),
+    "#F2D58A" to Color(0xFFF2D58A),
+    "#F4B9C8" to Color(0xFFF4B9C8),
+    "#BFDDBF" to Color(0xFFBFDDBF),
+    "#AFCFEA" to Color(0xFFAFCFEA),
 )
+
+/** Swatches per row in the font panel. */
+internal const val FONT_COLOR_ROW = 7
 
 /**
  * Font panel: alignment (left / center / right), size slider (14–24sp),
@@ -142,11 +166,13 @@ fun FontPanel(
         // Colour swatches.
         Text(text = stringResource(R.string.m2_font_color), fontSize = 14.sp, color = CangxiaMuted)
         Spacer(modifier = Modifier.height(8.dp))
+        for ((rowIndex, rowColors) in FontColors.chunked(FONT_COLOR_ROW).withIndex()) {
+        if (rowIndex > 0) Spacer(modifier = Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            for ((hex, color) in FontColors) {
+            for ((hex, color) in rowColors) {
                 Box(
                     modifier = Modifier
                         .size(36.dp)
@@ -168,12 +194,13 @@ fun FontPanel(
                         Icon(
                             Icons.Default.Check,
                             contentDescription = hex,
-                            tint = Color.White,
+                            tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
