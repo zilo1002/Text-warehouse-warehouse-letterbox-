@@ -331,6 +331,8 @@
     <string name="m2_fold_tri">三摺疊</string>
     <string name="m2_font_align">對齊</string>
     <string name="m2_font_color">顏色</string>
+    <string name="font_color_custom">自訂</string>
+    <string name="font_color_hex">色號（如 #3E6B8A）</string>
     <string name="m2_font_size">字號</string>
     <string name="m2_font_title">字體</string>
     <string name="m2_media_add">添加照片或視頻</string>

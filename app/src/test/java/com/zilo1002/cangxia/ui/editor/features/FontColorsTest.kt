@@ -19,4 +19,14 @@ class FontColorsTest {
             v.average() > 180
         })
     }
+
+    @Test
+    fun customHexIsNormalisedAndPresetsAreRecognised() {
+        org.junit.Assert.assertEquals("#AABBCC", normalizeFontHex(" #abc "))
+        org.junit.Assert.assertEquals("#3E6B8A", normalizeFontHex("3e6b8a"))
+        org.junit.Assert.assertNull(normalizeFontHex("#12345"))
+        org.junit.Assert.assertNull(normalizeFontHex("#GGGGGG"))
+        assertTrue(isPresetFontColor("#ffffff"))
+        org.junit.Assert.assertFalse(isPresetFontColor("#123456"))
+    }
 }

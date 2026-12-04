@@ -331,6 +331,8 @@
     <string name="m2_fold_tri">Tri-fold</string>
     <string name="m2_font_align">Alignment</string>
     <string name="m2_font_color">Colour</string>
+    <string name="font_color_custom">Custom</string>
+    <string name="font_color_hex">Hex code (e.g. #3E6B8A)</string>
     <string name="m2_font_size">Size</string>
     <string name="m2_font_title">Font</string>
     <string name="m2_media_add">Add photo or video</string>

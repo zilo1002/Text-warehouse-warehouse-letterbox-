@@ -331,6 +331,8 @@
     <string name="m2_fold_tri">三つ折り</string>
     <string name="m2_font_align">配置</string>
     <string name="m2_font_color">色</string>
+    <string name="font_color_custom">カスタム</string>
+    <string name="font_color_hex">カラーコード（例 #3E6B8A）</string>
     <string name="m2_font_size">文字サイズ</string>
     <string name="m2_font_title">フォント</string>
     <string name="m2_media_add">写真・動画を追加</string>

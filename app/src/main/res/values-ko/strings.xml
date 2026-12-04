@@ -331,6 +331,8 @@
     <string name="m2_fold_tri">세 번 접기</string>
     <string name="m2_font_align">정렬</string>
     <string name="m2_font_color">색상</string>
+    <string name="font_color_custom">사용자 지정</string>
+    <string name="font_color_hex">색상 코드 (예: #3E6B8A)</string>
     <string name="m2_font_size">글자 크기</string>
     <string name="m2_font_title">글꼴</string>
     <string name="m2_media_add">사진 또는 동영상 추가</string>

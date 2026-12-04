@@ -2,6 +2,17 @@ package com.zilo1002.cangxia.ui.editor.features
 
 import com.zilo1002.cangxia.util.tr
 
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,6 +86,20 @@ val FontColors: List<Pair<String, Color>> = listOf(
 /** Swatches per row in the font panel. */
 internal const val FONT_COLOR_ROW = 7
 
+/** 1.7.4: "#abc" / "AABBCC" / "#aabbcc" → "#AABBCC"; anything else is null (the custom colour's hex field). */
+internal fun normalizeFontHex(input: String): String? {
+    val raw = input.trim().removePrefix("#")
+    val six = when {
+        raw.length == 3 -> raw.map { "$it$it" }.joinToString("")
+        raw.length == 6 -> raw
+        else -> return null
+    }
+    return if (six.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) "#" + six.uppercase() else null
+}
+
+/** True when [hex] is one of the preset swatches (so the custom swatch is not the selected one). */
+internal fun isPresetFontColor(hex: String): Boolean = FontColors.any { it.first.equals(hex, ignoreCase = true) }
+
 /**
  * Font panel: alignment (left / center / right), size slider (14–24sp),
  * colour swatches and a font list with a preview line in each font.
@@ -96,6 +121,7 @@ fun FontPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .background(CangxiaPaper)
             .padding(16.dp),
     ) {
@@ -203,9 +229,101 @@ fun FontPanel(
         }
         }
 
+        // 1.7.4: 自定义颜色 — any colour by hue / saturation / brightness or a hex code; applies live.
+        Spacer(modifier = Modifier.height(10.dp))
+        CustomFontColor(currentColorHex = currentColorHex, onColor = onColor)
+
         Spacer(modifier = Modifier.height(16.dp))
 
         // Font picker: 中文 / English / 我的字体, each row previewed in its own font (loaded lazily).
         FontPicker(currentFamily = currentFamily, onFamily = onFamily)
     }
+}
+
+/** The custom-colour swatch (a colour wheel, or the chosen colour when it is not a preset) and its HSV editor. */
+@Composable
+private fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val custom = !isPresetFontColor(currentColorHex)
+    val currentColor = remember(currentColorHex) {
+        runCatching { Color(AndroidColor.parseColor(currentColorHex)) }.getOrDefault(Color(0xFF1F1E1D))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .then(
+                    if (custom) Modifier.background(currentColor)
+                    else Modifier.background(
+                        Brush.sweepGradient(
+                            listOf(
+                                Color(0xFFFF4D4D), Color(0xFFFFC94D), Color(0xFF7BE07B), Color(0xFF4DD2FF),
+                                Color(0xFF6B6BFF), Color(0xFFE05CE0), Color(0xFFFF4D4D),
+                            ),
+                        ),
+                    ),
+                )
+                .border(if (custom) 2.dp else 1.dp, if (custom) CangxiaAccentDark else CangxiaBorder, CircleShape)
+                .clickable { open = !open },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (custom) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = currentColorHex,
+                    tint = if (currentColor.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = tr(R.string.font_color_custom) + if (custom) "  " + currentColorHex.uppercase() else "",
+            fontSize = 14.sp,
+            color = CangxiaInk,
+            modifier = Modifier.clickable { open = !open },
+        )
+    }
+    if (!open) return
+    // Sliders keep their own state while open, so dragging saturation to 0 does not lose the hue.
+    val start = remember {
+        FloatArray(3).also { runCatching { AndroidColor.colorToHSV(AndroidColor.parseColor(currentColorHex), it) } }
+    }
+    var hue by remember { mutableFloatStateOf(start[0]) }
+    var saturation by remember { mutableFloatStateOf(start[1]) }
+    var brightness by remember { mutableFloatStateOf(start[2]) }
+    var hexText by remember { mutableStateOf(currentColorHex.uppercase()) }
+    fun apply(h: Float, sat: Float, v: Float) {
+        val hex = "#%06X".format(AndroidColor.HSVToColor(floatArrayOf(h, sat, v)) and 0xFFFFFF)
+        hexText = hex
+        onColor(hex)
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Box(
+        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp))
+            .background(Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))))
+            .border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp)),
+    )
+    Text(tr(R.string.hue), fontSize = 12.sp, color = CangxiaMuted)
+    Slider(value = hue, onValueChange = { hue = it; apply(it, saturation, brightness) }, valueRange = 0f..360f)
+    Text(tr(R.string.saturation), fontSize = 12.sp, color = CangxiaMuted)
+    Slider(value = saturation, onValueChange = { saturation = it; apply(hue, it, brightness) }, valueRange = 0f..1f)
+    Text(tr(R.string.brightness), fontSize = 12.sp, color = CangxiaMuted)
+    Slider(value = brightness, onValueChange = { brightness = it; apply(hue, saturation, it) }, valueRange = 0f..1f)
+    OutlinedTextField(
+        value = hexText,
+        onValueChange = { text ->
+            hexText = text.take(7)
+            normalizeFontHex(text)?.let { hex ->
+                val hsv = FloatArray(3)
+                AndroidColor.colorToHSV(AndroidColor.parseColor(hex), hsv)
+                hue = hsv[0]; saturation = hsv[1]; brightness = hsv[2]
+                onColor(hex)
+            }
+        },
+        label = { Text(tr(R.string.font_color_hex)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
