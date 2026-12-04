@@ -157,8 +157,9 @@ jobs:
           API = "https://gitee.com/api/v5/repos/zilozarael/cangxia"
           def call(*args):
               out = subprocess.run(["curl", "-s", "--retry", "3", *args], capture_output=True, text=True).stdout
-              try: return json.loads(out)
-              except Exception: return {}
+              try: v = json.loads(out)
+              except Exception: v = {}
+              return v if isinstance(v, dict) else {}
           def release(tag, body, prerelease):
               r = call(f"{API}/releases/tags/{tag}?access_token={T}")
               if r.get("id"): return r
