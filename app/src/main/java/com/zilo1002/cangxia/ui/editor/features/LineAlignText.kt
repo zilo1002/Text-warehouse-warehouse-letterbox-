@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
@@ -47,11 +49,27 @@ fun colorOfHex(hex: String, fallback: Color = Color.Transparent): Color {
     return Color(0xFF000000L or value)
 }
 
+/*
+ * 1.8.7 柔光高亮: on dark paper (light text) a solid bright highlight or paragraph block would swallow the light
+ * letters, so the same colour is drawn as a soft translucent glow instead and the text keeps its own colour.
+ */
+private const val SOFT_HIGHLIGHT_ALPHA = 0.38f
+private const val SOFT_BACKGROUND_ALPHA = 0.22f
+
+/** True when [textColor] is light, i.e. the letter sits on dark paper. */
+fun isSoftPaper(textColor: Color): Boolean = textColor.isSpecified && textColor.luminance() > 0.5f
+
+fun highlightColorOf(hex: String, soft: Boolean): Color =
+    colorOfHex(hex).let { if (soft) it.copy(alpha = SOFT_HIGHLIGHT_ALPHA) else it }
+
+fun paragraphColorOf(hex: String, soft: Boolean): Color =
+    colorOfHex(hex).let { if (soft) it.copy(alpha = SOFT_BACKGROUND_ALPHA) else it }
+
 /**
  * [text] starts on body line [firstLine] at raw body offset [segmentStart]. Without any per-line choice, indent or
  * highlight touching it, it is returned untouched.
  */
-fun formattedText(text: String, firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle): AnnotatedString {
+fun formattedText(text: String, firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): AnnotatedString {
     if (text.isEmpty()) return AnnotatedString(text)
     val segmentEnd = segmentStart + text.length
     var spans: List<AnnotatedString.Range<SpanStyle>> = emptyList()
@@ -61,7 +79,7 @@ fun formattedText(text: String, firstLine: Int, segmentStart: Int, align: LineAl
             if (h.end <= segmentStart || h.start >= segmentEnd) continue
             val s = (h.start - segmentStart).coerceIn(0, text.length)
             val e = (h.end - segmentStart).coerceIn(0, text.length)
-            if (e > s) list += AnnotatedString.Range(SpanStyle(background = colorOfHex(h.colorHex)), s, e)
+            if (e > s) list += AnnotatedString.Range(SpanStyle(background = highlightColorOf(h.colorHex, soft)), s, e)
         }
         spans = list
     }
@@ -103,28 +121,30 @@ class FormattedTextTransformation(
     private val segmentStart: Int,
     private val align: LineAlign,
     private val para: ParaStyle,
+    private val soft: Boolean = false,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText =
-        TransformedText(formattedText(text.text, firstLine, segmentStart, align, para), OffsetMapping.Identity)
+        TransformedText(formattedText(text.text, firstLine, segmentStart, align, para, soft), OffsetMapping.Identity)
 
     override fun equals(other: Any?): Boolean =
         other is FormattedTextTransformation && other.firstLine == firstLine && other.segmentStart == segmentStart &&
-            other.align == align && other.para == para
+            other.align == align && other.para == para && other.soft == soft
 
     override fun hashCode(): Int {
         var h = firstLine
         h = 31 * h + segmentStart
         h = 31 * h + align.hashCode()
-        return 31 * h + para.hashCode()
+        h = 31 * h + para.hashCode()
+        return 31 * h + soft.hashCode()
     }
 }
 
 /** Only the parts that change the drawn text matter here (paragraph backgrounds are drawn separately). */
-fun formattedTransformation(firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle): VisualTransformation {
+fun formattedTransformation(firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): VisualTransformation {
     val textPart = if (para.highlights.isEmpty() && para.indentLines.isEmpty() && !para.indentAll) ParaStyle()
     else ParaStyle(para.indentAll, para.indentLines, emptyMap(), para.highlights)
     return if (align.lines.isEmpty() && textPart.isEmpty) VisualTransformation.None
-    else FormattedTextTransformation(firstLine, segmentStart, align, textPart)
+    else FormattedTextTransformation(firstLine, segmentStart, align, textPart, soft)
 }
 
 fun lineAlignTransformation(firstLine: Int, spec: LineAlign): VisualTransformation =
@@ -140,12 +160,14 @@ class ParagraphBackgroundPainter {
     private var cachedText: String? = null
     private var cachedFirstLine = -1
     private var cachedBackgrounds: Map<Int, String>? = null
+    private var cachedSoft = false
     private var blocks: List<Triple<Float, Float, Color>> = emptyList()
 
-    fun draw(scope: DrawScope, layout: TextLayoutResult, rawText: String, firstLine: Int, backgrounds: Map<Int, String>, bleed: Float, radius: Float) {
+    fun draw(scope: DrawScope, layout: TextLayoutResult, rawText: String, firstLine: Int, backgrounds: Map<Int, String>, bleed: Float, radius: Float, soft: Boolean = false) {
         if (backgrounds.isEmpty()) return
-        if (layout !== cachedLayout || rawText != cachedText || firstLine != cachedFirstLine || backgrounds != cachedBackgrounds) {
-            blocks = computeBlocks(layout, rawText, firstLine, backgrounds)
+        if (layout !== cachedLayout || rawText != cachedText || firstLine != cachedFirstLine || backgrounds != cachedBackgrounds || soft != cachedSoft) {
+            blocks = computeBlocks(layout, rawText, firstLine, backgrounds, soft)
+            cachedSoft = soft
             cachedLayout = layout
             cachedText = rawText
             cachedFirstLine = firstLine
@@ -161,7 +183,7 @@ class ParagraphBackgroundPainter {
         }
     }
 
-    private fun computeBlocks(layout: TextLayoutResult, text: String, firstLine: Int, backgrounds: Map<Int, String>): List<Triple<Float, Float, Color>> {
+    private fun computeBlocks(layout: TextLayoutResult, text: String, firstLine: Int, backgrounds: Map<Int, String>, soft: Boolean): List<Triple<Float, Float, Color>> {
         if (layout.layoutInput.text.length != text.length) return emptyList()
         val lastLine = firstLine + text.count { it == '\n' }
         if (backgrounds.keys.none { it in firstLine..lastLine }) return emptyList()
@@ -171,7 +193,7 @@ class ParagraphBackgroundPainter {
         var blockBottom = 0f
         fun flush() {
             val hex = blockHex ?: return
-            result += Triple(blockTop, blockBottom, colorOfHex(hex))
+            result += Triple(blockTop, blockBottom, paragraphColorOf(hex, soft))
             blockHex = null
         }
         var lineStart = 0

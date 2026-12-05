@@ -86,9 +86,10 @@ private fun DrawScope.paintParagraphs(
     rawText: String,
     firstLine: Int,
     backgrounds: Map<Int, String>,
+    soft: Boolean,
 ) {
     if (layout == null || backgrounds.isEmpty()) return
-    painter.draw(this, layout, rawText, firstLine, backgrounds, ParagraphBleed.toPx(), ParagraphRadius.toPx())
+    painter.draw(this, layout, rawText, firstLine, backgrounds, ParagraphBleed.toPx(), ParagraphRadius.toPx(), soft)
 }
 
 /**
@@ -105,7 +106,8 @@ fun ParaText(
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
-    val drawn = remember(rawText, firstLine, segmentStart, align, para) { formattedText(rawText, firstLine, segmentStart, align, para) }
+    val soft = isSoftPaper(style.color)
+    val drawn = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedText(rawText, firstLine, segmentStart, align, para, soft) }
     val backgrounds = para.backgrounds
     if (backgrounds.isEmpty()) {
         Text(drawn, style = style, modifier = modifier.fillMaxWidth())
@@ -119,7 +121,7 @@ fun ParaText(
         onTextLayout = { layout = it },
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds) },
+            .drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft) },
     )
 }
 
@@ -142,6 +144,7 @@ fun ParaTextField(
     val painter = remember { ParagraphBackgroundPainter() }
     val layoutHolder = remember { mutableStateOf<TextLayoutResult?>(null) }
     val cursor = MaterialTheme.colorScheme.primary
+    val soft = isSoftPaper(textStyle.color)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -155,7 +158,7 @@ fun ParaTextField(
                 Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds) },
+                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft) },
             ) {
                 if (value.text.isEmpty() && placeholder != null) placeholder()
                 inner()

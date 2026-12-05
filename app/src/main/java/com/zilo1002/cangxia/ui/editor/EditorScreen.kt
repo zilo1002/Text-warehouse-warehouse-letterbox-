@@ -629,7 +629,9 @@ fun EditorScreen(
     val (textFontFamily, textFontWeight) = rememberFontFamily(fontFamily)
     val lineAlign = remember(textAlign) { LineAlign.parse(textAlign) }
     val textAlignment = textAlignOf(lineAlign.base)
-    val singleFieldTransformation = remember(lineAlign, paraSpec) { formattedTransformation(0, 0, lineAlign, paraSpec) }
+    // 1.8.7 柔光高亮: light text (dark paper) draws highlights and paragraph blocks as a soft glow.
+    val softPaper = com.zilo1002.cangxia.ui.editor.features.isSoftPaper(effectiveTextColor)
+    val singleFieldTransformation = remember(lineAlign, paraSpec, softPaper) { formattedTransformation(0, 0, lineAlign, paraSpec, softPaper) }
 
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
@@ -842,7 +844,7 @@ fun EditorScreen(
                                             text = shownText,
                                             selection = TextRange(localStart, localEnd),
                                         ),
-                                        visualTransformation = formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec),
+                                        visualTransformation = formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper),
                                         firstLine = segmentLines[segmentIndex],
                                         backgrounds = paraSpec.backgrounds,
                                         onValueChange = { localValue ->
