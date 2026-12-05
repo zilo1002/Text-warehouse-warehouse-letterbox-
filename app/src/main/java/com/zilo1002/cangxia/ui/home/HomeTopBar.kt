@@ -142,7 +142,6 @@ internal fun HomeTopBar(
                     DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_media)) }, onClick = { onViewModeChange("media"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(if (oldestFirst) tr(R.string.sort_oldest) else tr(R.string.sort_newest)) }, onClick = { onToggleSort(); menuExpanded = false })
                 }
             }

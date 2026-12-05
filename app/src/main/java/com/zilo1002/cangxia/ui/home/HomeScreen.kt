@@ -208,26 +208,6 @@ fun HomeScreen(
                 .onFailure { Toast.makeText(context, tr(R.string.backup_unreadable, it.message ?: tr(R.string.error_invalid_format)), Toast.LENGTH_LONG).show() }
         }
     }
-    val exportTextLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-        if (uri != null) scope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    val tagsLabel = tr(R.string.export_text_tags)
-                    val text = notes.sortedByDescending { it.createdAt }.joinToString("\n\n────────────\n\n") { note ->
-                        buildString {
-                            append(formatDateTime(note.createdAt)).append("\n")
-                            if (note.title.isNotBlank()) append(note.title).append("\n")
-                            append(com.zilo1002.cangxia.data.InlineMediaAnchors.withoutTokens(note.body).trim())
-                            if (note.tags.isNotBlank()) append("\n\n").append(tagsLabel).append(note.tags)
-                        }
-                    }
-                    val output = context.contentResolver.openOutputStream(uri) ?: error(tr(R.string.error_cannot_write_selected))
-                    output.bufferedWriter(Charsets.UTF_8).use { it.write(text) }
-                }
-            }.onSuccess { Toast.makeText(context, tr(R.string.export_text_done), Toast.LENGTH_SHORT).show() }
-                .onFailure { Toast.makeText(context, tr(R.string.export_text_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
-        }
-    }
     val backupFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) scope.launch {
             backupBusy = true
@@ -369,7 +349,6 @@ fun HomeScreen(
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
                 onTrash = { scope.launch { drawerState.close(); onTrashClick() } },
-                onExportText = { scope.launch { drawerState.close(); exportTextLauncher.launch(tr(R.string.export_text_file_name)) } },
                 onShare = {
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -378,7 +357,8 @@ fun HomeScreen(
                     }
                     context.startActivity(Intent.createChooser(shareIntent, tr(R.string.share_app_title)))
                 },
-                onAbout = { scope.launch { drawerState.close() }; onAboutClick() },
+                // 1.8.8: open 关于 at once and drop the drawer without its closing slide, so home never flashes first.
+                onAbout = { onAboutClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
             )
         },
     ) {

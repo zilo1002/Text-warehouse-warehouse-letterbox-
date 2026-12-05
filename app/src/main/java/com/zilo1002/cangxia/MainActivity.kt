@@ -145,7 +145,12 @@ class MainActivity : ComponentActivity() {
                 val viewModel: CangxiaViewModel = viewModel()
                 val navController = rememberNavController()
                 NavHost(navController = navController, startDestination = "home") {
-                    composable("home") {
+                    composable(
+                        "home",
+                        // 1.8.8: 关于 opens instantly (no cross-fade that shows home first).
+                        exitTransition = { if (targetState.destination.route.isAboutRoute()) androidx.compose.animation.ExitTransition.None else null },
+                        popEnterTransition = { if (initialState.destination.route.isAboutRoute()) androidx.compose.animation.EnterTransition.None else null },
+                    ) {
                         // 1.6.2 large screens: on a wide window (tablet, unfolded foldable) home can show the list
                         // with the reader beside it (双栏阅读) or the list alone (仅列表); phones are unchanged.
                         val windowSize = calculateWindowSizeClass(this@MainActivity)
@@ -250,6 +255,10 @@ class MainActivity : ComponentActivity() {
                     composable(
                         route = "about?update={update}",
                         arguments = listOf(navArgument("update") { type = NavType.BoolType; defaultValue = false }),
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
                     ) { backStackEntry ->
                         AboutScreen(
                             autoStartUpdate = backStackEntry.arguments?.getBoolean("update") ?: false,
@@ -389,3 +398,6 @@ class DiaryLockSession : ViewModel() {
         promptRequested = lockEnabled
     }
 }
+
+/** 1.8.8: the 关于 page route ("about?update={update}"). */
+private fun String?.isAboutRoute(): Boolean = this?.startsWith("about") == true
