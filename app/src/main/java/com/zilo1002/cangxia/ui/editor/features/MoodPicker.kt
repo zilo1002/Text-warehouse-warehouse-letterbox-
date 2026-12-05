@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -44,6 +45,38 @@ val MoodOptions: List<MoodOption> = listOf(
     MoodOption("excited", "🤩", R.string.mood_excited),
     MoodOption("loved", "🥰", R.string.mood_loved),
     MoodOption("sick", "🤒", R.string.mood_sick),
+    MoodOption("kiss", "😘", R.string.mood_kiss),
+    MoodOption("smirk", "😏", R.string.mood_smirk),
+    MoodOption("determined", "😤", R.string.mood_determined),
+    MoodOption("sniffle", "🤧", R.string.mood_sniffle),
+    MoodOption("devil", "😈", R.string.mood_devil),
+    MoodOption("shocked", "😮", R.string.mood_shocked),
+    MoodOption("meh", "😐", R.string.mood_meh),
+    MoodOption("side_eye", "😒", R.string.mood_side_eye),
+    MoodOption("eye_roll", "🙄", R.string.mood_eye_roll),
+    MoodOption("grimace", "😬", R.string.mood_grimace),
+    MoodOption("puzzled", "🤨", R.string.mood_puzzled),
+    MoodOption("speechless", "😑", R.string.mood_speechless),
+    MoodOption("sweat", "😅", R.string.mood_sweat),
+    MoodOption("zip", "🤐", R.string.mood_zip),
+    MoodOption("sleepy", "🥱", R.string.mood_sleepy),
+    MoodOption("dizzy", "😵‍💫", R.string.mood_dizzy),
+    MoodOption("dying", "😵", R.string.mood_dying),
+    MoodOption("furious", "😡", R.string.mood_furious),
+    MoodOption("scared", "😱", R.string.mood_scared),
+    MoodOption("mask", "😷", R.string.mood_mask),
+    MoodOption("hurt", "🤕", R.string.mood_hurt),
+    MoodOption("unlucky", "😩", R.string.mood_unlucky),
+    MoodOption("heartbroken", "💔", R.string.mood_heartbroken),
+    MoodOption("crying", "😭", R.string.mood_crying),
+    MoodOption("dunno", "🤷", R.string.mood_dunno),
+    MoodOption("drool", "🤤", R.string.mood_drool),
+    MoodOption("thinking", "🤔", R.string.mood_thinking),
+    MoodOption("proud", "😎", R.string.mood_proud),
+    MoodOption("shy", "😳", R.string.mood_shy),
+    MoodOption("lol", "😂", R.string.mood_lol),
+    MoodOption("hug", "🤗", R.string.mood_hug),
+    MoodOption("party", "🥳", R.string.mood_party),
 )
 
 /** Maps a mood key to its emoji. Unknown keys (including "") map to "". */
@@ -51,7 +84,7 @@ fun moodEmoji(key: String): String =
     MoodOptions.firstOrNull { it.key == key }?.emoji ?: ""
 
 /**
- * Bottom sheet asking "你今天怎么啦？" with eight emoji faces.
+ * Bottom sheet asking "你今天怎么啦？" with forty emoji faces (scrolls).
  * Tapping one calls [onPicked] with its key; the caller shows the mood
  * on the editor and the list card via [moodEmoji].
  */
@@ -76,8 +109,8 @@ fun MoodPickerSheet(
             )
             Spacer(modifier = Modifier.height(16.dp))
             LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                modifier = Modifier.fillMaxWidth(),
+                columns = GridCells.Fixed(5),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
             ) {
                 items(MoodOptions, key = { it.key }) { mood ->
                     Column(
@@ -89,7 +122,7 @@ fun MoodPickerSheet(
                     ) {
                         Text(
                             text = mood.emoji,
-                            fontSize = 36.sp,
+                            fontSize = 32.sp,
                             textAlign = TextAlign.Center,
                         )
                         Text(
@@ -97,6 +130,7 @@ fun MoodPickerSheet(
                             fontSize = 12.sp,
                             color = CangxiaMuted,
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
                         )
                     }
                 }

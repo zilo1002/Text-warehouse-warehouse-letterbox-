@@ -352,6 +352,8 @@ fun HomeScreen(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        // Only the ☰ button opens the menu; edge swipes don't. Once open, swipe/tap-outside still closes it.
+        gesturesEnabled = drawerState.isOpen,
         drawerContent = {
             HomeDrawerContent(
                 allNotesSelected = viewMode in PersistedLayoutModes && query.isBlank(),
