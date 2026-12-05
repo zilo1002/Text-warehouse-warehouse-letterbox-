@@ -182,6 +182,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         envelopePatternKey: String = "none",
         pendingAttachments: List<PendingAttachment>,
         createdAt: Long? = null,
+        paraStyle: String = "",
     ): Long {
         val savedId = repository.saveNoteFull(
             id = id,
@@ -204,6 +205,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             envelopePatternKey = envelopePatternKey,
             pendingAttachments = pendingAttachments,
             createdAt = createdAt,
+            paraStyle = paraStyle,
         )
         refreshDays()
         return savedId
@@ -227,6 +229,9 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         if (moved) refreshDays()
         return moved
     }
+
+    /** 1.9.0 置顶: pinned letters list first on every home view. */
+    suspend fun setPinned(id: Long, pinned: Boolean): Boolean = repository.setPinned(id, pinned)
 
     /** Letters in the 回收站, most recently deleted first. */
     val trash: StateFlow<List<Note>> = repository.observeTrash()

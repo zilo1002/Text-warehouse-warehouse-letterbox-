@@ -689,4 +689,28 @@
     <plurals name="trash_empty_body">
         <item quantity="other">휴지통의 편지 %1$d개와 첨부 파일이 영구 삭제됩니다. 되돌릴 수 없습니다.</item>
     </plurals>
+    <!-- 1.9.0 段落格式 / 分割线 / 置顶 -->
+    <string name="font_indent">첫 줄 들여쓰기</string>
+    <string name="font_indent_hint">선택 없음: 모든 문단. 문단의 한 글자나 한 줄 선택: 그 문단만 전환 (다시 누르면 해제)</string>
+    <string name="font_highlight">형광펜</string>
+    <string name="font_highlight_hint">먼저 글자를 선택한 뒤 색을 누르세요</string>
+    <string name="font_highlight_selected">선택한 글자에만 적용</string>
+    <string name="font_highlight_need_selection">형광펜을 칠할 글자를 먼저 선택하세요</string>
+    <string name="font_para_bg">문단 배경</string>
+    <string name="font_para_bg_hint">커서나 선택한 글자가 있는 문단 전체에 배경색을 넣어요 (형광펜과 함께 사용 가능)</string>
+    <string name="style_clear">지우기</string>
+    <string name="tool_divider">구분선</string>
+    <string name="divider_title">구분선 넣기</string>
+    <string name="divider_tap_to_insert">색을 고르고 스타일을 누르면 커서 위치에 들어가요</string>
+    <string name="divider_color">색</string>
+    <string name="divider_style_solid">실선</string>
+    <string name="divider_style_dashed">파선</string>
+    <string name="divider_style_dotted">점선</string>
+    <string name="divider_style_double">이중선</string>
+    <string name="divider_delete">구분선 삭제</string>
+    <string name="pin_note">맨 위에 고정</string>
+    <string name="unpin_note">고정 해제</string>
+    <string name="pinned_toast">맨 위에 고정했어요</string>
+    <string name="unpinned_toast">고정을 해제했어요</string>
+    <string name="pinned_mark">고정됨</string>
 </resources>

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.FormatAlignLeft
 import androidx.compose.material.icons.filled.FormatAlignRight
+import androidx.compose.material.icons.filled.FormatIndentIncrease
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -117,6 +118,15 @@ fun FontPanel(
     onSize: (Float) -> Unit,
     onColor: (String) -> Unit,
     onAlign: (String) -> Unit,
+    /** 1.9.0 首行缩进: whether the button shows as on for the current cursor / selection. */
+    indentActive: Boolean = false,
+    onIndent: () -> Unit = {},
+    /** 1.9.0 字体高亮 colour of the selection (RRGGBB) or null; null from [onHighlight] clears. */
+    currentHighlight: String? = null,
+    onHighlight: (String?) -> Unit = {},
+    /** 1.9.0 段落背景 colour of the cursor's paragraph (RRGGBB) or null; null from [onParagraphColor] clears. */
+    currentParagraphColor: String? = null,
+    onParagraphColor: (String?) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -162,7 +172,23 @@ fun FontPanel(
                     )
                 }
             }
+            // 1.9.0 首行缩进: no selection = every paragraph; a selection (even one character) = only those paragraphs.
+            IconButton(
+                onClick = onIndent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (indentActive) CangxiaAccentDark else Color.Transparent)
+                    .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
+            ) {
+                Icon(
+                    Icons.Default.FormatIndentIncrease,
+                    contentDescription = tr(R.string.font_indent),
+                    tint = if (indentActive) CangxiaPaper else CangxiaInk,
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = tr(R.string.font_indent_hint), fontSize = 12.sp, color = CangxiaMuted)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -232,6 +258,24 @@ fun FontPanel(
         // 1.7.4: 自定义颜色 — any colour by hue / saturation / brightness or a hex code; applies live.
         Spacer(modifier = Modifier.height(10.dp))
         CustomFontColor(currentColorHex = currentColorHex, onColor = onColor)
+
+        // 1.9.0 字体高亮: marks the selected characters; works together with 段落背景.
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = tr(R.string.font_highlight), fontSize = 14.sp, color = CangxiaMuted)
+        Text(
+            text = tr(if (selectionOnly) R.string.font_highlight_selected else R.string.font_highlight_hint),
+            fontSize = 12.sp,
+            color = if (selectionOnly) CangxiaAccentDark else CangxiaMuted,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        SwatchRow(colors = HighlightColors, selected = currentHighlight, onPick = { onHighlight(it) }, onClear = { onHighlight(null) })
+
+        // 1.9.0 段落背景: a full-width block behind each paragraph the selection (or the cursor) is in.
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(text = tr(R.string.font_para_bg), fontSize = 14.sp, color = CangxiaMuted)
+        Text(text = tr(R.string.font_para_bg_hint), fontSize = 12.sp, color = CangxiaMuted)
+        Spacer(modifier = Modifier.height(8.dp))
+        SwatchRow(colors = ParagraphColors, selected = currentParagraphColor, onPick = { onParagraphColor(it) }, onClear = { onParagraphColor(null) })
 
         Spacer(modifier = Modifier.height(16.dp))
 

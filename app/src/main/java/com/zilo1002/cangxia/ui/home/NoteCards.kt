@@ -3,6 +3,9 @@ package com.zilo1002.cangxia.ui.home
 import com.zilo1002.cangxia.ui.editor.features.voiceDurationFromExtra
 
 import com.zilo1002.cangxia.util.tr
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material3.Icon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -140,6 +143,17 @@ internal fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick:
     }
 }
 
+/** 1.9.0 置顶: a small pin shown on pinned letters' cards and rows. */
+@Composable
+internal fun PinnedMark(tint: Color, modifier: Modifier = Modifier) {
+    Icon(
+        Icons.Default.PushPin,
+        contentDescription = tr(R.string.pinned_mark),
+        tint = tint,
+        modifier = modifier.size(14.dp),
+    )
+}
+
 /** Split a note's comma-joined tags into a clean list (no '#', no blanks). */
 internal fun tagsOf(note: Note): List<String> =
     note.tags.split(",")
@@ -183,6 +197,7 @@ internal fun NoteCard(
                 Text(tr(R.string.created_at, formatDateTime(note.createdAt)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f))
                 Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
             }
+            if (note.pinnedAt > 0) PinnedMark(noteTextColor.copy(alpha = .78f), Modifier.padding(end = 6.dp))
             val moodIcon = moodEmoji(note.mood)
             if (moodIcon.isNotEmpty()) {
                 Text(

@@ -695,4 +695,28 @@
         <item quantity="one">%1$d letter and its attachments will be removed for good. This can\'t be undone.</item>
         <item quantity="other">%1$d letters and their attachments will be removed for good. This can\'t be undone.</item>
     </plurals>
+    <!-- 1.9.0 段落格式 / 分割线 / 置顶 -->
+    <string name="font_indent">First-line indent</string>
+    <string name="font_indent_hint">No selection: every paragraph. Select a character or a line: only those paragraphs (tap again to remove).</string>
+    <string name="font_highlight">Highlight</string>
+    <string name="font_highlight_hint">Select some text first, then tap a colour</string>
+    <string name="font_highlight_selected">Applies to the selected text</string>
+    <string name="font_highlight_need_selection">Select the text to highlight first</string>
+    <string name="font_para_bg">Paragraph background</string>
+    <string name="font_para_bg_hint">Colours the whole paragraph the cursor or selection is in; works with highlights</string>
+    <string name="style_clear">Clear</string>
+    <string name="tool_divider">Divider</string>
+    <string name="divider_title">Insert a divider</string>
+    <string name="divider_tap_to_insert">Pick a colour, then tap a style to insert it at the cursor</string>
+    <string name="divider_color">Colour</string>
+    <string name="divider_style_solid">Solid</string>
+    <string name="divider_style_dashed">Dashed</string>
+    <string name="divider_style_dotted">Dotted</string>
+    <string name="divider_style_double">Double</string>
+    <string name="divider_delete">Delete divider</string>
+    <string name="pin_note">Pin to top</string>
+    <string name="unpin_note">Unpin</string>
+    <string name="pinned_toast">Pinned to the top</string>
+    <string name="unpinned_toast">Unpinned</string>
+    <string name="pinned_mark">Pinned</string>
 </resources>

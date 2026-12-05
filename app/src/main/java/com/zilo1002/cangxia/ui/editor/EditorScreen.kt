@@ -1,8 +1,12 @@
 package com.zilo1002.cangxia.ui.editor
 
 import com.zilo1002.cangxia.data.LineAlign
+import com.zilo1002.cangxia.data.ParaStyle
+import com.zilo1002.cangxia.ui.editor.features.DividerPickerSheet
+import com.zilo1002.cangxia.ui.editor.features.EditorDividerBlock
+import com.zilo1002.cangxia.ui.editor.features.ParaTextField
+import com.zilo1002.cangxia.ui.editor.features.formattedTransformation
 import com.zilo1002.cangxia.data.PastedAlignment
-import com.zilo1002.cangxia.ui.editor.features.lineAlignTransformation
 import com.zilo1002.cangxia.ui.editor.features.textAlignOf
 import com.zilo1002.cangxia.ui.editor.features.closeMediaToolbarOnOutsideTouch
 import com.zilo1002.cangxia.ui.editor.features.windowBoundsOrNull
@@ -177,6 +181,9 @@ fun EditorScreen(
     var fontSizeSp by remember { mutableStateOf(18f) }
     var fontColorHex by remember { mutableStateOf("#1F1E1D") }
     var textAlign by remember { mutableStateOf("left") }
+    // 1.9.0: 首行缩进 / 段落背景 / 字体高亮 (see ParaStyle) and the divider whose delete button shows.
+    var paraStyle by remember { mutableStateOf("") }
+    var selectedDivider by remember { mutableStateOf<Int?>(null) }
     // 1.6.8: 取消标题 — a letter without a title hides the title field (an empty title is stored as before).
     var showTitle by remember { mutableStateOf(true) }
     var fold by remember { mutableStateOf("none") }
@@ -220,6 +227,7 @@ fun EditorScreen(
                 fontSizeSp = it.fontSizeSp
                 fontColorHex = it.fontColorHex
                 textAlign = it.textAlign
+                paraStyle = it.paraStyle
                 fold = it.fold
                 foldPaperSize = it.foldPaperSize
                 envelopeColorHex = it.envelopeColorHex
@@ -249,6 +257,7 @@ fun EditorScreen(
                 fontSizeSp = rich.optDouble("fontSizeSp", fontSizeSp.toDouble()).toFloat()
                 fontColorHex = rich.optString("fontColorHex", fontColorHex)
                 textAlign = rich.optString("textAlign", textAlign)
+                paraStyle = rich.optString("paraStyle", paraStyle)
                 fold = rich.optString("fold", fold)
                 foldPaperSize = rich.optString("foldPaperSize", foldPaperSize)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
@@ -300,6 +309,11 @@ fun EditorScreen(
             }
             val encoded = spec.encode()
             if (encoded != textAlign) textAlign = encoded
+            // 1.9.0: indent / background choices stay on their lines, highlights on their characters.
+            if (paraStyle.isNotEmpty()) {
+                val para = ParaStyle.parse(paraStyle).remapped(previous, now).encode()
+                if (para != paraStyle) paraStyle = para
+            }
         }
     }
     SideEffect {
@@ -313,7 +327,7 @@ fun EditorScreen(
     // Rich local draft auto-save, including metadata and media placement.
     // 1.8.1: copied only when the attachments change, not on every recomposition.
     val attachmentSnapshot = remember { derivedStateOf { attachments.toList() } }.value
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
         if (!loaded || saving) return@LaunchedEffect
         delay(600)
         if (saving) return@LaunchedEffect
@@ -322,7 +336,7 @@ fun EditorScreen(
                 .put("mood", mood).put("tags", tags.joinToString(","))
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
                 .put("fontSizeSp", fontSizeSp).put("fontColorHex", fontColorHex)
-                .put("textAlign", textAlign).put("fold", fold).put("foldPaperSize", foldPaperSize).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
+                .put("textAlign", textAlign).put("paraStyle", paraStyle).put("fold", fold).put("foldPaperSize", foldPaperSize).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
                 .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
                 .put("envelopePatternKey", envelopePatternKey)
                 .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
@@ -408,6 +422,20 @@ fun EditorScreen(
         }
         insertAtCursor(bulletForLine(symbol, index) + " ")
         sheet = null
+    }
+
+    /** 1.9.0: removes the 分割线 token stored at [start, end) (only if it is still there). */
+    fun removeDivider(start: Int, end: Int) {
+        val text = bodyState.text
+        if (start < 0 || end > text.length || start >= end || com.zilo1002.cangxia.data.DividerToken.parse(text.substring(start, end)) == null) return
+        val updated = text.removeRange(start, end)
+        fun shift(offset: Int) = when {
+            offset <= start -> offset
+            offset >= end -> offset - (end - start)
+            else -> start
+        }
+        bodyState = TextFieldValue(updated, TextRange(shift(bodyState.selection.start), shift(bodyState.selection.end)))
+        selectedDivider = null
     }
 
     /** Remove an attachment: drop it from the editor, delete the stored row and the file. */
@@ -508,6 +536,7 @@ fun EditorScreen(
                         item.toPending(index)
                     },
                     createdAt = if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt,
+                    paraStyle = paraStyle,
                 )
                 viewModel.deleteDraft(key)
                 onSaved(id)
@@ -555,6 +584,10 @@ fun EditorScreen(
     }.toSet()
     val fallbackAttachmentIndexes = attachments.indices.filterNot { it in inlineAttachmentIndexes }
     val hasRenderableInlineMedia = inlineAttachmentIndexes.isNotEmpty()
+    val paraSpec = remember(paraStyle) { ParaStyle.parse(paraStyle) }
+    // 1.9.0: dividers and paragraph backgrounds need the block layout (one field per text run, drawn backgrounds).
+    val hasDividers = remember(bodySegments) { bodySegments.any { it.divider != null } }
+    val useBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty()
 
     // Page background + text colour (see the precedence note above).
     val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)
@@ -596,6 +629,7 @@ fun EditorScreen(
     val (textFontFamily, textFontWeight) = rememberFontFamily(fontFamily)
     val lineAlign = remember(textAlign) { LineAlign.parse(textAlign) }
     val textAlignment = textAlignOf(lineAlign.base)
+    val singleFieldTransformation = remember(lineAlign, paraSpec) { formattedTransformation(0, 0, lineAlign, paraSpec) }
 
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
@@ -734,11 +768,11 @@ fun EditorScreen(
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                 }
-                if (!hasRenderableInlineMedia) {
+                if (!useBlockLayout) {
                     TextField(
                         value = bodyState,
                         onValueChange = { onBodyChange(it) },
-                        visualTransformation = lineAlignTransformation(0, lineAlign),
+                        visualTransformation = singleFieldTransformation,
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.editor_body_hint),
@@ -765,7 +799,15 @@ fun EditorScreen(
                     ) {
                         bodySegments.forEachIndexed { segmentIndex, segment ->
                             val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
-                            if (inlineItem != null) {
+                            val divider = segment.divider
+                            if (divider != null) {
+                                EditorDividerBlock(
+                                    divider = divider,
+                                    selected = selectedDivider == segment.start,
+                                    onSelect = { selectedDivider = if (selectedDivider == segment.start) null else segment.start },
+                                    onDelete = { removeDivider(segment.start, segment.endExclusive) },
+                                )
+                            } else if (inlineItem != null) {
                                 val attachmentIndex = attachments.indexOfFirst { it.anchorId == inlineItem.anchorId }
                                 EditorAttachmentBlock(
                                     item = inlineItem,
@@ -795,12 +837,14 @@ fun EditorScreen(
                                 val localEnd = (globalSelection.end - sourceStart).coerceIn(0, shownText.length)
                                 val fieldKey = segmentFieldKeys[segmentIndex]
                                 androidx.compose.runtime.key(fieldKey) {
-                                    TextField(
+                                    ParaTextField(
                                         value = TextFieldValue(
                                             text = shownText,
                                             selection = TextRange(localStart, localEnd),
                                         ),
-                                        visualTransformation = lineAlignTransformation(segmentLines[segmentIndex], lineAlign),
+                                        visualTransformation = formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec),
+                                        firstLine = segmentLines[segmentIndex],
+                                        backgrounds = paraSpec.backgrounds,
                                         onValueChange = { localValue ->
                                             val raw = bodyState.text
                                             val updated = raw.substring(0, sourceStart) + localValue.text + raw.substring(sourceEnd)
@@ -826,7 +870,6 @@ fun EditorScreen(
                                             fontSize = fontSizeSp.sp,
                                             textAlign = textAlignment,
                                         ),
-                                        colors = fieldColors,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -896,6 +939,7 @@ fun EditorScreen(
             fontSizeSp = fontSizeSp,
             textAlignment = textAlignment,
             lineAlign = lineAlign,
+            paraStyle = paraSpec,
             onDismiss = { showDraftPreview = false },
             focusX = envelopeCropX,
             focusY = envelopeCropY,
@@ -999,6 +1043,13 @@ fun EditorScreen(
             onPicked = { insertBullet(it) },
             onDismiss = { sheet = null },
         )
+        "divider" -> DividerPickerSheet(
+            onPicked = { divider ->
+                insertAtCursor(divider.token())
+                sheet = null
+            },
+            onDismiss = { sheet = null },
+        )
         "emoji" -> EmojiPickerSheet(
             onPicked = {
                 insertAtCursor(it)
@@ -1022,6 +1073,26 @@ fun EditorScreen(
                 onAlign = { align ->
                     val sel = bodyState.selection
                     textAlign = lineAlign.applied(align, bodyState.text, sel.start, sel.end).encode()
+                },
+                // 1.9.0 首行缩进 / 字体高亮 / 段落背景.
+                indentActive = bodyState.selection.let { sel -> paraSpec.indentActive(bodyState.text, sel.start, sel.end) },
+                onIndent = {
+                    val sel = bodyState.selection
+                    paraStyle = paraSpec.toggledIndent(bodyState.text, sel.start, sel.end).encode()
+                },
+                currentHighlight = bodyState.selection.let { sel -> paraSpec.highlightAt(sel.min, sel.max) },
+                onHighlight = { hex ->
+                    val sel = bodyState.selection
+                    if (sel.collapsed) {
+                        Toast.makeText(context, tr(R.string.font_highlight_need_selection), Toast.LENGTH_SHORT).show()
+                    } else {
+                        paraStyle = paraSpec.withHighlight(hex, sel.min, sel.max).encode()
+                    }
+                },
+                currentParagraphColor = paraSpec.backgroundOf(LineAlign.lineOf(bodyState.text, bodyState.selection.min)),
+                onParagraphColor = { hex ->
+                    val sel = bodyState.selection
+                    paraStyle = paraSpec.withBackground(hex, bodyState.text, sel.start, sel.end).encode()
                 },
             )
         }

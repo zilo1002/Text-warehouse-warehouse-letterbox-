@@ -1,0 +1,313 @@
+package com.zilo1002.cangxia.ui.editor.features
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.DividerToken
+import com.zilo1002.cangxia.data.LineAlign
+import com.zilo1002.cangxia.data.ParaStyle
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.util.tr
+
+/** 1.9.0 字体高亮: bright marker colours (RRGGBB). */
+val HighlightColors: List<String> = listOf(
+    "FFF176", "FFD54F", "FFCC80", "FFAB91", "F48FB1",
+    "CE93D8", "90CAF9", "80DEEA", "A5D6A7", "C5E1A5",
+)
+
+/** 1.9.0 段落背景: soft block colours (RRGGBB). */
+val ParagraphColors: List<String> = listOf(
+    "FFF8E1", "FFF3E0", "FDECEA", "FCE4EC", "F3E5F5",
+    "E8EAF6", "E3F2FD", "E0F7FA", "E8F5E9", "EFEBE9",
+)
+
+/** 1.9.0 分割线 colours (RRGGBB). */
+val DividerColors: List<String> = listOf(
+    "1F1E1D", "6B675E", "9C4A2E", "D97757", "5F7A61", "3E6B8A", "A8576B", "D4A017",
+)
+
+private val ParagraphBleed = 6.dp
+private val ParagraphRadius = 8.dp
+
+private fun DrawScope.paintParagraphs(
+    painter: ParagraphBackgroundPainter,
+    layout: TextLayoutResult?,
+    rawText: String,
+    firstLine: Int,
+    backgrounds: Map<Int, String>,
+) {
+    if (layout == null || backgrounds.isEmpty()) return
+    painter.draw(this, layout, rawText, firstLine, backgrounds, ParagraphBleed.toPx(), ParagraphRadius.toPx())
+}
+
+/**
+ * Read-only text with 1.9.0 formatting: alignment, indent and highlights are in the drawn text; 段落背景 blocks
+ * are painted behind it. [rawText] is the stored segment text, [firstLine] / [segmentStart] its place in the body.
+ */
+@Composable
+fun ParaText(
+    rawText: String,
+    firstLine: Int,
+    segmentStart: Int,
+    align: LineAlign,
+    para: ParaStyle,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+) {
+    val drawn = remember(rawText, firstLine, segmentStart, align, para) { formattedText(rawText, firstLine, segmentStart, align, para) }
+    val backgrounds = para.backgrounds
+    if (backgrounds.isEmpty()) {
+        Text(drawn, style = style, modifier = modifier.fillMaxWidth())
+        return
+    }
+    val painter = remember { ParagraphBackgroundPainter() }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        drawn,
+        style = style,
+        onTextLayout = { layout = it },
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds) },
+    )
+}
+
+/**
+ * Editor body field used between blocks (media, dividers) and whenever 段落背景 is set: looks like the borderless
+ * Material text field it replaces (16 dp padding, 56 dp minimum height) and paints paragraph backgrounds behind the
+ * text from its layout. The layout is only read while drawing, so typing does not recompose anything extra.
+ */
+@Composable
+fun ParaTextField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    textStyle: TextStyle,
+    visualTransformation: VisualTransformation,
+    firstLine: Int,
+    backgrounds: Map<Int, String>,
+    placeholder: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val painter = remember { ParagraphBackgroundPainter() }
+    val layoutHolder = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val cursor = MaterialTheme.colorScheme.primary
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.defaultMinSize(minHeight = 56.dp),
+        textStyle = textStyle,
+        visualTransformation = visualTransformation,
+        onTextLayout = { layoutHolder.value = it },
+        cursorBrush = SolidColor(cursor),
+        decorationBox = { inner ->
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds) },
+            ) {
+                if (value.text.isEmpty() && placeholder != null) placeholder()
+                inner()
+            }
+        },
+    )
+}
+
+/** Draws a 分割线 across the full width. */
+@Composable
+fun DividerLine(divider: DividerToken, modifier: Modifier = Modifier) {
+    val color = colorOfHex(divider.colorHex, CangxiaInk)
+    Canvas(modifier.fillMaxWidth().height(24.dp)) {
+        val y = size.height / 2
+        val stroke = 1.5.dp.toPx()
+        when (divider.style) {
+            "dashed" -> drawLine(color, Offset(0f, y), Offset(size.width, y), stroke,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 6.dp.toPx())))
+            "dotted" -> drawLine(color, Offset(0f, y), Offset(size.width, y), 3.dp.toPx(), cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, 7.dp.toPx())))
+            "double" -> {
+                val gap = 2.5.dp.toPx()
+                drawLine(color, Offset(0f, y - gap), Offset(size.width, y - gap), 1.2.dp.toPx())
+                drawLine(color, Offset(0f, y + gap), Offset(size.width, y + gap), 1.2.dp.toPx())
+            }
+            else -> drawLine(color, Offset(0f, y), Offset(size.width, y), stroke)
+        }
+    }
+}
+
+/** Editor block for a 分割线: tap it to show a delete button (like a selected picture's toolbar). */
+@Composable
+fun EditorDividerBlock(
+    divider: DividerToken,
+    selected: Boolean,
+    onSelect: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .then(if (selected) Modifier.border(1.dp, CangxiaAccentDark.copy(alpha = .6f), RoundedCornerShape(8.dp)) else Modifier)
+            .clickable(onClick = onSelect)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DividerLine(divider, Modifier.weight(1f))
+        if (selected) {
+            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Default.Close, contentDescription = tr(R.string.divider_delete), tint = CangxiaAccentDark)
+            }
+        }
+    }
+}
+
+/** Name of a divider style for the picker. */
+fun dividerStyleLabel(style: String): String = when (style) {
+    "dashed" -> tr(R.string.divider_style_dashed)
+    "dotted" -> tr(R.string.divider_style_dotted)
+    "double" -> tr(R.string.divider_style_double)
+    else -> tr(R.string.divider_style_solid)
+}
+
+/** 分割线 picker: choose a colour, then tap a style to insert it at the cursor. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DividerPickerSheet(onPicked: (DividerToken) -> Unit, onDismiss: () -> Unit) {
+    var colorHex by remember { mutableStateOf(DividerColors.first()) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().background(CangxiaPaper).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(tr(R.string.divider_title), fontSize = 18.sp, color = CangxiaInk)
+            Text(tr(R.string.divider_tap_to_insert), fontSize = 12.sp, color = CangxiaMuted)
+            Spacer(Modifier.height(12.dp))
+            Text(tr(R.string.divider_color), fontSize = 14.sp, color = CangxiaMuted)
+            Spacer(Modifier.height(8.dp))
+            SwatchRow(colors = DividerColors, selected = colorHex, onPick = { colorHex = it })
+            Spacer(Modifier.height(12.dp))
+            for (style in DividerToken.STYLES) {
+                val token = DividerToken(style, colorHex)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp))
+                        .clickable { onPicked(token) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(dividerStyleLabel(style), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.width(64.dp))
+                    DividerLine(token, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/**
+ * A row of round colour swatches (RRGGBB) that wraps to a second row when needed. [selected] gets a check;
+ * with [onClear] a 清除 chip comes first.
+ */
+@Composable
+fun SwatchRow(
+    colors: List<String>,
+    selected: String?,
+    onPick: (String) -> Unit,
+    onClear: (() -> Unit)? = null,
+    perRow: Int = 6,
+) {
+    val cells: List<String?> = (if (onClear != null) listOf<String?>(null) else emptyList()) + colors
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (row in cells.chunked(perRow)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (cell in row) {
+                    val hex = cell
+                    if (hex == null) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .border(1.dp, CangxiaBorder, CircleShape)
+                                .clickable { onClear?.invoke() },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(tr(R.string.style_clear), fontSize = 10.sp, color = CangxiaInk, maxLines = 1)
+                        }
+                    } else {
+                    val color = colorOfHex(hex, Color.White)
+                    val isSelected = selected.equals(hex, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccentDark else CangxiaBorder, CircleShape)
+                            .clickable { onPick(hex) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = hex,
+                                tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    }
+                }
+            }
+        }
+    }
+}

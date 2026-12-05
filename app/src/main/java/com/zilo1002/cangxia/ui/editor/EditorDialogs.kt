@@ -73,6 +73,8 @@ internal fun EditorDraftPreviewDialog(
     textAlignment: TextAlign,
     /** 1.6.8: lines aligned on their own. */
     lineAlign: com.zilo1002.cangxia.data.LineAlign = com.zilo1002.cangxia.data.LineAlign(),
+    /** 1.9.0: 首行缩进 / 段落背景 / 字体高亮. */
+    paraStyle: com.zilo1002.cangxia.data.ParaStyle = com.zilo1002.cangxia.data.ParaStyle(),
     onDismiss: () -> Unit,
     focusX: Float = .5f,
     focusY: Float = .5f,
@@ -94,7 +96,25 @@ internal fun EditorDraftPreviewDialog(
                     if (title.isNotBlank()) Text(title, style = MaterialTheme.typography.headlineSmall, color = effectiveTextColor)
                     Text(tr(R.string.created_at, formatDateTime(createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
                     Spacer(Modifier.height(16.dp))
-                    Text(com.zilo1002.cangxia.ui.editor.features.lineAlignedText(body, 0, lineAlign), style = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment))
+                    // 1.9.0: text runs with their formatting, dividers drawn; media tokens are left out (media is listed below).
+                    val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment)
+                    val segments = androidx.compose.runtime.remember(body) { com.zilo1002.cangxia.data.InlineMediaAnchors.parse(body) }
+                    for (segment in segments) {
+                        val divider = segment.divider
+                        val text = segment.text
+                        if (divider != null) {
+                            com.zilo1002.cangxia.ui.editor.features.DividerLine(divider)
+                        } else if (!text.isNullOrEmpty()) {
+                            com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                rawText = text,
+                                firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(body, segment.start),
+                                segmentStart = segment.start,
+                                align = lineAlign,
+                                para = paraStyle,
+                                style = bodyStyle,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(16.dp))
                     attachments.forEach { item ->
                         when (item.kind) {

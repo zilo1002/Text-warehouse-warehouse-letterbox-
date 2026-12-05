@@ -239,7 +239,8 @@ fun PreviewScreen(
         CangxiaMuted
     }
     val (textFontFamily, textFontWeight) = rememberFontFamily(current?.fontFamily ?: "default")
-    val lineAlign = com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign)
+    val lineAlign = remember(current?.textAlign) { com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign) }
+    val paraSpec = remember(current?.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(current?.paraStyle) }
     val textAlignment = com.zilo1002.cangxia.ui.editor.features.textAlignOf(lineAlign.base)
     val fontSizeSp = current?.fontSizeSp ?: 18f
 
@@ -372,6 +373,19 @@ fun PreviewScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        // 1.9.0 置顶: pinned letters list first on every home view.
+                        val pinned = (note?.pinnedAt ?: 0L) > 0L
+                        DropdownMenuItem(text = { Text(tr(if (pinned) R.string.unpin_note else R.string.pin_note)) }, onClick = {
+                            menuExpanded = false
+                            note?.let { saved ->
+                                scope.launch {
+                                    if (viewModel.setPinned(saved.id, !pinned)) {
+                                        note = viewModel.loadNoteWithAttachments(noteId).first ?: saved
+                                        Toast.makeText(context, tr(if (pinned) R.string.unpinned_toast else R.string.pinned_toast), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        })
                         DropdownMenuItem(text = { Text(tr(R.string.share_card)) }, onClick = {
                             menuExpanded = false
                             // 1.8.1: the card is drawn, encoded and written off the main thread; only the share sheet opens here.
@@ -472,7 +486,7 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                val inlineSegments = InlineMediaAnchors.parse(current.body)
+                val inlineSegments = remember(current.body) { InlineMediaAnchors.parse(current.body) }
                 val inlineAttachments = attachments.mapNotNull { attachment ->
                     InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
                 }.toMap()
@@ -487,21 +501,28 @@ fun PreviewScreen(
                     if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                     Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)) {
+                        val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = effectiveTextColor,
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
+                            fontSize = fontSizeSp.sp,
+                            textAlign = textAlignment,
+                        )
                         for (segment in inlineSegments) {
-                            if (segment.anchorId == null) {
+                            val divider = segment.divider
+                            if (divider != null) {
+                                // 1.9.0 分割线.
+                                com.zilo1002.cangxia.ui.editor.features.DividerLine(divider)
+                            } else if (segment.anchorId == null) {
                                 val text = segment.text.orEmpty()
-                                if (text.isNotEmpty()) Text(
-                                    // 1.6.8: lines aligned on their own.
-                                    text = com.zilo1002.cangxia.ui.editor.features.lineAlignedText(
-                                        text, com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start), lineAlign,
-                                    ),
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        color = effectiveTextColor,
-                                        fontFamily = textFontFamily,
-                                        fontWeight = textFontWeight,
-                                        fontSize = fontSizeSp.sp,
-                                        textAlign = textAlignment,
-                                    ),
+                                // 1.6.8 per-line alignment; 1.9.0 首行缩进 / 段落背景 / 字体高亮.
+                                if (text.isNotEmpty()) com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                    rawText = text,
+                                    firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start),
+                                    segmentStart = segment.start,
+                                    align = lineAlign,
+                                    para = paraSpec,
+                                    style = bodyStyle,
                                 )
                             } else {
                                 val attachment = inlineAttachments[segment.anchorId]

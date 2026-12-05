@@ -78,4 +78,22 @@ class HomeSearchTest {
         assertEquals(0, styled.spanStyles[0].start)
         assertEquals(3, styled.spanStyles[1].start)
     }
+
+    @Test
+    fun pinnedLettersComeFirstInBothSortOrders() {
+        val pinned = notes.map { if (it.id == 3L) it.copy(pinnedAt = 100) else if (it.id == 2L) it.copy(pinnedAt = 50) else it }
+        assertEquals(listOf(3L, 2L, 1L), filterHomeNotes(pinned, "", null, false).map { it.id })
+        assertEquals(listOf(3L, 2L, 1L), filterHomeNotes(pinned, "", null, true).map { it.id })
+        val one = notes.map { if (it.id == 2L) it.copy(pinnedAt = 7) else it }
+        assertEquals(listOf(2L, 1L, 3L), filterHomeNotes(one, "", null, false).map { it.id })
+        assertEquals(listOf(2L, 3L, 1L), filterHomeNotes(one, "", null, true).map { it.id })
+    }
+
+    @Test
+    fun dividerTokensBecomeLineBreaksInPlainBody() {
+        val body = "上面${com.zilo1002.cangxia.data.DividerToken("dotted", "D4A017").token()}下面"
+        assertEquals("上面\n下面", searchableBody(body))
+        assertEquals("上面\n下面", previewBody(body))
+        assertFalse(searchableBody(body).contains("分割线"))
+    }
 }

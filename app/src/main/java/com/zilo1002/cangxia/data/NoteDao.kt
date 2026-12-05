@@ -17,6 +17,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE deletedAt > 0 ORDER BY deletedAt DESC")
     fun observeTrash(): Flow<List<Note>>
 
+    /** 1.9.0 置顶: does not touch updatedAt (pinning is not an edit). */
+    @Query("UPDATE notes SET pinnedAt = :pinnedAt WHERE id = :id")
+    suspend fun setPinnedAt(id: Long, pinnedAt: Long): Int
+
     @Query("SELECT * FROM notes WHERE deletedAt > 0")
     suspend fun getTrashOnce(): List<Note>
 

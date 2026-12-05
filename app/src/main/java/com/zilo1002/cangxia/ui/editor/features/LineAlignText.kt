@@ -1,20 +1,32 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.em
 import com.zilo1002.cangxia.data.LineAlign
+import com.zilo1002.cangxia.data.ParaStyle
 
 /*
- * 1.6.8 per-line alignment, drawn without touching the stored text.
+ * 1.6.8 per-line alignment, drawn without touching the stored text; 1.9.0 adds 首行缩进 and 字体高亮.
  *
- * Each line becomes its own paragraph with its own alignment. Line breaks inside the drawn copy are swapped for an
- * invisible zero-width space (same length, so cursor and selection offsets map 1:1): Compose already starts every
- * paragraph on a new line, and a real '\n' at a paragraph's end would draw an extra empty line. Only a break that
- * ends the whole text stays real, so the empty last line (where the cursor goes after Enter) still shows.
+ * Each line becomes its own paragraph with its own alignment / first-line indent. Line breaks inside the drawn copy
+ * are swapped for an invisible zero-width space (same length, so cursor and selection offsets map 1:1): Compose
+ * already starts every paragraph on a new line, and a real '\n' at a paragraph's end would draw an extra empty line.
+ * Only a break that ends the whole text stays real, so the empty last line (where the cursor goes after Enter) still
+ * shows. Highlights are background spans on the same offsets. 段落背景 is not part of the text: it is drawn behind the
+ * text from its layout (see [ParagraphBackgroundPainter]).
  */
 
 fun textAlignOf(align: String): TextAlign = when (align) {
@@ -25,9 +37,38 @@ fun textAlignOf(align: String): TextAlign = when (align) {
 
 private const val ZERO_WIDTH_SPACE = '\u200B'
 
-/** [text] starts on body line [firstLine]; without per-line choices it is returned untouched. */
-fun lineAlignedText(text: String, firstLine: Int, spec: LineAlign): AnnotatedString {
-    if (spec.lines.isEmpty() || text.isEmpty()) return AnnotatedString(text)
+private val FirstLineIndent = TextIndent(firstLine = 2.em)
+
+/** "RRGGBB" (as ParaStyle / DividerToken store it) → colour; [fallback] when unreadable. */
+fun colorOfHex(hex: String, fallback: Color = Color.Transparent): Color {
+    val clean = hex.removePrefix("#")
+    if (clean.length != 6) return fallback
+    val value = clean.toLongOrNull(16) ?: return fallback
+    return Color(0xFF000000L or value)
+}
+
+/**
+ * [text] starts on body line [firstLine] at raw body offset [segmentStart]. Without any per-line choice, indent or
+ * highlight touching it, it is returned untouched.
+ */
+fun formattedText(text: String, firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle): AnnotatedString {
+    if (text.isEmpty()) return AnnotatedString(text)
+    val segmentEnd = segmentStart + text.length
+    var spans: List<AnnotatedString.Range<SpanStyle>> = emptyList()
+    if (para.highlights.isNotEmpty()) {
+        val list = ArrayList<AnnotatedString.Range<SpanStyle>>()
+        for (h in para.highlights) {
+            if (h.end <= segmentStart || h.start >= segmentEnd) continue
+            val s = (h.start - segmentStart).coerceIn(0, text.length)
+            val e = (h.end - segmentStart).coerceIn(0, text.length)
+            if (e > s) list += AnnotatedString.Range(SpanStyle(background = colorOfHex(h.colorHex)), s, e)
+        }
+        spans = list
+    }
+    val splitParagraphs = align.lines.isNotEmpty() || para.hasIndent
+    if (!splitParagraphs) {
+        return if (spans.isEmpty()) AnnotatedString(text) else AnnotatedString(text, spanStyles = spans)
+    }
     val starts = ArrayList<Int>()
     starts += 0
     text.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
@@ -35,26 +76,122 @@ fun lineAlignedText(text: String, firstLine: Int, spec: LineAlign): AnnotatedStr
         val c = text[i]
         if (c == '\n' && i != text.lastIndex) ZERO_WIDTH_SPACE else c
     }
-    val paragraphs = ArrayList<AnnotatedString.Range<ParagraphStyle>>()
+    val paragraphs = ArrayList<AnnotatedString.Range<ParagraphStyle>>(starts.size)
     for (i in starts.indices) {
         val start = starts[i]
         val end = if (i < starts.lastIndex) starts[i + 1] else text.length
         if (start >= end) continue
-        paragraphs += AnnotatedString.Range(ParagraphStyle(textAlign = textAlignOf(spec.alignOf(firstLine + i))), start, end)
+        val line = firstLine + i
+        paragraphs += AnnotatedString.Range(
+            ParagraphStyle(
+                textAlign = textAlignOf(align.alignOf(line)),
+                textIndent = if (para.indentOf(line)) FirstLineIndent else TextIndent.None,
+            ),
+            start, end,
+        )
     }
-    return AnnotatedString(String(drawn), spanStyles = emptyList(), paragraphStyles = paragraphs)
+    return AnnotatedString(String(drawn), spanStyles = spans, paragraphStyles = paragraphs)
 }
 
-/** Editor text fields: draws the lines with their own alignment, offsets unchanged. */
-class LineAlignTransformation(private val firstLine: Int, private val spec: LineAlign) : VisualTransformation {
+/** Kept for callers that only need per-line alignment. */
+fun lineAlignedText(text: String, firstLine: Int, spec: LineAlign): AnnotatedString =
+    formattedText(text, firstLine, 0, spec, ParaStyle())
+
+/** Editor text fields: draws alignment, indent and highlights, offsets unchanged. */
+class FormattedTextTransformation(
+    private val firstLine: Int,
+    private val segmentStart: Int,
+    private val align: LineAlign,
+    private val para: ParaStyle,
+) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText =
-        TransformedText(lineAlignedText(text.text, firstLine, spec), OffsetMapping.Identity)
+        TransformedText(formattedText(text.text, firstLine, segmentStart, align, para), OffsetMapping.Identity)
 
     override fun equals(other: Any?): Boolean =
-        other is LineAlignTransformation && other.firstLine == firstLine && other.spec == spec
+        other is FormattedTextTransformation && other.firstLine == firstLine && other.segmentStart == segmentStart &&
+            other.align == align && other.para == para
 
-    override fun hashCode(): Int = 31 * firstLine + spec.hashCode()
+    override fun hashCode(): Int {
+        var h = firstLine
+        h = 31 * h + segmentStart
+        h = 31 * h + align.hashCode()
+        return 31 * h + para.hashCode()
+    }
+}
+
+/** Only the parts that change the drawn text matter here (paragraph backgrounds are drawn separately). */
+fun formattedTransformation(firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle): VisualTransformation {
+    val textPart = if (para.highlights.isEmpty() && para.indentLines.isEmpty() && !para.indentAll) ParaStyle()
+    else ParaStyle(para.indentAll, para.indentLines, emptyMap(), para.highlights)
+    return if (align.lines.isEmpty() && textPart.isEmpty) VisualTransformation.None
+    else FormattedTextTransformation(firstLine, segmentStart, align, textPart)
 }
 
 fun lineAlignTransformation(firstLine: Int, spec: LineAlign): VisualTransformation =
-    if (spec.lines.isEmpty()) VisualTransformation.None else LineAlignTransformation(firstLine, spec)
+    formattedTransformation(firstLine, 0, spec, ParaStyle())
+
+/**
+ * 1.9.0 段落背景: full-width rounded blocks behind the lines that have a background, worked out from the text's
+ * layout. The blocks are cached until the layout, the raw text or the choices change, so redraws (cursor blink,
+ * scrolling) cost nothing.
+ */
+class ParagraphBackgroundPainter {
+    private var cachedLayout: TextLayoutResult? = null
+    private var cachedText: String? = null
+    private var cachedFirstLine = -1
+    private var cachedBackgrounds: Map<Int, String>? = null
+    private var blocks: List<Triple<Float, Float, Color>> = emptyList()
+
+    fun draw(scope: DrawScope, layout: TextLayoutResult, rawText: String, firstLine: Int, backgrounds: Map<Int, String>, bleed: Float, radius: Float) {
+        if (backgrounds.isEmpty()) return
+        if (layout !== cachedLayout || rawText != cachedText || firstLine != cachedFirstLine || backgrounds != cachedBackgrounds) {
+            blocks = computeBlocks(layout, rawText, firstLine, backgrounds)
+            cachedLayout = layout
+            cachedText = rawText
+            cachedFirstLine = firstLine
+            cachedBackgrounds = backgrounds
+        }
+        for ((top, bottom, color) in blocks) {
+            scope.drawRoundRect(
+                color = color,
+                topLeft = Offset(-bleed, top),
+                size = Size(scope.size.width + bleed * 2, bottom - top),
+                cornerRadius = CornerRadius(radius, radius),
+            )
+        }
+    }
+
+    private fun computeBlocks(layout: TextLayoutResult, text: String, firstLine: Int, backgrounds: Map<Int, String>): List<Triple<Float, Float, Color>> {
+        if (layout.layoutInput.text.length != text.length) return emptyList()
+        val lastLine = firstLine + text.count { it == '\n' }
+        if (backgrounds.keys.none { it in firstLine..lastLine }) return emptyList()
+        val result = ArrayList<Triple<Float, Float, Color>>()
+        var blockHex: String? = null
+        var blockTop = 0f
+        var blockBottom = 0f
+        fun flush() {
+            val hex = blockHex ?: return
+            result += Triple(blockTop, blockBottom, colorOfHex(hex))
+            blockHex = null
+        }
+        var lineStart = 0
+        var line = firstLine
+        while (true) {
+            val nl = text.indexOf('\n', lineStart)
+            val lineEnd = if (nl < 0) text.length else nl
+            val hex = backgrounds[line]
+            if (hex != null) {
+                val top = layout.getLineTop(layout.getLineForOffset(lineStart))
+                val last = if (lineEnd > lineStart) lineEnd - 1 else lineStart
+                val bottom = layout.getLineBottom(layout.getLineForOffset(last))
+                if (hex == blockHex && top <= blockBottom + 1f) blockBottom = maxOf(blockBottom, bottom)
+                else { flush(); blockHex = hex; blockTop = top; blockBottom = bottom }
+            } else flush()
+            if (nl < 0) break
+            lineStart = nl + 1
+            line++
+        }
+        flush()
+        return result
+    }
+}

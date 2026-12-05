@@ -689,4 +689,28 @@
     <plurals name="trash_empty_body">
         <item quantity="other">回收筒裡的 %1$d 封信和附件會被永久刪除，無法撤銷。</item>
     </plurals>
+    <!-- 1.9.0 段落格式 / 分割线 / 置顶 -->
+    <string name="font_indent">首行縮排</string>
+    <string name="font_indent_hint">不選文字：全部段落；選取某段的一個字或一行：只切換這幾段（再點一次取消）</string>
+    <string name="font_highlight">字體螢光標記</string>
+    <string name="font_highlight_hint">先選取文字，再點顏色</string>
+    <string name="font_highlight_selected">只對選取的文字生效</string>
+    <string name="font_highlight_need_selection">請先選取要標記的文字</string>
+    <string name="font_para_bg">段落背景</string>
+    <string name="font_para_bg_hint">為游標或選取文字所在的整段加底色，可與螢光標記同時使用</string>
+    <string name="style_clear">清除</string>
+    <string name="tool_divider">分隔線</string>
+    <string name="divider_title">插入分隔線</string>
+    <string name="divider_tap_to_insert">選好顏色，點一種樣式即可插入到游標處</string>
+    <string name="divider_color">顏色</string>
+    <string name="divider_style_solid">實線</string>
+    <string name="divider_style_dashed">虛線</string>
+    <string name="divider_style_dotted">點線</string>
+    <string name="divider_style_double">雙線</string>
+    <string name="divider_delete">刪除分隔線</string>
+    <string name="pin_note">置頂</string>
+    <string name="unpin_note">取消置頂</string>
+    <string name="pinned_toast">已置頂</string>
+    <string name="unpinned_toast">已取消置頂</string>
+    <string name="pinned_mark">已置頂</string>
 </resources>

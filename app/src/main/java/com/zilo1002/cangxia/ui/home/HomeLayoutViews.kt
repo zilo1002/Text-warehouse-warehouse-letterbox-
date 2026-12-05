@@ -183,6 +183,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+            if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 4.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
         }
@@ -320,6 +321,7 @@ private fun WaterfallCard(
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = mutedColor, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (note.pinnedAt > 0) PinnedMark(mutedColor, Modifier.padding(end = 4.dp))
                     val mood = moodEmoji(note.mood)
                     if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
                 }
@@ -424,6 +426,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+            if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 6.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 22.sp)
         }
@@ -639,6 +642,7 @@ private fun FeedItem(
                 if (edited) {
                     Text(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = muted.copy(alpha = .8f), maxLines = 1)
                 }
+                if (note.pinnedAt > 0) PinnedMark(muted.copy(alpha = .8f), Modifier.padding(start = 6.dp, bottom = 2.dp))
             }
             Spacer(Modifier.height(6.dp))
             if (note.title.isNotBlank()) Text(

@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 /**
  * Upgrades must never lose letters. These tests write a version-1 database with raw SQL
  * (the schema the first release shipped) and open it with the current Room database,
- * which runs MIGRATION_1_2 … MIGRATION_8_9. Room validates the migrated tables against
+ * which runs MIGRATION_1_2 … MIGRATION_10_11. Room validates the migrated tables against
  * the entities, so a schema mismatch fails here instead of on a phone.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -106,6 +106,10 @@ class MigrationChainTest {
             assertEquals(0.5f, first.envelopeCropX)
             assertEquals(0.5f, first.envelopeCropY)
             assertEquals("none", first.envelopePatternKey)
+            assertEquals(0L, first.deletedAt)
+            // 1.9.0 (version 11): 段落格式 and 置顶.
+            assertEquals("", first.paraStyle)
+            assertEquals(0L, first.pinnedAt)
             assertEquals("没有标题的信", notes.getValue(7).body)
 
             val draft = db.draftDao().getByKey("new")
@@ -122,6 +126,11 @@ class MigrationChainTest {
             val newId = db.noteDao().insert(Note(title = "新信", body = "升级后写的"))
             assertTrue(newId > 7)
             assertEquals(3, db.noteDao().getAllOnce().size)
+            // 置顶 is a plain column update: it does not change updatedAt.
+            assertEquals(1, db.noteDao().setPinnedAt(1, 1_800_000_000_000L))
+            val pinned = db.noteDao().getById(1)!!
+            assertEquals(1_800_000_000_000L, pinned.pinnedAt)
+            assertEquals(1_700_000_005_000L, pinned.updatedAt)
         } finally {
             db.close()
         }
@@ -145,6 +154,6 @@ class MigrationChainTest {
         assertEquals(1, steps.first().first)
         steps.zipWithNext().forEach { (a, b) -> assertEquals(a.second, b.first) }
         steps.forEach { (from, to) -> assertEquals(from + 1, to) }
-        assertEquals(10, steps.last().second)
+        assertEquals(11, steps.last().second)
     }
 }

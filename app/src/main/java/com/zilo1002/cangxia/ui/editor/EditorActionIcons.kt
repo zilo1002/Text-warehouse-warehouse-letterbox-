@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,10 +54,11 @@ internal object EditorActionIcons {
     val tag = Icons.Default.Tag
     val font = Icons.Default.TextFields
     val sticker = Icons.Default.AutoAwesome
+    val divider = Icons.Default.HorizontalRule
 
     fun all(eyeProtectionEnabled: Boolean) = listOf(
         mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
-        background, paper, fold, bullet, emoji, tag, font, sticker,
+        background, paper, fold, bullet, emoji, tag, font, sticker, divider,
     )
 }
 

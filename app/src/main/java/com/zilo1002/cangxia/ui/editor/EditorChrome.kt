@@ -220,6 +220,12 @@ internal fun EditorToolbar(
                 tint = tint,
             )
             EditorToolButton(
+                icon = EditorActionIcons.divider,
+                label = tr(R.string.tool_divider),
+                onClick = { onOpenSheet("divider") },
+                tint = tint,
+            )
+            EditorToolButton(
                 icon = EditorActionIcons.tag,
                 label = stringResource(R.string.m2_tool_tag),
                 onClick = onToggleTags,

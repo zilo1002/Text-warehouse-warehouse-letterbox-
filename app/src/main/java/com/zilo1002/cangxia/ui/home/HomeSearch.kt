@@ -31,9 +31,14 @@ internal fun filterHomeNotes(notes: List<Note>, query: String, selectedTag: Stri
     val terms = searchTerms(query)
     return notes
         .let { list -> if (oldestFirst) list.sortedBy { it.createdAt } else list }
+        .let(::pinnedFirst)
         .filter { note -> selectedTag == null || selectedTag in tagsOf(note) }
         .filter { note -> terms.isEmpty() || noteMatchesSearch(note, terms) }
 }
+
+/** 1.9.0 置顶: pinned letters first (most recently pinned on top); everything else keeps its order. */
+internal fun pinnedFirst(notes: List<Note>): List<Note> =
+    if (notes.none { it.pinnedAt > 0 }) notes else notes.sortedByDescending { it.pinnedAt }
 
 /** Sorted, merged ranges of every keyword occurrence in [text]. */
 internal fun searchMatchRanges(text: String, terms: List<String>): List<IntRange> {
@@ -59,9 +64,9 @@ internal fun searchMatchRanges(text: String, terms: List<String>): List<IntRange
     return merged
 }
 
-/** Body text for display: inline media tokens become a short placeholder. */
+/** Body text for display: inline media tokens become a short placeholder; 1.9.0 dividers become a line break. */
 internal fun searchableBody(body: String): String =
-    InlineMediaAnchors.parse(body).joinToString("") { segment -> segment.text ?: " " }
+    InlineMediaAnchors.parse(body).joinToString("") { segment -> segment.text ?: if (segment.divider != null) "\n" else " " }
 
 /**
  * A one-paragraph excerpt around the first keyword so the match is visible in a

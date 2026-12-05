@@ -85,6 +85,7 @@ class NoteRepository(private val db: AppDatabase) {
         envelopePatternKey: String = "none",
         pendingAttachments: List<PendingAttachment>,
         createdAt: Long? = null,
+        paraStyle: String = "",
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
@@ -100,7 +101,7 @@ class NoteRepository(private val db: AppDatabase) {
                         foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                         envelopeBackgroundPath = envelopeBackgroundPath,
                         envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                        envelopePatternKey = envelopePatternKey,
+                        envelopePatternKey = envelopePatternKey, paraStyle = paraStyle,
                     ),
                 )
             } else id
@@ -114,7 +115,7 @@ class NoteRepository(private val db: AppDatabase) {
                 fold = fold, foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                envelopePatternKey = envelopePatternKey,
+                envelopePatternKey = envelopePatternKey, paraStyle = paraStyle,
             )
             if (old != null) {
                 ensureBaseline(old, previousAttachments)
@@ -177,6 +178,10 @@ class NoteRepository(private val db: AppDatabase) {
 
     suspend fun restoreFromTrash(noteId: Long): Boolean = noteDao.setDeletedAt(noteId, 0) > 0
 
+    /** 1.9.0 置顶 / 取消置顶. */
+    suspend fun setPinned(noteId: Long, pinned: Boolean, now: Long = System.currentTimeMillis()): Boolean =
+        noteDao.setPinnedAt(noteId, if (pinned) now.coerceAtLeast(1) else 0) > 0
+
     /** Ids of trashed letters whose 30 days are over. */
     suspend fun expiredTrashIds(now: Long = System.currentTimeMillis()): List<Long> =
         noteDao.getTrashOnce().filter { Trash.isExpired(it.deletedAt, now) }.map { it.id }
@@ -196,7 +201,7 @@ class NoteRepository(private val db: AppDatabase) {
         val (restored, restoredAttachments) = NoteRevisionSnapshot.decode(revision.snapshotJson)
         val now = System.currentTimeMillis()
         addRevision(current, currentAttachments, now)
-        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now, deletedAt = current.deletedAt))
+        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now, deletedAt = current.deletedAt, pinnedAt = current.pinnedAt))
         attachmentDao.deleteByNote(noteId)
         restoredAttachments.forEachIndexed { index, item ->
             attachmentDao.insert(Attachment(noteId = noteId, kind = item.kind, path = item.path,

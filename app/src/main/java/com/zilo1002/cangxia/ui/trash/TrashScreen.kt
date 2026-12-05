@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 
 /** What a trashed letter is called in the list: its title, else its first non-empty line. */
 internal fun trashItemTitle(note: Note): String =
-    note.title.trim().ifBlank { note.body.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty() }
+    note.title.trim().ifBlank { com.zilo1002.cangxia.ui.home.searchableBody(note.body).lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty() }
 
 /** 1.8.0 回收站: deleted letters wait 30 days; restore them or delete them for good. */
 @Composable
