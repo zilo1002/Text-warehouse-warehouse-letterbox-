@@ -206,6 +206,8 @@ internal fun LetterStackWebView(
                     javaScriptCanOpenWindowsAutomatically = false
                     setSupportMultipleWindows(false)
                     mediaPlaybackRequiresUserGesture = true
+                    // 1.7.5: big system font scales made the letter card's buttons wrap; cap the page's text zoom.
+                    textZoom = textZoom.coerceAtMost(115)
                 }
                 webViewClient = object : WebViewClient() {
                     // The page never navigates; refuse anything that tries.
