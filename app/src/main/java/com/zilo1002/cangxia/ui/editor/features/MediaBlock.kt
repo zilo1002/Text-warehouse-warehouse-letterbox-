@@ -91,18 +91,13 @@ fun MediaPickerButton(
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
     ) { uris -> if (uris.isNotEmpty()) onPicked(uris) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IconButton(
-            onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
-            modifier = Modifier.size(48.dp).semantics { contentDescription = tr(R.string.media_library) },
-        ) {
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Collections, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
-                Icon(Icons.Default.Videocam, contentDescription = null, tint = tint, modifier = Modifier.size(21.dp))
-            }
-        }
-        Text(tr(R.string.media_library), style = MaterialTheme.typography.labelSmall, color = labelColor)
-    }
+    // 1.8.8: same cell, icon size and label as the other toolbar tools, with a single icon.
+    com.zilo1002.cangxia.ui.editor.EditorToolButton(
+        icon = com.zilo1002.cangxia.ui.editor.EditorActionIcons.media,
+        label = tr(R.string.media_library),
+        onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+        tint = tint,
+    )
 }
 
 /**

@@ -24,7 +24,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.HorizontalRule
+import androidx.compose.material.icons.filled.HorizontalSplit
+import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,17 +47,18 @@ internal object EditorActionIcons {
     fun eyeProtection(enabled: Boolean) = if (enabled) Icons.Default.DarkMode else Icons.Default.LightMode
     val voice = Icons.Default.Mic
     val draw = Icons.Default.Brush
-    val media = Icons.Default.Collections
+    // 1.8.8: one icon for 媒体库 (was two side by side), and fuller glyphs for 标签 / 分割线 so the bar looks even.
+    val media = Icons.Default.PhotoLibrary
     val video = Icons.Default.Videocam
     val background = Icons.Default.Palette
     val paper = Icons.Default.Description
     val fold = Icons.Default.Star
     val bullet = Icons.Default.FormatListBulleted
     val emoji = Icons.Default.EmojiEmotions
-    val tag = Icons.Default.Tag
+    val tag = Icons.Default.LocalOffer
     val font = Icons.Default.TextFields
     val sticker = Icons.Default.AutoAwesome
-    val divider = Icons.Default.HorizontalRule
+    val divider = Icons.Default.HorizontalSplit
 
     fun all(eyeProtectionEnabled: Boolean) = listOf(
         mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
@@ -62,7 +66,7 @@ internal object EditorActionIcons {
     )
 }
 
-/** One toolbar tool: an icon over a small label. */
+/** One toolbar tool: an icon over a small label, every tool in the same size cell (1.8.8). */
 @Composable
 internal fun EditorToolButton(
     icon: ImageVector,
@@ -73,8 +77,9 @@ internal fun EditorToolButton(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .widthIn(min = 56.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         Icon(
             icon,
