@@ -417,6 +417,8 @@
     <string name="mood_lol">笑到喊</string>
     <string name="mood_hug">攬攬</string>
     <string name="mood_party">慶祝</string>
+    <string name="mood_yummy">好味</string>
+    <string name="mood_silly">百厭</string>
     <string name="more_actions">更多操作</string>
     <string name="more_options">更多選項</string>
     <string name="move_left">← 左移</string>

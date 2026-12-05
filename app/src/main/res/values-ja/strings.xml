@@ -417,6 +417,8 @@
     <string name="mood_lol">爆笑</string>
     <string name="mood_hug">ハグ</string>
     <string name="mood_party">お祝い</string>
+    <string name="mood_yummy">おいしい</string>
+    <string name="mood_silly">おどけ</string>
     <string name="more_actions">その他の操作</string>
     <string name="more_options">その他のオプション</string>
     <string name="move_left">← 左へ</string>

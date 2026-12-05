@@ -417,6 +417,8 @@
     <string name="mood_lol">빵 터짐</string>
     <string name="mood_hug">포옹</string>
     <string name="mood_party">축하</string>
+    <string name="mood_yummy">맛있다</string>
+    <string name="mood_silly">장난</string>
     <string name="more_actions">더보기</string>
     <string name="more_options">더보기</string>
     <string name="move_left">← 왼쪽</string>
