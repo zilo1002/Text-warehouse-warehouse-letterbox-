@@ -83,6 +83,13 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
+/** 1.8.0 回收站: deleted letters stay in the trash for 30 days before they are removed for good. */
+val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN deletedAt INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /**
  * Every migration, in order. Room must never fall back to a destructive migration:
  * a missing step should crash loudly in testing rather than silently wipe letters.
@@ -91,6 +98,7 @@ val MIGRATION_8_9 = object : Migration(8, 9) {
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
+    MIGRATION_9_10,
 )
 
 /**
@@ -99,7 +107,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
  */
 @Database(
     entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

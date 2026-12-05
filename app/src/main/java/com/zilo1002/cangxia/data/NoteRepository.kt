@@ -169,6 +169,20 @@ class NoteRepository(private val db: AppDatabase) {
         return (attachments.map { it.path } + historicalPaths + listOf(note.envelopeBackgroundPath)).filter { it.isNotBlank() }.distinct()
     }
 
+    /** 回收站 (1.8.0) */
+    fun observeTrash(): Flow<List<Note>> = noteDao.observeTrash()
+
+    suspend fun moveToTrash(noteId: Long, now: Long = System.currentTimeMillis()): Boolean =
+        noteDao.setDeletedAt(noteId, now.coerceAtLeast(1)) > 0
+
+    suspend fun restoreFromTrash(noteId: Long): Boolean = noteDao.setDeletedAt(noteId, 0) > 0
+
+    /** Ids of trashed letters whose 30 days are over. */
+    suspend fun expiredTrashIds(now: Long = System.currentTimeMillis()): List<Long> =
+        noteDao.getTrashOnce().filter { Trash.isExpired(it.deletedAt, now) }.map { it.id }
+
+    suspend fun trashIds(): List<Long> = noteDao.getTrashOnce().map { it.id }
+
     suspend fun noteRevisions(noteId: Long): List<NoteRevision> = db.withTransaction {
         val note = noteDao.getById(noteId) ?: return@withTransaction emptyList()
         ensureBaseline(note, attachmentDao.getByNote(noteId))
@@ -182,7 +196,7 @@ class NoteRepository(private val db: AppDatabase) {
         val (restored, restoredAttachments) = NoteRevisionSnapshot.decode(revision.snapshotJson)
         val now = System.currentTimeMillis()
         addRevision(current, currentAttachments, now)
-        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now))
+        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now, deletedAt = current.deletedAt))
         attachmentDao.deleteByNote(noteId)
         restoredAttachments.forEachIndexed { index, item ->
             attachmentDao.insert(Attachment(noteId = noteId, kind = item.kind, path = item.path,

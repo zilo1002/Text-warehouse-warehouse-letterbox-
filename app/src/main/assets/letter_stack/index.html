@@ -268,6 +268,9 @@ body.dark-theme #letter-full{background:rgba(var(--reel),.9);}
 .letter-nav button{flex:0 1 auto;white-space:nowrap;padding:12px 22px;min-width:0;}
 .letter-nav .letter-count{white-space:nowrap;flex:0 0 auto;}
 body.s3 #hint{opacity:0;animation:none;}
+body.mode-pile #reset{display:none!important;}
+.paper.has-look{border-color:rgba(0,0,0,.08);}
+.paper.has-look h2{color:inherit;}
 #reset{white-space:nowrap;}
 #reset{
   position:fixed;top:20px;right:20px;z-index:60;display:none;
@@ -427,7 +430,7 @@ body.empty .letter-nav{display:none!important;}
     scene: '点击信堆进行拆信互动', drawing: '抽信中……', choosing: '上下滑动挑一封，点中间那封抽出来',
     empty: '这里还没有信', idleDraw: '点一下信堆，随机抽一封', idlePile: '点一下信堆，挑一封信',
     hint1: '点一下信堆，抽出一封信', hint2: '再点一下，抽出信纸', hint3: '最后点一下，展开信纸',
-    hint4: '点信纸以外的地方重新开始，也可以用下面的按钮换一封', reset: '重新开始'
+    hint4: '点信纸以外的地方重新开始，也可以用下面的按钮换一封', reset: '重新开始', redraw: '重新抽取'
   };
   if (bridge && typeof bridge.getStrings === 'function'){
     try {
@@ -441,7 +444,6 @@ body.empty .letter-nav{display:none!important;}
     var prevBtn = document.getElementById('prev-letter'); if (prevBtn) prevBtn.textContent = T.prev;
     var nextBtn = document.getElementById('next-letter'); if (nextBtn) nextBtn.textContent = T.next;
     var sceneEl = document.getElementById('scene'); if (sceneEl) sceneEl.setAttribute('aria-label', T.scene);
-    var resetEl = document.getElementById('reset'); if (resetEl) resetEl.textContent = T.reset;
   })();
   var hints = [T.hint1, T.hint2, T.hint3, T.hint4];
 
@@ -469,7 +471,10 @@ body.empty .letter-nav{display:none!important;}
         date: typeof it.date === 'string' ? it.date : (typeof it.sign === 'string' ? it.sign : ''),
         html: typeof it.html === 'string' ? it.html : '',
         body: typeof it.body === 'string' ? it.body : '',
-        fold: it.fold === 'bi' || it.fold === 'tri' ? it.fold : 'none'
+        fold: it.fold === 'bi' || it.fold === 'tri' ? it.fold : 'none',
+        paper: typeof it.paper === 'string' && /^#[0-9A-Fa-f]{6}$/.test(it.paper) ? it.paper : '',
+        ink: typeof it.ink === 'string' && /^#[0-9A-Fa-f]{6}$/.test(it.ink) ? it.ink : '',
+        photo: it.photo === true
       };
     }
     return {id:'letter-' + i, title:'', color:'', date:'', html:'', fold:'none'};
@@ -585,6 +590,10 @@ body.empty .letter-nav{display:none!important;}
   }
 
   function sync(){
+    // 仓匣 1.8.0：信封叠放不显示右上角按钮；信封抽取的按钮叫「重新抽取」，点了直接再抽一封
+    document.body.classList.toggle('mode-pile', mode === 'pile');
+    var resetLabel = document.getElementById('reset');
+    if (resetLabel) resetLabel.textContent = mode === 'pile' ? T.reset : T.redraw;
     document.body.classList.toggle('drawing', drawing);
     document.body.classList.toggle('choosing', choosing);
     document.body.classList.toggle('s1', state >= 1 && !drawing);
@@ -956,10 +965,43 @@ body.empty .letter-nav{display:none!important;}
     if (letters[i]) paperBody.appendChild(paperNode(letters[i]));
     var paperEl = document.querySelector('.paper');
     paperEl.scrollTop = 0; // 换信或重新展开时回到信纸开头
+    applyPaperLook(paperEl, letters[i]);
     var host = paperEl.querySelector(':scope > .creases');
     if (!host){ host = document.createElement('div'); host.className = 'creases'; paperEl.appendChild(host); }
     drawCreases(host, paperEl, letters[i] ? letters[i].fold : 'none');
     updateNav();
+  }
+  // 仓匣 1.8.0：信纸卡片用这封信自己的背景色 / 背景图（和阅读页一样），没有就是默认信纸
+  var photoCache = {};
+  function applyPaperLook(el, l){
+    el.style.backgroundColor = '';
+    el.style.backgroundImage = '';
+    el.style.backgroundSize = '';
+    el.style.backgroundPosition = '';
+    el.style.color = '';
+    el.classList.remove('has-look');
+    if (!l) return;
+    if (l.photo && bridge && typeof bridge.getPhoto === 'function'){
+      var info = photoCache[l.id];
+      if (info === undefined){
+        try { info = JSON.parse(String(bridge.getPhoto(String(l.id)) || '') || 'null'); } catch (err){ info = null; }
+        photoCache[l.id] = info;
+      }
+      if (info && typeof info.src === 'string' && info.src.indexOf('data:image/') === 0){
+        var scrim = typeof info.scrim === 'string' ? info.scrim : 'rgba(255,255,255,.2)';
+        el.style.backgroundImage = 'linear-gradient(' + scrim + ',' + scrim + '),url("' + info.src + '")';
+        el.style.backgroundSize = 'cover';
+        el.style.backgroundPosition = (Number(info.x) || 50) + '% ' + (Number(info.y) || 50) + '%';
+        if (typeof info.ink === 'string') el.style.color = info.ink;
+        el.classList.add('has-look');
+        return;
+      }
+    }
+    if (l.paper){
+      el.style.backgroundColor = l.paper;
+      if (l.ink) el.style.color = l.ink;
+      el.classList.add('has-look');
+    }
   }
   function updateNav(){
     prevBtn.disabled = letterIndex <= 0;
@@ -986,10 +1028,14 @@ body.empty .letter-nav{display:none!important;}
   document.getElementById('reset').addEventListener('click', function(e){
     e.stopPropagation();
     reset();
+    if (mode === 'draw' && letters.length){
+      setTimeout(function(){ if (state === 0 && !drawing && !choosing) startBlindDraw(); }, 120);
+    }
   });
 
   function setLetters(items){
     if (state > 0 || choosing) reset();
+    photoCache = {};
     letters = items;
     letterIndex = 0;
     applyCount();

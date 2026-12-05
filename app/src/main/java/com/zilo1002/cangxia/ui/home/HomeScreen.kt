@@ -115,6 +115,7 @@ fun HomeScreen(
     twoPaneEnabled: Boolean = false,
     onTwoPaneChange: (Boolean) -> Unit = {},
     onAboutClick: () -> Unit = {},
+    onTrashClick: () -> Unit = {},
     onUpdateBannerOpen: () -> Unit = {},
 ) {
     val updateBanner by viewModel.updateBanner.collectAsState()
@@ -361,6 +362,7 @@ fun HomeScreen(
                 onSecurity = { settingsSection = "security"; settingsOpen = true; scope.launch { drawerState.close() } },
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
+                onTrash = { scope.launch { drawerState.close(); onTrashClick() } },
                 onExportText = { scope.launch { drawerState.close(); exportTextLauncher.launch(tr(R.string.export_text_file_name)) } },
                 onShare = {
                     scope.launch { drawerState.close() }

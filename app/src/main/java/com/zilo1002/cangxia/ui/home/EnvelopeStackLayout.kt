@@ -116,6 +116,8 @@ internal fun letterStackPayloadJson(
     notes: List<Note>,
     envelopeColorHex: (Note) -> String,
     formatDate: (Long) -> String,
+    /** 1.8.0: the opened letter card wears the letter's own paper: (background, text) as #RRGGBB, or null for the default paper. */
+    paperColors: (Note) -> Pair<String, String>? = { null },
 ): String = envelopeStackNotes(notes).joinToString(separator = ",", prefix = "[", postfix = "]") { note ->
     buildString {
         append("{\"id\":").append(jsonString(note.id.toString()))
@@ -127,6 +129,16 @@ internal fun letterStackPayloadJson(
         // 1.7.3: the opened letter shows on a paper card inside the page (not full screen); tapping the card
         // opens the full reader with media. Plain text only, written with textContent.
         append(",\"body\":").append(jsonString(letterStackBodyText(note.body)))
+        // 1.8.0: paper colour / uploaded picture of the letter, shown on the opened card. The picture itself is
+        // fetched lazily through CangxiaBridge.getPhoto(id) when the card opens.
+        val colors = paperColors(note)
+        if (colors != null) {
+            append(",\"paper\":").append(jsonString(normalizeEnvelopeHex(colors.first)))
+            append(",\"ink\":").append(jsonString(normalizeEnvelopeHex(colors.second)))
+        }
+        if (com.zilo1002.cangxia.ui.photo.hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) {
+            append(",\"photo\":true")
+        }
         append('}')
     }
 }

@@ -46,6 +46,8 @@ internal class LetterStackBridge(private val main: Handler) {
     @Volatile var onOpen: (Long) -> Unit = {}
     @Volatile var onLongPress: (Long) -> Unit = {}
     @Volatile var onState: (Int) -> Unit = {}
+    /** 1.8.0: the letter's uploaded picture for the opened card (see [LetterStackPhoto]); "" when it has none. */
+    @Volatile var onPhoto: (Long) -> String = { "" }
     @Volatile var pageMode: String = LetterStackMode.DRAW.js
     @Volatile var pageTheme: String = ""
     @Volatile var pageStrings: String = "{}"
@@ -68,6 +70,12 @@ internal class LetterStackBridge(private val main: Handler) {
     /** Blind draw (信封抽取): the page asks which pile index the reel stops on. */
     @JavascriptInterface
     fun drawLetterIndex(count: Int): Int = letterStackBlindDrawIndex(count, Random.Default)
+
+    @JavascriptInterface
+    fun getPhoto(id: String?): String {
+        val noteId = letterStackNoteIdFromJs(id) ?: return ""
+        return runCatching { onPhoto(noteId) }.getOrDefault("")
+    }
 
     @JavascriptInterface
     fun openLetter(id: String?) {
@@ -120,6 +128,7 @@ internal fun LetterStackWebView(
                     }
                 },
                 formatDate = { formatDate(it) },
+                paperColors = ::letterStackPaperColors,
             )
         }
     }
@@ -139,6 +148,7 @@ internal fun LetterStackWebView(
             }
             onLongPress = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { currentLongPress(it) } }
             onState = { state -> pileState = state }
+            onPhoto = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { LetterStackPhoto.json(appContext, it) }.orEmpty() }
         }
     }
     bridge.pageMode = mode.js
@@ -261,4 +271,5 @@ internal fun letterStackStringsJson(): String = org.json.JSONObject()
     .put("hint3", tr(R.string.ls_hint3))
     .put("hint4", tr(R.string.ls_hint4))
     .put("reset", tr(R.string.ls_reset))
+    .put("redraw", tr(R.string.ls_redraw))
     .toString()

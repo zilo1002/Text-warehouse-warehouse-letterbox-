@@ -126,12 +126,12 @@
     <string name="create_note">Write a letter</string>
     <string name="created_at">Created: %1$s</string>
     <string name="delete">Delete</string>
-    <string name="delete_letter_body">This letter and its local attachments will be deleted. This can\'t be undone.</string>
+    <string name="delete_letter_body">This letter will move to the trash. You can restore it within 30 days.</string>
     <string name="delete_letter_title">Delete this letter?</string>
     <string name="delete_selected">Delete selected</string>
     <string name="delete_selection_title">Delete the selected letters?</string>
     <string name="delete_this_letter">Delete this letter</string>
-    <string name="deleted">Deleted</string>
+    <string name="deleted">Moved to trash</string>
     <string name="deselect_all">Deselect all</string>
     <string name="developer_line">Developer: %1$s</string>
     <string name="dismiss_hint">Dismiss</string>
@@ -566,12 +566,12 @@
     <string name="zoom_in">Zoom in</string>
     <string name="zoom_out">Zoom out</string>
     <plurals name="delete_selection_body">
-        <item quantity="one">%1$d letter and its attachments will be permanently deleted. This can\'t be undone.</item>
-        <item quantity="other">%1$d letters and their attachments will be permanently deleted. This can\'t be undone.</item>
+        <item quantity="one">%1$d letter will move to the trash. You can restore it within 30 days.</item>
+        <item quantity="other">%1$d letters will move to the trash. You can restore them within 30 days.</item>
     </plurals>
     <plurals name="deleted_n_letters">
-        <item quantity="one">Deleted %1$d letter</item>
-        <item quantity="other">Deleted %1$d letters</item>
+        <item quantity="one">Moved %1$d letter to the trash</item>
+        <item quantity="other">Moved %1$d letters to the trash</item>
     </plurals>
     <plurals name="group_count">
         <item quantity="one">%1$s · %2$d letter</item>
@@ -633,4 +633,24 @@
     <string name="update_bad_package">The downloaded package isn\'t Cangxia or is signed differently from this version, so it wasn\'t installed.</string>
     <string name="update_install_from_file">Install from a file</string>
     <string name="update_retry">Try again</string>
+    <string name="trash_title">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_hint">Deleted letters stay here for 30 days, then they are removed for good.</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_restored">Restored</string>
+    <string name="trash_delete_forever">Delete forever</string>
+    <string name="trash_delete_forever_title">Delete this letter forever?</string>
+    <string name="trash_delete_forever_body">This letter and its attachments will be removed for good. This can\'t be undone.</string>
+    <string name="trash_empty_all">Empty</string>
+    <string name="trash_empty_title">Empty the trash?</string>
+    <string name="deleted_forever">Deleted forever</string>
+    <string name="ls_redraw">Draw again</string>
+    <plurals name="trash_days_left">
+        <item quantity="one">Removed in %1$d day</item>
+        <item quantity="other">Removed in %1$d days</item>
+    </plurals>
+    <plurals name="trash_empty_body">
+        <item quantity="one">%1$d letter and its attachments will be removed for good. This can\'t be undone.</item>
+        <item quantity="other">%1$d letters and their attachments will be removed for good. This can\'t be undone.</item>
+    </plurals>
 </resources>

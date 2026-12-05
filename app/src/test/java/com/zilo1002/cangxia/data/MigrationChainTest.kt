@@ -145,6 +145,6 @@ class MigrationChainTest {
         assertEquals(1, steps.first().first)
         steps.zipWithNext().forEach { (a, b) -> assertEquals(a.second, b.first) }
         steps.forEach { (from, to) -> assertEquals(from + 1, to) }
-        assertEquals(9, steps.last().second)
+        assertEquals(10, steps.last().second)
     }
 }

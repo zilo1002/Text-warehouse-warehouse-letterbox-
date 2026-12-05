@@ -27,7 +27,8 @@ object BackupManager {
             ?: error(tr(R.string.error_cannot_write_selected))
         output.use { raw ->
             ZipOutputStream(raw).use { zip ->
-                val notes = db.noteDao().getAllOnce()
+                // 1.8.0: letters in the trash are not exported.
+                val notes = db.noteDao().getLiveOnce()
                 val manifest = JSONObject().put("formatVersion", 2).put("notes", JSONArray())
                 val mediaWritten = mutableSetOf<String>()
                 val usedUserFonts = mutableSetOf<String>()

@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onCalendarClick = { navController.navigate("calendar") },
                                     onAboutClick = { navController.navigate("about") },
+                                    onTrashClick = { navController.navigate("trash") },
                                     onUpdateBannerOpen = { navController.navigate("about?update=true") },
                                     onPaletteChange = { key ->
                                         preferences.edit().putString("interface_palette", key).apply()
@@ -262,6 +263,12 @@ class MainActivity : ComponentActivity() {
                     ) { backStackEntry ->
                         val doc = LegalDoc.fromRoute(backStackEntry.arguments?.getString("doc")) ?: LegalDoc.PRIVACY
                         LegalScreen(doc = doc, onBack = { navController.popBackStack() })
+                    }
+                    composable("trash") {
+                        com.zilo1002.cangxia.ui.trash.TrashScreen(
+                            viewModel = viewModel,
+                            onBack = { navController.popBackStack() },
+                        )
                     }
                     composable("calendar") {
                         CalendarScreen(

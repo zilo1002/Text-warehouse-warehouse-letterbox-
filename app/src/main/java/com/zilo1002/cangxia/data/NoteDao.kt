@@ -10,10 +10,24 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface NoteDao {
     /** Newest first by creation time. Editing never changes createdAt. */
-    @Query("SELECT * FROM notes ORDER BY createdAt DESC")
+    @Query("SELECT * FROM notes WHERE deletedAt = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<Note>>
 
-    @Query("SELECT * FROM notes WHERE createdAt >= :startMs AND createdAt < :endMs ORDER BY createdAt DESC")
+    /** 回收站: letters in the trash, most recently deleted first. */
+    @Query("SELECT * FROM notes WHERE deletedAt > 0 ORDER BY deletedAt DESC")
+    fun observeTrash(): Flow<List<Note>>
+
+    @Query("SELECT * FROM notes WHERE deletedAt > 0")
+    suspend fun getTrashOnce(): List<Note>
+
+    @Query("UPDATE notes SET deletedAt = :deletedAt WHERE id = :id")
+    suspend fun setDeletedAt(id: Long, deletedAt: Long): Int
+
+    /** Letters that are not in the trash (what backups export). */
+    @Query("SELECT * FROM notes WHERE deletedAt = 0 ORDER BY createdAt DESC")
+    suspend fun getLiveOnce(): List<Note>
+
+    @Query("SELECT * FROM notes WHERE deletedAt = 0 AND createdAt >= :startMs AND createdAt < :endMs ORDER BY createdAt DESC")
     fun observeOnDay(startMs: Long, endMs: Long): Flow<List<Note>>
 
     @Query("SELECT * FROM notes WHERE id = :id")
@@ -22,10 +36,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes ORDER BY createdAt DESC")
     suspend fun getAllOnce(): List<Note>
 
-    @Query("SELECT COUNT(*) FROM notes")
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt = 0")
     suspend fun count(): Int
 
-    @Query("SELECT DISTINCT date(createdAt / 1000, 'unixepoch', 'localtime') FROM notes")
+    @Query("SELECT DISTINCT date(createdAt / 1000, 'unixepoch', 'localtime') FROM notes WHERE deletedAt = 0")
     suspend fun getDaysWithNotes(): List<String>
 
     @Insert

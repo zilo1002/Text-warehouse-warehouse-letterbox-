@@ -55,10 +55,10 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY position ASC")
     fun observeByNote(noteId: Long): Flow<List<Attachment>>
 
-    @Query("SELECT * FROM attachments WHERE kind IN ('drawing', 'photo', 'video') ORDER BY createdAt DESC")
+    @Query("SELECT * FROM attachments WHERE kind IN ('drawing', 'photo', 'video') AND noteId IN (SELECT id FROM notes WHERE deletedAt = 0) ORDER BY createdAt DESC")
     fun observeGallery(): Flow<List<Attachment>>
 
-    @Query("SELECT * FROM attachments ORDER BY createdAt DESC")
+    @Query("SELECT * FROM attachments WHERE noteId IN (SELECT id FROM notes WHERE deletedAt = 0) ORDER BY createdAt DESC")
     fun observeAllAttachments(): Flow<List<Attachment>>
 
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY position ASC")

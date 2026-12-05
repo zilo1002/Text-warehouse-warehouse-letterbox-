@@ -75,6 +75,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
+        // 回收站: letters deleted more than 30 days ago are removed for good.
+        viewModelScope.launch {
+            runCatching { repository.expiredTrashIds().forEach { deleteNoteForever(it) } }
+        }
         // 安装更新包: at most once a day, and only when a folder was granted earlier, look for a newer package.
         viewModelScope.launch {
             _updateBanner.value = withContext(Dispatchers.IO) {
@@ -217,11 +221,35 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     suspend fun deleteAttachment(attachment: Attachment) =
         repository.deleteAttachment(attachment)
 
+    /** 1.8.0: deleting a letter moves it to the 回收站; it is removed for good after 30 days or from the trash. */
     suspend fun deleteNote(id: Long): Boolean {
+        val moved = repository.moveToTrash(id)
+        if (moved) refreshDays()
+        return moved
+    }
+
+    /** Letters in the 回收站, most recently deleted first. */
+    val trash: StateFlow<List<Note>> = repository.observeTrash()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    suspend fun restoreNote(id: Long): Boolean {
+        val restored = repository.restoreFromTrash(id)
+        if (restored) refreshDays()
+        return restored
+    }
+
+    /** Removes a letter, its attachments and their files for good. */
+    suspend fun deleteNoteForever(id: Long): Boolean {
         val files = repository.deleteNote(id) ?: return false
-        files.distinct().forEach { MediaFiles.delete(getApplication(), it) }
+        withContext(Dispatchers.IO) { files.distinct().forEach { MediaFiles.delete(getApplication(), it) } }
         refreshDays()
         return true
+    }
+
+    suspend fun emptyTrash(): Int {
+        val ids = repository.trashIds()
+        ids.forEach { deleteNoteForever(it) }
+        return ids.size
     }
 
     /** A note together with its attachments, in display order. */

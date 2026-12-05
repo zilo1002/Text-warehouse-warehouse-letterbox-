@@ -63,4 +63,7 @@ data class Note(
     val envelopeCropY: Float = 0.5f,
     @ColumnInfo(defaultValue = "'none'")
     val envelopePatternKey: String = "none",
+    /** 1.8.0 回收站: when the letter was moved to the trash (ms); 0 = not in the trash. */
+    @ColumnInfo(defaultValue = "0")
+    val deletedAt: Long = 0,
 )
