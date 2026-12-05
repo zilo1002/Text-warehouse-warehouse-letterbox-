@@ -374,8 +374,15 @@ fun PreviewScreen(
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text(tr(R.string.share_card)) }, onClick = {
                             menuExpanded = false
-                            note?.let { saved -> runCatching { shareNoteCard(context, saved, attachments) }
-                                .onFailure { Toast.makeText(context, tr(R.string.share_card_failed, it.message ?: tr(R.string.try_again_later)), Toast.LENGTH_LONG).show() } }
+                            // 1.8.1: the card is drawn, encoded and written off the main thread; only the share sheet opens here.
+                            note?.let { saved ->
+                                val cardAttachments = attachments.toList()
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { renderNoteCardImage(context, saved, cardAttachments) } }
+                                        .mapCatching { file -> shareNoteCardImage(context, file) }
+                                        .onFailure { Toast.makeText(context, tr(R.string.share_card_failed, it.message ?: tr(R.string.try_again_later)), Toast.LENGTH_LONG).show() }
+                                }
+                            }
                         })
                         DropdownMenuItem(text = { Text(tr(R.string.save_as_pdf)) }, onClick = {
                             menuExpanded = false
@@ -567,7 +574,8 @@ fun PreviewScreen(
 }
 
 
-private fun shareNoteCard(context: Context, note: Note, attachments: List<Attachment>) {
+/** Draws the letter's share card and writes it to the share cache (call off the main thread). */
+private fun renderNoteCardImage(context: Context, note: Note, attachments: List<Attachment>): File {
     val margin = 100f
     val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f
@@ -727,12 +735,19 @@ private fun shareNoteCard(context: Context, note: Note, attachments: List<Attach
         canvas.drawText(tags.take(4).joinToString("  ") { "#$it" }, margin, y + meta.textSize, meta)
     }
 
-    val file = File(context.cacheDir, "shared/letter-${note.id}.png").apply { parentFile?.mkdirs() }
-    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    // 1.8.1: the card is fully opaque, so a high-quality JPEG looks the same as the old PNG and encodes much faster.
+    File(context.cacheDir, "shared/letter-${note.id}.png").delete()
+    val file = File(context.cacheDir, "shared/letter-${note.id}.jpg").apply { parentFile?.mkdirs() }
+    file.outputStream().buffered().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     bitmap.recycle()
+    return file
+}
+
+/** Opens the share sheet for a card written by [renderNoteCardImage]. */
+private fun shareNoteCardImage(context: Context, file: File) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val share = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
+        type = "image/jpeg"
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = android.content.ClipData.newUri(context.contentResolver, tr(R.string.share_card_clip_label), uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

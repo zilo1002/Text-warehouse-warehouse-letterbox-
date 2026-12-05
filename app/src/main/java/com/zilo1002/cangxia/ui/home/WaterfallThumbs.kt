@@ -26,7 +26,7 @@ internal object WaterfallThumbCache {
     /** Decodes off the main thread (call from Dispatchers.IO). Null when the file is gone or cannot be read. */
     fun load(context: Context, attachment: Attachment): ImageBitmap? {
         cache.get(key(attachment))?.let { return it }
-        val decoded = loadAttachmentThumbnail(context, attachment) ?: return null
+        val decoded = loadAttachmentThumbnail(context, attachment, videoMaxPx = WATERFALL_THUMB_MAX_PX) ?: return null
         val longest = maxOf(decoded.width, decoded.height)
         val result = if (longest <= WATERFALL_THUMB_MAX_PX) decoded else runCatching {
             // Video frames come back at full size; bring them down like the pictures.

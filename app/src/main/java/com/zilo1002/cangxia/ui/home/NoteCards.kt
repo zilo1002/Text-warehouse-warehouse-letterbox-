@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,24 +69,43 @@ import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 internal fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
-        value = withContext(Dispatchers.IO) { loadAttachmentThumbnail(context, attachment) }
-    }
+    val thumbnail = rememberAttachmentThumbnail(attachment)
     Box(Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)).background(CangxiaBackground).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             ?: Text(if (attachment.kind == "video") "▶" else "✎", color = CangxiaMuted, style = MaterialTheme.typography.labelSmall)
     }
 }
 
-internal fun loadAttachmentThumbnail(context: android.content.Context, attachment: Attachment): ImageBitmap? = runCatching {
+/**
+ * 1.8.1: a media thumbnail from the shared [WaterfallThumbCache]: shown at once when already decoded, otherwise
+ * decoded on [Dispatchers.IO] (never on the main thread) and kept for the next card or tile showing it.
+ */
+@Composable
+internal fun rememberAttachmentThumbnail(attachment: Attachment): ImageBitmap? {
+    val context = LocalContext.current
+    val thumbnail by produceState(initialValue = WaterfallThumbCache.peek(attachment), attachment.path, attachment.kind) {
+        if (value == null) value = withContext(Dispatchers.IO) { WaterfallThumbCache.load(context.applicationContext, attachment) }
+    }
+    return thumbnail
+}
+
+/**
+ * Decodes a media thumbnail (call off the main thread). Pictures are sampled down to about 512 px; video frames are
+ * taken already scaled to [videoMaxPx] where the system can (API 27+), instead of a full-size frame.
+ */
+internal fun loadAttachmentThumbnail(context: android.content.Context, attachment: Attachment, videoMaxPx: Int = 512): ImageBitmap? = runCatching {
     val file = MediaFiles.file(context, attachment.path)
     if (!file.isFile) return@runCatching null
     val bitmap = if (attachment.kind == "video") {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.absolutePath)
-            retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                retriever.getScaledFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, videoMaxPx, videoMaxPx)
+                    ?: retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            } else {
+                retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            }
         } finally {
             retriever.release()
         }
@@ -102,10 +122,7 @@ internal fun loadAttachmentThumbnail(context: android.content.Context, attachmen
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 internal fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick: () -> Unit, isSelected: Boolean) {
-    val context = LocalContext.current
-    val thumbnail by produceState<ImageBitmap?>(initialValue = null, attachment.path, attachment.kind) {
-        value = withContext(Dispatchers.IO) { loadAttachmentThumbnail(context, attachment) }
-    }
+    val thumbnail = rememberAttachmentThumbnail(attachment)
     Column(
         modifier = Modifier.width(100.dp).clip(RoundedCornerShape(10.dp))
             .background(CangxiaPaper).border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(10.dp))

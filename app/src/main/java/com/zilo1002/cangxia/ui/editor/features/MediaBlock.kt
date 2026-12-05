@@ -118,7 +118,8 @@ fun PhotoBlock(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
 ) {
     val context = LocalContext.current
-    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    // 1.8.1: converted to an ImageBitmap once, off the main thread (not again on every recomposition).
+    var bitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var missing by remember { mutableStateOf(false) }
 
     LaunchedEffect(fileName) {
@@ -137,7 +138,7 @@ fun PhotoBlock(
             BitmapFactory.decodeFile(
                 file.absolutePath,
                 BitmapFactory.Options().apply { inSampleSize = sample },
-            )
+            )?.asImageBitmap()
         }
     }
 
@@ -148,7 +149,7 @@ fun PhotoBlock(
     ) {
         if (bitmap != null) {
             Image(
-                bitmap = bitmap!!.asImageBitmap(),
+                bitmap = bitmap!!,
                 contentDescription = fileName,
                 contentScale = if (fullScreen) ContentScale.Fit else ContentScale.FillWidth,
                 modifier = if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),

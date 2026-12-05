@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 61
-        versionName = "1.8.0"
+        versionCode = 62
+        versionName = "1.8.1"
         // 1.6.2 i18n: ship only the app's own languages (drops unused library translations).
         // values/ = English (fallback), values-zh = 简体中文, zh-rTW / zh-rHK = 繁體中文, ja, ko.
         resourceConfigurations += listOf("en", "zh", "zh-rTW", "zh-rHK", "ja", "ko")
@@ -95,6 +95,8 @@ dependencies {
     implementation("androidx.window:window:1.3.0")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.7.7")
+    // 1.8.1: installs the libraries' baseline profiles at install time, so scrolling and opening screens are smooth from the first launch.
+    implementation("androidx.profileinstaller:profileinstaller:1.3.1")
 
     // Local-first storage: Room on device, no account, no cloud sync.
     implementation("androidx.room:room-runtime:2.6.1")

@@ -43,6 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -164,6 +165,12 @@ fun DrawingPad(
     val strokes = remember { mutableStateListOf<Stroke>() }
     val redoStack = remember { mutableStateListOf<Stroke>() }
     var currentStroke by remember { mutableStateOf<Stroke?>(null) }
+    // 1.8.1: the stroke being drawn grows in place (no list copy per finger move) and its path is extended
+    // point by point; finished strokes keep their built path, so a redraw does not rebuild every stroke.
+    val currentPoints = remember { ArrayList<Offset>() }
+    val currentPath = remember { Path() }
+    var currentVersion by remember { mutableIntStateOf(0) }
+    val strokePaths = remember { java.util.IdentityHashMap<Stroke, Path>() }
     var selectedColor by remember { mutableStateOf(Color(0xFF1F1E1D)) }
     var selectedTool by remember { mutableStateOf(DrawTool.MARKER) }
     var brushSizeDp by remember { mutableFloatStateOf(defaultBrushDp(DrawTool.MARKER)) }
@@ -270,20 +277,27 @@ fun DrawingPad(
                 .pointerInput(selectedColor, selectedTool, brushPx, dashStyle) {
                     detectDragGestures(
                         onDragStart = { offset ->
+                            currentPoints.clear()
+                            currentPoints.add(offset)
+                            currentPath.reset()
+                            currentPath.moveTo(offset.x, offset.y)
                             currentStroke = Stroke(
-                                points = listOf(offset),
+                                points = currentPoints,
                                 color = selectedColor,
                                 widthPx = brushPx,
                                 tool = selectedTool,
                                 dashStyle = dashStyle,
                             )
+                            currentVersion++
                         },
                         onDrag = { change, _ ->
-                            val stroke = currentStroke ?: return@detectDragGestures
-                            currentStroke = stroke.copy(points = stroke.points + change.position)
+                            if (currentStroke == null) return@detectDragGestures
+                            currentPoints.add(change.position)
+                            currentPath.lineTo(change.position.x, change.position.y)
+                            currentVersion++
                         },
                         onDragEnd = {
-                            currentStroke?.let { strokes.add(it) }
+                            currentStroke?.let { strokes.add(it.copy(points = currentPoints.toList())) }
                             currentStroke = null
                             redoStack.clear()
                         },
@@ -314,12 +328,17 @@ fun DrawingPad(
                     row++
                 }
             }
-            drawContext.canvas.saveLayer(Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
-            val all = strokes + listOfNotNull(currentStroke)
-            for (stroke in all) {
-                drawStroke(stroke)
+            val drawnVersion = currentVersion // read so the pad redraws as the current stroke grows
+            val active = currentStroke
+            // The layer is only needed so eraser strokes clear to the pad background; without one, drawing
+            // straight onto the canvas gives the same picture.
+            val needsLayer = active?.tool == DrawTool.ERASER || strokes.any { it.tool == DrawTool.ERASER }
+            if (needsLayer) drawContext.canvas.saveLayer(Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
+            for (stroke in strokes) {
+                drawStroke(stroke, if (stroke.points.size > 1) strokePaths.getOrPut(stroke) { strokePath(stroke) } else null)
             }
-            drawContext.canvas.restore()
+            if (active != null) drawStroke(active, if (active.points.size > 1) currentPath else null)
+            if (needsLayer) drawContext.canvas.restore()
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -493,8 +512,17 @@ fun DrawingPad(
     }
 }
 
-/** Draws one stroke in the Compose canvas. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStroke(stroke: Stroke) {
+/** The polyline through a stroke's points. */
+private fun strokePath(stroke: Stroke): Path = Path().apply {
+    moveTo(stroke.points.first().x, stroke.points.first().y)
+    for (index in 1 until stroke.points.size) {
+        val point = stroke.points[index]
+        lineTo(point.x, point.y)
+    }
+}
+
+/** Draws one stroke in the Compose canvas; [cachedPath] is its already-built path when it has one. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStroke(stroke: Stroke, cachedPath: Path? = null) {
     if (stroke.points.isEmpty()) return
     if (stroke.points.size == 1) {
         drawCircle(
@@ -506,12 +534,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStroke(stroke: 
         )
         return
     }
-    val path = Path().apply {
-        moveTo(stroke.points.first().x, stroke.points.first().y)
-        for (point in stroke.points.drop(1)) {
-            lineTo(point.x, point.y)
-        }
-    }
+    val path = cachedPath ?: strokePath(stroke)
     drawPath(
         path = path,
         color = stroke.color,

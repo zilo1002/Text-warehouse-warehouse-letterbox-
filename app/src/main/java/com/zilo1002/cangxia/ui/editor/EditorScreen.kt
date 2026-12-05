@@ -47,6 +47,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -310,7 +311,8 @@ fun EditorScreen(
     }
 
     // Rich local draft auto-save, including metadata and media placement.
-    val attachmentSnapshot = attachments.toList()
+    // 1.8.1: copied only when the attachments change, not on every recomposition.
+    val attachmentSnapshot = remember { derivedStateOf { attachments.toList() } }.value
     LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
         if (!loaded || saving) return@LaunchedEffect
         delay(600)
@@ -524,6 +526,29 @@ fun EditorScreen(
         unfocusedIndicatorColor = Color.Transparent,
     )
     val bodySegments = remember(bodyState.text) { InlineMediaAnchors.parse(bodyState.text) }
+    // 1.8.1: each text segment's first line and field key, worked out once per text change in one pass
+    // (same values as before: the nearest media anchor before / after the segment, and its index).
+    val segmentLines = remember(bodySegments, bodyState.text) {
+        val text = bodyState.text
+        var line = 0
+        var scanned = 0
+        bodySegments.map { segment ->
+            val start = segment.start.coerceIn(0, text.length)
+            if (start < scanned) { line = 0; scanned = 0 }
+            while (scanned < start) { if (text[scanned] == '\n') line++; scanned++ }
+            line
+        }
+    }
+    val segmentFieldKeys = remember(bodySegments) {
+        val count = bodySegments.size
+        val before = arrayOfNulls<String>(count)
+        val after = arrayOfNulls<String>(count)
+        var last: String? = null
+        for (index in 0 until count) { before[index] = last; bodySegments[index].anchorId?.let { last = it } }
+        var next: String? = null
+        for (index in count - 1 downTo 0) { after[index] = next; bodySegments[index].anchorId?.let { next = it } }
+        List(count) { index -> "text-${before[index].orEmpty()}-${after[index].orEmpty()}-$index" }
+    }
     val attachmentsByAnchor = attachments.mapNotNull { item -> item.anchorId?.let { it to item } }.toMap()
     val inlineAttachmentIndexes = bodySegments.mapNotNull { segment ->
         segment.anchorId?.let { id -> attachments.indexOfFirst { it.anchorId == id }.takeIf { it >= 0 } }
@@ -569,7 +594,7 @@ fun EditorScreen(
         CangxiaMuted
     }
     val (textFontFamily, textFontWeight) = rememberFontFamily(fontFamily)
-    val lineAlign = LineAlign.parse(textAlign)
+    val lineAlign = remember(textAlign) { LineAlign.parse(textAlign) }
     val textAlignment = textAlignOf(lineAlign.base)
 
     Box(Modifier.fillMaxSize()) {
@@ -768,14 +793,14 @@ fun EditorScreen(
                                 val globalSelection = bodyState.selection
                                 val localStart = (globalSelection.start - sourceStart).coerceIn(0, shownText.length)
                                 val localEnd = (globalSelection.end - sourceStart).coerceIn(0, shownText.length)
-                                val fieldKey = "text-${bodySegments.take(segmentIndex).lastOrNull { it.anchorId != null }?.anchorId.orEmpty()}-${bodySegments.drop(segmentIndex + 1).firstOrNull { it.anchorId != null }?.anchorId.orEmpty()}-$segmentIndex"
+                                val fieldKey = segmentFieldKeys[segmentIndex]
                                 androidx.compose.runtime.key(fieldKey) {
                                     TextField(
                                         value = TextFieldValue(
                                             text = shownText,
                                             selection = TextRange(localStart, localEnd),
                                         ),
-                                        visualTransformation = lineAlignTransformation(LineAlign.lineOf(bodyState.text, sourceStart), lineAlign),
+                                        visualTransformation = lineAlignTransformation(segmentLines[segmentIndex], lineAlign),
                                         onValueChange = { localValue ->
                                             val raw = bodyState.text
                                             val updated = raw.substring(0, sourceStart) + localValue.text + raw.substring(sourceEnd)

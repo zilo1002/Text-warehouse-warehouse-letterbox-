@@ -28,6 +28,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -445,35 +449,44 @@ fun HomeScreen(
                 Text(tr(R.string.no_matching_letters), color = CangxiaMuted)
             }
         } else if (viewMode == "media") {
-            val visibleNoteIds = visibleNotes.map { it.id }.toSet()
-            val visibleGalleryAttachments = galleryAttachments.filter { it.noteId in visibleNoteIds }
-            if (visibleGalleryAttachments.isEmpty()) {
+            // 1.8.1: grouped once per change of letters / media, and laid out lazily (only visible tiles compose).
+            val mediaGroups = remember(visibleNotes, galleryAttachments) {
+                val visibleNoteIds = visibleNotes.mapTo(HashSet()) { it.id }
+                galleryAttachments.filter { it.noteId in visibleNoteIds }.groupBy { attachment ->
+                    Instant.ofEpochMilli(attachment.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
+                }
+            }
+            val notesById = remember(notes) { notes.associateBy { it.id } }
+            if (mediaGroups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     Text(tr(R.string.media_empty), color = CangxiaMuted)
                 }
             } else {
-                val groups = visibleGalleryAttachments.groupBy { attachment ->
-                    Instant.ofEpochMilli(attachment.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
-                }
-                LazyColumn(Modifier.fillMaxSize().padding(padding).readableWidth().padding(horizontal = 16.dp)) {
-                    groups.forEach { (month, monthItems) ->
-                        item(key = "media-month-$month") {
+                // Same look as before: 100 dp tiles packed from the start, 8 dp apart, a month title over each group.
+                LazyVerticalGrid(
+                    columns = GridCells.FixedSize(100.dp),
+                    modifier = Modifier.fillMaxSize().padding(padding).readableWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    mediaGroups.forEach { (month, monthItems) ->
+                        item(key = "media-month-$month", span = { GridItemSpan(maxLineSpan) }, contentType = "media-month") {
                             Text(month.formatAs(DateStyle.YEAR_MONTH), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
                         }
-                        item(key = "media-grid-$month") {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                monthItems.forEach { attachment ->
-                                    MediaTile(attachment = attachment, isSelected = attachment.noteId in selectedNoteIds, onLongClick = {
-                                        notes.firstOrNull { it.id == attachment.noteId }?.let { startSelection(it.id) }
-                                    }, onClick = {
-                                        notes.firstOrNull { it.id == attachment.noteId }?.let(::handleNoteClick)
-                                    })
-                                }
+                        gridItems(monthItems, key = { "media-${it.id}" }, contentType = { "media-tile" }) { attachment ->
+                            Box(Modifier.padding(bottom = 8.dp)) {
+                                MediaTile(attachment = attachment, isSelected = attachment.noteId in selectedNoteIds, onLongClick = {
+                                    notesById[attachment.noteId]?.let { startSelection(it.id) }
+                                }, onClick = {
+                                    notesById[attachment.noteId]?.let(::handleNoteClick)
+                                })
                             }
-                            Spacer(Modifier.height(14.dp))
+                        }
+                        // 8 dp under the last row + 6 dp = the 14 dp gap between months.
+                        item(key = "media-gap-$month", span = { GridItemSpan(maxLineSpan) }, contentType = "media-gap") {
+                            Spacer(Modifier.height(6.dp))
                         }
                     }
-                    item { Spacer(Modifier.height(80.dp)) }
+                    item(key = "media-end", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(80.dp)) }
                 }
             }
         } else if (viewMode == HomeViewMode.GRID) {

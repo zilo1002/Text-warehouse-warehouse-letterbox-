@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -233,47 +235,70 @@ fun BackgroundPickerSheet(
 /** Low-contrast printable-style texture for paper and envelope previews. */
 @Composable
 fun PaperPatternDecoration(key: String, modifier: Modifier = Modifier) {
-    if (key !in setOf("lined", "gridPaper", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper")) return
-    Canvas(modifier = modifier) {
-        val tone = when (key) {
-            "blueprint", "starry" -> Color.White.copy(alpha = 0.16f)
-            "kraft" -> Color(0xFF805B37).copy(alpha = 0.16f)
-            else -> Color(0xFF65766D).copy(alpha = 0.13f)
-        }
-        val step = 22.dp.toPx()
-        when (key) {
-            "lined" -> {
-                var y = step
-                while (y < size.height) { drawLine(tone, Offset(0f, y), Offset(size.width, y), 0.8.dp.toPx()); y += step }
+    if (key !in PaperPatternKeys) return
+    // 1.8.1: the pattern is worked out once per size and kept in its own layer, so typing or scrolling the
+    // letter above it does not redraw every line and dot.
+    Spacer(
+        modifier = modifier.graphicsLayer { }.drawWithCache {
+            val tone = when (key) {
+                "blueprint", "starry" -> Color.White.copy(alpha = 0.16f)
+                "kraft" -> Color(0xFF805B37).copy(alpha = 0.16f)
+                else -> Color(0xFF65766D).copy(alpha = 0.13f)
             }
-            "gridPaper", "blueprint" -> {
-                var x = 0f
-                while (x < size.width) { drawLine(tone, Offset(x, 0f), Offset(x, size.height), 0.7.dp.toPx()); x += step }
-                var y = 0f
-                while (y < size.height) { drawLine(tone, Offset(0f, y), Offset(size.width, y), 0.7.dp.toPx()); y += step }
-            }
-            "dottedPaper", "starry", "floralPaper", "watercolor", "marble" -> {
-                var y = step / 2
-                while (y < size.height) {
-                    var x = step / 2
-                    while (x < size.width) {
-                        val radius = when (key) { "starry" -> 1.5.dp.toPx(); "floralPaper" -> 2.dp.toPx(); else -> 1.dp.toPx() }
-                        drawCircle(tone, radius, Offset(x, y))
-                        if (key == "floralPaper") {
-                            drawLine(tone, Offset(x, y), Offset(x + 4.dp.toPx(), y - 4.dp.toPx()), 1.dp.toPx())
+            val step = 22.dp.toPx()
+            // Lines as (start, end, stroke width) and dots as centres, in drawing order.
+            val lineStarts = ArrayList<Offset>()
+            val lineEnds = ArrayList<Offset>()
+            val lineWidths = ArrayList<Float>()
+            fun line(start: Offset, end: Offset, width: Float) { lineStarts += start; lineEnds += end; lineWidths += width }
+            val dots = ArrayList<Offset>()
+            val dotRadius = when (key) { "starry" -> 1.5.dp.toPx(); "floralPaper" -> 2.dp.toPx(); else -> 1.dp.toPx() }
+            val stems = ArrayList<Pair<Offset, Offset>>()
+            when (key) {
+                "lined" -> {
+                    var y = step
+                    while (y < size.height) { line(Offset(0f, y), Offset(size.width, y), 0.8.dp.toPx()); y += step }
+                }
+                "gridPaper", "blueprint" -> {
+                    var x = 0f
+                    while (x < size.width) { line(Offset(x, 0f), Offset(x, size.height), 0.7.dp.toPx()); x += step }
+                    var y = 0f
+                    while (y < size.height) { line(Offset(0f, y), Offset(size.width, y), 0.7.dp.toPx()); y += step }
+                }
+                "dottedPaper", "starry", "floralPaper", "watercolor", "marble" -> {
+                    var y = step / 2
+                    while (y < size.height) {
+                        var x = step / 2
+                        while (x < size.width) {
+                            dots += Offset(x, y)
+                            if (key == "floralPaper") stems += Offset(x, y) to Offset(x + 4.dp.toPx(), y - 4.dp.toPx())
+                            x += step
                         }
-                        x += step
+                        y += step
                     }
-                    y += step
+                }
+                "kraft" -> {
+                    var y = 0f
+                    while (y < size.height) { line(Offset(0f, y), Offset(size.width, y), 0.5.dp.toPx()); y += step * 1.5f }
                 }
             }
-            "kraft" -> {
-                var y = 0f
-                while (y < size.height) { drawLine(tone, Offset(0f, y), Offset(size.width, y), 0.5.dp.toPx()); y += step * 1.5f }
+            val stemWidth = 1.dp.toPx()
+            onDrawBehind {
+                for (i in lineStarts.indices) drawLine(tone, lineStarts[i], lineEnds[i], lineWidths[i])
+                if (stems.isEmpty()) {
+                    for (dot in dots) drawCircle(tone, dotRadius, dot)
+                } else {
+                    for (i in dots.indices) {
+                        drawCircle(tone, dotRadius, dots[i])
+                        drawLine(tone, stems[i].first, stems[i].second, stemWidth)
+                    }
+                }
             }
-        }
-    }
+        },
+    )
 }
+
+private val PaperPatternKeys = setOf("lined", "gridPaper", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper")
 
 /** Decorative botanical border for the dedicated plant-paper template. */
 @Composable

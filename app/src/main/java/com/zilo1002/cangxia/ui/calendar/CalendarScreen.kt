@@ -87,7 +87,9 @@ fun CalendarScreen(
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val daysWithNotes by viewModel.daysWithNotes.collectAsState()
-    val dayNotes by viewModel.notesOnDay(selectedDate).collectAsState(initial = emptyList())
+    // 1.8.1: one query per picked day (not a new one on every recomposition).
+    val dayNotesFlow = remember(selectedDate) { viewModel.notesOnDay(selectedDate) }
+    val dayNotes by dayNotesFlow.collectAsState(initial = emptyList())
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -295,7 +297,7 @@ fun CalendarScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val calendarBody = com.zilo1002.cangxia.ui.home.previewBody(note.body)
+                        val calendarBody = remember(note.body) { com.zilo1002.cangxia.ui.home.previewBody(note.body) }
                         if (calendarBody.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
                         if (calendarBody.isNotEmpty()) Text(
                             text = calendarBody,

@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -181,40 +183,56 @@ fun Modifier.paperCreases(panels: Int, paper: Color): Modifier {
     if (panels <= 1) return this
     val style = creaseStyle(paper.luminance())
     val fractions = creaseFractions(panels)
-    return drawWithContent {
-        drawContent()
+    // 1.8.1: shading, gradients and fibres are built once per size (fibres from a fixed seed per crease, so they
+    // never flicker) and the paper is kept in its own layer.
+    return graphicsLayer { }.drawWithCache {
         val shadowPx = CREASE_SHADOW_DP.dp.toPx()
         val highlightPx = CREASE_HIGHLIGHT_DP.dp.toPx()
         // Tilted panels: every second panel a little darker.
         val edges = listOf(0f) + fractions.map { it * size.height } + listOf(size.height)
-        for (i in 1 until edges.size - 1 step 2) {
-            drawRect(Color.Black.copy(alpha = style.panelShade), topLeft = Offset(0f, edges[i]), size = Size(size.width, edges[i + 1] - edges[i]))
-        }
-        for (f in fractions) {
-            val y = f * size.height
+        val panelShade = Color.Black.copy(alpha = style.panelShade)
+        val fibre = Color.Black.copy(alpha = style.fibre)
+        val creaseYs = fractions.map { it * size.height }
+        val shadowBrushes = creaseYs.map { y ->
             // Valley shadow: transparent → darkest at the crease.
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.Transparent, 0.65f to Color.Black.copy(alpha = style.shadow * 0.35f), 1f to Color.Black.copy(alpha = style.shadow),
-                    startY = y - shadowPx, endY = y,
-                ),
-                topLeft = Offset(0f, y - shadowPx), size = Size(size.width, shadowPx),
+            Brush.verticalGradient(
+                0f to Color.Transparent, 0.65f to Color.Black.copy(alpha = style.shadow * 0.35f), 1f to Color.Black.copy(alpha = style.shadow),
+                startY = y - shadowPx, endY = y,
             )
+        }
+        val highlightBrushes = creaseYs.map { y ->
             // Ridge highlight just past the crease, fading out quickly.
-            drawRect(
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = style.highlight), 1f to Color.Transparent,
-                    startY = y, endY = y + highlightPx,
-                ),
-                topLeft = Offset(0f, y), size = Size(size.width, highlightPx),
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = style.highlight), 1f to Color.Transparent,
+                startY = y, endY = y + highlightPx,
             )
-            // Faint paper fibres across the crease (fixed pattern per crease, so it never flickers).
+        }
+        // Faint paper fibres across the crease (fixed pattern per crease, so it never flickers).
+        val fibreStarts = ArrayList<Offset>()
+        val fibreEnds = ArrayList<Offset>()
+        fractions.forEachIndexed { index, f ->
+            val y = creaseYs[index]
             val random = java.util.Random((f * 1000).toLong())
-            val fibre = Color.Black.copy(alpha = style.fibre)
             repeat((size.width / 18f).toInt().coerceIn(6, 60)) {
                 val x = random.nextFloat() * size.width
                 val len = 2f + random.nextFloat() * 5f
-                drawLine(fibre, Offset(x, y - len), Offset(x + random.nextFloat() * 2f - 1f, y + len * 0.6f), strokeWidth = 0.6f)
+                fibreStarts += Offset(x, y - len)
+                fibreEnds += Offset(x + random.nextFloat() * 2f - 1f, y + len * 0.6f)
+            }
+        }
+        val fibresPerCrease = if (fractions.isEmpty()) 0 else fibreStarts.size / fractions.size
+        onDrawWithContent {
+            drawContent()
+            for (i in 1 until edges.size - 1 step 2) {
+                drawRect(panelShade, topLeft = Offset(0f, edges[i]), size = Size(size.width, edges[i + 1] - edges[i]))
+            }
+            for (index in creaseYs.indices) {
+                val y = creaseYs[index]
+                drawRect(shadowBrushes[index], topLeft = Offset(0f, y - shadowPx), size = Size(size.width, shadowPx))
+                drawRect(highlightBrushes[index], topLeft = Offset(0f, y), size = Size(size.width, highlightPx))
+                for (k in index * fibresPerCrease until (index + 1) * fibresPerCrease) {
+                    drawLine(fibre, fibreStarts[k], fibreEnds[k], strokeWidth = 0.6f)
+                }
             }
         }
     }

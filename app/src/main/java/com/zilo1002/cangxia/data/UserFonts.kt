@@ -74,6 +74,13 @@ object UserFontStore {
         return File(dir!!, font.file)
     }
 
+    /** 1.8.1: true when [typefaceFor] would still have to read the font file (imported, not loaded yet). */
+    fun needsLoading(id: String): Boolean {
+        if (dir == null) return false
+        if (state.value.none { it.id == id }) return false
+        return synchronized(typefaces) { typefaces[id] == null }
+    }
+
     /** The loaded typeface for an imported font id, or null when it is unknown, deleted or unreadable. */
     fun typefaceFor(id: String): Typeface? {
         val d = dir ?: return null

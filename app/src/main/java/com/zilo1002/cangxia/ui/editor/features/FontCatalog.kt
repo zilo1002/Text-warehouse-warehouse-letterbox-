@@ -13,6 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Which tab of the font picker a font belongs to. */
 enum class FontGroup { Chinese, English }
@@ -186,11 +189,34 @@ internal fun fontPickerTabFor(key: String): Int = when {
     else -> 0
 }
 
-/** [fontFamilyFor] for composables: switches to a downloadable font by itself once its file arrives. */
+/**
+ * 1.8.1: [fontFamilyFor] without reading a font file on the calling thread; null when a downloaded or imported
+ * font still has to be loaded from disk.
+ */
+fun fontFamilyIfLoaded(key: String): Pair<FontFamily, FontWeight>? {
+    cloudFontSpec(key)?.let { spec ->
+        if (CloudFonts.fileFor(spec) == null) {
+            CloudFonts.request(spec)
+            return FontFamily.Default to FontWeight.Normal
+        }
+        return synchronized(cloudFamilies) { cloudFamilies[spec.file] }?.let { it to FontWeight.Normal }
+    }
+    if (UserFontStore.isUserFontId(key) && UserFontStore.needsLoading(key)) return null
+    return fontFamilyFor(key)
+}
+
+/**
+ * [fontFamilyFor] for composables: switches to a downloadable font by itself once its file arrives. Since 1.8.1 a
+ * downloaded or imported font is read on [Dispatchers.IO]; the text uses the default family until it is loaded.
+ */
 @Composable
 fun rememberFontFamily(key: String): Pair<FontFamily, FontWeight> {
     val ready by CloudFonts.ready.collectAsState()
     val spec = cloudFontSpec(key)
     val isReady = spec != null && spec.file in ready
-    return remember(key, isReady) { fontFamilyFor(key) }
+    val immediate = remember(key, isReady) { fontFamilyIfLoaded(key) }
+    val loaded by produceState<Pair<String, Pair<FontFamily, FontWeight>>?>(initialValue = null, key, isReady, immediate) {
+        if (immediate == null) value = key to withContext(Dispatchers.IO) { fontFamilyFor(key) }
+    }
+    return immediate ?: loaded?.takeIf { it.first == key }?.second ?: (FontFamily.Default to FontWeight.Normal)
 }
