@@ -61,6 +61,7 @@ internal object NoteRevisionSnapshot {
             envelopeCropX = noteJson.optDouble("envelopeCropX", .5).toFloat(), envelopeCropY = noteJson.optDouble("envelopeCropY", .5).toFloat(),
             envelopePatternKey = noteJson.optString("envelopePatternKey", "none"),
             paraStyle = noteJson.optString("paraStyle", ""),
+            stickers = noteJson.optString("stickers", ""),
         )
         val array = root.optJSONArray("attachments") ?: JSONArray()
         val attachments = (0 until array.length()).map { i -> array.getJSONObject(i) }.map { a ->
@@ -78,4 +79,5 @@ internal object NoteRevisionSnapshot {
         .put("envelopeBackgroundPath", envelopeBackgroundPath).put("envelopeCropX", envelopeCropX)
         .put("envelopeCropY", envelopeCropY).put("envelopePatternKey", envelopePatternKey)
         .put("paraStyle", paraStyle)
+        .put("stickers", stickers)
 }

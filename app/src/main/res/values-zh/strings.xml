@@ -713,4 +713,18 @@
     <string name="pinned_toast">已置顶</string>
     <string name="unpinned_toast">已取消置顶</string>
     <string name="pinned_mark">已置顶</string>
+    <string name="tool_undo">上一步</string>
+    <string name="tool_redo">下一步</string>
+    <string name="sticker_cat_stationery">手账</string>
+    <string name="sticker_cat_cat">小猫</string>
+    <string name="sticker_cat_sky">天空</string>
+    <string name="sticker_cat_sweets">甜点</string>
+    <string name="sticker_cat_plants">花草</string>
+    <string name="sticker_tap_or_drag">点一下放到信纸上，长按可拖到想放的位置</string>
+    <string name="emoji_drag_hint">点一下插入文字，长按拖到信纸上就是一张贴纸</string>
+    <string name="sticker_delete">删除贴纸</string>
+    <string name="sticker_flip">翻转</string>
+    <string name="sticker_rotate">旋转缩放</string>
+    <string name="sticker_stretch">变形</string>
+    <string name="sticker_panel_close">收起</string>
 </resources>

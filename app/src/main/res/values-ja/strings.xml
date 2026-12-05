@@ -713,4 +713,18 @@
     <string name="pinned_toast">トップに固定しました</string>
     <string name="unpinned_toast">固定を解除しました</string>
     <string name="pinned_mark">固定中</string>
+    <string name="tool_undo">元に戻す</string>
+    <string name="tool_redo">やり直す</string>
+    <string name="sticker_cat_stationery">手帳</string>
+    <string name="sticker_cat_cat">ねこ</string>
+    <string name="sticker_cat_sky">空</string>
+    <string name="sticker_cat_sweets">スイーツ</string>
+    <string name="sticker_cat_plants">植物</string>
+    <string name="sticker_tap_or_drag">タップで便箋に貼る・長押しで好きな位置へドラッグ</string>
+    <string name="emoji_drag_hint">タップで入力、長押しで便箋へドラッグするとステッカーに</string>
+    <string name="sticker_delete">ステッカーを削除</string>
+    <string name="sticker_flip">反転</string>
+    <string name="sticker_rotate">回転・拡大縮小</string>
+    <string name="sticker_stretch">変形</string>
+    <string name="sticker_panel_close">閉じる</string>
 </resources>

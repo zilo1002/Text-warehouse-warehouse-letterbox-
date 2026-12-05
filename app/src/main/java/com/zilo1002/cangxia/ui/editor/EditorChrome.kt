@@ -150,6 +150,10 @@ internal fun EditorToolbar(
     onToggleTags: () -> Unit,
     onOpenSheet: (String) -> Unit,
     photoPalette: com.zilo1002.cangxia.ui.photo.PhotoPalette? = null,
+    canUndo: Boolean = false,
+    canRedo: Boolean = false,
+    onUndo: () -> Unit = {},
+    onRedo: () -> Unit = {},
 ) {
     // 1.6.5: over an uploaded picture the bar is a translucent scrim (not an opaque slab) and its tint is
     // painted under the gesture / navigation bar too, so the picture still reads as full screen.
@@ -174,6 +178,21 @@ internal fun EditorToolbar(
                 .padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 1.8.9: 上一步 / 下一步, grey when there is nothing to undo / redo.
+            EditorToolButton(
+                icon = EditorActionIcons.undo,
+                label = tr(R.string.tool_undo),
+                onClick = onUndo,
+                tint = tint,
+                enabled = canUndo,
+            )
+            EditorToolButton(
+                icon = EditorActionIcons.redo,
+                label = tr(R.string.tool_redo),
+                onClick = onRedo,
+                tint = tint,
+                enabled = canRedo,
+            )
             EditorToolButton(
                 icon = EditorActionIcons.voice,
                 label = stringResource(R.string.m2_tool_voice),

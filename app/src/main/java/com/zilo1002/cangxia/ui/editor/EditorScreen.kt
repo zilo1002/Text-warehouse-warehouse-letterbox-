@@ -83,13 +83,11 @@ import com.zilo1002.cangxia.ui.editor.NoteBackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.nextBulletForLine
 import com.zilo1002.cangxia.ui.editor.features.DrawingPad
-import com.zilo1002.cangxia.ui.editor.features.EmojiPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.FoldPanel
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.FontPanel
 import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
-import com.zilo1002.cangxia.ui.editor.features.StickerPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.TagEditor
 import com.zilo1002.cangxia.ui.editor.features.VoiceRecorderSheet
 import com.zilo1002.cangxia.ui.editor.features.MediaBleedBounds
@@ -110,6 +108,28 @@ import kotlinx.coroutines.Dispatchers
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.snapshotFlow
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.zilo1002.cangxia.data.EditHistory
+import com.zilo1002.cangxia.data.PlacedSticker
+import com.zilo1002.cangxia.data.StickerLayer
+import com.zilo1002.cangxia.ui.editor.features.EmojiPanel
+import com.zilo1002.cangxia.ui.editor.features.StickerArt
+import com.zilo1002.cangxia.ui.editor.features.StickerDragGhost
+import com.zilo1002.cangxia.ui.editor.features.StickerDragState
+import com.zilo1002.cangxia.ui.editor.features.StickerHitArea
+import com.zilo1002.cangxia.ui.editor.features.StickerLayerView
+import com.zilo1002.cangxia.ui.editor.features.StickerPanel
+import com.zilo1002.cangxia.ui.editor.features.newSticker
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.time.Instant
@@ -129,6 +149,21 @@ import kotlinx.coroutines.withContext
  * the default paper background.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/** 1.8.9 上一步 / 下一步: what one undo step restores. */
+private data class EditorSnapshot(
+    val text: String,
+    val selection: TextRange,
+    val attachments: List<EditorAttachment>,
+    val stickers: List<PlacedSticker>,
+    val paraStyle: String,
+    val textAlign: String,
+)
+
+/** Only the cursor moved: not a step of its own. */
+private fun sameEditorContent(a: EditorSnapshot, b: EditorSnapshot): Boolean =
+    a.text == b.text && a.attachments == b.attachments && a.stickers == b.stickers &&
+        a.paraStyle == b.paraStyle && a.textAlign == b.textAlign
+
 @Composable
 fun EditorScreen(
     noteId: Long?,
@@ -193,6 +228,17 @@ fun EditorScreen(
     var selectedMedia by remember { mutableStateOf<String?>(null) }
     val mediaCoordinates = remember { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
     var sheet by remember { mutableStateOf<String?>(null) }
+    // 1.8.9 贴纸层: stickers floating over the letter (emoji dragged out of 表情, pictures from 贴纸).
+    var stickers by remember { mutableStateOf<List<PlacedSticker>>(emptyList()) }
+    var selectedSticker by remember { mutableStateOf<String?>(null) }
+    val stickerHit = remember { StickerHitArea() }
+    val stickerDrag = remember { StickerDragState() }
+    // 1.8.9: 表情 / 贴纸 are panels docked in place of the toolbar (so an emoji can be dragged onto the letter).
+    var panel by remember { mutableStateOf<String?>(null) }
+    // [0] screen root, [1] the letter's body box, [2] the visible scroll area.
+    val layoutRefs = remember { arrayOfNulls<LayoutCoordinates>(3) }
+    // Unsaved media removed while editing: deleted for good only once the letter is saved (so 上一步 can bring it back).
+    val discardedFiles = remember { mutableListOf<String>() }
     var drawMode by remember { mutableStateOf("sticker") }
     val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -228,6 +274,7 @@ fun EditorScreen(
                 fontColorHex = it.fontColorHex
                 textAlign = it.textAlign
                 paraStyle = it.paraStyle
+                stickers = StickerLayer.parse(it.stickers)
                 fold = it.fold
                 foldPaperSize = it.foldPaperSize
                 envelopeColorHex = it.envelopeColorHex
@@ -258,6 +305,7 @@ fun EditorScreen(
                 fontColorHex = rich.optString("fontColorHex", fontColorHex)
                 textAlign = rich.optString("textAlign", textAlign)
                 paraStyle = rich.optString("paraStyle", paraStyle)
+                if (rich.has("stickers")) stickers = StickerLayer.parse(rich.optString("stickers"))
                 fold = rich.optString("fold", fold)
                 foldPaperSize = rich.optString("foldPaperSize", foldPaperSize)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
@@ -327,11 +375,11 @@ fun EditorScreen(
     // Rich local draft auto-save, including metadata and media placement.
     // 1.8.1: copied only when the attachments change, not on every recomposition.
     val attachmentSnapshot = remember { derivedStateOf { attachments.toList() } }.value
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot, stickers) {
         if (!loaded || saving) return@LaunchedEffect
         delay(600)
         if (saving) return@LaunchedEffect
-        if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty() || timestampEdited) {
+        if (title.isNotBlank() || bodyState.text.isNotBlank() || attachmentSnapshot.isNotEmpty() || stickers.isNotEmpty() || timestampEdited) {
             val rich = JSONObject()
                 .put("mood", mood).put("tags", tags.joinToString(","))
                 .put("backgroundKey", backgroundKey).put("fontFamily", fontFamily)
@@ -340,6 +388,7 @@ fun EditorScreen(
                 .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
                 .put("envelopePatternKey", envelopePatternKey)
                 .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
+                .put("stickers", StickerLayer.encode(stickers))
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -446,9 +495,7 @@ fun EditorScreen(
             bodyState = bodyState.copy(text = text, selection = TextRange(bodyState.selection.start.coerceAtMost(text.length), bodyState.selection.end.coerceAtMost(text.length)))
         }
         attachments.removeAt(index)
-        if (item.saved == null && item.path.isNotBlank()) {
-            scope.launch { withContext(Dispatchers.IO) { MediaFiles.delete(context, item.path) } }
-        }
+        if (item.saved == null && item.path.isNotBlank()) discardedFiles += item.path
     }
 
     /** Copy picked photo/video URIs into filesDir/media and attach them. */
@@ -537,7 +584,12 @@ fun EditorScreen(
                     },
                     createdAt = if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt,
                     paraStyle = paraStyle,
+                    stickers = StickerLayer.encode(stickers),
                 )
+                // Media removed while writing (and not brought back with 上一步) is deleted now.
+                val kept = attachments.map { it.path }.toSet()
+                val gone = discardedFiles.filter { it !in kept }.distinct()
+                if (gone.isNotEmpty()) withContext(Dispatchers.IO) { gone.forEach { MediaFiles.delete(context, it) } }
                 viewModel.deleteDraft(key)
                 onSaved(id)
             } catch (e: Throwable) {
@@ -545,6 +597,91 @@ fun EditorScreen(
                 throw e
             }
         }
+    }
+
+    // 1.8.9 上一步 / 下一步: the state is recorded half a second after each change settles.
+    val history = remember { EditHistory<EditorSnapshot>(same = ::sameEditorContent) }
+    var canUndo by remember { mutableStateOf(false) }
+    var canRedo by remember { mutableStateOf(false) }
+    fun liveSnapshot() = EditorSnapshot(bodyState.text, bodyState.selection, attachments.toList(), stickers, paraStyle, textAlign)
+    LaunchedEffect(loaded) {
+        if (!loaded) return@LaunchedEffect
+        history.reset(liveSnapshot())
+        snapshotFlow { liveSnapshot() }.collectLatest { snap ->
+            val pending = history.isPending(snap)
+            canUndo = history.canUndo || pending
+            canRedo = history.canRedo && !pending
+            delay(500)
+            history.record(snap)
+            canUndo = history.canUndo
+            canRedo = history.canRedo
+        }
+    }
+    fun applySnapshot(snap: EditorSnapshot) {
+        // The restored text comes with its own alignment / paragraph choices: don't remap them as an edit.
+        alignTrackedText[0] = snap.text
+        val len = snap.text.length
+        bodyState = TextFieldValue(snap.text, TextRange(snap.selection.start.coerceIn(0, len), snap.selection.end.coerceIn(0, len)))
+        attachments.clear()
+        attachments.addAll(snap.attachments)
+        stickers = snap.stickers
+        paraStyle = snap.paraStyle
+        textAlign = snap.textAlign
+        selectedSticker = null
+        selectedMedia = null
+        selectedDivider = null
+    }
+    fun undo() {
+        history.undo(liveSnapshot())?.let(::applySnapshot)
+        canUndo = history.canUndo
+        canRedo = history.canRedo
+    }
+    fun redo() {
+        history.redo(liveSnapshot())?.let(::applySnapshot)
+        canUndo = history.canUndo
+        canRedo = history.canRedo
+    }
+
+    /**
+     * 1.8.9: puts a sticker on the letter. [window] is where an emoji / sticker was dropped (ignored unless it is
+     * over the visible letter); null places it in the middle of what is on screen.
+     */
+    fun placeSticker(kind: String, value: String, window: Offset?) {
+        val box = layoutRefs[1]?.takeIf { it.isAttached } ?: return
+        val viewport = layoutRefs[2]?.takeIf { it.isAttached }
+        if (box.size.width <= 0) return
+        val target = if (window != null) {
+            val vp = viewport ?: return
+            val topLeft = vp.localToWindow(Offset.Zero)
+            val inView = window.x >= topLeft.x && window.y >= topLeft.y &&
+                window.x <= topLeft.x + vp.size.width && window.y <= topLeft.y + vp.size.height
+            if (!inView) return
+            window
+        } else {
+            viewport?.let { it.localToWindow(Offset(it.size.width / 2f, it.size.height / 2f)) } ?: box.localToWindow(Offset(box.size.width / 2f, 160f))
+        }
+        val local = box.windowToLocal(target)
+        if (window != null && (local.x < 0f || local.y < 0f || local.x > box.size.width || local.y > box.size.height)) return
+        val density = context.resources.displayMetrics.density
+        val x = (local.x / box.size.width).coerceIn(0f, 1f)
+        val y = local.y.coerceIn(0f, box.size.height.toFloat()) / density
+        scope.launch {
+            val aspect = if (kind == PlacedSticker.KIND_ART) {
+                StickerArt.load(context, value)?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+            } else 1f
+            val sticker = newSticker(stickers, kind, value, x, y, aspect)
+            stickers = stickers + sticker
+            selectedSticker = sticker.id
+            selectedMedia = null
+        }
+    }
+    stickerDrag.onDrop = { kind, value, window -> placeSticker(kind, value, window) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Typing again (the keyboard comes up) puts the 表情 / 贴纸 panel away.
+    val imeShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(imeShown) { if (imeShown) panel = null }
+    BackHandler(enabled = panel != null || selectedSticker != null) {
+        if (selectedSticker != null) selectedSticker = null else panel = null
     }
 
     val fieldColors = TextFieldDefaults.colors(
@@ -633,7 +770,7 @@ fun EditorScreen(
     val softPaper = com.zilo1002.cangxia.ui.editor.features.isSoftPaper(effectiveTextColor)
     val singleFieldTransformation = remember(lineAlign, paraSpec, softPaper) { formattedTransformation(0, 0, lineAlign, paraSpec, softPaper) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { layoutRefs[0] = it }) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
     }
@@ -666,13 +803,34 @@ fun EditorScreen(
             )
         },
         bottomBar = {
-            EditorToolbar(
-                onVoice = ::openVoiceRecorder,
-                onMediaPicked = ::onMediaPicked,
-                onToggleTags = { showTags = !showTags },
-                onOpenSheet = { sheet = it },
-                photoPalette = photoColors,
-            )
+            when (panel) {
+                "emoji" -> EmojiPanel(
+                    onPicked = { insertAtCursor(it) },
+                    drag = stickerDrag,
+                    onClose = { panel = null },
+                )
+                "sticker" -> StickerPanel(
+                    onPlace = { placeSticker(PlacedSticker.KIND_ART, it, null) },
+                    drag = stickerDrag,
+                    onClose = { panel = null },
+                )
+                else -> EditorToolbar(
+                    onVoice = ::openVoiceRecorder,
+                    onMediaPicked = ::onMediaPicked,
+                    onToggleTags = { showTags = !showTags },
+                    onOpenSheet = { key ->
+                        if (key == "emoji" || key == "sticker") {
+                            keyboard?.hide()
+                            panel = key
+                        } else sheet = key
+                    },
+                    photoPalette = photoColors,
+                    canUndo = canUndo,
+                    canRedo = canRedo,
+                    onUndo = ::undo,
+                    onRedo = ::redo,
+                )
+            }
         },
     ) { padding ->
         val bleedBounds = remember { MediaBleedBounds() }
@@ -687,7 +845,14 @@ fun EditorScreen(
                     inside = { selectedMedia?.let { mediaCoordinates[it] }?.windowBoundsOrNull() },
                     onClose = { selectedMedia = null },
                 )
+                // 1.8.9: a touch anywhere outside the selected sticker (and its handles) deselects it.
+                .closeMediaToolbarOnOutsideTouch(
+                    active = selectedSticker != null,
+                    inside = { stickerHit.windowBounds() },
+                    onClose = { selectedSticker = null },
+                )
                 .padding(padding)
+                .onGloballyPositioned { layoutRefs[2] = it }
                 .verticalScroll(rememberScrollState())
                 .readableWidth()
                 .padding(horizontal = 16.dp),
@@ -760,10 +925,13 @@ fun EditorScreen(
                 TagEditor(tags = tags, onTagsChange = { tags = it })
             }
             Spacer(modifier = Modifier.height(8.dp))
+            // 1.8.9: the page grows with the text (it was a fixed 640 dp box scrolling inside the screen's scroll,
+            // which kept the cursor handle from reaching the last characters). Stickers are placed on this box.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(640.dp)
+                    .heightIn(min = 640.dp)
+                    .onGloballyPositioned { layoutRefs[1] = it }
                     // With an uploaded picture the page is transparent: the picture behind the whole screen shows.
                     .background(if (hasPhoto) Color.Transparent else backgroundColors(backgroundKey).first),
             ) {
@@ -790,14 +958,13 @@ fun EditorScreen(
                             textAlign = textAlignment,
                         ),
                         colors = fieldColors,
-                        modifier = Modifier.fillMaxSize().padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 640.dp).padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
                     )
                 } else {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .fillMaxWidth()
+                            .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
                     ) {
                         bodySegments.forEachIndexed { segmentIndex, segment ->
                             val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
@@ -880,7 +1047,16 @@ fun EditorScreen(
                     }
                 }
                 if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
-
+                StickerLayerView(
+                    stickers = stickers,
+                    modifier = Modifier.matchParentSize(),
+                    editable = true,
+                    selectedId = selectedSticker,
+                    onSelect = { selectedSticker = it; selectedMedia = null },
+                    onChange = { changed -> stickers = stickers.map { if (it.id == changed.id) changed else it } },
+                    onDelete = { id -> stickers = stickers.filterNot { it.id == id }; selectedSticker = null },
+                    hitArea = stickerHit,
+                )
             }
             if (showBodyError) {
                 Text(
@@ -919,10 +1095,13 @@ fun EditorScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
+            // Room under the last line, so the cursor handle can be dragged to the very end.
+            Spacer(modifier = Modifier.height(120.dp))
         }
         }
     }
-
+    // 1.8.9: the emoji / sticker being dragged out of its panel, above everything.
+    StickerDragGhost(stickerDrag) { layoutRefs[0] }
     }
 
     if (showDraftPreview) {
@@ -1052,13 +1231,6 @@ fun EditorScreen(
             },
             onDismiss = { sheet = null },
         )
-        "emoji" -> EmojiPickerSheet(
-            onPicked = {
-                insertAtCursor(it)
-                sheet = null
-            },
-            onDismiss = { sheet = null },
-        )
         "font" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
             FontPanel(
                 currentFamily = fontFamily,
@@ -1098,15 +1270,6 @@ fun EditorScreen(
                 },
             )
         }
-        "sticker" -> StickerPickerSheet(
-            onPicked = { sticker, _ ->
-                insertInlineAttachment(
-                    EditorAttachment(kind = "sticker", path = "", stickerEmoji = sticker),
-                )
-                sheet = null
-            },
-            onDismiss = { sheet = null },
-        )
         "mood" -> MoodPickerSheet(
             onPicked = {
                 mood = it

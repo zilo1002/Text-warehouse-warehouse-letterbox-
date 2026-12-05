@@ -72,4 +72,7 @@ data class Note(
     /** 1.8.6 置顶: when the letter was pinned from the reader (ms); 0 = not pinned. Pinned letters list first. */
     @ColumnInfo(defaultValue = "0")
     val pinnedAt: Long = 0,
+    /** 1.8.9 贴纸层: stickers floating over the letter, see [StickerLayer]; "" = none. */
+    @ColumnInfo(defaultValue = "''")
+    val stickers: String = "",
 )

@@ -3,7 +3,7 @@ package com.zilo1002.cangxia.ui.editor.features
 import com.zilo1002.cangxia.util.tr
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
@@ -50,66 +46,39 @@ private object DrawableEmoji {
 }
 
 /**
- * Bottom sheet with emoji in scrollable tabs (smileys, hearts, people,
- * animals, plants & sky, food, activities, travel, objects, symbols).
- * Emoji the phone's font can't show are hidden. Tapping one calls
- * [onPicked]; the caller inserts it inline at the cursor.
+ * 1.8.9 表情 panel, docked where the toolbar is (not a sheet over the letter, so an emoji can be dragged out onto
+ * it). Emoji the phone's font can't show are hidden. A tap inserts the emoji at the cursor ([onPicked]); a long
+ * press picks it up and dropping it on the letter makes it a sticker ([drag]).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EmojiPickerSheet(
+fun EmojiPanel(
     onPicked: (emoji: String) -> Unit,
-    onDismiss: () -> Unit,
+    drag: StickerDragState,
+    onClose: () -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
     val lists by produceState<List<List<String>>?>(initialValue = null) { value = DrawableEmoji.lists() }
-
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 32.dp),
+    InlinePanelFrame(
+        tabs = EmojiCatalog.map { tr(it.label) },
+        selected = tab,
+        onTab = { tab = it },
+        hint = tr(R.string.emoji_drag_hint),
+        onClose = onClose,
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(8),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.m2_emoji_title),
-                fontSize = 18.sp,
-                color = CangxiaInk,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
-                EmojiCatalog.forEachIndexed { index, cat ->
-                    Tab(
-                        selected = tab == index,
-                        onClick = { tab = index },
-                        text = {
-                            Text(
-                                text = tr(cat.label),
-                                color = if (tab == index) CangxiaAccentDark else CangxiaMuted,
-                            )
-                        },
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(7),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(380.dp)
-                    .padding(horizontal = 12.dp),
-            ) {
-                items(lists?.getOrNull(tab).orEmpty(), key = { it }) { emoji ->
-                    Text(
-                        text = emoji,
-                        fontSize = 28.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPicked(emoji) }
-                            .padding(vertical = 8.dp),
-                    )
-                }
+            items(lists?.getOrNull(tab).orEmpty(), key = { it }) { emoji ->
+                Text(
+                    text = emoji,
+                    fontSize = 27.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .stickerDragSource(com.zilo1002.cangxia.data.PlacedSticker.KIND_EMOJI, emoji, drag) { onPicked(emoji) }
+                        .padding(vertical = 8.dp),
+                )
             }
         }
     }

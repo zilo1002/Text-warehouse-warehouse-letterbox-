@@ -713,4 +713,18 @@
     <string name="pinned_toast">맨 위에 고정했어요</string>
     <string name="unpinned_toast">고정을 해제했어요</string>
     <string name="pinned_mark">고정됨</string>
+    <string name="tool_undo">실행 취소</string>
+    <string name="tool_redo">다시 실행</string>
+    <string name="sticker_cat_stationery">다이어리</string>
+    <string name="sticker_cat_cat">고양이</string>
+    <string name="sticker_cat_sky">하늘</string>
+    <string name="sticker_cat_sweets">디저트</string>
+    <string name="sticker_cat_plants">식물</string>
+    <string name="sticker_tap_or_drag">탭하면 편지지에 붙이고, 길게 눌러 원하는 곳으로 끌어요</string>
+    <string name="emoji_drag_hint">탭하면 입력, 길게 눌러 편지지로 끌면 스티커가 돼요</string>
+    <string name="sticker_delete">스티커 삭제</string>
+    <string name="sticker_flip">뒤집기</string>
+    <string name="sticker_rotate">회전·크기 조절</string>
+    <string name="sticker_stretch">변형</string>
+    <string name="sticker_panel_close">닫기</string>
 </resources>

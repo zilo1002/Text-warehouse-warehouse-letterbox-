@@ -719,4 +719,18 @@
     <string name="pinned_toast">Pinned to the top</string>
     <string name="unpinned_toast">Unpinned</string>
     <string name="pinned_mark">Pinned</string>
+    <string name="tool_undo">Undo</string>
+    <string name="tool_redo">Redo</string>
+    <string name="sticker_cat_stationery">Stationery</string>
+    <string name="sticker_cat_cat">Kitty</string>
+    <string name="sticker_cat_sky">Sky</string>
+    <string name="sticker_cat_sweets">Sweets</string>
+    <string name="sticker_cat_plants">Plants</string>
+    <string name="sticker_tap_or_drag">Tap to place on the letter, or hold and drag it where you want</string>
+    <string name="emoji_drag_hint">Tap to insert, or hold and drag onto the letter to use as a sticker</string>
+    <string name="sticker_delete">Delete sticker</string>
+    <string name="sticker_flip">Flip</string>
+    <string name="sticker_rotate">Rotate and resize</string>
+    <string name="sticker_stretch">Stretch</string>
+    <string name="sticker_panel_close">Close</string>
 </resources>

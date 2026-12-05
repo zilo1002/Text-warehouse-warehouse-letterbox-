@@ -183,6 +183,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         pendingAttachments: List<PendingAttachment>,
         createdAt: Long? = null,
         paraStyle: String = "",
+        stickers: String = "",
     ): Long {
         val savedId = repository.saveNoteFull(
             id = id,
@@ -206,6 +207,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             pendingAttachments = pendingAttachments,
             createdAt = createdAt,
             paraStyle = paraStyle,
+            stickers = stickers,
         )
         refreshDays()
         return savedId

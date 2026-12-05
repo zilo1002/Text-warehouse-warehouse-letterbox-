@@ -86,6 +86,7 @@ class NoteRepository(private val db: AppDatabase) {
         pendingAttachments: List<PendingAttachment>,
         createdAt: Long? = null,
         paraStyle: String = "",
+        stickers: String = "",
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
@@ -101,7 +102,7 @@ class NoteRepository(private val db: AppDatabase) {
                         foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                         envelopeBackgroundPath = envelopeBackgroundPath,
                         envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                        envelopePatternKey = envelopePatternKey, paraStyle = paraStyle,
+                        envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers,
                     ),
                 )
             } else id
@@ -115,7 +116,7 @@ class NoteRepository(private val db: AppDatabase) {
                 fold = fold, foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                envelopePatternKey = envelopePatternKey, paraStyle = paraStyle,
+                envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers,
             )
             if (old != null) {
                 ensureBaseline(old, previousAttachments)

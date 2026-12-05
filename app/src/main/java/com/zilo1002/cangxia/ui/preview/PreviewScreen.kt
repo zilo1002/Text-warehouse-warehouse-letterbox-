@@ -556,6 +556,9 @@ fun PreviewScreen(
                     if (showFold && panels > 1) {
                         Box(Modifier.matchParentSize().paperCreases(panels, if (hasPhoto) Color(0xFF808080) else backgroundColor))
                     }
+                    // 1.8.9 贴纸层: stickers placed over the letter, where they were put in the editor.
+                    val placedStickers = remember(current.stickers) { com.zilo1002.cangxia.data.StickerLayer.parse(current.stickers) }
+                    com.zilo1002.cangxia.ui.editor.features.StickerLayerView(placedStickers, Modifier.matchParentSize())
                 }
                 val unanchoredAttachments = attachments.filter { attachment ->
                     InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it !in referencedAnchorIds } ?: true

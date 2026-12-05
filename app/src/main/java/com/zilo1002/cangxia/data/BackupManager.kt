@@ -362,6 +362,7 @@ object BackupManager {
         .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
         .put("envelopePatternKey", envelopePatternKey)
         .put("paraStyle", paraStyle).put("pinnedAt", pinnedAt)
+        .put("stickers", stickers)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -376,6 +377,7 @@ object BackupManager {
         envelopeCropY = optDouble("envelopeCropY", 0.5).toFloat().coerceIn(0f, 1f),
         envelopePatternKey = optString("envelopePatternKey", "none"),
         paraStyle = optString("paraStyle", ""), pinnedAt = optLong("pinnedAt", 0L).coerceAtLeast(0L),
+        stickers = optString("stickers", ""),
     )
 }
 

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.FormatListBulleted
@@ -59,10 +61,12 @@ internal object EditorActionIcons {
     val font = Icons.Default.TextFields
     val sticker = Icons.Default.AutoAwesome
     val divider = Icons.Default.HorizontalSplit
+    val undo = Icons.AutoMirrored.Filled.Undo
+    val redo = Icons.AutoMirrored.Filled.Redo
 
     fun all(eyeProtectionEnabled: Boolean) = listOf(
         mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
-        background, paper, fold, bullet, emoji, tag, font, sticker, divider,
+        background, paper, fold, bullet, emoji, tag, font, sticker, divider, undo, redo,
     )
 }
 
@@ -73,25 +77,28 @@ internal fun EditorToolButton(
     label: String,
     onClick: () -> Unit,
     tint: androidx.compose.ui.graphics.Color = CangxiaInk,
+    enabled: Boolean = true,
 ) {
+    // 1.8.9: a tool that can't be used right now (上一步 / 下一步 with nothing to undo or redo) is greyed out.
+    val shown = if (enabled) tint else tint.copy(alpha = tint.alpha * .32f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .widthIn(min = 56.dp)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         Icon(
             icon,
             contentDescription = label,
-            tint = tint,
+            tint = shown,
             modifier = Modifier.size(24.dp),
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontSize = 11.sp,
-            color = tint,
+            color = shown,
             maxLines = 1,
         )
     }

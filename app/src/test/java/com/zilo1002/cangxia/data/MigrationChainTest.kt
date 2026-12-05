@@ -110,6 +110,8 @@ class MigrationChainTest {
             // 1.8.6 (version 11): 段落格式 and 置顶.
             assertEquals("", first.paraStyle)
             assertEquals(0L, first.pinnedAt)
+            // 1.8.9 (version 12): 贴纸层.
+            assertEquals("", first.stickers)
             assertEquals("没有标题的信", notes.getValue(7).body)
 
             val draft = db.draftDao().getByKey("new")
@@ -154,6 +156,6 @@ class MigrationChainTest {
         assertEquals(1, steps.first().first)
         steps.zipWithNext().forEach { (a, b) -> assertEquals(a.second, b.first) }
         steps.forEach { (from, to) -> assertEquals(from + 1, to) }
-        assertEquals(11, steps.last().second)
+        assertEquals(12, steps.last().second)
     }
 }
