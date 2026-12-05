@@ -152,10 +152,15 @@
     <string name="email_no_app">이메일 앱이 없어 주소를 복사했습니다: %1$s</string>
     <string name="email_subject">Cangxia 문의</string>
     <string name="emoji_animals">동물</string>
-    <string name="emoji_faces">얼굴</string>
+    <string name="emoji_faces">스마일</string>
     <string name="emoji_food">음식</string>
     <string name="emoji_hearts">하트</string>
-    <string name="emoji_nature">자연</string>
+    <string name="emoji_nature">식물·날씨</string>
+    <string name="emoji_people">사람</string>
+    <string name="emoji_activities">활동</string>
+    <string name="emoji_travel">여행</string>
+    <string name="emoji_objects">사물</string>
+    <string name="emoji_symbols">기호</string>
     <string name="error_cannot_read_selected">선택한 파일을 읽을 수 없습니다</string>
     <string name="error_cannot_write_selected">선택한 파일에 쓸 수 없습니다</string>
     <string name="error_file_not_writable">파일에 쓸 수 없습니다</string>

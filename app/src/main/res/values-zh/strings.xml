@@ -152,10 +152,15 @@
     <string name="email_no_app">没有找到邮件应用，已复制邮箱地址：%1$s</string>
     <string name="email_subject">关于仓匣</string>
     <string name="emoji_animals">动物</string>
-    <string name="emoji_faces">脸</string>
+    <string name="emoji_faces">笑脸</string>
     <string name="emoji_food">食物</string>
     <string name="emoji_hearts">爱心</string>
-    <string name="emoji_nature">自然</string>
+    <string name="emoji_nature">植物天气</string>
+    <string name="emoji_people">人物</string>
+    <string name="emoji_activities">活动</string>
+    <string name="emoji_travel">旅行</string>
+    <string name="emoji_objects">物品</string>
+    <string name="emoji_symbols">符号</string>
     <string name="error_cannot_read_selected">无法读取所选文件</string>
     <string name="error_cannot_write_selected">无法写入所选文件</string>
     <string name="error_file_not_writable">文件不可写</string>
@@ -349,7 +354,7 @@
     <string name="m2_tool_background">背景图</string>
     <string name="m2_tool_bullet">号码列表</string>
     <string name="m2_tool_draw">画</string>
-    <string name="m2_tool_emoji">表情符号</string>
+    <string name="m2_tool_emoji">表情</string>
     <string name="m2_tool_font">字体</string>
     <string name="m2_tool_media">图像</string>
     <string name="m2_tool_sticker">贴纸</string>

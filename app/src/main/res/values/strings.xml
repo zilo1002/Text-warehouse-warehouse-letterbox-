@@ -152,10 +152,15 @@
     <string name="email_no_app">No email app found; the address was copied: %1$s</string>
     <string name="email_subject">About Cangxia</string>
     <string name="emoji_animals">Animals</string>
-    <string name="emoji_faces">Faces</string>
+    <string name="emoji_faces">Smileys</string>
     <string name="emoji_food">Food</string>
     <string name="emoji_hearts">Hearts</string>
-    <string name="emoji_nature">Nature</string>
+    <string name="emoji_nature">Plants & sky</string>
+    <string name="emoji_people">People</string>
+    <string name="emoji_activities">Activities</string>
+    <string name="emoji_travel">Travel</string>
+    <string name="emoji_objects">Objects</string>
+    <string name="emoji_symbols">Symbols</string>
     <string name="error_cannot_read_selected">Can\'t read the selected file</string>
     <string name="error_cannot_write_selected">Can\'t write to the selected file</string>
     <string name="error_file_not_writable">the file can\'t be written</string>

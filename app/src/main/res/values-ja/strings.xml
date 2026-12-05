@@ -152,10 +152,15 @@
     <string name="email_no_app">メールアプリが見つからないため、アドレスをコピーしました：%1$s</string>
     <string name="email_subject">Cangxia について</string>
     <string name="emoji_animals">動物</string>
-    <string name="emoji_faces">顔</string>
+    <string name="emoji_faces">スマイル</string>
     <string name="emoji_food">食べ物</string>
     <string name="emoji_hearts">ハート</string>
-    <string name="emoji_nature">自然</string>
+    <string name="emoji_nature">植物と天気</string>
+    <string name="emoji_people">人と体</string>
+    <string name="emoji_activities">アクティビティ</string>
+    <string name="emoji_travel">旅行と場所</string>
+    <string name="emoji_objects">もの</string>
+    <string name="emoji_symbols">記号</string>
     <string name="error_cannot_read_selected">選択したファイルを読み込めません</string>
     <string name="error_cannot_write_selected">選択したファイルに書き込めません</string>
     <string name="error_file_not_writable">ファイルに書き込めません</string>

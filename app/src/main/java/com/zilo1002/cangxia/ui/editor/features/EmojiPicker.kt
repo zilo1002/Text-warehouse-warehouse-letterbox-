@@ -14,9 +14,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -27,23 +28,32 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.EmojiCatalog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import android.graphics.Paint
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 
-/** One emoji tab: its label and the emoji in it. 44 emoji in total. */
-val EmojiTabs: List<Pair<Int, List<String>>> = listOf(
-    R.string.emoji_faces to listOf("😊", "🙂", "😄", "😢", "😠", "😴", "🤩", "🥰", "😍", "😭", "😮", "😌"),
-    R.string.emoji_animals to listOf("🐶", "🐱", "🐰", "🦊", "🐼", "🐨", "🐷", "🐸", "🦁", "🐵"),
-    R.string.emoji_food to listOf("🍎", "🍓", "🍰", "🍜", "☕", "🍵", "🍩", "🍇"),
-    R.string.emoji_hearts to listOf("❤️", "🧡", "💛", "💚", "💙", "💜"),
-    R.string.emoji_nature to listOf("🌸", "🌻", "🌲", "☀", "🌈", "🌙", "⭐", "⚡"),
-)
+/** Emoji per tab with the ones this phone can't draw left out; worked out once. */
+private object DrawableEmoji {
+    @Volatile private var cache: List<List<String>>? = null
+
+    suspend fun lists(): List<List<String>> = cache ?: withContext(Dispatchers.Default) {
+        cache ?: run {
+            val paint = Paint()
+            EmojiCatalog.map { cat -> cat.emoji.filter { runCatching { paint.hasGlyph(it) }.getOrDefault(true) } }
+                .also { cache = it }
+        }
+    }
+}
 
 /**
- * Bottom sheet with emoji in tabs (faces / animals / food / hearts /
- * nature). Tapping an emoji calls [onPicked]; the caller inserts it
- * inline at the cursor.
+ * Bottom sheet with emoji in scrollable tabs (smileys, hearts, people,
+ * animals, plants & sky, food, activities, travel, objects, symbols).
+ * Emoji the phone's font can't show are hidden. Tapping one calls
+ * [onPicked]; the caller inserts it inline at the cursor.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +62,7 @@ fun EmojiPickerSheet(
     onDismiss: () -> Unit,
 ) {
     var tab by remember { mutableIntStateOf(0) }
+    val lists by produceState<List<List<String>>?>(initialValue = null) { value = DrawableEmoji.lists() }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -66,14 +77,14 @@ fun EmojiPickerSheet(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
             Spacer(modifier = Modifier.height(12.dp))
-            TabRow(selectedTabIndex = tab) {
-                EmojiTabs.forEachIndexed { index, (label, _) ->
+            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 12.dp) {
+                EmojiCatalog.forEachIndexed { index, cat ->
                     Tab(
                         selected = tab == index,
                         onClick = { tab = index },
                         text = {
                             Text(
-                                text = tr(label),
+                                text = tr(cat.label),
                                 color = if (tab == index) CangxiaAccentDark else CangxiaMuted,
                             )
                         },
@@ -82,20 +93,21 @@ fun EmojiPickerSheet(
             }
             Spacer(modifier = Modifier.height(8.dp))
             LazyVerticalGrid(
-                columns = GridCells.Fixed(6),
+                columns = GridCells.Fixed(7),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(380.dp)
                     .padding(horizontal = 12.dp),
             ) {
-                items(EmojiTabs[tab].second, key = { it }) { emoji ->
+                items(lists?.getOrNull(tab).orEmpty(), key = { it }) { emoji ->
                     Text(
                         text = emoji,
-                        fontSize = 30.sp,
+                        fontSize = 28.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onPicked(emoji) }
-                            .padding(vertical = 10.dp),
+                            .padding(vertical = 8.dp),
                     )
                 }
             }
