@@ -79,6 +79,9 @@ val MoodOptions: List<MoodOption> = listOf(
     MoodOption("party", "🥳", R.string.mood_party),
     MoodOption("yummy", "😋", R.string.mood_yummy),
     MoodOption("silly", "🤪", R.string.mood_silly),
+    MoodOption("invisible", "🫥", R.string.mood_invisible),
+    MoodOption("unsure", "🫤", R.string.mood_unsure),
+    MoodOption("foggy", "😶‍🌫️", R.string.mood_foggy),
 )
 
 /** Maps a mood key to its emoji. Unknown keys (including "") map to "". */
@@ -86,7 +89,7 @@ fun moodEmoji(key: String): String =
     MoodOptions.firstOrNull { it.key == key }?.emoji ?: ""
 
 /**
- * Bottom sheet asking "你今天怎么啦？" with 42 emoji faces (scrolls).
+ * Bottom sheet asking "你今天怎么啦？" with 45 emoji faces (scrolls).
  * Tapping one calls [onPicked] with its key; the caller shows the mood
  * on the editor and the list card via [moodEmoji].
  */

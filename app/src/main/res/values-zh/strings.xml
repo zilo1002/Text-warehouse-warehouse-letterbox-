@@ -419,6 +419,9 @@
     <string name="mood_party">庆祝</string>
     <string name="mood_yummy">好吃</string>
     <string name="mood_silly">调皮</string>
+    <string name="mood_invisible">隐身</string>
+    <string name="mood_unsure">纠结</string>
+    <string name="mood_foggy">发懵</string>
     <string name="more_actions">更多操作</string>
     <string name="more_options">更多选项</string>
     <string name="move_left">← 左移</string>

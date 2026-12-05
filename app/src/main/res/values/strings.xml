@@ -419,6 +419,9 @@
     <string name="mood_party">Party</string>
     <string name="mood_yummy">Yummy</string>
     <string name="mood_silly">Silly</string>
+    <string name="mood_invisible">Invisible</string>
+    <string name="mood_unsure">Unsure</string>
+    <string name="mood_foggy">In a fog</string>
     <string name="more_actions">More actions</string>
     <string name="more_options">More options</string>
     <string name="move_left">← Left</string>
