@@ -138,17 +138,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.withContext
 
-/**
- * Rich editor (milestone 2).
- * Title optional, body required. Rich drafts auto-save locally while typing,
- * including styling and attachment placement. Saving goes to preview as the LAST step — never
- * straight back to home. Editing never changes createdAt.
- *
- * Background precedence: an explicitly chosen background (any key other
- * than "paper") wins over eye protection; eye protection only recolors
- * the default paper background.
- */
-@OptIn(ExperimentalMaterial3Api::class)
 /** 1.8.9 上一步 / 下一步: what one undo step restores. */
 private data class EditorSnapshot(
     val text: String,
@@ -164,6 +153,17 @@ private fun sameEditorContent(a: EditorSnapshot, b: EditorSnapshot): Boolean =
     a.text == b.text && a.attachments == b.attachments && a.stickers == b.stickers &&
         a.paraStyle == b.paraStyle && a.textAlign == b.textAlign
 
+/**
+ * Rich editor (milestone 2).
+ * Title optional, body required. Rich drafts auto-save locally while typing,
+ * including styling and attachment placement. Saving goes to preview as the LAST step — never
+ * straight back to home. Editing never changes createdAt.
+ *
+ * Background precedence: an explicitly chosen background (any key other
+ * than "paper") wins over eye protection; eye protection only recolors
+ * the default paper background.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
     noteId: Long?,
