@@ -60,7 +60,7 @@ val MoodOptions: List<MoodOption> = listOf(
     MoodOption("sweat", "😅", R.string.mood_sweat),
     MoodOption("zip", "🤐", R.string.mood_zip),
     MoodOption("sleepy", "🥱", R.string.mood_sleepy),
-    MoodOption("dizzy", "😵‍💫", R.string.mood_dizzy),
+    MoodOption("dizzy", "🥴", R.string.mood_dizzy),
     MoodOption("dying", "😵", R.string.mood_dying),
     MoodOption("furious", "😡", R.string.mood_furious),
     MoodOption("scared", "😱", R.string.mood_scared),
