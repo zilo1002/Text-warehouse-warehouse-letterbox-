@@ -178,7 +178,7 @@ class NoteRepository(private val db: AppDatabase) {
 
     suspend fun restoreFromTrash(noteId: Long): Boolean = noteDao.setDeletedAt(noteId, 0) > 0
 
-    /** 1.9.0 置顶 / 取消置顶. */
+    /** 1.8.6 置顶 / 取消置顶. */
     suspend fun setPinned(noteId: Long, pinned: Boolean, now: Long = System.currentTimeMillis()): Boolean =
         noteDao.setPinnedAt(noteId, if (pinned) now.coerceAtLeast(1) else 0) > 0
 

@@ -19,7 +19,7 @@ import com.zilo1002.cangxia.data.LineAlign
 import com.zilo1002.cangxia.data.ParaStyle
 
 /*
- * 1.6.8 per-line alignment, drawn without touching the stored text; 1.9.0 adds 首行缩进 and 字体高亮.
+ * 1.6.8 per-line alignment, drawn without touching the stored text; 1.8.6 adds 首行缩进 and 字体高亮.
  *
  * Each line becomes its own paragraph with its own alignment / first-line indent. Line breaks inside the drawn copy
  * are swapped for an invisible zero-width space (same length, so cursor and selection offsets map 1:1): Compose
@@ -131,7 +131,7 @@ fun lineAlignTransformation(firstLine: Int, spec: LineAlign): VisualTransformati
     formattedTransformation(firstLine, 0, spec, ParaStyle())
 
 /**
- * 1.9.0 段落背景: full-width rounded blocks behind the lines that have a background, worked out from the text's
+ * 1.8.6 段落背景: full-width rounded blocks behind the lines that have a background, worked out from the text's
  * layout. The blocks are cached until the layout, the raw text or the choices change, so redraws (cursor blink,
  * scrolling) cost nothing.
  */

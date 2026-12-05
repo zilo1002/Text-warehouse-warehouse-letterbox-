@@ -36,7 +36,7 @@ internal fun filterHomeNotes(notes: List<Note>, query: String, selectedTag: Stri
         .filter { note -> terms.isEmpty() || noteMatchesSearch(note, terms) }
 }
 
-/** 1.9.0 置顶: pinned letters first (most recently pinned on top); everything else keeps its order. */
+/** 1.8.6 置顶: pinned letters first (most recently pinned on top); everything else keeps its order. */
 internal fun pinnedFirst(notes: List<Note>): List<Note> =
     if (notes.none { it.pinnedAt > 0 }) notes else notes.sortedByDescending { it.pinnedAt }
 
@@ -64,7 +64,7 @@ internal fun searchMatchRanges(text: String, terms: List<String>): List<IntRange
     return merged
 }
 
-/** Body text for display: inline media tokens become a short placeholder; 1.9.0 dividers become a line break. */
+/** Body text for display: inline media tokens become a short placeholder; 1.8.6 dividers become a line break. */
 internal fun searchableBody(body: String): String =
     InlineMediaAnchors.parse(body).joinToString("") { segment -> segment.text ?: if (segment.divider != null) "\n" else " " }
 

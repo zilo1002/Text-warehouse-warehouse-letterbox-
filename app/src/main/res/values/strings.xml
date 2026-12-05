@@ -695,7 +695,7 @@
         <item quantity="one">%1$d letter and its attachments will be removed for good. This can\'t be undone.</item>
         <item quantity="other">%1$d letters and their attachments will be removed for good. This can\'t be undone.</item>
     </plurals>
-    <!-- 1.9.0 段落格式 / 分割线 / 置顶 -->
+    <!-- 1.8.6 段落格式 / 分割线 / 置顶 -->
     <string name="font_indent">First-line indent</string>
     <string name="font_indent_hint">No selection: every paragraph. Select a character or a line: only those paragraphs (tap again to remove).</string>
     <string name="font_highlight">Highlight</string>

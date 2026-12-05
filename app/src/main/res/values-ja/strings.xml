@@ -689,7 +689,7 @@
     <plurals name="trash_empty_body">
         <item quantity="other">ごみ箱の %1$d 通の手紙と添付ファイルは完全に削除されます。元に戻せません。</item>
     </plurals>
-    <!-- 1.9.0 段落格式 / 分割线 / 置顶 -->
+    <!-- 1.8.6 段落格式 / 分割线 / 置顶 -->
     <string name="font_indent">字下げ</string>
     <string name="font_indent_hint">選択なし：すべての段落。段落内の1文字や1行を選択：その段落だけ切り替え（もう一度タップで解除）</string>
     <string name="font_highlight">マーカー</string>

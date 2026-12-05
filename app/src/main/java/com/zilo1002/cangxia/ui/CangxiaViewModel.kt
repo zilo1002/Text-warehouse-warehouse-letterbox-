@@ -230,7 +230,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         return moved
     }
 
-    /** 1.9.0 置顶: pinned letters list first on every home view. */
+    /** 1.8.6 置顶: pinned letters list first on every home view. */
     suspend fun setPinned(id: Long, pinned: Boolean): Boolean = repository.setPinned(id, pinned)
 
     /** Letters in the 回收站, most recently deleted first. */

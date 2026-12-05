@@ -14,7 +14,7 @@ data class InlineMediaSegment(
     val token: String? = null,
     val start: Int = 0,
     val endExclusive: Int = 0,
-    /** 1.9.0: set when this segment is a 分割线 (divider) block instead of media. */
+    /** 1.8.6: set when this segment is a 分割线 (divider) block instead of media. */
     val divider: DividerToken? = null,
 ) {
     /** Media or a divider: drawn as its own block between text segments. */
@@ -22,7 +22,7 @@ data class InlineMediaSegment(
 }
 
 /**
- * 1.9.0 分割线: a divider line stored in the body as its own token, e.g. 〔分割线:dashed:9C4A2E〕.
+ * 1.8.6 分割线: a divider line stored in the body as its own token, e.g. 〔分割线:dashed:9C4A2E〕.
  * [style] is one of [DividerToken.STYLES]; [colorHex] is RRGGBB without '#'.
  */
 data class DividerToken(val style: String, val colorHex: String) {
@@ -51,7 +51,7 @@ data class DividerToken(val style: String, val colorHex: String) {
 
 object InlineMediaAnchors {
     private val tokenPattern = Regex("〔媒体:(图片|视频|语音|手绘|贴纸):([0-9a-fA-F]{12})〕")
-    /** Media tokens and 1.9.0 divider tokens, in one pass. */
+    /** Media tokens and 1.8.6 divider tokens, in one pass. */
     private val blockPattern = Regex("〔媒体:(图片|视频|语音|手绘|贴纸):([0-9a-fA-F]{12})〕|〔分割线:(solid|dashed|dotted|double):([0-9a-fA-F]{6})〕")
 
     fun token(kind: String, id: String): String {

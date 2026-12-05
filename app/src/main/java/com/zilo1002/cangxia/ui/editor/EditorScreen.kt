@@ -181,7 +181,7 @@ fun EditorScreen(
     var fontSizeSp by remember { mutableStateOf(18f) }
     var fontColorHex by remember { mutableStateOf("#1F1E1D") }
     var textAlign by remember { mutableStateOf("left") }
-    // 1.9.0: 首行缩进 / 段落背景 / 字体高亮 (see ParaStyle) and the divider whose delete button shows.
+    // 1.8.6: 首行缩进 / 段落背景 / 字体高亮 (see ParaStyle) and the divider whose delete button shows.
     var paraStyle by remember { mutableStateOf("") }
     var selectedDivider by remember { mutableStateOf<Int?>(null) }
     // 1.6.8: 取消标题 — a letter without a title hides the title field (an empty title is stored as before).
@@ -309,7 +309,7 @@ fun EditorScreen(
             }
             val encoded = spec.encode()
             if (encoded != textAlign) textAlign = encoded
-            // 1.9.0: indent / background choices stay on their lines, highlights on their characters.
+            // 1.8.6: indent / background choices stay on their lines, highlights on their characters.
             if (paraStyle.isNotEmpty()) {
                 val para = ParaStyle.parse(paraStyle).remapped(previous, now).encode()
                 if (para != paraStyle) paraStyle = para
@@ -424,7 +424,7 @@ fun EditorScreen(
         sheet = null
     }
 
-    /** 1.9.0: removes the 分割线 token stored at [start, end) (only if it is still there). */
+    /** 1.8.6: removes the 分割线 token stored at [start, end) (only if it is still there). */
     fun removeDivider(start: Int, end: Int) {
         val text = bodyState.text
         if (start < 0 || end > text.length || start >= end || com.zilo1002.cangxia.data.DividerToken.parse(text.substring(start, end)) == null) return
@@ -585,7 +585,7 @@ fun EditorScreen(
     val fallbackAttachmentIndexes = attachments.indices.filterNot { it in inlineAttachmentIndexes }
     val hasRenderableInlineMedia = inlineAttachmentIndexes.isNotEmpty()
     val paraSpec = remember(paraStyle) { ParaStyle.parse(paraStyle) }
-    // 1.9.0: dividers and paragraph backgrounds need the block layout (one field per text run, drawn backgrounds).
+    // 1.8.6: dividers and paragraph backgrounds need the block layout (one field per text run, drawn backgrounds).
     val hasDividers = remember(bodySegments) { bodySegments.any { it.divider != null } }
     val useBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty()
 
@@ -1074,7 +1074,7 @@ fun EditorScreen(
                     val sel = bodyState.selection
                     textAlign = lineAlign.applied(align, bodyState.text, sel.start, sel.end).encode()
                 },
-                // 1.9.0 首行缩进 / 字体高亮 / 段落背景.
+                // 1.8.6 首行缩进 / 字体高亮 / 段落背景.
                 indentActive = bodyState.selection.let { sel -> paraSpec.indentActive(bodyState.text, sel.start, sel.end) },
                 onIndent = {
                     val sel = bodyState.selection

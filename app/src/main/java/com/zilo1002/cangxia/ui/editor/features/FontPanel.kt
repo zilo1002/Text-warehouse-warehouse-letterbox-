@@ -118,13 +118,13 @@ fun FontPanel(
     onSize: (Float) -> Unit,
     onColor: (String) -> Unit,
     onAlign: (String) -> Unit,
-    /** 1.9.0 首行缩进: whether the button shows as on for the current cursor / selection. */
+    /** 1.8.6 首行缩进: whether the button shows as on for the current cursor / selection. */
     indentActive: Boolean = false,
     onIndent: () -> Unit = {},
-    /** 1.9.0 字体高亮 colour of the selection (RRGGBB) or null; null from [onHighlight] clears. */
+    /** 1.8.6 字体高亮 colour of the selection (RRGGBB) or null; null from [onHighlight] clears. */
     currentHighlight: String? = null,
     onHighlight: (String?) -> Unit = {},
-    /** 1.9.0 段落背景 colour of the cursor's paragraph (RRGGBB) or null; null from [onParagraphColor] clears. */
+    /** 1.8.6 段落背景 colour of the cursor's paragraph (RRGGBB) or null; null from [onParagraphColor] clears. */
     currentParagraphColor: String? = null,
     onParagraphColor: (String?) -> Unit = {},
 ) {
@@ -172,7 +172,7 @@ fun FontPanel(
                     )
                 }
             }
-            // 1.9.0 首行缩进: no selection = every paragraph; a selection (even one character) = only those paragraphs.
+            // 1.8.6 首行缩进: no selection = every paragraph; a selection (even one character) = only those paragraphs.
             IconButton(
                 onClick = onIndent,
                 modifier = Modifier
@@ -259,7 +259,7 @@ fun FontPanel(
         Spacer(modifier = Modifier.height(10.dp))
         CustomFontColor(currentColorHex = currentColorHex, onColor = onColor)
 
-        // 1.9.0 字体高亮: marks the selected characters; works together with 段落背景.
+        // 1.8.6 字体高亮: marks the selected characters; works together with 段落背景.
         Spacer(modifier = Modifier.height(16.dp))
         Text(text = tr(R.string.font_highlight), fontSize = 14.sp, color = CangxiaMuted)
         Text(
@@ -270,7 +270,7 @@ fun FontPanel(
         Spacer(modifier = Modifier.height(8.dp))
         SwatchRow(colors = HighlightColors, selected = currentHighlight, onPick = { onHighlight(it) }, onClear = { onHighlight(null) })
 
-        // 1.9.0 段落背景: a full-width block behind each paragraph the selection (or the cursor) is in.
+        // 1.8.6 段落背景: a full-width block behind each paragraph the selection (or the cursor) is in.
         Spacer(modifier = Modifier.height(16.dp))
         Text(text = tr(R.string.font_para_bg), fontSize = 14.sp, color = CangxiaMuted)
         Text(text = tr(R.string.font_para_bg_hint), fontSize = 12.sp, color = CangxiaMuted)

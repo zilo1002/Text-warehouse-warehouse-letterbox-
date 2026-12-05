@@ -143,7 +143,7 @@ internal fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick:
     }
 }
 
-/** 1.9.0 置顶: a small pin shown on pinned letters' cards and rows. */
+/** 1.8.6 置顶: a small pin shown on pinned letters' cards and rows. */
 @Composable
 internal fun PinnedMark(tint: Color, modifier: Modifier = Modifier) {
     Icon(

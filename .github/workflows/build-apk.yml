@@ -134,6 +134,8 @@ jobs:
             n="$(basename "$f")"
             if printf '%s\n' "$have" | grep -qx "$n"; then echo "$n present"; else gh release upload fonts-1 "$f" -R "$R"; fi
           done
+          # Withdrawn version numbers (1.9.0 was renamed 1.8.6): remove them so they never show as an update.
+          for t in v1.9.0; do gh release delete "$t" -R "$R" --cleanup-tag -y >/dev/null 2>&1 || true; done
           if gh release view "v$VERSION" -R "$R" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "cangxia-$VERSION.apk" -R "$R" --clobber
           else

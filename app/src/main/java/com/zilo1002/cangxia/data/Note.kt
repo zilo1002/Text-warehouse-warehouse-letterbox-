@@ -66,10 +66,10 @@ data class Note(
     /** 1.8.0 回收站: when the letter was moved to the trash (ms); 0 = not in the trash. */
     @ColumnInfo(defaultValue = "0")
     val deletedAt: Long = 0,
-    /** 1.9.0 段落格式: 首行缩进 / 段落背景 / 字体高亮, see [ParaStyle]; "" = none. */
+    /** 1.8.6 段落格式: 首行缩进 / 段落背景 / 字体高亮, see [ParaStyle]; "" = none. */
     @ColumnInfo(defaultValue = "''")
     val paraStyle: String = "",
-    /** 1.9.0 置顶: when the letter was pinned from the reader (ms); 0 = not pinned. Pinned letters list first. */
+    /** 1.8.6 置顶: when the letter was pinned from the reader (ms); 0 = not pinned. Pinned letters list first. */
     @ColumnInfo(defaultValue = "0")
     val pinnedAt: Long = 0,
 )

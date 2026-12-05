@@ -107,7 +107,7 @@ class MigrationChainTest {
             assertEquals(0.5f, first.envelopeCropY)
             assertEquals("none", first.envelopePatternKey)
             assertEquals(0L, first.deletedAt)
-            // 1.9.0 (version 11): 段落格式 and 置顶.
+            // 1.8.6 (version 11): 段落格式 and 置顶.
             assertEquals("", first.paraStyle)
             assertEquals(0L, first.pinnedAt)
             assertEquals("没有标题的信", notes.getValue(7).body)

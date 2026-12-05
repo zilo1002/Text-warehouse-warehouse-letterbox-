@@ -90,7 +90,7 @@ val MIGRATION_9_10 = object : Migration(9, 10) {
     }
 }
 
-/** 1.9.0: 段落格式 (indent / paragraph background / highlight) and 置顶. */
+/** 1.8.6: 段落格式 (indent / paragraph background / highlight) and 置顶. */
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE notes ADD COLUMN paraStyle TEXT NOT NULL DEFAULT ''")

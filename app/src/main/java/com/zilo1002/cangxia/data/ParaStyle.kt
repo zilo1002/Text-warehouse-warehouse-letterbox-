@@ -1,7 +1,7 @@
 package com.zilo1002.cangxia.data
 
 /*
- * 1.9.0 段落格式: 首行缩进, 段落背景 and 字体高亮, kept in the note's `paraStyle` column.
+ * 1.8.6 段落格式: 首行缩进, 段落背景 and 字体高亮, kept in the note's `paraStyle` column.
  *
  * Lines are 0-based '\n' lines of the raw body (inline media / divider tokens included), exactly like LineAlign,
  * so the editor, the reader and the preview agree. Highlights are [start, end) character offsets of the raw body.

@@ -689,7 +689,7 @@
     <plurals name="trash_empty_body">
         <item quantity="other">回收站裡的 %1$d 封信和附件會被永久刪除，無法撤銷。</item>
     </plurals>
-    <!-- 1.9.0 段落格式 / 分割线 / 置顶 -->
+    <!-- 1.8.6 段落格式 / 分割线 / 置顶 -->
     <string name="font_indent">首行縮排</string>
     <string name="font_indent_hint">不選文字：全部段落；選取某段的一個字或一行：只切換這幾段（再點一次取消）</string>
     <string name="font_highlight">字體螢光標記</string>

@@ -373,7 +373,7 @@ fun PreviewScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        // 1.9.0 置顶: pinned letters list first on every home view.
+                        // 1.8.6 置顶: pinned letters list first on every home view.
                         val pinned = (note?.pinnedAt ?: 0L) > 0L
                         DropdownMenuItem(text = { Text(tr(if (pinned) R.string.unpin_note else R.string.pin_note)) }, onClick = {
                             menuExpanded = false
@@ -511,11 +511,11 @@ fun PreviewScreen(
                         for (segment in inlineSegments) {
                             val divider = segment.divider
                             if (divider != null) {
-                                // 1.9.0 分割线.
+                                // 1.8.6 分割线.
                                 com.zilo1002.cangxia.ui.editor.features.DividerLine(divider)
                             } else if (segment.anchorId == null) {
                                 val text = segment.text.orEmpty()
-                                // 1.6.8 per-line alignment; 1.9.0 首行缩进 / 段落背景 / 字体高亮.
+                                // 1.6.8 per-line alignment; 1.8.6 首行缩进 / 段落背景 / 字体高亮.
                                 if (text.isNotEmpty()) com.zilo1002.cangxia.ui.editor.features.ParaText(
                                     rawText = text,
                                     firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start),

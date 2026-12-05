@@ -60,19 +60,19 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.tr
 
-/** 1.9.0 字体高亮: bright marker colours (RRGGBB). */
+/** 1.8.6 字体高亮: bright marker colours (RRGGBB). */
 val HighlightColors: List<String> = listOf(
     "FFF176", "FFD54F", "FFCC80", "FFAB91", "F48FB1",
     "CE93D8", "90CAF9", "80DEEA", "A5D6A7", "C5E1A5",
 )
 
-/** 1.9.0 段落背景: soft block colours (RRGGBB). */
+/** 1.8.6 段落背景: soft block colours (RRGGBB). */
 val ParagraphColors: List<String> = listOf(
     "FFF8E1", "FFF3E0", "FDECEA", "FCE4EC", "F3E5F5",
     "E8EAF6", "E3F2FD", "E0F7FA", "E8F5E9", "EFEBE9",
 )
 
-/** 1.9.0 分割线 colours (RRGGBB). */
+/** 1.8.6 分割线 colours (RRGGBB). */
 val DividerColors: List<String> = listOf(
     "1F1E1D", "6B675E", "9C4A2E", "D97757", "5F7A61", "3E6B8A", "A8576B", "D4A017",
 )
@@ -92,7 +92,7 @@ private fun DrawScope.paintParagraphs(
 }
 
 /**
- * Read-only text with 1.9.0 formatting: alignment, indent and highlights are in the drawn text; 段落背景 blocks
+ * Read-only text with 1.8.6 formatting: alignment, indent and highlights are in the drawn text; 段落背景 blocks
  * are painted behind it. [rawText] is the stored segment text, [firstLine] / [segmentStart] its place in the body.
  */
 @Composable
