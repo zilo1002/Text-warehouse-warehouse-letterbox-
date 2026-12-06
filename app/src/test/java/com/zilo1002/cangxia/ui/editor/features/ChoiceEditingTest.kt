@@ -144,16 +144,22 @@ class ChoiceEditingTest {
 
     /** Where line [line]'s mark is drawn, in the field's own coordinates (the field pads its text by 16 dp). */
     private fun markBox(line: Int): androidx.compose.ui.geometry.Rect {
-        val node = rule.onNodeWithTag(TAG).fetchSemanticsNode()
-        val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
-        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        val layout = results.first()
-        val text = layout.layoutInput.text.text
+        var layout: androidx.compose.ui.text.TextLayoutResult? = null
+        for (attempt in 0 until 30) {
+            val node = rule.onNodeWithTag(TAG).fetchSemanticsNode()
+            val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            layout = results.firstOrNull { it.layoutInput.text.text.isNotEmpty() && ChoiceMarks.containsChoice(it.layoutInput.text.text) }
+            if (layout != null) break
+            rule.mainClock.advanceTimeByFrame()
+        }
+        val l = checkNotNull(layout) { "the field never laid out its text" }
+        val text = l.layoutInput.text.text
         var offset = 0
         repeat(line) { offset = text.indexOf('\n', offset) + 1 }
         while (offset < text.length && text[offset] == '\u3000') offset++
         val pad = 16f * rule.density.density
-        return layout.getBoundingBox(offset).translate(pad, pad)
+        return l.getBoundingBox(offset).translate(pad, pad)
     }
 
     private fun tap(at: androidx.compose.ui.geometry.Offset) {
