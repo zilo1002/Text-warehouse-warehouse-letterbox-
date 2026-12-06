@@ -90,23 +90,23 @@ class ChoiceEditingTest {
         for ((para, align) in styles(start)) {
             rule.runOnUiThread { style.value = para to align; state.value = TextFieldValue(start) }
             rule.onNodeWithTag(TAG).performClick()
-            // Delete every mark (and its space) from the end of the text backwards, drawing after each key.
-            var text = state.value.text
+            // Delete every mark (and its space) from the end of the text backwards, one backspace at a time as the
+            // IME sends it (the character before the cursor), drawing after each.
+            var text = start
             var lineStart = text.lastIndexOf('\n') + 1
             while (true) {
-                rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(lineStart + 2))
-                repeat(2) { k ->
-                    val before = state.value.text
+                for (k in 0 until 2) {
                     val cursor = lineStart + 2 - k
-                    // Backspace as the IME sends it: the character before the cursor goes, the cursor steps back.
-                    rule.onNodeWithTag(TAG).performTextReplacement(before.removeRange(cursor - 1, cursor))
+                    text = text.removeRange(cursor - 1, cursor)
+                    rule.onNodeWithTag(TAG).performTextReplacement(text)
                     rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(cursor - 1))
                     drawNow()
                 }
-                text = state.value.text
                 if (lineStart == 0) break
                 lineStart = text.lastIndexOf('\n', lineStart - 2) + 1
             }
+            drawNow()
+            assertTrue("state: " + state.value.text, state.value.text == "第一项\n第二项\n第三项\n第四项")
             assertTrue("left: " + state.value.text, !ChoiceMarks.containsChoice(state.value.text))
         }
     }
