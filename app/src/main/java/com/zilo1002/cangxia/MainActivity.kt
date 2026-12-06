@@ -7,6 +7,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
+import com.zilo1002.cangxia.ui.theme.LeavingScreenGuard
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -157,13 +158,20 @@ class MainActivity : ComponentActivity() {
             CangxiaTheme {
                 val viewModel: CangxiaViewModel = viewModel()
                 val navController = rememberNavController()
-                NavHost(navController = navController, startDestination = "home") {
+                NavHost(
+                    navController = navController,
+                    startDestination = "home",
+                    enterTransition = { com.zilo1002.cangxia.ui.theme.navEnter },
+                    exitTransition = { com.zilo1002.cangxia.ui.theme.navExit },
+                    popEnterTransition = { com.zilo1002.cangxia.ui.theme.navEnter },
+                    popExitTransition = { com.zilo1002.cangxia.ui.theme.navExit },
+                ) {
                     composable(
                         "home",
                         // 1.8.8: 关于 opens instantly (no cross-fade that shows home first).
                         exitTransition = { if (targetState.destination.route.isAboutRoute()) androidx.compose.animation.ExitTransition.None else null },
                         popEnterTransition = { if (initialState.destination.route.isAboutRoute()) androidx.compose.animation.EnterTransition.None else null },
-                    ) {
+                    ) { LeavingScreenGuard {
                         // 1.6.2 large screens: on a wide window (tablet, unfolded foldable) home can show the list
                         // with the reader beside it (双栏阅读) or the list alone (仅列表); phones are unchanged.
                         val windowSize = calculateWindowSizeClass(this@MainActivity)
@@ -268,6 +276,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    }
                     composable(
                         route = "about?update={update}",
                         arguments = listOf(navArgument("update") { type = NavType.BoolType; defaultValue = false }),
@@ -358,7 +367,7 @@ class MainActivity : ComponentActivity() {
                             navArgument("noteId") { type = NavType.LongType },
                             navArgument("originView") { type = NavType.StringType; defaultValue = "home" },
                         ),
-                    ) { backStackEntry ->
+                    ) { backStackEntry -> LeavingScreenGuard {
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
                         val originView = backStackEntry.arguments?.getString("originView") ?: "home"
                         PreviewScreen(
@@ -373,6 +382,7 @@ class MainActivity : ComponentActivity() {
                             onDeleted = { navController.popBackStack("home", inclusive = false) },
                             showFold = originView == "stack",
                         )
+                    }
                     }
                 }
                 if (diaryLockEnabled && !unlocked) {
