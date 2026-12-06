@@ -921,6 +921,11 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
     val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 11f }
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f * options.textScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
     val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 12f }
+    var pageNumber = 1
+    var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+    var canvas = page.canvas
+    var pageOpen = true
+    var y = margin
     // 2.0.0 贴纸层: in one column the stickers follow the body down the pages; in several columns they sit over the
     // first page's body, where the letter starts. Each page draws the ones that fall on it just before it closes.
     val placed = StickerLayer.parse(note.stickers)
@@ -945,11 +950,6 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             StickerCanvas.draw(context, canvas, sticker, box)
         }
     }
-    var pageNumber = 1
-    var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-    var canvas = page.canvas
-    var pageOpen = true
-    var y = margin
     fun newPage() {
         if (pageOpen) { drawStickersOnPage(pageNumber); pdf.finishPage(page) }
         pageNumber++
