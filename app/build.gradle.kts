@@ -66,6 +66,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
+            it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
         }
     }
 }

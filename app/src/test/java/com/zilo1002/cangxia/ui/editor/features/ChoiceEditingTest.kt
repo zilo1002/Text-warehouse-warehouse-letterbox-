@@ -98,20 +98,16 @@ class ChoiceEditingTest {
                 repeat(2) { k ->
                     val before = state.value.text
                     val cursor = lineStart + 2 - k
-                    runCatching { rule.onNodeWithTag(TAG).performKeyInput { pressKey(Key.Backspace) } }
+                    // Backspace as the IME sends it: the character before the cursor goes, the cursor steps back.
+                    rule.onNodeWithTag(TAG).performTextReplacement(before.removeRange(cursor - 1, cursor))
+                    rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(cursor - 1))
                     drawNow()
-                    // Where the test keyboard does not reach the field, delete as the IME would (the char before the cursor).
-                    if (state.value.text == before) {
-                        rule.onNodeWithTag(TAG).performTextReplacement(before.removeRange(cursor - 1, cursor))
-                        rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(cursor - 1))
-                        drawNow()
-                    }
                 }
                 text = state.value.text
                 if (lineStart == 0) break
                 lineStart = text.lastIndexOf('\n', lineStart - 2) + 1
             }
-            assertTrue(state.value.text, !ChoiceMarks.containsChoice(state.value.text))
+            assertTrue("left: " + state.value.text, !ChoiceMarks.containsChoice(state.value.text))
         }
     }
 
