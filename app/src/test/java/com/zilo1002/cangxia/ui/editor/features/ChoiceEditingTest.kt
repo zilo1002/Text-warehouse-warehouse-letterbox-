@@ -6,8 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -39,12 +38,25 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ChoiceEditingTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private val state = mutableStateOf(TextFieldValue(""))
+    private val style = mutableStateOf(ParaStyle() to LineAlign())
+
+    /** Draws the whole window in software, which runs every draw block (the painted ☐ / ○ included). */
+    private fun drawNow() {
+        rule.mainClock.advanceTimeBy(50)
+        rule.runOnUiThread {
+            val v = rule.activity.window.decorView
+            val bmp = android.graphics.Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            v.draw(android.graphics.Canvas(bmp))
+            bmp.recycle()
+        }
+    }
 
     @Composable
-    private fun Host(para: ParaStyle, align: LineAlign) {
+    private fun Host() {
+        val (para, align) = style.value
         val v = state.value
         val transformation = formattedTransformation(0, 0, align, para)
         // Like the editor: the block field while the text has choices, a plain field once they are gone.
@@ -66,19 +78,24 @@ class ChoiceEditingTest {
         ParaStyle(indentAll = true, backgrounds = mapOf(0 to "FFE0B2")) to LineAlign(lines = mapOf(1 to "right")),
     )
 
+    @org.junit.Before fun show() {
+        // A focused field blinks its cursor forever; frames are advanced by hand so the test never waits on it.
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Host() }
+        rule.mainClock.advanceTimeByFrame()
+    }
+
     @Test fun deletingMarksWithBackspaceNeverCrashes() {
         val start = "☐ 第一项\n○ 第二项\n◉ 第三项\n☑ 第四项"
         for ((para, align) in styles(start)) {
-            state.value = TextFieldValue(start)
-            rule.setContent { Host(para, align) }
-            val node = rule.onNodeWithTag(TAG)
-            node.performClick()
+            rule.runOnUiThread { style.value = para to align; state.value = TextFieldValue(start) }
+            rule.onNodeWithTag(TAG).performClick()
             // Delete every mark (and its space) from the end of the text backwards, drawing after each key.
             var text = state.value.text
             var lineStart = text.lastIndexOf('\n') + 1
             while (true) {
                 rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(lineStart + 2))
-                repeat(2) { rule.onNodeWithTag(TAG).performKeyInput { pressKey(Key.Backspace) }; rule.waitForIdle(); rule.onNodeWithTag(TAG).captureToImage() }
+                repeat(2) { rule.onNodeWithTag(TAG).performKeyInput { pressKey(Key.Backspace) }; drawNow() }
                 text = state.value.text
                 if (lineStart == 0) break
                 lineStart = text.lastIndexOf('\n', lineStart - 2) + 1
@@ -90,12 +107,10 @@ class ChoiceEditingTest {
     @Test fun replacingAndEmptyingNeverCrashes() {
         val start = "☐ a\n○ b\n◉ c"
         for ((para, align) in styles(start)) {
-            state.value = TextFieldValue(start)
-            rule.setContent { Host(para, align) }
+            rule.runOnUiThread { style.value = para to align; state.value = TextFieldValue(start) }
             for (next in listOf("☐a\n○ b\n◉ c", " a\n○ b\n◉ c", "a\n○ b\n◉ c", "a\nb\n◉ c", "a\nb\nc", "☐ ", "☐", "", "○ x", "")) {
                 rule.onNodeWithTag(TAG).performTextReplacement(next)
-                rule.waitForIdle()
-                rule.onNodeWithTag(TAG).captureToImage()
+                drawNow()
             }
         }
     }
