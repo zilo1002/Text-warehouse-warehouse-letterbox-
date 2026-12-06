@@ -189,7 +189,8 @@ class ChoiceEditingTest {
                 androidx.compose.ui.geometry.Offset(2f, box.center.y),
                 androidx.compose.ui.geometry.Offset(box.right + box.width * .45f, box.center.y),
                 androidx.compose.ui.geometry.Offset(box.center.x, box.center.y - h * .55f),
-                androidx.compose.ui.geometry.Offset(box.center.x, box.center.y + h * .55f),
+                // Below: the next line has a mark of its own, which wins once the finger is nearer to it.
+                androidx.compose.ui.geometry.Offset(box.center.x, box.center.y + h * .45f),
             )
             for ((k, p) in edges.withIndex()) {
                 val before = state.value.text[0]
