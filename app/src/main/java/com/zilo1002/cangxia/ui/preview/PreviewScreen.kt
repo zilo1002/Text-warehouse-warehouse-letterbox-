@@ -207,6 +207,19 @@ fun PreviewScreen(
     if (showPdfOptions) {
         PdfOptionsDialog(
             initial = pdfOptions,
+            preview = note?.let { saved ->
+                val forPdf = attachments.toList()
+                val render: suspend (PdfOptions) -> android.graphics.Bitmap? = { chosen ->
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                            writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen)
+                            renderPdfPages(file, 720, maxPages = 1).firstOrNull()
+                        }.getOrNull()
+                    }
+                }
+                render
+            },
             onDismiss = { showPdfOptions = false },
             onSave = { chosen ->
                 pdfOptions = chosen
@@ -629,6 +642,12 @@ fun PreviewScreen(
                                     align = lineAlign,
                                     para = paraSpec,
                                     style = bodyStyle,
+                                    onToggleChoice = { at ->
+                                        val id = current.id
+                                        scope.launch {
+                                            viewModel.toggleChoice(id, at)?.let { body -> note = note?.copy(body = body) }
+                                        }
+                                    },
                                     matches = matches,
                                     currentMatch = if (searchIndex - base in matches.indices) searchIndex - base else -1,
                                     onCurrentMatchTop = if (matches.isEmpty()) null else { top ->
@@ -711,6 +730,14 @@ fun PreviewScreen(
 }
 
 
+/** 2.0.0: the letter's own text colour when it reads on white paper, else the usual ink. */
+internal fun printableInk(hex: String): Int {
+    val c = runCatching { android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex") }.getOrNull()
+        ?: return android.graphics.Color.rgb(31, 30, 29)
+    val lum = (0.299 * android.graphics.Color.red(c) + 0.587 * android.graphics.Color.green(c) + 0.114 * android.graphics.Color.blue(c)) / 255.0
+    return if (lum > 0.6) android.graphics.Color.rgb(31, 30, 29) else c or 0xFF000000.toInt()
+}
+
 /** Draws the letter's share card and writes it to the share cache (call off the main thread). */
 private fun renderNoteCardImage(context: Context, note: Note, attachments: List<Attachment>): File {
     val margin = 100f
@@ -725,9 +752,20 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
     val meta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 26f }
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 34f }
     val blocks = buildShareCardBlocks(note.body, attachments)
+    // 2.0.0: the text as the reader draws it (formatting, ☐ / ○), at the phone's proportions so stickers line up.
+    val richScale = 880f / RichCanvasText.editorTextWidthDp(context)
+    val richAlign = com.zilo1002.cangxia.data.LineAlign.parse(note.textAlign)
+    val richPara = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)
+    val richInk = printableInk(note.fontColorHex)
+    val richLayouts = blocks.associateWith { block ->
+        if (block is ShareCardBlock.Text) RichCanvasText.layout(
+            block.value, com.zilo1002.cangxia.data.LineAlign.lineOf(note.body, block.start), block.start,
+            richAlign, richPara, 880f, richScale, note.fontSizeSp, richInk, RichCanvasText.alignmentOf(richAlign.base),
+        ) else null
+    }
     val estimatedContent = blocks.sumOf { block ->
         when (block) {
-            is ShareCardBlock.Text -> wrapPdfText(block.value, bodyPaint, 880f).size * SHARE_CARD_TEXT_LINE_HEIGHT
+            is ShareCardBlock.Text -> (richLayouts[block]?.height ?: 0).toFloat()
             is ShareCardBlock.Media -> shareCardMediaHeight(block.attachment.kind)
             is ShareCardBlock.MissingMedia -> SHARE_CARD_MISSING_MEDIA_HEIGHT
         }.toDouble()
@@ -835,13 +873,16 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
         val available = (contentBottom - y).coerceAtLeast(0f)
         when (block) {
             is ShareCardBlock.Text -> {
-                val lines = wrapPdfText(block.value, bodyPaint, 880f)
-                val fit = fitShareCardTextLines(lines, available, reserveEllipsis = overflowExpected)
-                fit.lines.forEach { line ->
-                    canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
-                    y += SHARE_CARD_TEXT_LINE_HEIGHT
+                val layout = richLayouts[block] ?: continue
+                val limit = contentBottom - (if (overflowExpected) SHARE_CARD_ELLIPSIS_RESERVE else 0f)
+                var cut = false
+                for (line in 0 until layout.lineCount) {
+                    val lh = RichCanvasText.lineHeight(layout, line)
+                    if (y + lh > limit) { cut = true; break }
+                    RichCanvasText.drawLine(canvas, layout, line, margin, y)
+                    y += lh
                 }
-                if (fit.truncated) {
+                if (cut) {
                     truncated = true
                     break
                 }
@@ -878,8 +919,9 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
     if (placed.isNotEmpty()) {
         canvas.save()
         canvas.clipRect(RectF(margin - 40f, stickerBodyTop - 40f, 1080f - margin + 40f, contentBottom + 40f))
-        for ((sticker, box) in StickerCanvas.boxes(placed, 880f)) {
-            box.offset(margin, stickerBodyTop)
+        val pad = 16f * richScale
+        for ((sticker, box) in StickerCanvas.boxes(placed, 880f + pad * 2, RichCanvasText.editorPageWidthDp(context))) {
+            box.offset(margin - pad, stickerBodyTop - pad)
             if (box.top < contentBottom) StickerCanvas.draw(context, canvas, sticker, box)
         }
         canvas.restore()
@@ -926,32 +968,45 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
     var canvas = page.canvas
     var pageOpen = true
     var y = margin
-    // 2.0.0 贴纸层: in one column the stickers follow the body down the pages; in several columns they sit over the
-    // first page's body, where the letter starts. Each page draws the ones that fall on it just before it closes.
+    // 2.0.0: the text at the phone's proportions (it wraps where it wrapped there, 中/大/小 scale it), so the 贴纸层
+    // lands on the same words. The body is one flow down the columns and pages; each column piece of it is kept, and
+    // a page draws the stickers whose centre falls in its pieces just before it closes.
     val placed = StickerLayer.parse(note.stickers)
-    val stickerWidth = if (options.columns == 1) contentWidth else pageContentWidth
-    var stickerBodyTop = margin
-    val pageBody = pageHeight - margin * 2
-    fun drawStickersOnPage(number: Int) {
-        if (placed.isEmpty()) return
-        for ((sticker, box) in StickerCanvas.boxes(placed, stickerWidth)) {
-            val flowTop = box.top
-            if (options.columns == 1) {
-                // Body y of this page's top: page 1 starts at stickerBodyTop, later pages continue the flow.
-                val pageFlowStart = if (number == 1) 0f else (pageHeight - margin - stickerBodyTop) + pageBody * (number - 2)
-                val pageFlowEnd = if (number == 1) pageHeight - margin - stickerBodyTop else pageFlowStart + pageBody
-                if (flowTop + box.height() / 2f < pageFlowStart || flowTop + box.height() / 2f >= pageFlowEnd) continue
-                val top = if (number == 1) stickerBodyTop else margin
-                box.offset(margin, top - pageFlowStart)
-            } else {
-                if (number != 1) continue
-                box.offset(margin, stickerBodyTop)
-            }
-            StickerCanvas.draw(context, canvas, sticker, box)
+    val textWidthDp = RichCanvasText.editorTextWidthDp(context)
+    val pageWidthDp = RichCanvasText.editorPageWidthDp(context)
+    val richScale = contentWidth / textWidthDp
+    val flowScale = richScale * options.textScale
+    data class FlowPiece(val flowStart: Float, val flowEnd: Float, val yStart: Float, val left: Float)
+    val pagePieces = ArrayList<FlowPiece>()
+    var bodyStarted = false
+    var pieceFlow = 0f
+    var pieceY = margin
+    fun closePiece() {
+        if (!bodyStarted) return
+        val end = pieceFlow + (y - pieceY)
+        pagePieces += FlowPiece(pieceFlow, end, pieceY, columnLeft())
+        pieceFlow = end
+    }
+    fun drawStickersOnPage(last: Boolean = false) {
+        if (placed.isNotEmpty()) for (sticker in placed) {
+            // Flow position of the centre: dp from the page box top, less the field's 16 dp padding.
+            val fc = (sticker.y - 16f) * flowScale
+            val piece = pagePieces.firstOrNull { fc >= it.flowStart && fc < it.flowEnd }
+                ?: pagePieces.firstOrNull()?.takeIf { pageNumber == 1 && fc < it.flowStart }
+                ?: pagePieces.lastOrNull()?.takeIf { last && fc >= it.flowEnd && it.yStart + (fc - it.flowStart) < pageHeight }
+                ?: continue
+            val pad = 16f * richScale
+            val boxWidth = pageWidthDp * richScale
+            val w = sticker.w * richScale * options.textScale
+            val h = sticker.h * richScale * options.textScale
+            val cx = piece.left - pad + sticker.x * boxWidth
+            val cy = piece.yStart + (fc - piece.flowStart)
+            StickerCanvas.draw(context, canvas, sticker, android.graphics.RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))
         }
+        pagePieces.clear()
     }
     fun newPage() {
-        if (pageOpen) { drawStickersOnPage(pageNumber); pdf.finishPage(page) }
+        if (pageOpen) { closePiece(); drawStickersOnPage(); pdf.finishPage(page) }
         pageNumber++
         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page.canvas
@@ -959,12 +1014,15 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         y = margin
         column = 0
         columnTop = margin
+        pieceY = y
     }
     /** Next column, or the first column of a new page after the last one. */
     fun advance() {
         if (column < options.columns - 1) {
+            closePiece()
             column++
             y = columnTop
+            pieceY = y
         } else newPage()
     }
     try {
@@ -977,20 +1035,43 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             y += metaPaint.textSize + 24f
         } else y += 12f
         columnTop = y
-        stickerBodyTop = y
+        bodyStarted = true
+        pieceY = y
         val anchored = attachments.mapNotNull { attachment ->
             InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
         }.toMap()
         val rendered = mutableSetOf<Long>()
         val lineHeight = bodyPaint.textSize * 1.65f
-        fun drawTextChunk(text: String) {
-            for (paragraph in text.split('\n')) {
-                val lines = wrapPdfText(paragraph, bodyPaint, contentWidth)
-                lines.forEachIndexed { index, line ->
-                    if (y + lineHeight > pageHeight - margin) advance()
-                    if (line.isNotEmpty()) drawAlignedPdfLine(canvas, line, columnLeft(), contentWidth, y + bodyPaint.textSize, bodyPaint, options.align, index == lines.lastIndex)
-                    y += lineHeight
+        val richAlign = com.zilo1002.cangxia.data.LineAlign.parse(note.textAlign)
+        val richPara = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)
+        val richInk = printableInk(note.fontColorHex)
+        val baseAlign = when (options.align) {
+            PdfAlign.CENTER -> android.text.Layout.Alignment.ALIGN_CENTER
+            PdfAlign.RIGHT -> android.text.Layout.Alignment.ALIGN_OPPOSITE
+            else -> RichCanvasText.alignmentOf(richAlign.base).takeIf { options.align == PdfAlign.LEFT } ?: android.text.Layout.Alignment.ALIGN_NORMAL
+        }
+        fun drawTextChunk(text: String, start: Int = -1) {
+            if (start < 0) {
+                for (paragraph in text.split('\n')) {
+                    val lines = wrapPdfText(paragraph, bodyPaint, contentWidth)
+                    lines.forEachIndexed { index, line ->
+                        if (y + lineHeight > pageHeight - margin) advance()
+                        if (line.isNotEmpty()) drawAlignedPdfLine(canvas, line, columnLeft(), contentWidth, y + bodyPaint.textSize, bodyPaint, options.align, index == lines.lastIndex)
+                        y += lineHeight
+                    }
                 }
+                return
+            }
+            val layout = RichCanvasText.layout(
+                text, com.zilo1002.cangxia.data.LineAlign.lineOf(note.body, start), start, richAlign, richPara,
+                contentWidth, richScale * options.textScale, note.fontSizeSp, richInk, baseAlign,
+                justify = options.align == PdfAlign.JUSTIFY || options.align == PdfAlign.DISTRIBUTE,
+            )
+            for (line in 0 until layout.lineCount) {
+                val lh = RichCanvasText.lineHeight(layout, line)
+                if (y + lh > pageHeight - margin) advance()
+                RichCanvasText.drawLine(canvas, layout, line, columnLeft(), y)
+                y += lh
             }
         }
         fun drawMedia(attachment: Attachment) {
@@ -1064,8 +1145,17 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             }
         }
         for (segment in InlineMediaAnchors.parse(note.body)) {
-            if (segment.anchorId == null) {
-                drawTextChunk(segment.text.orEmpty())
+            if (segment.divider != null) {
+                // 分割线.
+                if (y + 24f > pageHeight - margin) advance()
+                val dp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = runCatching { android.graphics.Color.parseColor("#" + segment.divider!!.colorHex.removePrefix("#")) }.getOrDefault(android.graphics.Color.GRAY)
+                    strokeWidth = 1.2f
+                }
+                canvas.drawLine(columnLeft(), y + 12f, columnLeft() + contentWidth, y + 12f, dp)
+                y += 24f
+            } else if (segment.anchorId == null) {
+                drawTextChunk(segment.text.orEmpty(), segment.start)
             } else {
                 val attachment = anchored[segment.anchorId]
                 if (attachment == null) drawTextChunk(segment.token.orEmpty())
@@ -1086,7 +1176,8 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 drawMedia(attachment)
             }
         }
-        drawStickersOnPage(pageNumber)
+        closePiece()
+        drawStickersOnPage(last = true)
         pdf.finishPage(page)
         pageOpen = false
         context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }

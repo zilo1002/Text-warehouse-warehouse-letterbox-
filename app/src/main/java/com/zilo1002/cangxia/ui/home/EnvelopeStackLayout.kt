@@ -139,6 +139,9 @@ internal fun letterStackPayloadJson(
         if (com.zilo1002.cangxia.ui.photo.hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) {
             append(",\"photo\":true")
         }
+        // 2.0.0: the 贴纸层 on the opened card (x = share of the width, y / w / h in dp of the editor page).
+        val placed = com.zilo1002.cangxia.data.StickerLayer.parse(note.stickers)
+        if (placed.isNotEmpty()) append(",\"stickers\":").append(letterStackStickersJson(placed))
         append('}')
     }
 }
@@ -174,3 +177,17 @@ internal fun jsonString(value: String): String = buildString(value.length + 2) {
     }
     append('"')
 }
+
+/** 2.0.0: stickers for the page; picture values are only ever "category/NN" asset names or plain media file names. */
+internal fun letterStackStickersJson(stickers: List<com.zilo1002.cangxia.data.PlacedSticker>): String =
+    stickers.filter {
+        when (it.kind) {
+            com.zilo1002.cangxia.data.PlacedSticker.KIND_EMOJI -> it.value.isNotBlank()
+            com.zilo1002.cangxia.data.PlacedSticker.KIND_DRAWN -> com.zilo1002.cangxia.data.StickerLayer.isPlainFileName(it.value)
+            else -> Regex("[a-z]+/[0-9A-Za-z_-]+").matches(it.value)
+        }
+    }.joinToString(",", "[", "]") {
+        "{\"k\":" + jsonString(it.kind) + ",\"v\":" + jsonString(it.value) +
+            ",\"x\":" + it.x + ",\"y\":" + it.y + ",\"w\":" + it.w + ",\"h\":" + it.h +
+            ",\"r\":" + it.rotation + ",\"f\":" + it.flip + "}"
+    }

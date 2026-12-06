@@ -196,6 +196,16 @@ fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align:
             spans = list
         }
     }
+    // 2.0.0 多选 / 单选: the mark's glyph is hidden; a real box / circle is painted in its place (paintChoiceMarks).
+    if (lineStarts.any { it < text.length && com.zilo1002.cangxia.data.ChoiceMarks.isChoice(text[it]) }) {
+        val list = ArrayList(spans)
+        for (st in lineStarts) {
+            if (st < text.length && com.zilo1002.cangxia.data.ChoiceMarks.isChoice(text[st])) {
+                list += AnnotatedString.Range(SpanStyle(color = androidx.compose.ui.graphics.Color.Transparent), t(st), t(st) + 1)
+            }
+        }
+        spans = list
+    }
     if (indentStarts.isEmpty() && paragraphs.isEmpty() && spans.isEmpty()) return TransformedText(AnnotatedString(text), OffsetMapping.Identity)
     return TransformedText(AnnotatedString(drawn.toString(), spanStyles = spans, paragraphStyles = paragraphs), mapping)
 }

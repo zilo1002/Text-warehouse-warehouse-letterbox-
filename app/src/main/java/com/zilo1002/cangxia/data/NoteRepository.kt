@@ -184,6 +184,13 @@ class NoteRepository(private val db: AppDatabase) {
     suspend fun setPinned(noteId: Long, pinned: Boolean, now: Long = System.currentTimeMillis()): Boolean =
         noteDao.setPinnedAt(noteId, if (pinned) now.coerceAtLeast(1) else 0) > 0
 
+    /** 2.0.0: tick / untick the choice mark at [at] in a saved letter; returns the new body, or null. */
+    suspend fun toggleChoice(noteId: Long, at: Int): String? {
+        val note = noteDao.getById(noteId) ?: return null
+        val body = ChoiceMarks.toggleAt(note.body, at) ?: return null
+        return if (noteDao.setBody(noteId, body) > 0) body else null
+    }
+
     /** Ids of trashed letters whose 30 days are over. */
     suspend fun expiredTrashIds(now: Long = System.currentTimeMillis()): List<Long> =
         noteDao.getTrashOnce().filter { Trash.isExpired(it.deletedAt, now) }.map { it.id }

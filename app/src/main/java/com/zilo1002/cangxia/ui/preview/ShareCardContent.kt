@@ -5,7 +5,8 @@ import com.zilo1002.cangxia.data.InlineMediaAnchors
 
 /** Ordered, truthful content blocks for the preview image shared by the user. */
 sealed class ShareCardBlock {
-    data class Text(val value: String) : ShareCardBlock()
+    /** [start]: where the text starts in the body (2.0.0: its formatting is looked up by body offset). */
+    data class Text(val value: String, val start: Int = 0) : ShareCardBlock()
     data class Media(val attachment: Attachment) : ShareCardBlock()
     data class MissingMedia(val anchorId: String) : ShareCardBlock()
 }
@@ -33,7 +34,7 @@ fun buildShareCardBlocks(body: String, attachments: List<Attachment>): List<Shar
                 renderedIds += attachment.id
             }
         } else if (!segment.text.isNullOrEmpty()) {
-            result += ShareCardBlock.Text(segment.text)
+            result += ShareCardBlock.Text(segment.text, segment.start)
         }
     }
     attachments.filter { it.id !in renderedIds }.forEach { result += ShareCardBlock.Media(it) }

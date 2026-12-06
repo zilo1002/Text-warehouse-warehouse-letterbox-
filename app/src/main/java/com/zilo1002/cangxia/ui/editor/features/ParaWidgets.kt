@@ -36,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -112,6 +115,8 @@ fun ParaText(
     currentMatch: Int = -1,
     /** Called with the current match's top, in root coordinates, so the reader can scroll to it. */
     onCurrentMatchTop: ((Float) -> Unit)? = null,
+    /** 2.0.0: a tap on a ☐ / ○ ticks it; called with the mark's offset in the whole body. */
+    onToggleChoice: ((Int) -> Unit)? = null,
 ) {
     val soft = isSoftPaper(style.color)
     val formatted = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedTransformed(rawText, firstLine, segmentStart, align, para, soft) }
@@ -135,6 +140,7 @@ fun ParaText(
         }
     }
     val backgrounds = para.backgrounds
+    val hasChoices = remember(rawText) { com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(rawText) }
     val painter = remember { ParagraphBackgroundPainter() }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
@@ -156,8 +162,75 @@ fun ParaText(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onCurrentMatchTop != null) Modifier.onGloballyPositioned { coords = it } else Modifier)
-            .then(if (backgrounds.isEmpty()) Modifier else Modifier.drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft, formatted.offsetMapping) }),
+            .then(if (backgrounds.isEmpty()) Modifier else Modifier.drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft, formatted.offsetMapping) })
+            .then(if (!hasChoices) Modifier else Modifier.drawWithContent { drawContent(); paintChoiceMarks(layout, style.color) })
+            .then(if (!hasChoices || onToggleChoice == null) Modifier else Modifier.pointerInput(formatted, onToggleChoice) {
+                detectTapGestures { pos ->
+                    val l = layout ?: return@detectTapGestures
+                    val at = choiceMarkAt(l, pos) ?: return@detectTapGestures
+                    onToggleChoice(segmentStart + formatted.offsetMapping.transformedToOriginal(at))
+                }
+            }),
     )
+}
+
+/** 2.0.0: drawn offset of the ☐ / ○ under [pos] (its own box, a little enlarged), or null. */
+fun choiceMarkAt(layout: TextLayoutResult, pos: Offset): Int? {
+    val text = layout.layoutInput.text.text
+    for (i in choiceMarkOffsets(text)) {
+        val b = layout.getBoundingBox(i)
+        val pad = b.height * .35f
+        if (pos.x >= b.left - pad && pos.x <= b.right + pad && pos.y >= b.top - pad / 2 && pos.y <= b.bottom + pad / 2) return i
+    }
+    return null
+}
+
+/** Offsets (in drawn text) of choice marks that start a line, the 首行缩进 spaces before them allowed. */
+fun choiceMarkOffsets(text: String): List<Int> {
+    val out = ArrayList<Int>()
+    var i = 0
+    while (i < text.length) {
+        var j = i
+        while (j < text.length && text[j] == '\u3000') j++
+        if (j < text.length && com.zilo1002.cangxia.data.ChoiceMarks.isChoice(text[j])) out += j
+        val nl = text.indexOf('\n', i)
+        if (nl < 0) break
+        i = nl + 1
+    }
+    return out
+}
+
+/** 2.0.0: paints a real checkbox (rounded square, ✓ when ticked) or radio (circle, dot when chosen) over each mark. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.paintChoiceMarks(layout: TextLayoutResult?, textColor: androidx.compose.ui.graphics.Color) {
+    val l = layout ?: return
+    val text = l.layoutInput.text.text
+    val ink = if (textColor == androidx.compose.ui.graphics.Color.Unspecified) CangxiaInk else textColor
+    for (i in choiceMarkOffsets(text)) {
+        val b = l.getBoundingBox(i)
+        val side = minOf(b.height * .62f, maxOf(b.width, b.height * .5f) * .95f)
+        val c = Offset((b.left + b.right) / 2f, (b.top + b.bottom) / 2f)
+        val stroke = (side * .1f).coerceAtLeast(1.5f)
+        val on = text[i] == com.zilo1002.cangxia.data.ChoiceMarks.BOX_ON || text[i] == com.zilo1002.cangxia.data.ChoiceMarks.RADIO_ON
+        val topLeft = Offset(c.x - side / 2f, c.y - side / 2f)
+        val size = androidx.compose.ui.geometry.Size(side, side)
+        if (com.zilo1002.cangxia.data.ChoiceMarks.isBox(text[i])) {
+            val r = androidx.compose.ui.geometry.CornerRadius(side * .2f)
+            if (on) {
+                drawRoundRect(CangxiaAccentDark, topLeft, size, r)
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(c.x - side * .27f, c.y + side * .02f)
+                    lineTo(c.x - side * .07f, c.y + side * .22f)
+                    lineTo(c.x + side * .29f, c.y - side * .2f)
+                }
+                drawPath(path, androidx.compose.ui.graphics.Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke * 1.3f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            } else {
+                drawRoundRect(ink.copy(alpha = .75f), topLeft + Offset(stroke / 2, stroke / 2), androidx.compose.ui.geometry.Size(side - stroke, side - stroke), r, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            }
+        } else {
+            drawCircle(if (on) CangxiaAccentDark else ink.copy(alpha = .75f), side / 2f - stroke / 2, c, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            if (on) drawCircle(CangxiaAccentDark, side * .24f, c)
+        }
+    }
 }
 
 /** 1.9.4 阅读页搜索 colours: every match softly, the current one strongly. */
@@ -184,6 +257,7 @@ fun ParaTextField(
     val layoutHolder = remember { mutableStateOf<TextLayoutResult?>(null) }
     val cursor = MaterialTheme.colorScheme.primary
     val soft = isSoftPaper(textStyle.color)
+    val hasChoices = com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(value.text)
     // 1.9.0: 首行缩进 adds drawn characters, so paragraph blocks map stored offsets to drawn ones.
     val mapping = remember(value.text, visualTransformation, backgrounds.isEmpty()) {
         if (backgrounds.isEmpty()) androidx.compose.ui.text.input.OffsetMapping.Identity
@@ -202,7 +276,8 @@ fun ParaTextField(
                 Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft, mapping) },
+                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft, mapping) }
+                    .drawWithContent { drawContent(); if (hasChoices) paintChoiceMarks(layoutHolder.value, textStyle.color) },
             ) {
                 if (value.text.isEmpty() && placeholder != null) placeholder()
                 inner()

@@ -256,6 +256,11 @@ body.s3 .paper .body{opacity:1;}
 
 /* 仓匣 1.7.3：App 里也在页面内展开信纸（不全屏）；点信纸打开完整阅读页 */
 .paper .body p{white-space:pre-wrap;overflow-wrap:break-word;}
+/* 仓匣 2.0.0：信纸上的贴纸（和阅读页一样浮在文字上） */
+.paper .body .text{position:relative;}
+.paper .stickers{position:absolute;left:0;top:0;width:100%;height:0;pointer-events:none;overflow:visible;}
+.paper .stickers .st{position:absolute;display:flex;align-items:center;justify-content:center;line-height:1;}
+.paper .stickers .st img{width:100%;height:100%;display:block;}
 body.in-app .paper{cursor:pointer;-webkit-overflow-scrolling:touch;}
 body.dark-theme #letter-full{background:rgba(var(--reel),.9);}
 /* 仓匣 1.7.5：照参考样式——信纸是完整卡片（标题、正文、日期），盖住信堆；
@@ -478,7 +483,11 @@ body.empty .letter-nav{display:none!important;}
         fold: it.fold === 'bi' || it.fold === 'tri' ? it.fold : 'none',
         paper: typeof it.paper === 'string' && /^#[0-9A-Fa-f]{6}$/.test(it.paper) ? it.paper : '',
         ink: typeof it.ink === 'string' && /^#[0-9A-Fa-f]{6}$/.test(it.ink) ? it.ink : '',
-        photo: it.photo === true
+        photo: it.photo === true,
+        stickers: Array.isArray(it.stickers) ? it.stickers.filter(function(st){
+          return st && typeof st.v === 'string' && (st.k === 'emoji' || st.k === 'art' || st.k === 'drawn') &&
+            isFinite(st.x) && isFinite(st.y) && isFinite(st.w) && isFinite(st.h);
+        }).slice(0, 200) : []
       };
     }
     return {id:'letter-' + i, title:'', color:'', date:'', html:'', fold:'none'};
@@ -945,14 +954,18 @@ body.empty .letter-nav{display:none!important;}
       h.textContent = l.title || T.untitled;
       frag.appendChild(h);
     }
+    var textBox = document.createElement('div');
+    textBox.className = 'text';
     if (l.body){
       var lines = l.body.split('\n');
       for (var k = 0; k < lines.length; k++){
         var bp = document.createElement('p');
         bp.textContent = lines[k]; // 纯文本，绝不当 HTML 解析
-        frag.appendChild(bp);
+        textBox.appendChild(bp);
       }
     }
+    if (l.stickers && l.stickers.length){ textBox.appendChild(stickerLayer(l.stickers)); textBox.style.minHeight = '40px'; }
+    frag.appendChild(textBox);
     if (l.html){
       var div = document.createElement('div');
       div.innerHTML = l.html; // 只有本页内置的演示信会带 html（App 传来的 html 不用）
@@ -965,6 +978,52 @@ body.empty .letter-nav{display:none!important;}
       frag.appendChild(p);
     }
     return frag;
+  }
+  // 仓匣 2.0.0：贴纸层。x 是宽度比例，y / w / h 是编辑页上的 dp，按信纸宽度和手机宽度的比例缩放。
+  function stickerLayer(list){
+    var layer = document.createElement('div');
+    layer.className = 'stickers';
+    var pending = [];
+    for (var i = 0; i < list.length; i++){
+      var s = list[i]; if (!s) continue;
+      var el = document.createElement('div');
+      el.className = 'st';
+      el._s = s;
+      if (s.k === 'emoji'){
+        el.textContent = s.v; // 纯文本
+      } else {
+        var img = document.createElement('img');
+        img.alt = '';
+        if (s.k === 'art' && /^[a-z]+\/[0-9A-Za-z_-]+$/.test(s.v)) img.src = 'file:///android_asset/stickers/' + s.v + '.webp';
+        else if (s.k === 'drawn' && bridge && bridge.getSticker){
+          var url = bridge.getSticker(s.v);
+          if (url && url.indexOf('data:image/') === 0) img.src = url;
+        }
+        el.appendChild(img);
+      }
+      layer.appendChild(el);
+      pending.push(el);
+    }
+    requestAnimationFrame(function(){ placeStickers(layer); });
+    return layer;
+  }
+  function placeStickers(layer, tries){
+    var host = layer.parentNode; if (!host) return;
+    tries = tries || 0;
+    if (!host.clientWidth){ if (tries < 30) setTimeout(function(){ placeStickers(layer, tries + 1); }, 120); return; }
+    // 编辑页信纸约等于手机宽度减去两侧边距
+    var phone = Math.min(window.screen && window.screen.width ? window.screen.width : 360, 720) - 32;
+    var k = host.clientWidth / Math.max(phone, 200);
+    var els = layer.children;
+    for (var i = 0; i < els.length; i++){
+      var s = els[i]._s, w = s.w * k, h = s.h * k;
+      var st = els[i].style;
+      st.width = w + 'px'; st.height = h + 'px';
+      st.left = (s.x * host.clientWidth - w / 2) + 'px';
+      st.top = (s.y * k - 16 * k - h / 2) + 'px';
+      st.transform = 'rotate(' + (s.r || 0) + 'deg)' + (s.f ? ' scaleX(-1)' : '');
+      if (s.k === 'emoji'){ st.fontSize = (h * .78) + 'px'; }
+    }
   }
   function showPaper(i){
     paperBody.textContent = '';

@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -121,8 +122,21 @@ private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (
 
 /** 导出 PDF options: 分栏, 对齐方式, 纸张, 字号, 日期; 保存为 PDF at the bottom right. */
 @Composable
-fun PdfOptionsDialog(initial: PdfOptions, onDismiss: () -> Unit, onSave: (PdfOptions) -> Unit) {
+fun PdfOptionsDialog(
+    initial: PdfOptions,
+    onDismiss: () -> Unit,
+    onSave: (PdfOptions) -> Unit,
+    /** 2.0.0: the first page for these options, drawn as it will be saved (off the main thread). */
+    preview: (suspend (PdfOptions) -> android.graphics.Bitmap?)? = null,
+) {
     var options by remember { mutableStateOf(initial) }
+    val thumb by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, options, preview) {
+        if (preview != null) {
+            kotlinx.coroutines.delay(250)
+            val next = preview(options)
+            value = next
+        }
+    }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -133,6 +147,25 @@ fun PdfOptionsDialog(initial: PdfOptions, onDismiss: () -> Unit, onSave: (PdfOpt
             Text(tr(R.string.pdf_options_title), fontSize = 18.sp, color = CangxiaInk)
             Spacer(Modifier.height(14.dp))
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                if (preview != null) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE9E6DE)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val bmp = thumb
+                        if (bmp != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = remember(bmp) { bmp.asImageBitmap() },
+                                contentDescription = tr(R.string.pdf_preview_title),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                modifier = Modifier.padding(8.dp).fillMaxWidth().height(224.dp),
+                            )
+                        } else {
+                            Text("…", color = CangxiaMuted)
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }
                 ChoiceRow(tr(R.string.pdf_align), PdfAlign.entries, options.align, { tr(it.label) }) { options = options.copy(align = it) }
                 ChoiceRow(tr(R.string.pdf_paper), PdfPaper.entries, options.paper, { tr(it.label) }) { options = options.copy(paper = it) }

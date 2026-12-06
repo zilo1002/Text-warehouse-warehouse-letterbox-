@@ -802,7 +802,7 @@ fun EditorScreen(
     val paraSpec = remember(paraStyle) { ParaStyle.parse(paraStyle) }
     // 1.8.6: dividers and paragraph backgrounds need the block layout (one field per text run, drawn backgrounds).
     val hasDividers = remember(bodySegments) { bodySegments.any { it.divider != null } }
-    val useBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty()
+    val useBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text)
 
     // Page background + text colour (see the precedence note above).
     val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)

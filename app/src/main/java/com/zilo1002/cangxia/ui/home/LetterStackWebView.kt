@@ -59,6 +59,7 @@ internal class LetterStackBridge(private val main: Handler) {
     @Volatile var onState: (Int) -> Unit = {}
     /** 1.8.0: the letter's uploaded picture for the opened card (see [LetterStackPhoto]); "" when it has none. */
     @Volatile var onPhoto: (Long) -> String = { "" }
+    @Volatile var onSticker: (String) -> String = { "" }
     /** 1.8.1: (the page's id, note id) of a letter whose picture the page wants ahead of time. */
     @Volatile var onPrefetchPhoto: (String, Long) -> Unit = { _, _ -> }
     @Volatile var pageMode: String = LetterStackMode.DRAW.js
@@ -96,6 +97,13 @@ internal class LetterStackBridge(private val main: Handler) {
         val raw = id ?: return
         val noteId = letterStackNoteIdFromJs(raw) ?: return
         main.post { onPrefetchPhoto(raw, noteId) }
+    }
+
+    /** 2.0.0: a drawn sticker (a picture in the media folder) as a data URL, or "". */
+    @JavascriptInterface
+    fun getSticker(fileName: String?): String {
+        val name = fileName ?: return ""
+        return runCatching { onSticker(name) }.getOrDefault("")
     }
 
     @JavascriptInterface
@@ -197,6 +205,7 @@ internal object LetterStackWebViewHolder {
         bridge.onState = { lastState = it }
         bridge.onPrefetchPhoto = { _, _ -> }
         bridge.onPhoto = { "" }
+        bridge.onSticker = { "" }
     }
 
     private fun destroy() {
@@ -256,6 +265,8 @@ internal object LetterStackWebViewHolder {
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val url = request?.url?.toString().orEmpty()
                 return if (url.startsWith("file:///android_asset/letter_stack/")) null
+                // 2.0.0: the shipped sticker pictures for the opened card.
+                else if (Regex("file:///android_asset/stickers/[a-z]+/[0-9A-Za-z_-]+\\.webp").matches(url)) null
                 else WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
             }
 
@@ -333,6 +344,14 @@ internal fun LetterStackWebView(
         bridge.onLongPress = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { currentLongPress(it) } }
         bridge.onState = { state -> holder.lastState = state; pileState = state }
         bridge.onPhoto = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { LetterStackPhoto.json(appContext, it) }.orEmpty() }
+        bridge.onSticker = { name ->
+            // Only a drawn sticker some letter of the pile really has.
+            if (!com.zilo1002.cangxia.data.StickerLayer.isPlainFileName(name) || currentNotes.none { it.stickers.contains(name) }) ""
+            else {
+                val f = com.zilo1002.cangxia.data.MediaFiles.file(appContext, name)
+                if (!f.isFile || f.length() > 4_000_000) "" else "data:image/png;base64," + android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP)
+            }
+        }
         // 1.8.1: the pulled letter's picture is prepared off the main thread and handed to the page before it opens.
         bridge.onPrefetchPhoto = { jsId, id ->
             val note = selectEnvelopeStackNote(currentNotes, id)
