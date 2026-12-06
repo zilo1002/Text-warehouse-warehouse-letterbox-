@@ -186,7 +186,7 @@ class ChoiceEditingTest {
             }
             // The edges of the touch area count too: left in the padding, right over the space, a little above / below.
             val edges = listOf(
-                androidx.compose.ui.geometry.Offset(2f, box.center.y),
+                androidx.compose.ui.geometry.Offset(maxOf(1f, box.left - box.width * .4f), box.center.y),
                 androidx.compose.ui.geometry.Offset(box.right + box.width * .45f, box.center.y),
                 androidx.compose.ui.geometry.Offset(box.center.x, box.center.y - h * .55f),
                 // Below: the next line has a mark of its own, which wins once the finger is nearer to it.
