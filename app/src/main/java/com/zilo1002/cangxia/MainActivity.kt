@@ -48,6 +48,7 @@ import com.zilo1002.cangxia.ui.preview.PreviewScreen
 import com.zilo1002.cangxia.ui.theme.CangxiaTheme
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
+import com.zilo1002.cangxia.ui.theme.SystemBarsFrame
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.adaptive.ListDetailLayout
 import com.zilo1002.cangxia.ui.adaptive.TwoPanePreference
@@ -73,6 +74,18 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 1.9.2: always edge to edge (see SystemBarsFrame), so moving between screens never makes home jump.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         // UI text follows this activity's configuration; a system-language change recreates the activity.
         com.zilo1002.cangxia.util.L10n.attach(this)
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
@@ -160,97 +173,99 @@ class MainActivity : ComponentActivity() {
                         var readingFromStack by rememberSaveable { mutableStateOf(false) }
                         var twoPaneShown by remember { mutableStateOf(false) }
                         BackHandler(enabled = twoPaneShown && readingNoteId != null) { readingNoteId = null }
-                        ListDetailLayout(
-                            widthClass = windowSize.widthSizeClass.toWidthClass(),
-                            heightClass = windowSize.heightSizeClass.toHeightClass(),
-                            foldingFeatures = foldingFeatures,
-                            preferTwoPane = preferTwoPane,
-                            onLayout = { layout ->
-                                twoPaneShown = layout.twoPane
-                                // The window got narrow (folded, split-screen, rotated) while a letter was open in
-                                // the reader pane: keep reading it full screen instead of losing it.
-                                val open = readingNoteId
-                                if (!layout.twoPane && open != null) {
-                                    readingNoteId = null
-                                    navController.navigate("preview/$open?originView=${if (readingFromStack) "stack" else "home"}")
-                                }
-                            },
-                            list = { layout ->
-                                val openNote: (com.zilo1002.cangxia.data.Note) -> Unit = { note ->
-                                    if (layout.twoPane) {
-                                        readingNoteId = note.id
-                                    } else {
-                                        navController.navigate("preview/${note.id}?originView=home")
+                        SystemBarsFrame {
+                            ListDetailLayout(
+                                widthClass = windowSize.widthSizeClass.toWidthClass(),
+                                heightClass = windowSize.heightSizeClass.toHeightClass(),
+                                foldingFeatures = foldingFeatures,
+                                preferTwoPane = preferTwoPane,
+                                onLayout = { layout ->
+                                    twoPaneShown = layout.twoPane
+                                    // The window got narrow (folded, split-screen, rotated) while a letter was open in
+                                    // the reader pane: keep reading it full screen instead of losing it.
+                                    val open = readingNoteId
+                                    if (!layout.twoPane && open != null) {
+                                        readingNoteId = null
+                                        navController.navigate("preview/$open?originView=${if (readingFromStack) "stack" else "home"}")
                                     }
-                                }
-                                // 1.6.6: a letter pulled from 信封抽取 / 信封叠放 is read with its fold creases.
-                                val openStackNote: (com.zilo1002.cangxia.data.Note) -> Unit = { note ->
-                                    if (layout.twoPane) {
-                                        readingFromStack = true
-                                        readingNoteId = note.id
-                                    } else {
-                                        navController.navigate("preview/${note.id}?originView=stack")
-                                    }
-                                }
-                                HomeScreen(
-                                    viewModel = viewModel,
-                                    onCreateClick = { navController.navigate("editor?noteId=-1") },
-                                    onNoteClick = { note -> readingFromStack = false; openNote(note) },
-                                    onStackNoteClick = openStackNote,
-                                    twoPaneToggleVisible = layout.toggleVisible,
-                                    twoPaneEnabled = preferTwoPane,
-                                    onTwoPaneChange = { enabled ->
-                                        if (!enabled) readingNoteId = null
-                                        preferTwoPane = enabled
-                                        twoPanePreference.set(enabled)
-                                    },
-                                    onCalendarClick = { navController.navigate("calendar") },
-                                    onAboutClick = { navController.navigate("about") },
-                                    onTrashClick = { navController.navigate("trash") },
-                                    onUpdateBannerOpen = { navController.navigate("about?update=true") },
-                                    onPaletteChange = { key ->
-                                        preferences.edit().putString("interface_palette", key).apply()
-                                        CangxiaPalettes.select(key)
-                                    },
-                                    diaryLockEnabled = diaryLockEnabled,
-                                    onDiaryLockChange = { enabled ->
-                                        if (enabled) {
-                                            val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-                                            if (!keyguard.isDeviceSecure) {
-                                                Toast.makeText(this@MainActivity, tr(R.string.lock_needs_screen_lock), Toast.LENGTH_LONG).show()
-                                            } else {
-                                                diaryLockEnabled = true
-                                                unlocked = false
-                                                promptRequested = true
-                                                preferences.edit().putBoolean("diary_lock_enabled", true).apply()
-                                            }
+                                },
+                                list = { layout ->
+                                    val openNote: (com.zilo1002.cangxia.data.Note) -> Unit = { note ->
+                                        if (layout.twoPane) {
+                                            readingNoteId = note.id
                                         } else {
-                                            diaryLockEnabled = false
-                                            unlocked = true
-                                            promptRequested = false
-                                            backgroundedAt = null
-                                            preferences.edit().putBoolean("diary_lock_enabled", false).apply()
+                                            navController.navigate("preview/${note.id}?originView=home")
                                         }
-                                    },
-                                )
-                            },
-                            reader = {
-                                val open = readingNoteId
-                                if (open == null) {
-                                    ReaderPanePlaceholder()
-                                } else key(open) {
-                                    PreviewScreen(
-                                        noteId = open,
+                                    }
+                                    // 1.6.6: a letter pulled from 信封抽取 / 信封叠放 is read with its fold creases.
+                                    val openStackNote: (com.zilo1002.cangxia.data.Note) -> Unit = { note ->
+                                        if (layout.twoPane) {
+                                            readingFromStack = true
+                                            readingNoteId = note.id
+                                        } else {
+                                            navController.navigate("preview/${note.id}?originView=stack")
+                                        }
+                                    }
+                                    HomeScreen(
                                         viewModel = viewModel,
-                                        onBack = { readingNoteId = null },
-                                        onEdit = { navController.navigate("editor?noteId=$open&returnView=home") },
-                                        onDeleted = { readingNoteId = null },
-                                        inPane = true,
-                                        showFold = readingFromStack,
+                                        onCreateClick = { navController.navigate("editor?noteId=-1") },
+                                        onNoteClick = { note -> readingFromStack = false; openNote(note) },
+                                        onStackNoteClick = openStackNote,
+                                        twoPaneToggleVisible = layout.toggleVisible,
+                                        twoPaneEnabled = preferTwoPane,
+                                        onTwoPaneChange = { enabled ->
+                                            if (!enabled) readingNoteId = null
+                                            preferTwoPane = enabled
+                                            twoPanePreference.set(enabled)
+                                        },
+                                        onCalendarClick = { navController.navigate("calendar") },
+                                        onAboutClick = { navController.navigate("about") },
+                                        onTrashClick = { navController.navigate("trash") },
+                                        onUpdateBannerOpen = { navController.navigate("about?update=true") },
+                                        onPaletteChange = { key ->
+                                            preferences.edit().putString("interface_palette", key).apply()
+                                            CangxiaPalettes.select(key)
+                                        },
+                                        diaryLockEnabled = diaryLockEnabled,
+                                        onDiaryLockChange = { enabled ->
+                                            if (enabled) {
+                                                val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                                                if (!keyguard.isDeviceSecure) {
+                                                    Toast.makeText(this@MainActivity, tr(R.string.lock_needs_screen_lock), Toast.LENGTH_LONG).show()
+                                                } else {
+                                                    diaryLockEnabled = true
+                                                    unlocked = false
+                                                    promptRequested = true
+                                                    preferences.edit().putBoolean("diary_lock_enabled", true).apply()
+                                                }
+                                            } else {
+                                                diaryLockEnabled = false
+                                                unlocked = true
+                                                promptRequested = false
+                                                backgroundedAt = null
+                                                preferences.edit().putBoolean("diary_lock_enabled", false).apply()
+                                            }
+                                        },
                                     )
-                                }
-                            },
-                        )
+                                },
+                                reader = {
+                                    val open = readingNoteId
+                                    if (open == null) {
+                                        ReaderPanePlaceholder()
+                                    } else key(open) {
+                                        PreviewScreen(
+                                            noteId = open,
+                                            viewModel = viewModel,
+                                            onBack = { readingNoteId = null },
+                                            onEdit = { navController.navigate("editor?noteId=$open&returnView=home") },
+                                            onDeleted = { readingNoteId = null },
+                                            inPane = true,
+                                            showFold = readingFromStack,
+                                        )
+                                    }
+                                },
+                            )
+                        }
                     }
                     composable(
                         route = "about?update={update}",
@@ -260,31 +275,39 @@ class MainActivity : ComponentActivity() {
                         popEnterTransition = { androidx.compose.animation.EnterTransition.None },
                         popExitTransition = { androidx.compose.animation.ExitTransition.None },
                     ) { backStackEntry ->
-                        AboutScreen(
-                            autoStartUpdate = backStackEntry.arguments?.getBoolean("update") ?: false,
-                            onBack = { navController.popBackStack() },
-                            onOpenDocument = { doc -> navController.navigate("legal/${doc.route}") },
-                        )
+                        SystemBarsFrame {
+                            AboutScreen(
+                                autoStartUpdate = backStackEntry.arguments?.getBoolean("update") ?: false,
+                                onBack = { navController.popBackStack() },
+                                onOpenDocument = { doc -> navController.navigate("legal/${doc.route}") },
+                            )
+                        }
                     }
                     composable(
                         route = "legal/{doc}",
                         arguments = listOf(navArgument("doc") { type = NavType.StringType }),
                     ) { backStackEntry ->
                         val doc = LegalDoc.fromRoute(backStackEntry.arguments?.getString("doc")) ?: LegalDoc.PRIVACY
-                        LegalScreen(doc = doc, onBack = { navController.popBackStack() })
+                        SystemBarsFrame {
+                            LegalScreen(doc = doc, onBack = { navController.popBackStack() })
+                        }
                     }
                     composable("trash") {
-                        com.zilo1002.cangxia.ui.trash.TrashScreen(
-                            viewModel = viewModel,
-                            onBack = { navController.popBackStack() },
-                        )
+                        SystemBarsFrame {
+                            com.zilo1002.cangxia.ui.trash.TrashScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                     composable("calendar") {
-                        CalendarScreen(
-                            viewModel = viewModel,
-                            onNoteClick = { note -> navController.navigate("preview/${note.id}?originView=calendar") },
-                            onBack = { navController.popBackStack() },
-                        )
+                        SystemBarsFrame {
+                            CalendarScreen(
+                                viewModel = viewModel,
+                                onNoteClick = { note -> navController.navigate("preview/${note.id}?originView=calendar") },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                     composable(
                         route = "editor?noteId={noteId}&returnView={returnView}",

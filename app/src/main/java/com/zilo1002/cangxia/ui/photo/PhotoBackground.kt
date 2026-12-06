@@ -308,7 +308,7 @@ object EdgeToEdgeRequests {
             Action.Restore -> {
                 val saved = baseline ?: return
                 baseline = null
-                WindowCompat.setDecorFitsSystemWindows(window, true)
+                // 1.9.2: the window stays edge to edge for good (MainActivity); only the bar colours come back.
                 window.statusBarColor = saved.statusColor
                 window.navigationBarColor = saved.navColor
                 controller.isAppearanceLightStatusBars = saved.lightStatus
