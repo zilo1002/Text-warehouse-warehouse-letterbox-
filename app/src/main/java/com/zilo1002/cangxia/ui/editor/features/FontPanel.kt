@@ -5,6 +5,9 @@ import com.zilo1002.cangxia.util.tr
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
@@ -111,22 +114,19 @@ fun FontPanel(
     currentFamily: String,
     currentSizeSp: Float,
     currentColorHex: String,
-    currentAlign: String,
-    /** 1.6.8: text is selected, so the alignment buttons change only the selected lines. */
+    /** Text is selected, so the tools change only the selection. */
     selectionOnly: Boolean = false,
     onFamily: (String) -> Unit,
     onSize: (Float) -> Unit,
     onColor: (String) -> Unit,
-    onAlign: (String) -> Unit,
-    /** 1.8.6 首行缩进: whether the button shows as on for the current cursor / selection. */
-    indentActive: Boolean = false,
-    onIndent: () -> Unit = {},
+    /** 2.0.0 小工具: whether a mark is on for the selection, and turning it on / off. */
+    markActive: (String) -> Boolean = { false },
+    onMark: (String) -> Unit = {},
+    /** 2.0.0 多选 / 单选 lines. */
+    onChoice: (String) -> Unit = {},
     /** 1.8.6 字体高亮 colour of the selection (RRGGBB) or null; null from [onHighlight] clears. */
     currentHighlight: String? = null,
     onHighlight: (String?) -> Unit = {},
-    /** 1.8.6 段落背景 colour of the cursor's paragraph (RRGGBB) or null; null from [onParagraphColor] clears. */
-    currentParagraphColor: String? = null,
-    onParagraphColor: (String?) -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -142,53 +142,55 @@ fun FontPanel(
         )
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Alignment.
-        Text(text = stringResource(R.string.m2_font_align), fontSize = 14.sp, color = CangxiaMuted)
+        // 2.0.0 小工具: 粗体 / 斜体 / 下划线 / 删除线 / 上标 / 下标 on the selection (no selection = the whole letter),
+        // and 多选 ☐ / 单选 ○ in front of the selected lines (or the cursor's line).
         Text(
-            text = stringResource(if (selectionOnly) R.string.align_selected_lines_only else R.string.align_select_lines_hint),
+            text = tr(if (selectionOnly) R.string.font_tools_selected else R.string.font_tools_hint),
             fontSize = 12.sp,
             color = if (selectionOnly) CangxiaAccentDark else CangxiaMuted,
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((align, icon, description) in listOf(
-                Triple("left", Icons.Default.FormatAlignLeft, tr(R.string.align_left)),
-                Triple("center", Icons.Default.FormatAlignCenter, tr(R.string.align_center)),
-                Triple("right", Icons.Default.FormatAlignRight, tr(R.string.align_right)),
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for ((key, label, description) in listOf(
+                Triple(com.zilo1002.cangxia.data.Mark.BOLD, "B", tr(R.string.font_bold)),
+                Triple(com.zilo1002.cangxia.data.Mark.ITALIC, "I", tr(R.string.font_italic)),
+                Triple(com.zilo1002.cangxia.data.Mark.UNDERLINE, "U", tr(R.string.font_underline)),
+                Triple(com.zilo1002.cangxia.data.Mark.STRIKE, "S", tr(R.string.font_strike)),
+                Triple(com.zilo1002.cangxia.data.Mark.SUPER, "X²", tr(R.string.font_superscript)),
+                Triple(com.zilo1002.cangxia.data.Mark.SUB, "X₂", tr(R.string.font_subscript)),
             )) {
-                IconButton(
-                    onClick = { onAlign(align) },
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (currentAlign == align) CangxiaAccentDark else Color.Transparent,
-                        )
-                        .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
+                val on = markActive(key)
+                ToolChip(
+                    on = on,
+                    description = description,
+                    onClick = { onMark(key) },
                 ) {
-                    Icon(
-                        icon,
-                        contentDescription = description,
-                        tint = if (currentAlign == align) CangxiaPaper else CangxiaInk,
+                    Text(
+                        text = label,
+                        fontSize = 17.sp,
+                        color = if (on) CangxiaPaper else CangxiaInk,
+                        fontWeight = if (key == com.zilo1002.cangxia.data.Mark.BOLD) androidx.compose.ui.text.font.FontWeight.Bold else null,
+                        fontStyle = if (key == com.zilo1002.cangxia.data.Mark.ITALIC) androidx.compose.ui.text.font.FontStyle.Italic else null,
+                        textDecoration = when (key) {
+                            com.zilo1002.cangxia.data.Mark.UNDERLINE -> androidx.compose.ui.text.style.TextDecoration.Underline
+                            com.zilo1002.cangxia.data.Mark.STRIKE -> androidx.compose.ui.text.style.TextDecoration.LineThrough
+                            else -> null
+                        },
                     )
                 }
             }
-            // 1.8.6 首行缩进: no selection = every paragraph; a selection (even one character) = only those paragraphs.
-            IconButton(
-                onClick = onIndent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (indentActive) CangxiaAccentDark else Color.Transparent)
-                    .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
-            ) {
-                Icon(
-                    Icons.Default.FormatIndentIncrease,
-                    contentDescription = tr(R.string.font_indent),
-                    tint = if (indentActive) CangxiaPaper else CangxiaInk,
-                )
+            ToolChip(on = false, description = tr(R.string.font_checkbox), onClick = { onChoice(com.zilo1002.cangxia.data.ChoiceMarks.CHECKBOX) }) {
+                Text("☐", fontSize = 18.sp, color = CangxiaInk)
+            }
+            ToolChip(on = false, description = tr(R.string.font_radio), onClick = { onChoice(com.zilo1002.cangxia.data.ChoiceMarks.RADIO) }) {
+                Text("○", fontSize = 18.sp, color = CangxiaInk)
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
-        Text(text = tr(R.string.font_indent_hint), fontSize = 12.sp, color = CangxiaMuted)
+        Text(text = tr(R.string.font_choice_hint), fontSize = 12.sp, color = CangxiaMuted)
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -270,13 +272,6 @@ fun FontPanel(
         Spacer(modifier = Modifier.height(8.dp))
         SwatchRow(colors = HighlightColors, selected = currentHighlight, onPick = { onHighlight(it) }, onClear = { onHighlight(null) })
 
-        // 1.8.6 段落背景: a full-width block behind each paragraph the selection (or the cursor) is in.
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(text = tr(R.string.font_para_bg), fontSize = 14.sp, color = CangxiaMuted)
-        Text(text = tr(R.string.font_para_bg_hint), fontSize = 12.sp, color = CangxiaMuted)
-        Spacer(modifier = Modifier.height(8.dp))
-        SwatchRow(colors = ParagraphColors, selected = currentParagraphColor, onPick = { onParagraphColor(it) }, onClear = { onParagraphColor(null) })
-
         Spacer(modifier = Modifier.height(16.dp))
 
         // Font picker: 中文 / English / 我的字体, each row previewed in its own font (loaded lazily).
@@ -286,9 +281,8 @@ fun FontPanel(
 
 /** The custom-colour swatch (a colour wheel, or the chosen colour when it is not a preset) and its HSV editor. */
 @Composable
-private fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit) {
+internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit, custom: Boolean = !isPresetFontColor(currentColorHex)) {
     var open by remember { mutableStateOf(false) }
-    val custom = !isPresetFontColor(currentColorHex)
     val currentColor = remember(currentColorHex) {
         runCatching { Color(AndroidColor.parseColor(currentColorHex)) }.getOrDefault(Color(0xFF1F1E1D))
     }
@@ -370,4 +364,19 @@ private fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit) 
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** 2.0.0: one square tool button (filled when on). */
+@Composable
+internal fun ToolChip(on: Boolean, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (on) CangxiaAccentDark else Color.Transparent)
+            .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
+            .semantics { contentDescription = description }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }

@@ -448,6 +448,16 @@ fun EditorScreen(
     fun onBodyChange(newValue: TextFieldValue) {
         val old = bodyState
         var value = newValue
+        // 2.0.0 多选 / 单选: a tap on a ☐ / ○ at the start of a line ticks it (the text itself did not change).
+        if (newValue.text == old.text && newValue.selection.collapsed && newValue.selection != old.selection) {
+            val at = com.zilo1002.cangxia.data.ChoiceMarks.markNear(newValue.text, newValue.selection.start)
+            val ticked = if (at >= 0) com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(newValue.text, at) else null
+            if (ticked != null) {
+                val after = (at + if (ticked.getOrNull(at + 1) == ' ') 2 else 1).coerceAtMost(ticked.length)
+                bodyState = TextFieldValue(ticked, TextRange(after))
+                return
+            }
+        }
         if (newValue.text.length == old.text.length + 1) {
             val cursor = newValue.selection.start
             if (cursor in 1..newValue.text.length && newValue.text[cursor - 1] == '\n') {
@@ -458,7 +468,7 @@ fun EditorScreen(
                         .let { if (it < 0) 0 else it + 1 }
                 }
                 val line = newValue.text.substring(lineStart, cursor - 1)
-                val next = nextBulletForLine(line)
+                val next = com.zilo1002.cangxia.data.ChoiceMarks.nextForLine(line) ?: nextBulletForLine(line)
                 if (next != null) {
                     value = if (next.isEmpty()) {
                         // Empty bullet line: drop the bullet, keep the newline.
@@ -1207,6 +1217,7 @@ fun EditorScreen(
             onDismiss = { showDraftPreview = false },
             focusX = envelopeCropX,
             focusY = envelopeCropY,
+            stickers = stickers,
         )
     }
 
@@ -1323,23 +1334,20 @@ fun EditorScreen(
                 currentFamily = fontFamily,
                 currentSizeSp = fontSizeSp,
                 currentColorHex = fontColorHex,
-                // 1.6.8: with text selected the alignment applies to the selected lines only.
-                currentAlign = bodyState.selection.let { sel ->
-                    if (sel.collapsed) lineAlign.base else lineAlign.alignOf(LineAlign.lineOf(bodyState.text, sel.min))
-                },
                 selectionOnly = !bodyState.selection.collapsed,
                 onFamily = { fontFamily = it },
                 onSize = { fontSizeSp = it },
                 onColor = { fontColorHex = it },
-                onAlign = { align ->
+                // 2.0.0 小工具: the selection, or the whole letter with nothing selected.
+                markActive = { type -> bodyState.selection.let { sel -> paraSpec.markActive(type, sel.min, sel.max, bodyState.text.length) } },
+                onMark = { type ->
                     val sel = bodyState.selection
-                    textAlign = lineAlign.applied(align, bodyState.text, sel.start, sel.end).encode()
+                    paraStyle = paraSpec.toggledMark(type, sel.min, sel.max, bodyState.text.length).encode()
                 },
-                // 1.8.6 首行缩进 / 字体高亮 / 段落背景.
-                indentActive = bodyState.selection.let { sel -> paraSpec.indentActive(bodyState.text, sel.start, sel.end) },
-                onIndent = {
+                onChoice = { kind ->
                     val sel = bodyState.selection
-                    paraStyle = paraSpec.toggledIndent(bodyState.text, sel.start, sel.end).encode()
+                    val (text, a, b) = com.zilo1002.cangxia.data.ChoiceMarks.toggledLines(bodyState.text, sel.start, sel.end, kind)
+                    bodyState = TextFieldValue(text, TextRange(a, b))
                 },
                 currentHighlight = bodyState.selection.let { sel -> paraSpec.highlightAt(sel.min, sel.max) },
                 onHighlight = { hex ->
@@ -1350,11 +1358,26 @@ fun EditorScreen(
                         paraStyle = paraSpec.withHighlight(hex, sel.min, sel.max).encode()
                     }
                 },
-                currentParagraphColor = paraSpec.backgroundOf(LineAlign.lineOf(bodyState.text, bodyState.selection.min)),
-                onParagraphColor = { hex ->
-                    val sel = bodyState.selection
-                    paraStyle = paraSpec.withBackground(hex, bodyState.text, sel.start, sel.end).encode()
-                },
+            )
+        }
+        // 2.0.0 段落: nothing selected = the whole letter, a selection = the paragraphs it touches.
+        "paragraph" -> com.zilo1002.cangxia.ui.editor.features.HalfScreenSheet(onDismissRequest = { sheet = null }, scroll = false) {
+            val sel = bodyState.selection
+            com.zilo1002.cangxia.ui.editor.features.ParagraphPanel(
+                selectionOnly = !sel.collapsed,
+                currentAlign = if (sel.collapsed) lineAlign.base else lineAlign.alignOf(LineAlign.lineOf(bodyState.text, sel.min)),
+                onAlign = { align -> textAlign = lineAlign.applied(align, bodyState.text, sel.start, sel.end).encode() },
+                currentParagraphColor = if (sel.collapsed) paraSpec.backgrounds.values.distinct().singleOrNull()?.takeIf { paraSpec.backgrounds.size == bodyState.text.count { it == '\n' } + 1 }
+                    else paraSpec.backgroundOf(LineAlign.lineOf(bodyState.text, sel.min)),
+                onParagraphColor = { hex -> paraStyle = paraSpec.withBackground(hex, bodyState.text, sel.start, sel.end).encode() },
+                letterSpacing = paraSpec.letterSpacingAt(bodyState.text, sel.start, sel.end),
+                onLetterSpacing = { em -> paraStyle = paraSpec.withLetterSpacing(em, bodyState.text, sel.start, sel.end).encode() },
+                lineHeight = paraSpec.lineHeightAt(bodyState.text, sel.start, sel.end),
+                onLineHeight = { h -> paraStyle = paraSpec.withLineHeight(h, bodyState.text, sel.start, sel.end).encode() },
+                indentActive = paraSpec.indentActive(bodyState.text, sel.start, sel.end),
+                onIndent = { paraStyle = paraSpec.toggledIndent(bodyState.text, sel.start, sel.end).encode() },
+                hangActive = paraSpec.hangActive(bodyState.text, sel.start, sel.end),
+                onHang = { paraStyle = paraSpec.toggledHang(bodyState.text, sel.start, sel.end).encode() },
             )
         }
         "mood" -> MoodPickerSheet(

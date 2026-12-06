@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.FormatLineSpacing
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material.icons.filled.LightMode
@@ -59,6 +60,7 @@ internal object EditorActionIcons {
     val emoji = Icons.Default.EmojiEmotions
     val tag = Icons.Default.LocalOffer
     val font = Icons.Default.TextFields
+    val paragraph = Icons.Default.FormatLineSpacing
     val sticker = Icons.Default.AutoAwesome
     val divider = Icons.Default.HorizontalSplit
     val undo = Icons.AutoMirrored.Filled.Undo
@@ -66,7 +68,7 @@ internal object EditorActionIcons {
 
     fun all(eyeProtectionEnabled: Boolean) = listOf(
         mood, preview, eyeProtection(eyeProtectionEnabled), voice, draw, media, video,
-        background, paper, fold, bullet, emoji, tag, font, sticker, divider, undo, redo,
+        background, paper, fold, bullet, emoji, tag, font, paragraph, sticker, divider, undo, redo,
     )
 }
 

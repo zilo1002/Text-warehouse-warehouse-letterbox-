@@ -101,6 +101,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.StickerLayer
 import com.zilo1002.cangxia.data.NoteRevision
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.ui.CangxiaViewModel
@@ -188,12 +189,18 @@ fun PreviewScreen(
     // 1.9.0: 导出 PDF first asks for the layout (columns, alignment, paper, text size), then where to save.
     var pdfOptions by remember { mutableStateOf(PdfOptions()) }
     var showPdfOptions by remember { mutableStateOf(false) }
+    // 2.0.0 PDF 预览: options → the PDF is written to a cache file and shown page by page → 保存 picks where.
+    var pdfPreviewFile by remember { mutableStateOf<File?>(null) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        val saved = note
-        val chosen = pdfOptions
-        if (uri != null && saved != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved, attachments, chosen) } }
-                .onSuccess { Toast.makeText(context, tr(R.string.pdf_saved), Toast.LENGTH_SHORT).show() }
+        val ready = pdfPreviewFile
+        if (uri != null && ready != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out -> ready.inputStream().use { it.copyTo(out) } }
+                        ?: error(tr(R.string.pdf_create_failed))
+                }
+            }
+                .onSuccess { pdfPreviewFile = null; Toast.makeText(context, tr(R.string.pdf_saved), Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
@@ -204,6 +211,28 @@ fun PreviewScreen(
             onSave = { chosen ->
                 pdfOptions = chosen
                 showPdfOptions = false
+                note?.let { saved ->
+                    val forPdf = attachments.toList()
+                    scope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                val file = File(context.cacheDir, "pdf/preview-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                                writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen)
+                                file
+                            }
+                        }
+                            .onSuccess { pdfPreviewFile = it }
+                            .onFailure { Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
+                    }
+                }
+            },
+        )
+    }
+    pdfPreviewFile?.let { file ->
+        PdfPreviewDialog(
+            file = file,
+            onBack = { pdfPreviewFile = null; showPdfOptions = true },
+            onSave = {
                 note?.let { saved ->
                     val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
                     pdfLauncher.launch(tr(R.string.pdf_file_name, stem))
@@ -799,6 +828,7 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
         y += tileHeight + 24f
     }
 
+    val stickerBodyTop = y
     val availableContentHeight = (contentBottom - y).coerceAtLeast(0f)
     val overflowExpected = estimatedContent > availableContentHeight
     for (block in blocks) {
@@ -843,6 +873,18 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
         canvas.drawText(tags.take(4).joinToString("  ") { "#$it" }, margin, y + meta.textSize, meta)
     }
 
+    // 2.0.0: the 贴纸层 over the text, kept inside the card.
+    val placed = StickerLayer.parse(note.stickers)
+    if (placed.isNotEmpty()) {
+        canvas.save()
+        canvas.clipRect(RectF(margin - 40f, stickerBodyTop - 40f, 1080f - margin + 40f, contentBottom + 40f))
+        for ((sticker, box) in StickerCanvas.boxes(placed, 880f)) {
+            box.offset(margin, stickerBodyTop)
+            if (box.top < contentBottom) StickerCanvas.draw(context, canvas, sticker, box)
+        }
+        canvas.restore()
+    }
+
     // 1.8.1: the card is fully opaque, so a high-quality JPEG looks the same as the old PNG and encodes much faster.
     File(context.cacheDir, "shared/letter-${note.id}.png").delete()
     val file = File(context.cacheDir, "shared/letter-${note.id}.jpg").apply { parentFile?.mkdirs() }
@@ -879,13 +921,37 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
     val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 11f }
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f * options.textScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
     val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 12f }
+    // 2.0.0 贴纸层: in one column the stickers follow the body down the pages; in several columns they sit over the
+    // first page's body, where the letter starts. Each page draws the ones that fall on it just before it closes.
+    val placed = StickerLayer.parse(note.stickers)
+    val stickerWidth = if (options.columns == 1) contentWidth else pageContentWidth
+    var stickerBodyTop = margin
+    val pageBody = pageHeight - margin * 2
+    fun drawStickersOnPage(number: Int) {
+        if (placed.isEmpty()) return
+        for ((sticker, box) in StickerCanvas.boxes(placed, stickerWidth)) {
+            val flowTop = box.top
+            if (options.columns == 1) {
+                // Body y of this page's top: page 1 starts at stickerBodyTop, later pages continue the flow.
+                val pageFlowStart = if (number == 1) 0f else (pageHeight - margin - stickerBodyTop) + pageBody * (number - 2)
+                val pageFlowEnd = if (number == 1) pageHeight - margin - stickerBodyTop else pageFlowStart + pageBody
+                if (flowTop + box.height() / 2f < pageFlowStart || flowTop + box.height() / 2f >= pageFlowEnd) continue
+                val top = if (number == 1) stickerBodyTop else margin
+                box.offset(margin, top - pageFlowStart)
+            } else {
+                if (number != 1) continue
+                box.offset(margin, stickerBodyTop)
+            }
+            StickerCanvas.draw(context, canvas, sticker, box)
+        }
+    }
     var pageNumber = 1
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
     var canvas = page.canvas
     var pageOpen = true
     var y = margin
     fun newPage() {
-        if (pageOpen) pdf.finishPage(page)
+        if (pageOpen) { drawStickersOnPage(pageNumber); pdf.finishPage(page) }
         pageNumber++
         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page.canvas
@@ -911,6 +977,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             y += metaPaint.textSize + 24f
         } else y += 12f
         columnTop = y
+        stickerBodyTop = y
         val anchored = attachments.mapNotNull { attachment ->
             InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
         }.toMap()
@@ -1019,6 +1086,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 drawMedia(attachment)
             }
         }
+        drawStickersOnPage(pageNumber)
         pdf.finishPage(page)
         pageOpen = false
         context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }

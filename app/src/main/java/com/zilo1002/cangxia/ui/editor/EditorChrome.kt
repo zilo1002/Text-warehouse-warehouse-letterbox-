@@ -256,6 +256,13 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("font") },
                 tint = tint,
             )
+            // 2.0.0 段落, right of 字体.
+            EditorToolButton(
+                icon = EditorActionIcons.paragraph,
+                label = tr(R.string.para_title),
+                onClick = { onOpenSheet("paragraph") },
+                tint = tint,
+            )
             EditorToolButton(
                 icon = EditorActionIcons.sticker,
                 label = stringResource(R.string.m2_tool_sticker),

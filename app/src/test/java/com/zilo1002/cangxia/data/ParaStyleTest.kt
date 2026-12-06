@@ -84,13 +84,15 @@ class ParaStyleTest {
     }
 
     @Test
-    fun paragraphBackgroundAppliesToTouchedLinesOrCursorLine() {
+    fun paragraphBackgroundAppliesToTouchedLinesOrWholeLetter() {
+        // 2.0.0: a cursor (nothing selected) colours the whole letter, a selection only its lines.
         val cursor = ParaStyle().withBackground("FFF8E1", text, line1Start + 1, line1Start + 1)
-        assertEquals(mapOf(1 to "FFF8E1"), cursor.backgrounds)
-        val range = cursor.withBackground("#e3f2fd", text, 1, line2Start + 1)
-        assertEquals(mapOf(0 to "E3F2FD", 1 to "E3F2FD", 2 to "E3F2FD"), range.backgrounds)
-        val cleared = range.withBackground(null, text, line1Start, line1Start)
+        assertEquals(mapOf(0 to "FFF8E1", 1 to "FFF8E1", 2 to "FFF8E1"), cursor.backgrounds)
+        val range = cursor.withBackground("#e3f2fd", text, line1Start, line1Start + 1)
+        assertEquals(mapOf(0 to "FFF8E1", 1 to "E3F2FD", 2 to "FFF8E1"), range.backgrounds)
+        val cleared = range.withBackground(null, text, line1Start, line1Start + 1)
         assertEquals(setOf(0, 2), cleared.backgrounds.keys)
+        assertEquals(emptyMap<Int, String>(), cleared.withBackground(null, text, 0, 0).backgrounds)
         // Unreadable colour changes nothing.
         assertEquals(cleared, cleared.withBackground("blue", text, 0, 0))
     }

@@ -151,7 +151,7 @@ fun PdfOptionsDialog(initial: PdfOptions, onDismiss: () -> Unit, onSave: (PdfOpt
                 Button(
                     onClick = { onSave(options) },
                     colors = ButtonDefaults.buttonColors(containerColor = CangxiaAccent, contentColor = CangxiaInk),
-                ) { Text(tr(R.string.save_as_pdf)) }
+                ) { Text(tr(R.string.pdf_preview_button)) }
             }
         }
     }

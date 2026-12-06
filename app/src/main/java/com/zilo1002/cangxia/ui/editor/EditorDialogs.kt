@@ -78,6 +78,8 @@ internal fun EditorDraftPreviewDialog(
     onDismiss: () -> Unit,
     focusX: Float = .5f,
     focusY: Float = .5f,
+    /** 2.0.0: the 贴纸层, drawn over the text as in the editor. */
+    stickers: List<com.zilo1002.cangxia.data.PlacedSticker> = emptyList(),
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(pageBackground).readableWidth()) {
@@ -99,6 +101,8 @@ internal fun EditorDraftPreviewDialog(
                     // 1.8.6: text runs with their formatting, dividers drawn; media tokens are left out (media is listed below).
                     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = effectiveTextColor, fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment)
                     val segments = androidx.compose.runtime.remember(body) { com.zilo1002.cangxia.data.InlineMediaAnchors.parse(body) }
+                    Box(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth()) {
                     for (segment in segments) {
                         val divider = segment.divider
                         val text = segment.text
@@ -114,6 +118,9 @@ internal fun EditorDraftPreviewDialog(
                                 style = bodyStyle,
                             )
                         }
+                    }
+                    }
+                    com.zilo1002.cangxia.ui.editor.features.StickerLayerView(stickers, Modifier.matchParentSize())
                     }
                     Spacer(Modifier.height(16.dp))
                     attachments.forEach { item ->

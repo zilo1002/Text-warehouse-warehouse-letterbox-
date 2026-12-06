@@ -15,6 +15,14 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.data.LineAlign
 import com.zilo1002.cangxia.data.ParaStyle
 
@@ -112,9 +120,11 @@ fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align:
     val mapping: OffsetMapping = if (indentStarts.isEmpty()) OffsetMapping.Identity else IndentOffsetMapping(indentStarts, text.length)
     fun t(o: Int) = mapping.originalToTransformed(o)
 
-    // Runs of lines with the same alignment; a paragraph per run only when some line differs from the rest.
-    val alignOfLine = lineStarts.indices.map { align.alignOf(firstLine + it) }
-    val splitRuns = alignOfLine.distinct().size > 1
+    // Runs of lines with the same paragraph layout (alignment, 2.0.0 行间距 / 悬挂缩进); a paragraph per run only when
+    // some line differs from the rest, one paragraph for all when they share a layout other than the plain one.
+    val keyOfLine = lineStarts.indices.map { ParaKey(align.alignOf(firstLine + it), para.lineHeightOf(firstLine + it), para.hangOf(firstLine + it)) }
+    val splitRuns = keyOfLine.distinct().size > 1
+    val wholeKey = keyOfLine.first().takeIf { !splitRuns && (it.lineHeight != null || it.hang) }
     val drawn = StringBuilder(text.length + indentStarts.size * IndentOffsetMapping.INDENT.length)
     var nextIndent = 0
     for (i in text.indices) {
@@ -127,7 +137,7 @@ fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align:
     if (splitRuns) {
         var runFirst = 0
         for (line in 1..lineStarts.size) {
-            if (line < lineStarts.size && alignOfLine[line] == alignOfLine[runFirst]) continue
+            if (line < lineStarts.size && keyOfLine[line] == keyOfLine[runFirst]) continue
             // Run = lines runFirst until line-1. Its drawn range starts at the line start (before any indent).
             val start = t(lineStarts[runFirst]) - (if (lineStarts[runFirst] in indentStarts) IndentOffsetMapping.INDENT.length else 0)
             val end = if (line < lineStarts.size) {
@@ -137,9 +147,11 @@ fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align:
                 drawn.setCharAt(breakAt, ZERO_WIDTH_SPACE)
                 breakAt + 1
             } else drawn.length
-            if (end > start) paragraphs += AnnotatedString.Range(ParagraphStyle(textAlign = textAlignOf(alignOfLine[runFirst])), start, end)
+            if (end > start) paragraphs += AnnotatedString.Range(keyOfLine[runFirst].style(), start, end)
             runFirst = line
         }
+    } else if (wholeKey != null) {
+        paragraphs += AnnotatedString.Range(wholeKey.style(), 0, drawn.length)
     }
 
     var spans: List<AnnotatedString.Range<SpanStyle>> = emptyList()
@@ -154,8 +166,68 @@ fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align:
         }
         spans = list
     }
+    // 2.0.0 字间距: per line (the indent spaces of a line spaced like the line).
+    if (para.letterSpacingAll != null || para.letterSpacingLines.isNotEmpty()) {
+        val list = ArrayList(spans)
+        for (i in lineStarts.indices) {
+            val em = para.letterSpacingOf(firstLine + i) ?: continue
+            val lineEnd = if (i + 1 < lineStarts.size) lineStarts[i + 1] - 1 else text.length
+            val s = t(lineStarts[i]) - (if (lineStarts[i] in indentStarts) IndentOffsetMapping.INDENT.length else 0)
+            val e = t(lineEnd)
+            if (e > s) list += AnnotatedString.Range(SpanStyle(letterSpacing = em.em), s, e)
+        }
+        spans = list
+    }
+    // 2.0.0 字体小工具: 粗体 / 斜体 / 下划线 / 删除线 / 角标, one span per stretch with the same set of marks.
+    if (para.marks.isNotEmpty()) {
+        val segmentEnd = segmentStart + text.length
+        val inside = para.marks.filter { it.end > segmentStart && it.start < segmentEnd }
+        if (inside.isNotEmpty()) {
+            val cuts = sortedSetOf<Int>()
+            for (m in inside) { cuts += (m.start - segmentStart).coerceIn(0, text.length); cuts += (m.end - segmentStart).coerceIn(0, text.length) }
+            val list = ArrayList(spans)
+            val points = cuts.toList()
+            for (k in 0 until points.size - 1) {
+                val a = points[k]; val b = points[k + 1]
+                if (b <= a) continue
+                val types = inside.filter { it.start - segmentStart <= a && it.end - segmentStart >= b }.map { it.type }.toSet()
+                markStyle(types)?.let { list += AnnotatedString.Range(it, t(a), t(b)) }
+            }
+            spans = list
+        }
+    }
     if (indentStarts.isEmpty() && paragraphs.isEmpty() && spans.isEmpty()) return TransformedText(AnnotatedString(text), OffsetMapping.Identity)
     return TransformedText(AnnotatedString(drawn.toString(), spanStyles = spans, paragraphStyles = paragraphs), mapping)
+}
+
+/** 2.0.0: a line's paragraph layout. */
+private data class ParaKey(val align: String, val lineHeight: Float?, val hang: Boolean) {
+    fun style() = ParagraphStyle(
+        textAlign = textAlignOf(align),
+        lineHeight = lineHeight?.em ?: TextUnit.Unspecified,
+        textIndent = if (hang) TextIndent(firstLine = 0.sp, restLine = HANG_INDENT_EM.em) else null,
+    )
+}
+
+/** 悬挂缩进: wrapped lines of a paragraph start this many characters in. */
+const val HANG_INDENT_EM = 2f
+
+/** 2.0.0: the span for a set of marks, or null for none. */
+fun markStyle(types: Set<String>): SpanStyle? {
+    if (types.isEmpty()) return null
+    val decorations = buildList {
+        if (com.zilo1002.cangxia.data.Mark.UNDERLINE in types) add(TextDecoration.Underline)
+        if (com.zilo1002.cangxia.data.Mark.STRIKE in types) add(TextDecoration.LineThrough)
+    }
+    val sup = com.zilo1002.cangxia.data.Mark.SUPER in types
+    val sub = !sup && com.zilo1002.cangxia.data.Mark.SUB in types
+    return SpanStyle(
+        fontWeight = if (com.zilo1002.cangxia.data.Mark.BOLD in types) FontWeight.Bold else null,
+        fontStyle = if (com.zilo1002.cangxia.data.Mark.ITALIC in types) FontStyle.Italic else null,
+        textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
+        baselineShift = if (sup) BaselineShift.Superscript else if (sub) BaselineShift.Subscript else null,
+        fontSize = if (sup || sub) 0.7.em else TextUnit.Unspecified,
+    )
 }
 
 /** The drawn text only (read-only views). */
@@ -192,8 +264,7 @@ class FormattedTextTransformation(
 
 /** Only the parts that change the drawn text matter here (paragraph backgrounds are drawn separately). */
 fun formattedTransformation(firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): VisualTransformation {
-    val textPart = if (para.highlights.isEmpty() && para.indentLines.isEmpty() && !para.indentAll) ParaStyle()
-    else ParaStyle(para.indentAll, para.indentLines, emptyMap(), para.highlights)
+    val textPart = para.copy(backgrounds = emptyMap())
     return if (align.lines.isEmpty() && textPart.isEmpty) VisualTransformation.None
     else FormattedTextTransformation(firstLine, segmentStart, align, textPart, soft)
 }
