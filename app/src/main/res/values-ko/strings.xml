@@ -776,7 +776,6 @@
     <string name="font_subscript">아래 첨자</string>
     <string name="font_checkbox">체크박스(복수 선택)</string>
     <string name="font_radio">라디오(단일 선택)</string>
-    <string name="font_choice_hint">☐ 복수 선택, ○ 단일 선택: 기호를 누르면 체크</string>
     <string name="para_title">문단</string>
     <string name="para_selected_only">선택한 문단만 변경</string>
     <string name="para_whole_hint">선택이 없으면 전체에 적용</string>
@@ -790,4 +789,7 @@
     <string name="pdf_preview_title">PDF 미리보기</string>
     <string name="pdf_preview_back">설정 변경</string>
     <string name="pdf_preview_button">미리보기</string>
+    <string name="create_plain_note">일반 노트</string>
+    <string name="create_checklist">체크리스트</string>
+    <string name="pdf_thumb_pages">총 %1$d페이지 · 눌러서 모두 보기</string>
 </resources>

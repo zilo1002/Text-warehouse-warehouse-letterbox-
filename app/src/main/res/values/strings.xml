@@ -782,7 +782,6 @@
     <string name="font_subscript">Subscript</string>
     <string name="font_checkbox">Checkbox (multiple choice)</string>
     <string name="font_radio">Option (single choice)</string>
-    <string name="font_choice_hint">☐ multiple choice, ○ single choice: tap the mark to tick it</string>
     <string name="para_title">Paragraph</string>
     <string name="para_selected_only">Applies to the selected paragraphs</string>
     <string name="para_whole_hint">Nothing selected: applies to the whole letter</string>
@@ -796,4 +795,7 @@
     <string name="pdf_preview_title">PDF preview</string>
     <string name="pdf_preview_back">Change options</string>
     <string name="pdf_preview_button">Preview</string>
+    <string name="create_plain_note">Note</string>
+    <string name="create_checklist">Checklist</string>
+    <string name="pdf_thumb_pages">%1$d pages · tap to see all</string>
 </resources>

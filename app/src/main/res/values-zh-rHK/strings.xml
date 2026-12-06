@@ -776,7 +776,6 @@
     <string name="font_subscript">下標</string>
     <string name="font_checkbox">多選框</string>
     <string name="font_radio">單選項</string>
-    <string name="font_choice_hint">☐ 多選、○ 單選：點一下符號就能勾選</string>
     <string name="para_title">段落</string>
     <string name="para_selected_only">只改選取的段落</string>
     <string name="para_whole_hint">沒選取文字時改整篇</string>
@@ -790,4 +789,7 @@
     <string name="pdf_preview_title">PDF 預覽</string>
     <string name="pdf_preview_back">返回修改</string>
     <string name="pdf_preview_button">預覽</string>
+    <string name="create_plain_note">普通筆記</string>
+    <string name="create_checklist">清單</string>
+    <string name="pdf_thumb_pages">共 %1$d 頁 · 點開查看全部</string>
 </resources>

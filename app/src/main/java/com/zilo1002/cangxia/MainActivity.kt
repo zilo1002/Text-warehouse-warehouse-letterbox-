@@ -209,6 +209,7 @@ class MainActivity : ComponentActivity() {
                                     HomeScreen(
                                         viewModel = viewModel,
                                         onCreateClick = { navController.navigate("editor?noteId=-1") },
+                                        onCreateChecklist = { navController.navigate("editor?noteId=-1&template=checklist") },
                                         onNoteClick = { note -> readingFromStack = false; openNote(note) },
                                         onStackNoteClick = openStackNote,
                                         twoPaneToggleVisible = layout.toggleVisible,
@@ -310,8 +311,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable(
-                        route = "editor?noteId={noteId}&returnView={returnView}",
+                        route = "editor?noteId={noteId}&returnView={returnView}&template={template}",
                         arguments = listOf(
+                            navArgument("template") {
+                                type = NavType.StringType
+                                defaultValue = ""
+                            },
                             navArgument("noteId") {
                                 type = NavType.LongType
                                 defaultValue = -1L
@@ -326,6 +331,7 @@ class MainActivity : ComponentActivity() {
                         val returnView = backStackEntry.arguments?.getString("returnView") ?: "home"
                         EditorScreen(
                             noteId = noteId.takeIf { it > 0 },
+                            template = backStackEntry.arguments?.getString("template").orEmpty(),
                             viewModel = viewModel,
                             onSaved = { id ->
                                 // 1.9.1: saving opens the letter in the reader. Back from there returns to where the

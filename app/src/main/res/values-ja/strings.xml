@@ -776,7 +776,6 @@
     <string name="font_subscript">下付き</string>
     <string name="font_checkbox">チェックボックス（複数選択）</string>
     <string name="font_radio">ラジオ（単一選択）</string>
-    <string name="font_choice_hint">☐ 複数選択、○ 単一選択：記号をタップでチェック</string>
     <string name="para_title">段落</string>
     <string name="para_selected_only">選択した段落だけ変更</string>
     <string name="para_whole_hint">未選択のときは全体に適用</string>
@@ -790,4 +789,7 @@
     <string name="pdf_preview_title">PDF プレビュー</string>
     <string name="pdf_preview_back">設定を変更</string>
     <string name="pdf_preview_button">プレビュー</string>
+    <string name="create_plain_note">ノート</string>
+    <string name="create_checklist">チェックリスト</string>
+    <string name="pdf_thumb_pages">全 %1$d ページ · タップですべて表示</string>
 </resources>

@@ -20,7 +20,8 @@ class ChoiceMarksTest {
 
     @Test fun ticksBoxesAndRadioGroups() {
         assertEquals("☑ a", ChoiceMarks.toggleAt("☐ a", 0))
-        assertEquals("○ a\n◉ b", ChoiceMarks.toggleAt("◉ a\n○ b", 4))
+        assertEquals("◉ a\n◉ b", ChoiceMarks.toggleAt("◉ a\n○ b", 4))
+        assertEquals("○ a\n○ b", ChoiceMarks.toggleAt("◉ a\n○ b", 0))
         assertNull(ChoiceMarks.toggleAt("a", 0))
     }
 

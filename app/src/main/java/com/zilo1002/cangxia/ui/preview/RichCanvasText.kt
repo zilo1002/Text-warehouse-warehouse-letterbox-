@@ -104,6 +104,7 @@ internal object RichCanvasText {
             else if (st.fontSize.type == TextUnitType.Sp) sb.setSpan(AbsoluteSizeSpan((st.fontSize.value * scale).roundToInt()), a, b, flags)
             if (st.letterSpacing.type == TextUnitType.Em) sb.setSpan(LetterSpacingSpan(st.letterSpacing.value), a, b, flags)
             if (st.background.isSpecified && st.background.alpha > 0f) sb.setSpan(BackgroundColorSpan(st.background.toArgb()), a, b, flags)
+            if (st.color.isSpecified && st.color.alpha > 0f) sb.setSpan(ForegroundColorSpan(st.color.toArgb()), a, b, flags)
         }
         // Paragraph layout: alignment, 行间距, 悬挂缩进 per run of lines; every line gets the editor's line height.
         val defaultLine = (textSize * DEFAULT_LINE_HEIGHT_EM).roundToInt()
@@ -119,7 +120,8 @@ internal object RichCanvasText {
                 TextAlign.Start, TextAlign.Left -> Layout.Alignment.ALIGN_NORMAL
                 else -> null
             }
-            if (al != null && al != baseAlign) sb.setSpan(AlignmentSpan.Standard(al), a, b, Spanned.SPAN_PARAGRAPH.takeIf { isParagraphBound(drawn, a, b) } ?: flags)
+            // Plain (not SPAN_PARAGRAPH) flags: a paragraph span off a paragraph boundary would throw.
+            if (al != null && al != baseAlign) sb.setSpan(AlignmentSpan.Standard(al), a, b, flags)
             if (p.lineHeight.type == TextUnitType.Em) sb.setSpan(FixedLineHeight((textSize * p.lineHeight.value).roundToInt()), a, b, flags)
             p.textIndent?.let { ti ->
                 if (ti.restLine.type == TextUnitType.Em && ti.restLine.value > 0f) {
@@ -159,9 +161,6 @@ internal object RichCanvasText {
         }
         return builder.build()
     }
-
-    private fun isParagraphBound(text: String, a: Int, b: Int): Boolean =
-        (a == 0 || text[a - 1] == '\n') && (b == text.length || text[b - 1] == '\n' || b < text.length && text[b] == '\n')
 
     /** Draws line [line] of [layout] with its top at ([left], [top]). */
     fun drawLine(canvas: Canvas, layout: StaticLayout, line: Int, left: Float, top: Float) {

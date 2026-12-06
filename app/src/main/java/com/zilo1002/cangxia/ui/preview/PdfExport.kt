@@ -126,11 +126,16 @@ fun PdfOptionsDialog(
     initial: PdfOptions,
     onDismiss: () -> Unit,
     onSave: (PdfOptions) -> Unit,
-    /** 2.0.0: the first page for these options, drawn as it will be saved (off the main thread). */
-    preview: (suspend (PdfOptions) -> android.graphics.Bitmap?)? = null,
+    /** 2.0.1: the first page for these options, drawn as it will be saved (off the main thread). */
+    preview: (suspend (PdfOptions) -> PdfThumb?)? = null,
+    /** 2.0.1: tapping the first page opens every page full size. */
+    onOpenPreview: (PdfOptions) -> Unit = {},
 ) {
     var options by remember { mutableStateOf(initial) }
-    val thumb by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, options, preview) {
+    // One tap on 保存 at a time (writing the PDF takes a moment).
+    var saving by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(saving) { if (saving) { kotlinx.coroutines.delay(2000); saving = false } }
+    val thumb by androidx.compose.runtime.produceState<PdfThumb?>(null, options, preview) {
         if (preview != null) {
             kotlinx.coroutines.delay(250)
             val next = preview(options)
@@ -152,14 +157,21 @@ fun PdfOptionsDialog(
                         Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE9E6DE)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val bmp = thumb
-                        if (bmp != null) {
-                            androidx.compose.foundation.Image(
-                                bitmap = remember(bmp) { bmp.asImageBitmap() },
-                                contentDescription = tr(R.string.pdf_preview_title),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                modifier = Modifier.padding(8.dp).fillMaxWidth().height(224.dp),
-                            )
+                        val shown = thumb
+                        if (shown != null) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenPreview(options) }.padding(8.dp),
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = remember(shown) { shown.bitmap.asImageBitmap() },
+                                    contentDescription = tr(R.string.pdf_preview_title),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(tr(R.string.pdf_thumb_pages, shown.pages), fontSize = 12.sp, color = CangxiaMuted)
+                            }
                         } else {
                             Text("…", color = CangxiaMuted)
                         }
@@ -182,9 +194,10 @@ fun PdfOptionsDialog(
                 TextButton(onClick = onDismiss) { Text(tr(R.string.m2_cancel), color = CangxiaAccentDark) }
                 Spacer(Modifier.padding(4.dp))
                 Button(
-                    onClick = { onSave(options) },
+                    onClick = { if (!saving) { saving = true; onSave(options) } },
+                    enabled = !saving,
                     colors = ButtonDefaults.buttonColors(containerColor = CangxiaAccent, contentColor = CangxiaInk),
-                ) { Text(tr(R.string.pdf_preview_button)) }
+                ) { Text(tr(R.string.save)) }
             }
         }
     }

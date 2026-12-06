@@ -3,7 +3,7 @@ package com.zilo1002.cangxia.data
 /*
  * 2.0.0 多选 / 单选: a line starting with "☐ " is a checkbox (☑ when ticked), "○ " a single-choice option (◉ when
  * chosen). Ticking swaps one character for another, so every stored offset (alignment, marks, highlights) stays put.
- * Neighbouring single-choice lines form one group: choosing one clears the others.
+ * 2.0.1: ○ is a to-do item: ◉ = done, its text drawn grey. Each one is ticked on its own.
  */
 object ChoiceMarks {
     const val BOX_OFF = '☐'
@@ -35,18 +35,8 @@ object ChoiceMarks {
         val chars = text.toCharArray()
         when {
             isBox(c) -> chars[at] = if (c == BOX_ON) BOX_OFF else BOX_ON
-            isRadio(c) -> {
-                // The group: neighbouring lines that start with a single-choice mark.
-                val starts = ArrayList<Int>()
-                var s = 0
-                while (true) { starts += s; val nl = text.indexOf('\n', s); if (nl < 0) break; s = nl + 1 }
-                val me = starts.indexOf(at).takeIf { it >= 0 } ?: return null
-                var lo = me; while (lo > 0 && starts[lo - 1] < text.length && isRadio(text[starts[lo - 1]])) lo--
-                var hi = me; while (hi + 1 < starts.size && starts[hi + 1] < text.length && isRadio(text[starts[hi + 1]])) hi++
-                val choose = c == RADIO_OFF
-                for (k in lo..hi) chars[starts[k]] = RADIO_OFF
-                if (choose) chars[at] = RADIO_ON
-            }
+            // 2.0.1: ○ is a to-do item; tapping it marks it done (◉, the line greys out) or undone, on its own.
+            isRadio(c) -> chars[at] = if (c == RADIO_ON) RADIO_OFF else RADIO_ON
             else -> return null
         }
         return String(chars)

@@ -189,10 +189,13 @@ fun PreviewScreen(
     // 1.9.0: 导出 PDF first asks for the layout (columns, alignment, paper, text size), then where to save.
     var pdfOptions by remember { mutableStateOf(PdfOptions()) }
     var showPdfOptions by remember { mutableStateOf(false) }
-    // 2.0.0 PDF 预览: options → the PDF is written to a cache file and shown page by page → 保存 picks where.
+    // 2.0.1 导出 PDF: the options sheet shows the first page live; 保存 writes the PDF to the cache and asks where
+    // to put it. Tapping the page opens every page full size (with its own 保存).
+    var pdfReadyFile by remember { mutableStateOf<File?>(null) }
     var pdfPreviewFile by remember { mutableStateOf<File?>(null) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        val ready = pdfPreviewFile
+        val ready = pdfReadyFile
+        pdfReadyFile = null
         if (uri != null && ready != null) scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -204,38 +207,63 @@ fun PreviewScreen(
                 .onFailure { Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
+    fun pdfFileName(saved: Note): String {
+        val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
+        return tr(R.string.pdf_file_name, stem)
+    }
+    /** Writes the PDF for [chosen] to a cache file (one PDF job at a time), or null with a toast. */
+    suspend fun writePdfToCache(saved: Note, chosen: PdfOptions, name: String): File? {
+        val forPdf = attachments.toList()
+        return runCatching {
+            withContext(Dispatchers.IO) {
+                val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                PdfJobs.run { writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen) }
+                file
+            }
+        }.onFailure {
+            Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show()
+        }.getOrNull()
+    }
+    val pdfThumbNote = note
+    val pdfThumbAttachments = attachments.toList()
+    val pdfThumb: (suspend (PdfOptions) -> PdfThumb?)? = remember(pdfThumbNote, pdfThumbAttachments) {
+        pdfThumbNote?.let { saved ->
+            val render: suspend (PdfOptions) -> PdfThumb? = { chosen ->
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                        PdfJobs.run {
+                            writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen)
+                            val pages = pdfPageCount(file)
+                            renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
+                        }
+                    }.getOrNull()
+                }
+            }
+            render
+        }
+    }
     if (showPdfOptions) {
         PdfOptionsDialog(
             initial = pdfOptions,
-            preview = note?.let { saved ->
-                val forPdf = attachments.toList()
-                val render: suspend (PdfOptions) -> android.graphics.Bitmap? = { chosen ->
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                            writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen)
-                            renderPdfPages(file, 720, maxPages = 1).firstOrNull()
-                        }.getOrNull()
+            preview = pdfThumb,
+            onDismiss = { showPdfOptions = false },
+            onOpenPreview = { chosen ->
+                pdfOptions = chosen
+                note?.let { saved ->
+                    scope.launch {
+                        writePdfToCache(saved, chosen, "preview")?.let { showPdfOptions = false; pdfPreviewFile = it }
                     }
                 }
-                render
             },
-            onDismiss = { showPdfOptions = false },
             onSave = { chosen ->
                 pdfOptions = chosen
-                showPdfOptions = false
                 note?.let { saved ->
-                    val forPdf = attachments.toList()
                     scope.launch {
-                        runCatching {
-                            withContext(Dispatchers.IO) {
-                                val file = File(context.cacheDir, "pdf/preview-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                                writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen)
-                                file
-                            }
-                        }
-                            .onSuccess { pdfPreviewFile = it }
-                            .onFailure { Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
+                        val file = writePdfToCache(saved, chosen, "export") ?: return@launch
+                        showPdfOptions = false
+                        pdfReadyFile = file
+                        pdfLauncher.launch(pdfFileName(saved))
                     }
                 }
             },
@@ -247,8 +275,8 @@ fun PreviewScreen(
             onBack = { pdfPreviewFile = null; showPdfOptions = true },
             onSave = {
                 note?.let { saved ->
-                    val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
-                    pdfLauncher.launch(tr(R.string.pdf_file_name, stem))
+                    pdfReadyFile = file
+                    pdfLauncher.launch(pdfFileName(saved))
                 }
             },
         )
@@ -730,6 +758,9 @@ fun PreviewScreen(
 }
 
 
+/** Half the height a box covers once rotated (any angle): the half diagonal, so a turned sticker is never cut. */
+private fun rotatedHalfExtent(box: RectF): Float = kotlin.math.hypot(box.width(), box.height()) / 2f
+
 /** 2.0.0: the letter's own text colour when it reads on white paper, else the usual ink. */
 internal fun printableInk(hex: String): Int {
     val c = runCatching { android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex") }.getOrNull()
@@ -771,7 +802,15 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
         }.toDouble()
     }.toFloat()
     val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotBlank() }
-    val height = (490f + estimatedContent + if (tags.isNotEmpty()) 70f else 0f).toInt().coerceIn(1440, 6000)
+    // 2.0.1: the card is tall enough for the 贴纸层 too (stickers placed below the last line were cut off before).
+    val cardStickers = StickerLayer.parse(note.stickers)
+    val titleLineCount = wrapPdfText(note.title.trim(), titlePaint, 880f).filter { it.isNotBlank() }.take(2).size
+    val bodyTopEstimate = 126f + 58f + 60f * titleLineCount + 12f + meta.textSize + 32f
+    val stickerPad = 16f * richScale
+    val stickersBottom = StickerCanvas.boxes(cardStickers, 880f + stickerPad * 2, RichCanvasText.editorPageWidthDp(context))
+        .maxOfOrNull { (_, box) -> rotatedHalfExtent(box) + box.centerY() } ?: 0f
+    val stickerHeight = if (cardStickers.isEmpty()) 0f else bodyTopEstimate - stickerPad + stickersBottom + 140f
+    val height = maxOf(490f + estimatedContent + (if (tags.isNotEmpty()) 70f else 0f), stickerHeight).toInt().coerceIn(1440, 6000)
     val bitmap = Bitmap.createBitmap(1080, height, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawColor(android.graphics.Color.rgb(240, 238, 230))
@@ -915,14 +954,13 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
     }
 
     // 2.0.0: the 贴纸层 over the text, kept inside the card.
-    val placed = StickerLayer.parse(note.stickers)
-    if (placed.isNotEmpty()) {
+    if (cardStickers.isNotEmpty()) {
         canvas.save()
-        canvas.clipRect(RectF(margin - 40f, stickerBodyTop - 40f, 1080f - margin + 40f, contentBottom + 40f))
-        val pad = 16f * richScale
-        for ((sticker, box) in StickerCanvas.boxes(placed, 880f + pad * 2, RichCanvasText.editorPageWidthDp(context))) {
-            box.offset(margin - pad, stickerBodyTop - pad)
-            if (box.top < contentBottom) StickerCanvas.draw(context, canvas, sticker, box)
+        // Kept on the card (its rounded paper), wherever they were placed.
+        canvas.clipRect(card)
+        for ((sticker, box) in StickerCanvas.boxes(cardStickers, 880f + stickerPad * 2, RichCanvasText.editorPageWidthDp(context))) {
+            box.offset(margin - stickerPad, stickerBodyTop - stickerPad)
+            StickerCanvas.draw(context, canvas, sticker, box)
         }
         canvas.restore()
     }

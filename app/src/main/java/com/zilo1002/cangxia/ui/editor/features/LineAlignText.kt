@@ -61,6 +61,9 @@ fun colorOfHex(hex: String, fallback: Color = Color.Transparent): Color {
 private const val SOFT_HIGHLIGHT_ALPHA = 0.38f
 private const val SOFT_BACKGROUND_ALPHA = 0.22f
 
+/** 2.0.1: the grey of a finished to-do line (◉), on light or dark paper. */
+fun doneTextColor(soft: Boolean): Color = if (soft) Color.White.copy(alpha = .42f) else Color(0xFFA19C93)
+
 /** True when [textColor] is light, i.e. the letter sits on dark paper. */
 fun isSoftPaper(textColor: Color): Boolean = textColor.isSpecified && textColor.luminance() > 0.5f
 
@@ -202,6 +205,11 @@ fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align:
         for (st in lineStarts) {
             if (st < text.length && com.zilo1002.cangxia.data.ChoiceMarks.isChoice(text[st])) {
                 list += AnnotatedString.Range(SpanStyle(color = androidx.compose.ui.graphics.Color.Transparent), t(st), t(st) + 1)
+                // 2.0.1: a done to-do (◉) greys out the rest of its line.
+                if (text[st] == com.zilo1002.cangxia.data.ChoiceMarks.RADIO_ON) {
+                    val nl = text.indexOf('\n', st).let { if (it < 0) text.length else it }
+                    if (nl > st + 1) list += AnnotatedString.Range(SpanStyle(color = doneTextColor(soft)), t(st + 1), t(nl))
+                }
             }
         }
         spans = list

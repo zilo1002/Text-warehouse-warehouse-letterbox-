@@ -110,6 +110,8 @@ import androidx.compose.material.icons.filled.Search
 fun HomeScreen(
     viewModel: CangxiaViewModel,
     onCreateClick: () -> Unit,
+    /** 2.0.1: long-press on + → 普通笔记 / 清单. */
+    onCreateChecklist: () -> Unit = onCreateClick,
     onNoteClick: (Note) -> Unit,
     onStackNoteClick: (Note) -> Unit,
     onCalendarClick: () -> Unit,
@@ -401,17 +403,44 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateClick,
-                containerColor = CangxiaAccent,
-                // Ink "+" on terracotta: 5.33:1, AA. White on terracotta
-                // would only be 3.12:1, so the icon is ink, not white.
-                contentColor = CangxiaInk,
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = stringResource(R.string.create_note),
-                )
+            // 2.0.1: tap = new note; long-press opens 普通笔记 / 清单.
+            var createMenu by remember { mutableStateOf(false) }
+            val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+            Box {
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.material3.FloatingActionButtonDefaults.shape,
+                    color = CangxiaAccent,
+                    // Ink "+" on terracotta: 5.33:1, AA. White on terracotta
+                    // would only be 3.12:1, so the icon is ink, not white.
+                    contentColor = CangxiaInk,
+                    shadowElevation = 6.dp,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .combinedClickable(
+                                onClickLabel = stringResource(R.string.create_note),
+                                onClick = onCreateClick,
+                                onLongClick = {
+                                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    createMenu = true
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.create_note))
+                    }
+                }
+                androidx.compose.material3.DropdownMenu(expanded = createMenu, onDismissRequest = { createMenu = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(stringResource(R.string.create_plain_note)) },
+                        onClick = { createMenu = false; onCreateClick() },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(stringResource(R.string.create_checklist)) },
+                        onClick = { createMenu = false; onCreateChecklist() },
+                    )
+                }
             }
         },
     ) { padding ->

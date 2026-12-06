@@ -189,8 +189,6 @@ fun FontPanel(
                 Text("○", fontSize = 18.sp, color = CangxiaInk)
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(text = tr(R.string.font_choice_hint), fontSize = 12.sp, color = CangxiaMuted)
 
         Spacer(modifier = Modifier.height(16.dp))
 

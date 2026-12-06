@@ -175,6 +175,8 @@ fun EditorScreen(
     onBack: () -> Unit,
     /** 1.9.1: the letter was emptied and deleted for good on leaving. */
     onDeleted: () -> Unit = onBack,
+    /** 2.0.1: "checklist" starts a new letter as a to-do list (its first line a ○ item). */
+    template: String = "",
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -304,6 +306,9 @@ fun EditorScreen(
                 }
             }
         }
+        // 2.0.1 清单: a fresh checklist opens on its first ○ item (unchanged, so leaving it blank still discards it).
+        val freshChecklist = template == CHECKLIST_TEMPLATE && (noteId == null || noteId <= 0) && draft == null && instanceBody == null
+        if (freshChecklist) bodyState = TextFieldValue(CHECKLIST_START, TextRange(CHECKLIST_START.length))
         if (baselineSignature == null) baselineSignature = editorSignature()
         if (draft != null) {
             title = draft.title
@@ -351,7 +356,7 @@ fun EditorScreen(
         }
         instanceTitle?.let { title = it }
         instanceBody?.let { body -> bodyState = TextFieldValue(body, TextRange(instanceCursor.coerceIn(0, body.length))) }
-        showTitle = title.isNotBlank() || bodyState.text.isEmpty()
+        showTitle = title.isNotBlank() || bodyState.text.isEmpty() || freshChecklist
         loaded = true
     }
     // 1.6.8: lines aligned on their own keep their alignment while lines are added or removed above them.
@@ -1403,3 +1408,7 @@ private fun clipboardWithHtml(context: android.content.Context): Pair<String, St
     val plain = (item.text ?: item.coerceToText(context))?.toString() ?: return@runCatching null
     plain to html
 }.getOrNull()
+
+/** 2.0.1 清单 template: the editor route's template value and the text a new checklist opens with. */
+const val CHECKLIST_TEMPLATE = "checklist"
+val CHECKLIST_START = com.zilo1002.cangxia.data.ChoiceMarks.RADIO_OFF + " "
