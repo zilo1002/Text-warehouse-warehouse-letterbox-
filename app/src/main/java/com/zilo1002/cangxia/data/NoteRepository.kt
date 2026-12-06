@@ -160,7 +160,8 @@ class NoteRepository(private val db: AppDatabase) {
             runCatching {
                 val root = org.json.JSONObject(revision.snapshotJson)
                 val attachmentPaths = NoteRevisionSnapshot.decode(revision.snapshotJson).second.map { it.path }
-                attachmentPaths + root.optJSONObject("note")?.optString("envelopeBackgroundPath").orEmpty()
+                attachmentPaths + root.optJSONObject("note")?.optString("envelopeBackgroundPath").orEmpty() +
+                    StickerLayer.drawnFiles(root.optJSONObject("note")?.optString("stickers"))
             }.getOrDefault(emptyList())
         }
         db.withTransaction {
@@ -168,7 +169,7 @@ class NoteRepository(private val db: AppDatabase) {
             revisionDao.deleteForNote(noteId)
             noteDao.delete(note)
         }
-        return (attachments.map { it.path } + historicalPaths + listOf(note.envelopeBackgroundPath)).filter { it.isNotBlank() }.distinct()
+        return (attachments.map { it.path } + historicalPaths + listOf(note.envelopeBackgroundPath) + StickerLayer.drawnFiles(note.stickers)).filter { it.isNotBlank() }.distinct()
     }
 
     /** 回收站 (1.8.0) */

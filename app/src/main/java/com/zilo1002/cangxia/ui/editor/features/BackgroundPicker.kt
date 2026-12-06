@@ -146,7 +146,7 @@ fun BackgroundPickerSheet(
         tabs[tab].second == null || category == tabs[tab].second
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HalfScreenSheet(onDismissRequest = onDismiss, scroll = false) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

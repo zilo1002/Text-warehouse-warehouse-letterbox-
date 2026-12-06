@@ -15,8 +15,6 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextIndent
-import androidx.compose.ui.unit.em
 import com.zilo1002.cangxia.data.LineAlign
 import com.zilo1002.cangxia.data.ParaStyle
 
@@ -39,7 +37,6 @@ fun textAlignOf(align: String): TextAlign = when (align) {
 
 private const val ZERO_WIDTH_SPACE = '\u200B'
 
-private val FirstLineIndent = TextIndent(firstLine = 2.em)
 
 /** "RRGGBB" (as ParaStyle / DividerToken store it) → colour; [fallback] when unreadable. */
 fun colorOfHex(hex: String, fallback: Color = Color.Transparent): Color {
@@ -66,50 +63,104 @@ fun paragraphColorOf(hex: String, soft: Boolean): Color =
     colorOfHex(hex).let { if (soft) it.copy(alpha = SOFT_BACKGROUND_ALPHA) else it }
 
 /**
+ * 1.9.0: maps stored offsets to drawn ones when 首行缩进 adds two ideographic spaces in front of indented lines.
+ * [starts] are the stored offsets of the indented line starts, ascending. The added spaces map back to their line's
+ * start, so a tap on them puts the cursor at the beginning of the line.
+ */
+class IndentOffsetMapping(private val starts: IntArray, private val originalLength: Int) : OffsetMapping {
+    override fun originalToTransformed(offset: Int): Int {
+        val o = offset.coerceIn(0, originalLength)
+        var shift = 0
+        for (s in starts) { if (s <= o) shift += INDENT.length else break }
+        return o + shift
+    }
+
+    override fun transformedToOriginal(offset: Int): Int {
+        var shift = 0
+        for (s in starts) {
+            val drawnStart = s + shift
+            if (offset < drawnStart) break
+            if (offset < drawnStart + INDENT.length) return s
+            shift += INDENT.length
+        }
+        return (offset - shift).coerceIn(0, originalLength)
+    }
+
+    companion object {
+        /** Two ideographic spaces = the 2-character first-line indent of Chinese writing. */
+        const val INDENT = "\u3000\u3000"
+    }
+}
+
+/**
  * [text] starts on body line [firstLine] at raw body offset [segmentStart]. Without any per-line choice, indent or
  * highlight touching it, it is returned untouched.
+ *
+ * 1.9.0 (cursor reaches every character): 首行缩进 is drawn as two ideographic spaces in front of the line, not as a
+ * paragraph indent, so indented text stays one paragraph with real line breaks and the cursor / selection handles
+ * can reach the last character of every line. Paragraphs are only made where per-line alignment changes, one per
+ * run of lines with the same alignment.
  */
-fun formattedText(text: String, firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): AnnotatedString {
-    if (text.isEmpty()) return AnnotatedString(text)
-    val segmentEnd = segmentStart + text.length
+fun formattedTransformed(text: String, firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): TransformedText {
+    if (text.isEmpty()) return TransformedText(AnnotatedString(text), OffsetMapping.Identity)
+    // Line starts of this segment (stored offsets) and their body line numbers.
+    val lineStarts = ArrayList<Int>()
+    lineStarts += 0
+    text.forEachIndexed { i, c -> if (c == '\n') lineStarts += i + 1 }
+    val indented = if (para.hasIndent) lineStarts.indices.filter { para.indentOf(firstLine + it) } else emptyList()
+    val indentStarts = IntArray(indented.size) { lineStarts[indented[it]] }
+    val mapping: OffsetMapping = if (indentStarts.isEmpty()) OffsetMapping.Identity else IndentOffsetMapping(indentStarts, text.length)
+    fun t(o: Int) = mapping.originalToTransformed(o)
+
+    // Runs of lines with the same alignment; a paragraph per run only when some line differs from the rest.
+    val alignOfLine = lineStarts.indices.map { align.alignOf(firstLine + it) }
+    val splitRuns = alignOfLine.distinct().size > 1
+    val drawn = StringBuilder(text.length + indentStarts.size * IndentOffsetMapping.INDENT.length)
+    var nextIndent = 0
+    for (i in text.indices) {
+        if (nextIndent < indentStarts.size && indentStarts[nextIndent] == i) { drawn.append(IndentOffsetMapping.INDENT); nextIndent++ }
+        drawn.append(text[i])
+    }
+    if (nextIndent < indentStarts.size && indentStarts[nextIndent] == text.length) drawn.append(IndentOffsetMapping.INDENT)
+
+    val paragraphs = ArrayList<AnnotatedString.Range<ParagraphStyle>>()
+    if (splitRuns) {
+        var runFirst = 0
+        for (line in 1..lineStarts.size) {
+            if (line < lineStarts.size && alignOfLine[line] == alignOfLine[runFirst]) continue
+            // Run = lines runFirst until line-1. Its drawn range starts at the line start (before any indent).
+            val start = t(lineStarts[runFirst]) - (if (lineStarts[runFirst] in indentStarts) IndentOffsetMapping.INDENT.length else 0)
+            val end = if (line < lineStarts.size) {
+                // The break that ends a run is drawn as a zero-width space: Compose starts the next paragraph on
+                // its own line, and a real line break at a paragraph's end would add an empty line.
+                val breakAt = t(lineStarts[line] - 1)
+                drawn.setCharAt(breakAt, ZERO_WIDTH_SPACE)
+                breakAt + 1
+            } else drawn.length
+            if (end > start) paragraphs += AnnotatedString.Range(ParagraphStyle(textAlign = textAlignOf(alignOfLine[runFirst])), start, end)
+            runFirst = line
+        }
+    }
+
     var spans: List<AnnotatedString.Range<SpanStyle>> = emptyList()
     if (para.highlights.isNotEmpty()) {
+        val segmentEnd = segmentStart + text.length
         val list = ArrayList<AnnotatedString.Range<SpanStyle>>()
         for (h in para.highlights) {
             if (h.end <= segmentStart || h.start >= segmentEnd) continue
-            val s = (h.start - segmentStart).coerceIn(0, text.length)
-            val e = (h.end - segmentStart).coerceIn(0, text.length)
+            val s = t((h.start - segmentStart).coerceIn(0, text.length))
+            val e = t((h.end - segmentStart).coerceIn(0, text.length))
             if (e > s) list += AnnotatedString.Range(SpanStyle(background = highlightColorOf(h.colorHex, soft)), s, e)
         }
         spans = list
     }
-    val splitParagraphs = align.lines.isNotEmpty() || para.hasIndent
-    if (!splitParagraphs) {
-        return if (spans.isEmpty()) AnnotatedString(text) else AnnotatedString(text, spanStyles = spans)
-    }
-    val starts = ArrayList<Int>()
-    starts += 0
-    text.forEachIndexed { i, c -> if (c == '\n') starts += i + 1 }
-    val drawn = CharArray(text.length) { i ->
-        val c = text[i]
-        if (c == '\n' && i != text.lastIndex) ZERO_WIDTH_SPACE else c
-    }
-    val paragraphs = ArrayList<AnnotatedString.Range<ParagraphStyle>>(starts.size)
-    for (i in starts.indices) {
-        val start = starts[i]
-        val end = if (i < starts.lastIndex) starts[i + 1] else text.length
-        if (start >= end) continue
-        val line = firstLine + i
-        paragraphs += AnnotatedString.Range(
-            ParagraphStyle(
-                textAlign = textAlignOf(align.alignOf(line)),
-                textIndent = if (para.indentOf(line)) FirstLineIndent else TextIndent.None,
-            ),
-            start, end,
-        )
-    }
-    return AnnotatedString(String(drawn), spanStyles = spans, paragraphStyles = paragraphs)
+    if (indentStarts.isEmpty() && paragraphs.isEmpty() && spans.isEmpty()) return TransformedText(AnnotatedString(text), OffsetMapping.Identity)
+    return TransformedText(AnnotatedString(drawn.toString(), spanStyles = spans, paragraphStyles = paragraphs), mapping)
 }
+
+/** The drawn text only (read-only views). */
+fun formattedText(text: String, firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): AnnotatedString =
+    formattedTransformed(text, firstLine, segmentStart, align, para, soft).text
 
 /** Kept for callers that only need per-line alignment. */
 fun lineAlignedText(text: String, firstLine: Int, spec: LineAlign): AnnotatedString =
@@ -124,7 +175,7 @@ class FormattedTextTransformation(
     private val soft: Boolean = false,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText =
-        TransformedText(formattedText(text.text, firstLine, segmentStart, align, para, soft), OffsetMapping.Identity)
+        formattedTransformed(text.text, firstLine, segmentStart, align, para, soft)
 
     override fun equals(other: Any?): Boolean =
         other is FormattedTextTransformation && other.firstLine == firstLine && other.segmentStart == segmentStart &&
@@ -163,10 +214,10 @@ class ParagraphBackgroundPainter {
     private var cachedSoft = false
     private var blocks: List<Triple<Float, Float, Color>> = emptyList()
 
-    fun draw(scope: DrawScope, layout: TextLayoutResult, rawText: String, firstLine: Int, backgrounds: Map<Int, String>, bleed: Float, radius: Float, soft: Boolean = false) {
+    fun draw(scope: DrawScope, layout: TextLayoutResult, rawText: String, firstLine: Int, backgrounds: Map<Int, String>, bleed: Float, radius: Float, soft: Boolean = false, mapping: OffsetMapping = OffsetMapping.Identity) {
         if (backgrounds.isEmpty()) return
         if (layout !== cachedLayout || rawText != cachedText || firstLine != cachedFirstLine || backgrounds != cachedBackgrounds || soft != cachedSoft) {
-            blocks = computeBlocks(layout, rawText, firstLine, backgrounds, soft)
+            blocks = computeBlocks(layout, rawText, firstLine, backgrounds, soft, mapping)
             cachedSoft = soft
             cachedLayout = layout
             cachedText = rawText
@@ -183,8 +234,8 @@ class ParagraphBackgroundPainter {
         }
     }
 
-    private fun computeBlocks(layout: TextLayoutResult, text: String, firstLine: Int, backgrounds: Map<Int, String>, soft: Boolean): List<Triple<Float, Float, Color>> {
-        if (layout.layoutInput.text.length != text.length) return emptyList()
+    private fun computeBlocks(layout: TextLayoutResult, text: String, firstLine: Int, backgrounds: Map<Int, String>, soft: Boolean, mapping: OffsetMapping): List<Triple<Float, Float, Color>> {
+        if (layout.layoutInput.text.length != mapping.originalToTransformed(text.length)) return emptyList()
         val lastLine = firstLine + text.count { it == '\n' }
         if (backgrounds.keys.none { it in firstLine..lastLine }) return emptyList()
         val result = ArrayList<Triple<Float, Float, Color>>()
@@ -203,9 +254,9 @@ class ParagraphBackgroundPainter {
             val lineEnd = if (nl < 0) text.length else nl
             val hex = backgrounds[line]
             if (hex != null) {
-                val top = layout.getLineTop(layout.getLineForOffset(lineStart))
+                val top = layout.getLineTop(layout.getLineForOffset(mapping.originalToTransformed(lineStart)))
                 val last = if (lineEnd > lineStart) lineEnd - 1 else lineStart
-                val bottom = layout.getLineBottom(layout.getLineForOffset(last))
+                val bottom = layout.getLineBottom(layout.getLineForOffset(mapping.originalToTransformed(last)))
                 if (hex == blockHex && top <= blockBottom + 1f) blockBottom = maxOf(blockBottom, bottom)
                 else { flush(); blockHex = hex; blockTop = top; blockBottom = bottom }
             } else flush()

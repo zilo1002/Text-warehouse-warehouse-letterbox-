@@ -87,9 +87,10 @@ private fun DrawScope.paintParagraphs(
     firstLine: Int,
     backgrounds: Map<Int, String>,
     soft: Boolean,
+    mapping: androidx.compose.ui.text.input.OffsetMapping = androidx.compose.ui.text.input.OffsetMapping.Identity,
 ) {
     if (layout == null || backgrounds.isEmpty()) return
-    painter.draw(this, layout, rawText, firstLine, backgrounds, ParagraphBleed.toPx(), ParagraphRadius.toPx(), soft)
+    painter.draw(this, layout, rawText, firstLine, backgrounds, ParagraphBleed.toPx(), ParagraphRadius.toPx(), soft, mapping)
 }
 
 /**
@@ -107,7 +108,8 @@ fun ParaText(
     modifier: Modifier = Modifier,
 ) {
     val soft = isSoftPaper(style.color)
-    val drawn = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedText(rawText, firstLine, segmentStart, align, para, soft) }
+    val formatted = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedTransformed(rawText, firstLine, segmentStart, align, para, soft) }
+    val drawn = formatted.text
     val backgrounds = para.backgrounds
     if (backgrounds.isEmpty()) {
         Text(drawn, style = style, modifier = modifier.fillMaxWidth())
@@ -121,7 +123,7 @@ fun ParaText(
         onTextLayout = { layout = it },
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft) },
+            .drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft, formatted.offsetMapping) },
     )
 }
 
@@ -145,6 +147,11 @@ fun ParaTextField(
     val layoutHolder = remember { mutableStateOf<TextLayoutResult?>(null) }
     val cursor = MaterialTheme.colorScheme.primary
     val soft = isSoftPaper(textStyle.color)
+    // 1.9.0: 首行缩进 adds drawn characters, so paragraph blocks map stored offsets to drawn ones.
+    val mapping = remember(value.text, visualTransformation, backgrounds.isEmpty()) {
+        if (backgrounds.isEmpty()) androidx.compose.ui.text.input.OffsetMapping.Identity
+        else visualTransformation.filter(androidx.compose.ui.text.AnnotatedString(value.text)).offsetMapping
+    }
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -158,7 +165,7 @@ fun ParaTextField(
                 Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft) },
+                    .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft, mapping) },
             ) {
                 if (value.text.isEmpty() && placeholder != null) placeholder()
                 inner()
@@ -228,7 +235,7 @@ fun dividerStyleLabel(style: String): String = when (style) {
 @Composable
 fun DividerPickerSheet(onPicked: (DividerToken) -> Unit, onDismiss: () -> Unit) {
     var colorHex by remember { mutableStateOf(DividerColors.first()) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    HalfScreenSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().background(CangxiaPaper).padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(tr(R.string.divider_title), fontSize = 18.sp, color = CangxiaInk)
             Text(tr(R.string.divider_tap_to_insert), fontSize = 12.sp, color = CangxiaMuted)

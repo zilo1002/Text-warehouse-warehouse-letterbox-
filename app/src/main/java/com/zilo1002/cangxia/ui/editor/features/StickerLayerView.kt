@@ -88,21 +88,37 @@ object StickerArt {
         }.also { listing = it }
     }
 
-    fun cached(value: String): ImageBitmap? = cache.get(value)
+    fun cached(kind: String, value: String): ImageBitmap? = cache.get("$kind:$value")
 
-    suspend fun load(context: Context, value: String): ImageBitmap? = cache.get(value) ?: withContext(Dispatchers.IO) {
-        if (value.contains("..")) return@withContext null
-        runCatching {
-            context.assets.open("stickers/$value.webp").use { BitmapFactory.decodeStream(it) }?.asImageBitmap()
-        }.getOrNull()?.also { cache.put(value, it) }
+    suspend fun load(context: Context, value: String): ImageBitmap? = load(context, PlacedSticker.KIND_ART, value)
+
+    /** A picture sticker: a shipped one ("art") or a drawn one in the media folder ("drawn"). */
+    suspend fun load(context: Context, kind: String, value: String): ImageBitmap? {
+        val key = "$kind:$value"
+        cache.get(key)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            if (value.contains("..")) return@withContext null
+            runCatching {
+                if (kind == PlacedSticker.KIND_DRAWN) {
+                    if (!StickerLayer.isPlainFileName(value)) null
+                    else com.zilo1002.cangxia.data.MediaFiles.file(context, value).takeIf { it.isFile }?.let { f ->
+                        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(f.path, opts)
+                        var sample = 1
+                        while (maxOf(opts.outWidth, opts.outHeight) / sample > 1024) sample *= 2
+                        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+                    }
+                } else context.assets.open("stickers/$value.webp").use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()?.asImageBitmap()?.also { cache.put(key, it) }
+        }
     }
 }
 
 @Composable
-fun rememberStickerBitmap(value: String): ImageBitmap? {
+fun rememberStickerBitmap(kind: String, value: String): ImageBitmap? {
     val context = LocalContext.current
-    val bitmap by produceState(StickerArt.cached(value), value) {
-        if (this.value == null) this.value = StickerArt.load(context, value)
+    val bitmap by produceState(StickerArt.cached(kind, value), kind, value) {
+        if (this.value == null) this.value = StickerArt.load(context, kind, value)
     }
     return bitmap
 }
@@ -126,7 +142,7 @@ fun StickerContent(kind: String, value: String, flip: Boolean, modifier: Modifie
                     .graphicsLayer { scaleX = (wPx / hPx) * (if (flip) -1f else 1f) },
             )
         } else {
-            val bitmap = rememberStickerBitmap(value)
+            val bitmap = rememberStickerBitmap(kind, value)
             if (bitmap != null) Image(
                 bitmap = bitmap,
                 contentDescription = null,
@@ -328,7 +344,7 @@ private fun StickerHandle(at: Offset, icon: ImageVector, label: String, color: C
 
 /** A sticker of [kind]/[value] placed with its centre at ([x] fraction of width, [y] dp), sized for its picture. */
 fun newSticker(existing: List<PlacedSticker>, kind: String, value: String, x: Float, y: Float, aspect: Float = 1f): PlacedSticker {
-    val side = if (kind == PlacedSticker.KIND_EMOJI) 72f else PlacedSticker.DEFAULT_SIDE
+    val side = when (kind) { PlacedSticker.KIND_EMOJI -> 72f; PlacedSticker.KIND_DRAWN -> 140f; else -> PlacedSticker.DEFAULT_SIDE }
     val a = aspect.takeIf { it.isFinite() && it > 0f } ?: 1f
     val w = if (a >= 1f) side else side * a
     val h = if (a >= 1f) side / a else side

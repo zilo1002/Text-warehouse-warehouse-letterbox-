@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Description
@@ -185,6 +186,8 @@ fun AboutScreen(
             install(candidate)
         }
     }
+    var showChangelog by remember { mutableStateOf(false) }
+    if (showChangelog) ChangelogDialog(onDismiss = { showChangelog = false })
     checkState?.let { state ->
         CheckUpdateDialog(
             state = state,
@@ -253,6 +256,9 @@ fun AboutScreen(
             )
             Spacer(Modifier.height(20.dp))
             AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub)) { checkForUpdate() }
+            HorizontalDivider()
+            // 1.9.0 更新日志: what each version changed.
+            AboutEntry(Icons.Default.History, tr(R.string.about_changelog), tr(R.string.about_changelog_sub)) { showChangelog = true }
             HorizontalDivider()
             AboutEntry(Icons.Default.Policy, tr(LegalDoc.PRIVACY.titleRes), tr(R.string.privacy_policy_sub)) { onOpenDocument(LegalDoc.PRIVACY) }
             HorizontalDivider()

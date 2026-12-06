@@ -666,8 +666,8 @@ fun EditorScreen(
         val x = (local.x / box.size.width).coerceIn(0f, 1f)
         val y = local.y.coerceIn(0f, box.size.height.toFloat()) / density
         scope.launch {
-            val aspect = if (kind == PlacedSticker.KIND_ART) {
-                StickerArt.load(context, value)?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+            val aspect = if (kind != PlacedSticker.KIND_EMOJI) {
+                StickerArt.load(context, kind, value)?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
             } else 1f
             val sticker = newSticker(stickers, kind, value, x, y, aspect)
             stickers = stickers + sticker
@@ -735,7 +735,9 @@ fun EditorScreen(
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
     val backgroundTextColor = photoColors?.text ?: paperTextColor
     val chromeColor = photoColors?.text ?: CangxiaInk
-    EdgeToEdgeWhile(enabled = hasPhoto, lightIcons = photoColors?.lightText ?: false)
+    // 1.9.0: the editor always draws edge to edge, so the keyboard's insets animate with it and the toolbar rides up
+    // together with the keyboard (with the window resized for the keyboard, the toolbar only jumped up afterwards).
+    EdgeToEdgeWhile(enabled = true, lightIcons = photoColors?.lightText ?: com.zilo1002.cangxia.ui.editor.features.isSoftPaper(backgroundTextColor))
     // Eye protection applies to every selected paper, not just the default one.
     // Blend a warm paper tone underneath the chosen color so its texture and identity remain visible.
     val pageBackground = if (eyeProtection) {
@@ -1176,14 +1178,18 @@ fun EditorScreen(
             },
             onDismiss = { sheet = null },
         )
-        "drawing" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
+        "drawing" -> ModalBottomSheet(
+            onDismissRequest = { sheet = null },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
             DrawingPad(
                 initialMode = drawMode,
                 onDrawingSaved = { fileName, mode ->
-                    insertInlineAttachment(
-                        EditorAttachment(kind = "drawing", path = fileName, extra = mode),
-                    )
                     sheet = null
+                    // 1.9.0: a drawn sticker floats over the letter like any sticker; a drawn picture is inserted
+                    // like a picture from the media library (same floating toolbar, layouts and caption).
+                    if (mode == "sticker") placeSticker(PlacedSticker.KIND_DRAWN, fileName, null)
+                    else insertInlineAttachment(EditorAttachment(kind = "photo", path = fileName))
                 },
                 onDismiss = { sheet = null },
             )
@@ -1231,7 +1237,7 @@ fun EditorScreen(
             },
             onDismiss = { sheet = null },
         )
-        "font" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
+        "font" -> com.zilo1002.cangxia.ui.editor.features.HalfScreenSheet(onDismissRequest = { sheet = null }, scroll = false) {
             FontPanel(
                 currentFamily = fontFamily,
                 currentSizeSp = fontSizeSp,

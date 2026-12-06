@@ -131,6 +131,25 @@ private fun strokePathEffect(dashStyle: DashStyle): PathEffect? = when (dashStyl
 }
 
 /** Writes [bitmap] as a PNG into filesDir/media and returns the file name. */
+/** The part of [bitmap] the strokes cover, with a little margin (the whole bitmap if nothing was drawn). */
+private fun cropToStrokes(bitmap: Bitmap, strokes: List<Stroke>): Bitmap {
+    if (strokes.isEmpty()) return bitmap
+    var left = Float.MAX_VALUE; var top = Float.MAX_VALUE; var right = -Float.MAX_VALUE; var bottom = -Float.MAX_VALUE
+    for (stroke in strokes) {
+        val half = stroke.widthPx / 2f + 2f
+        for (p in stroke.points) {
+            left = minOf(left, p.x - half); top = minOf(top, p.y - half)
+            right = maxOf(right, p.x + half); bottom = maxOf(bottom, p.y + half)
+        }
+    }
+    val margin = 12f
+    val l = (left - margin).toInt().coerceIn(0, bitmap.width - 1)
+    val t = (top - margin).toInt().coerceIn(0, bitmap.height - 1)
+    val r = (right + margin).toInt().coerceIn(l + 1, bitmap.width)
+    val b = (bottom + margin).toInt().coerceIn(t + 1, bitmap.height)
+    return Bitmap.createBitmap(bitmap, l, t, r - l, b - t)
+}
+
 private fun savePngToMedia(context: Context, bitmap: Bitmap, mode: String): String {
     val dir = File(context.filesDir, "media").apply { if (!exists()) mkdirs() }
     val name = "drawing_${mode}_${System.currentTimeMillis()}.png"
@@ -142,7 +161,7 @@ private fun savePngToMedia(context: Context, bitmap: Bitmap, mode: String): Stri
 
 /**
  * A small drawing pad with two modes:
- * - "sticker" (画一张贴纸): strokes render on a white background.
+ * - "sticker" (画一张贴纸): transparent, cut to the drawing; placed as a floating sticker.
  * - "picture" (画一张图): strokes render on a transparent background.
  *
  * Tools: marker, highlighter (wide, semi-transparent), pencil (thin),
@@ -197,15 +216,16 @@ fun DrawingPad(
             val name = withContext(Dispatchers.IO) {
                 val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                 val androidCanvas = AndroidCanvas(bitmap)
-                if (saveMode == "sticker") {
-                    androidCanvas.drawColor(android.graphics.Color.WHITE)
-                }
+                // 1.9.0: a drawn sticker has no background (it sits over the text like any sticker) and is cut to
+                // the drawing itself; a drawn picture keeps the whole canvas.
                 for (stroke in snapshot) {
                     drawStrokeOnBitmap(androidCanvas, stroke)
                 }
+                val output = if (saveMode == "sticker") cropToStrokes(bitmap, snapshot) else bitmap
                 try {
-                    savePngToMedia(context, bitmap, saveMode)
+                    savePngToMedia(context, output, saveMode)
                 } finally {
+                    if (output !== bitmap) output.recycle()
                     bitmap.recycle()
                 }
             }
@@ -492,9 +512,8 @@ fun DrawingPad(
                 Text(text = stringResource(R.string.m2_cancel), color = CangxiaAccentDark)
             }
             Spacer(modifier = Modifier.width(8.dp))
-            val saveLabel = stringResource(
-                if (isSticker) R.string.m2_draw_save_sticker else R.string.m2_draw_save_picture,
-            )
+            // 1.9.0: the button says what it does: 插入.
+            val saveLabel = stringResource(R.string.draw_insert)
             Button(
                 onClick = { saveDrawing() },
                 enabled = !saving && strokes.isNotEmpty(),
@@ -504,7 +523,7 @@ fun DrawingPad(
                     contentColor = CangxiaInk,
                 ),
             ) {
-                Icon(Icons.Default.Save, contentDescription = saveLabel)
+                Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = if (saving) stringResource(R.string.m2_saving) else saveLabel)
             }

@@ -87,6 +87,7 @@ import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.runtime.saveable.listSaver
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
@@ -363,7 +364,9 @@ fun HomeScreen(
         },
     ) {
     Scaffold(
-        containerColor = CangxiaBackground,
+        // 1.9.0 主题: the theme's colour and backdrop pattern behind the letters.
+        modifier = Modifier.themeBackdrop(CangxiaPalettes.current),
+        containerColor = Color.Transparent,
         topBar = {
             HomeTopBar(
                 onOpenDrawer = { scope.launch { drawerState.open() } },

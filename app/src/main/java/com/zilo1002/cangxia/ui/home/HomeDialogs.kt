@@ -46,6 +46,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
@@ -276,7 +277,7 @@ internal fun RestoreSummaryDialog(
 internal fun PaletteSwatch(palette: CangxiaPaletteOption) {
     Box(
         Modifier.size(width = 52.dp, height = 32.dp).clip(RoundedCornerShape(7.dp))
-            .background(palette.background).border(1.dp, palette.border, RoundedCornerShape(7.dp)),
+            .themeBackdrop(palette).border(1.dp, palette.border, RoundedCornerShape(7.dp)),
     ) {
         Box(
             Modifier.padding(start = 6.dp, top = 6.dp).size(width = 30.dp, height = 20.dp)

@@ -10,7 +10,10 @@ class CangxiaPalettesTest {
         val keys = CangxiaPalettes.options.map { it.key }
         // Stored in preferences: the first three ids never change.
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
-        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye"), keys)
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint"), keys)
+        // 1.9.0 主题: every theme has its own backdrop pattern.
+        assertTrue(CangxiaPalettes.options.all { it.pattern != ThemePattern.NONE })
+        assertTrue(CangxiaPalettes.options.first { it.key == "galaxy" }.isDark)
         assertEquals(keys.size, keys.toSet().size)
         assertEquals(keys.size, CangxiaPalettes.options.map { it.nameRes }.toSet().size)
         assertTrue(CangxiaPalettes.options.first { it.key == "night" }.isDark)

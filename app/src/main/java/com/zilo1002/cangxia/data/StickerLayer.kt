@@ -33,6 +33,8 @@ data class PlacedSticker(
     companion object {
         const val KIND_EMOJI = "emoji"
         const val KIND_ART = "art"
+        /** 1.9.0 画一张贴纸: a drawing saved in the media folder; value = its file name. */
+        const val KIND_DRAWN = "drawn"
         const val MIN_SIDE = 24f
         const val MAX_SIDE = 640f
         const val DEFAULT_SIDE = 96f
@@ -46,8 +48,9 @@ object StickerLayer {
         raw.split('\n').forEachIndexed { index, line ->
             val f = line.split('|')
             if (f.size < 8) return@forEachIndexed
-            val kind = f[0].takeIf { it == PlacedSticker.KIND_EMOJI || it == PlacedSticker.KIND_ART } ?: return@forEachIndexed
+            val kind = f[0].takeIf { it == PlacedSticker.KIND_EMOJI || it == PlacedSticker.KIND_ART || it == PlacedSticker.KIND_DRAWN } ?: return@forEachIndexed
             val value = f[1].takeIf { it.isNotBlank() } ?: return@forEachIndexed
+            if (kind == PlacedSticker.KIND_DRAWN && !isPlainFileName(value)) return@forEachIndexed
             val x = f[2].toFloatOrNull()?.takeIf { it.isFinite() } ?: return@forEachIndexed
             val y = f[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: return@forEachIndexed
             val w = f[4].toFloatOrNull()?.takeIf { it.isFinite() } ?: return@forEachIndexed
@@ -76,6 +79,20 @@ object StickerLayer {
             if (s.flip) "1" else "0",
         ).joinToString("|")
     }
+
+    /** Media file names of the drawn stickers in [raw] (they travel with backups and are deleted with the letter). */
+    fun drawnFiles(raw: String?): List<String> =
+        parse(raw).filter { it.kind == PlacedSticker.KIND_DRAWN }.map { it.value }.distinct()
+
+    /** [raw] with each drawn sticker's file renamed by [rename] (restoring a backup gives files new names). */
+    fun renameDrawn(raw: String?, rename: (String) -> String): String {
+        val list = parse(raw)
+        if (list.none { it.kind == PlacedSticker.KIND_DRAWN }) return raw.orEmpty()
+        return encode(list.map { if (it.kind == PlacedSticker.KIND_DRAWN) it.copy(value = rename(it.value)) else it })
+    }
+
+    fun isPlainFileName(name: String): Boolean =
+        name.isNotBlank() && !name.contains('/') && !name.contains('\\') && !name.contains("..")
 
     fun clampSide(v: Float): Float = v.coerceIn(PlacedSticker.MIN_SIDE, PlacedSticker.MAX_SIDE)
 

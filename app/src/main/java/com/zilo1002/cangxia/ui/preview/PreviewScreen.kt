@@ -179,13 +179,31 @@ fun PreviewScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
+    // 1.9.0: 导出 PDF first asks for the layout (columns, alignment, paper, text size), then where to save.
+    var pdfOptions by remember { mutableStateOf(PdfOptions()) }
+    var showPdfOptions by remember { mutableStateOf(false) }
     val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val saved = note
+        val chosen = pdfOptions
         if (uri != null && saved != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved, attachments) } }
+            runCatching { withContext(Dispatchers.IO) { writeNotePdf(context, uri, saved, attachments, chosen) } }
                 .onSuccess { Toast.makeText(context, tr(R.string.pdf_saved), Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
+    }
+    if (showPdfOptions) {
+        PdfOptionsDialog(
+            initial = pdfOptions,
+            onDismiss = { showPdfOptions = false },
+            onSave = { chosen ->
+                pdfOptions = chosen
+                showPdfOptions = false
+                note?.let { saved ->
+                    val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
+                    pdfLauncher.launch(tr(R.string.pdf_file_name, stem))
+                }
+            },
+        )
     }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showHistoryDialog by remember { mutableStateOf(false) }
@@ -400,10 +418,7 @@ fun PreviewScreen(
                         })
                         DropdownMenuItem(text = { Text(tr(R.string.save_as_pdf)) }, onClick = {
                             menuExpanded = false
-                            note?.let { saved ->
-                                val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
-                                pdfLauncher.launch(tr(R.string.pdf_file_name, stem))
-                            }
+                            if (note != null) showPdfOptions = true
                         })
                         DropdownMenuItem(text = { Text(tr(R.string.delete_this_letter)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
@@ -779,15 +794,21 @@ private fun shareNoteCardImage(context: Context, file: File) {
     context.startActivity(Intent.createChooser(share, tr(R.string.share_this_letter)))
 }
 
-private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>) {
+private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions()) {
     val pdf = PdfDocument()
-    val pageWidth = 595
-    val pageHeight = 842
-    val margin = 48f
-    val contentWidth = pageWidth - margin * 2
+    // 1.9.0 导出 PDF 选项: paper, columns (一栏 to 四栏), alignment, text size, date line.
+    val pageWidth = options.paper.widthPt
+    val pageHeight = options.paper.heightPt
+    val margin = if (options.columns >= 3) 36f else 48f
+    val pageContentWidth = pageWidth - margin * 2
+    val columnGap = 18f
+    val contentWidth = (pageContentWidth - columnGap * (options.columns - 1)) / options.columns
+    var column = 0
+    var columnTop = margin
+    fun columnLeft() = margin + column * (contentWidth + columnGap)
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
     val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 11f }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f * options.textScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
     val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 12f }
     var pageNumber = 1
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
@@ -801,29 +822,44 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         canvas = page.canvas
         pageOpen = true
         y = margin
+        column = 0
+        columnTop = margin
+    }
+    /** Next column, or the first column of a new page after the last one. */
+    fun advance() {
+        if (column < options.columns - 1) {
+            column++
+            y = columnTop
+        } else newPage()
     }
     try {
         if (note.title.isNotBlank()) {
-            canvas.drawText(note.title.take(50), margin, y + titlePaint.textSize, titlePaint)
+            canvas.drawText(note.title.take(if (options.columns > 1) 80 else 50), margin, y + titlePaint.textSize, titlePaint)
             y += titlePaint.textSize + 12f
         }
-        canvas.drawText(formatDateTime(note.createdAt), margin, y + metaPaint.textSize, metaPaint)
-        y += metaPaint.textSize + 24f
+        if (options.showDate) {
+            canvas.drawText(formatDateTime(note.createdAt), margin, y + metaPaint.textSize, metaPaint)
+            y += metaPaint.textSize + 24f
+        } else y += 12f
+        columnTop = y
         val anchored = attachments.mapNotNull { attachment ->
             InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
         }.toMap()
         val rendered = mutableSetOf<Long>()
         val lineHeight = bodyPaint.textSize * 1.65f
         fun drawTextChunk(text: String) {
-            wrapPdfText(text, bodyPaint, contentWidth).forEach { line ->
-                if (y + lineHeight > pageHeight - margin) newPage()
-                if (line.isNotEmpty()) canvas.drawText(line, margin, y + bodyPaint.textSize, bodyPaint)
-                y += lineHeight
+            for (paragraph in text.split('\n')) {
+                val lines = wrapPdfText(paragraph, bodyPaint, contentWidth)
+                lines.forEachIndexed { index, line ->
+                    if (y + lineHeight > pageHeight - margin) advance()
+                    if (line.isNotEmpty()) drawAlignedPdfLine(canvas, line, columnLeft(), contentWidth, y + bodyPaint.textSize, bodyPaint, options.align, index == lines.lastIndex)
+                    y += lineHeight
+                }
             }
         }
         fun drawMedia(attachment: Attachment) {
-            if (y + 42f > pageHeight - margin) newPage()
-            canvas.drawText(attachmentLabel(attachment), margin, y + mediaPaint.textSize, mediaPaint)
+            if (y + 42f > pageHeight - margin) advance()
+            canvas.drawText(attachmentLabel(attachment), columnLeft(), y + mediaPaint.textSize, mediaPaint)
             y += mediaPaint.textSize + 8f
             val bitmap = loadPdfAttachmentBitmap(context, attachment)
             // 1.6.6: the picture's own layout (width, alignment, frame, caption); BLEED = full content width here.
@@ -833,17 +869,17 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                     val maxWidth = contentWidth * layout.widthFraction
                     var maxHeight = minOf(250f, pageHeight - margin - y)
                     if (maxHeight < 48f) {
-                        newPage()
+                        advance()
                         maxHeight = minOf(250f, pageHeight - margin - y)
                     }
                     val scale = minOf(maxWidth / bitmap.width, maxHeight / bitmap.height)
                     val drawWidth = bitmap.width * scale
                     val drawHeight = bitmap.height * scale
-                    if (y + drawHeight > pageHeight - margin) newPage()
+                    if (y + drawHeight > pageHeight - margin) advance()
                     val left = when (layout.align) {
-                        MediaAlign.LEFT -> margin
-                        MediaAlign.RIGHT -> margin + contentWidth - drawWidth
-                        else -> margin + (contentWidth - drawWidth) / 2f
+                        MediaAlign.LEFT -> columnLeft()
+                        MediaAlign.RIGHT -> columnLeft() + contentWidth - drawWidth
+                        else -> columnLeft() + (contentWidth - drawWidth) / 2f
                     }
                     val rect = RectF(left, y, left + drawWidth, y + drawHeight)
                     val radius = if (layout.rounded && layout.frame != MediaFrame.POLAROID) 8f else 0f
@@ -869,9 +905,9 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                     if (layout.caption.isNotBlank()) {
                         val captionPaint = Paint(bodyPaint).apply { textSize = bodyPaint.textSize * .82f; color = android.graphics.Color.rgb(110, 105, 96) }
                         wrapPdfText(layout.caption, captionPaint, maxWidth).forEach { line ->
-                            if (y + lineHeight > pageHeight - margin) newPage()
+                            if (y + lineHeight > pageHeight - margin) advance()
                             val w = captionPaint.measureText(line)
-                            val x = when (layout.align) { MediaAlign.LEFT -> margin; MediaAlign.RIGHT -> margin + contentWidth - w; else -> margin + (contentWidth - w) / 2f }
+                            val x = when (layout.align) { MediaAlign.LEFT -> columnLeft(); MediaAlign.RIGHT -> columnLeft() + contentWidth - w; else -> columnLeft() + (contentWidth - w) / 2f }
                             canvas.drawText(line, x, y + captionPaint.textSize, captionPaint)
                             y += captionPaint.textSize + 6f
                         }
@@ -887,7 +923,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                     "video" -> tr(R.string.pdf_video_unavailable)
                     else -> tr(R.string.pdf_media_unavailable)
                 }
-                canvas.drawText(detail.take(70), margin, y + bodyPaint.textSize, bodyPaint)
+                canvas.drawText(detail.take(70), columnLeft(), y + bodyPaint.textSize, bodyPaint)
                 y += lineHeight + 10f
             }
         }
@@ -908,8 +944,8 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             anchor == null || anchor !in InlineMediaAnchors.parse(note.body).mapNotNull { it.anchorId }.toSet()
         }.forEachIndexed { index, attachment ->
             if (attachment.id !in rendered) {
-                if (y + 42f > pageHeight - margin) newPage()
-                canvas.drawText(tr(R.string.pdf_attachment_n, index + 1), margin, y + mediaPaint.textSize, mediaPaint)
+                if (y + 42f > pageHeight - margin) advance()
+                canvas.drawText(tr(R.string.pdf_attachment_n, index + 1), columnLeft(), y + mediaPaint.textSize, mediaPaint)
                 y += 4f
                 drawMedia(attachment)
             }

@@ -59,6 +59,16 @@ object BackupManager {
                         backgroundFile!!.inputStream().use { it.copyTo(zip) }
                         zip.closeEntry()
                     }
+                    // 1.9.0: drawn stickers' pictures travel with the letter.
+                    for (drawn in StickerLayer.drawnFiles(note.stickers)) {
+                        val entryName = "media/$drawn"
+                        val file = MediaFiles.file(context, drawn)
+                        if (file.isFile && mediaWritten.add(entryName)) {
+                            zip.putNextEntry(ZipEntry(entryName))
+                            file.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
                     var revisions = db.noteRevisionDao().forNote(note.id)
                     if (revisions.isEmpty()) {
                         val currentAttachments = db.attachmentDao().getByNote(note.id)
@@ -73,6 +83,7 @@ object BackupManager {
                         revisionNote?.optString("fontFamily")?.takeIf { UserFontStore.isUserFontId(it) }?.let(usedUserFonts::add)
                         val paths = mutableSetOf<String>()
                         revisionNote?.optString("envelopeBackgroundPath")?.takeIf { it.isNotBlank() }?.let(paths::add)
+                        paths += StickerLayer.drawnFiles(revisionNote?.optString("stickers"))
                         val revisionAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
                         for (index in 0 until revisionAttachments.length()) {
                             revisionAttachments.optJSONObject(index)?.optString("path")?.takeIf { it.isNotBlank() }?.let(paths::add)
@@ -195,7 +206,12 @@ object BackupManager {
                     }
                     val backgroundEntry = item.optString("envelopeBackgroundFileEntry")
                     val backgroundPath = if (backgroundEntry.isNotBlank()) installMedia(backgroundEntry, backgroundEntry) else ""
-                    val note = item.toNote().copy(envelopeBackgroundPath = backgroundPath)
+                    val note = item.toNote().let { restored ->
+                        restored.copy(
+                            envelopeBackgroundPath = backgroundPath,
+                            stickers = StickerLayer.renameDrawn(restored.stickers) { installMedia("media/$it", it) },
+                        )
+                    }
                     val insertedId = if (replacing) {
                         db.attachmentDao().deleteByNote(originalId)
                         db.noteRevisionDao().deleteForNote(originalId)
@@ -231,6 +247,9 @@ object BackupManager {
                         val snapNote = snapshot.optJSONObject("note") ?: continue
                         val oldBackground = snapNote.optString("envelopeBackgroundPath")
                         if (oldBackground.isNotBlank()) snapNote.put("envelopeBackgroundPath", installMedia("media/${oldBackground.substringAfterLast('/')}" , oldBackground))
+                        snapNote.optString("stickers").takeIf { it.isNotBlank() }?.let { raw ->
+                            snapNote.put("stickers", StickerLayer.renameDrawn(raw) { installMedia("media/$it", it) })
+                        }
                         val snapAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
                         for (k in 0 until snapAttachments.length()) {
                             val historicalAttachment = snapAttachments.optJSONObject(k) ?: continue

@@ -70,7 +70,7 @@ class EdgeToEdgeRequestsTest {
     fun editorAndReaderBothUseTheSharedHelperAndThePaneDoesNot() {
         val editorSrc = File("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt").readText()
         val readerSrc = File("src/main/java/com/zilo1002/cangxia/ui/preview/PreviewScreen.kt").readText()
-        assertTrue(editorSrc.contains("EdgeToEdgeWhile(enabled = hasPhoto"))
+        assertTrue(editorSrc.contains("EdgeToEdgeWhile(enabled = true"))
         assertTrue(readerSrc.contains("EdgeToEdgeWhile(enabled = hasPhoto && !inPane"))
         // Nobody restores the window on their own any more.
         listOf(editorSrc, readerSrc).forEach { assertTrue(!it.contains("setDecorFitsSystemWindows")) }

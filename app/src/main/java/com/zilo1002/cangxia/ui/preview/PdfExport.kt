@@ -1,0 +1,165 @@
+package com.zilo1002.cangxia.ui.preview
+
+import android.graphics.Canvas
+import android.graphics.Paint
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.util.tr
+
+/** 1.9.0 导出 PDF: text alignment in the PDF. */
+enum class PdfAlign(val label: Int) {
+    LEFT(R.string.pdf_align_left),
+    RIGHT(R.string.pdf_align_right),
+    CENTER(R.string.pdf_align_center),
+    /** 两端对齐: every line but a paragraph's last fills the column. */
+    JUSTIFY(R.string.pdf_align_justify),
+    /** 分散对齐: every line, the last one too, is spread across the column. */
+    DISTRIBUTE(R.string.pdf_align_distribute),
+}
+
+/** Paper sizes in PDF points (1/72 inch). */
+enum class PdfPaper(val label: Int, val widthPt: Int, val heightPt: Int) {
+    A4(R.string.pdf_paper_a4, 595, 842),
+    A5(R.string.pdf_paper_a5, 420, 595),
+    LETTER(R.string.pdf_paper_letter, 612, 792),
+}
+
+data class PdfOptions(
+    val columns: Int = 1,
+    val align: PdfAlign = PdfAlign.LEFT,
+    val paper: PdfPaper = PdfPaper.A4,
+    /** Body text size: 0.85 small, 1 medium, 1.2 large. */
+    val textScale: Float = 1f,
+    val showDate: Boolean = true,
+)
+
+/** Draws one wrapped line in a column of [width] starting at [left], aligned as [align]. */
+internal fun drawAlignedPdfLine(canvas: Canvas, line: String, left: Float, width: Float, baseline: Float, paint: Paint, align: PdfAlign, lastOfParagraph: Boolean) {
+    val textWidth = paint.measureText(line)
+    val spread = align == PdfAlign.DISTRIBUTE || (align == PdfAlign.JUSTIFY && !lastOfParagraph)
+    val chars = line.codePoints().toArray().map { String(Character.toChars(it)) }
+    if (spread && chars.size > 1 && textWidth < width) {
+        val widths = chars.map { paint.measureText(it) }
+        val gap = (width - widths.sum()) / (chars.size - 1)
+        var x = left
+        chars.forEachIndexed { i, c ->
+            canvas.drawText(c, x, baseline, paint)
+            x += widths[i] + gap
+        }
+        return
+    }
+    val x = when (align) {
+        PdfAlign.RIGHT -> left + width - textWidth
+        PdfAlign.CENTER -> left + (width - textWidth) / 2f
+        PdfAlign.DISTRIBUTE -> left + (width - textWidth) / 2f
+        else -> left
+    }
+    canvas.drawText(line, x, baseline, paint)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
+    Text(title, fontSize = 14.sp, color = CangxiaMuted)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in options) {
+            val on = option == selected
+            Text(
+                label(option),
+                fontSize = 14.sp,
+                color = if (on) CangxiaPaper else CangxiaInk,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (on) CangxiaAccentDark else Color.Transparent)
+                    .border(1.dp, if (on) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(16.dp))
+                    .clickable { onPick(option) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+/** 导出 PDF options: 分栏, 对齐方式, 纸张, 字号, 日期; 保存为 PDF at the bottom right. */
+@Composable
+fun PdfOptionsDialog(initial: PdfOptions, onDismiss: () -> Unit, onSave: (PdfOptions) -> Unit) {
+    var options by remember { mutableStateOf(initial) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .clip(RoundedCornerShape(20.dp))
+                .background(CangxiaPaper)
+                .padding(20.dp),
+        ) {
+            Text(tr(R.string.pdf_options_title), fontSize = 18.sp, color = CangxiaInk)
+            Spacer(Modifier.height(14.dp))
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }
+                ChoiceRow(tr(R.string.pdf_align), PdfAlign.entries, options.align, { tr(it.label) }) { options = options.copy(align = it) }
+                ChoiceRow(tr(R.string.pdf_paper), PdfPaper.entries, options.paper, { tr(it.label) }) { options = options.copy(paper = it) }
+                ChoiceRow(tr(R.string.pdf_text_size), listOf(.85f, 1f, 1.2f), options.textScale, {
+                    tr(if (it < 1f) R.string.pdf_size_small else if (it > 1f) R.string.pdf_size_large else R.string.pdf_size_medium)
+                }) { options = options.copy(textScale = it) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(R.string.pdf_show_date), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.weight(1f))
+                    Switch(checked = options.showDate, onCheckedChange = { options = options.copy(showDate = it) })
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss) { Text(tr(R.string.m2_cancel), color = CangxiaAccentDark) }
+                Spacer(Modifier.padding(4.dp))
+                Button(
+                    onClick = { onSave(options) },
+                    colors = ButtonDefaults.buttonColors(containerColor = CangxiaAccent, contentColor = CangxiaInk),
+                ) { Text(tr(R.string.save_as_pdf)) }
+            }
+        }
+    }
+}
+
+private fun columnLabel(n: Int): Int = when (n) {
+    2 -> R.string.pdf_columns_2
+    3 -> R.string.pdf_columns_3
+    4 -> R.string.pdf_columns_4
+    else -> R.string.pdf_columns_1
+}
