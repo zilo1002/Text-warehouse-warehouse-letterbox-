@@ -206,7 +206,9 @@ fun androidx.compose.ui.graphics.drawscope.DrawScope.paintChoiceMarks(layout: Te
     val text = l.layoutInput.text.text
     val ink = if (textColor == androidx.compose.ui.graphics.Color.Unspecified) CangxiaInk else textColor
     for (i in choiceMarkOffsets(text)) {
-        val b = l.getBoundingBox(i)
+        // 2.0.3: never let a mark that is being edited away take the app down while drawing.
+        if (i !in text.indices) continue
+        val b = runCatching { l.getBoundingBox(i) }.getOrNull() ?: continue
         val side = minOf(b.height * .62f, maxOf(b.width, b.height * .5f) * .95f)
         val c = Offset((b.left + b.right) / 2f, (b.top + b.bottom) / 2f)
         val stroke = (side * .1f).coerceAtLeast(1.5f)

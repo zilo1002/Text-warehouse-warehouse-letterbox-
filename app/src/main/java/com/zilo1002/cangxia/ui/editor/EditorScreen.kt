@@ -807,7 +807,12 @@ fun EditorScreen(
     val paraSpec = remember(paraStyle) { ParaStyle.parse(paraStyle) }
     // 1.8.6: dividers and paragraph backgrounds need the block layout (one field per text run, drawn backgrounds).
     val hasDividers = remember(bodySegments) { bodySegments.any { it.divider != null } }
-    val useBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text)
+    // 2.0.3: once the block layout is used it stays for this editing session, so removing the last ☐ / ○ (or
+    // background) does not swap the text field out from under the keyboard mid-edit.
+    var blockLayoutSticky by remember { mutableStateOf(false) }
+    val needsBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text)
+    if (needsBlockLayout && !blockLayoutSticky) SideEffect { blockLayoutSticky = true }
+    val useBlockLayout = needsBlockLayout || blockLayoutSticky
 
     // Page background + text colour (see the precedence note above).
     val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)

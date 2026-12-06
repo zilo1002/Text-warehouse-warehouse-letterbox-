@@ -282,9 +282,10 @@ class FormattedTextTransformation(
 
 /** Only the parts that change the drawn text matter here (paragraph backgrounds are drawn separately). */
 fun formattedTransformation(firstLine: Int, segmentStart: Int, align: LineAlign, para: ParaStyle, soft: Boolean = false): VisualTransformation {
+    // 2.0.3: always the formatted transformation: with nothing formatted it still hides the ☐ / ○ glyphs behind
+    // their painted boxes (and is the plain text otherwise).
     val textPart = para.copy(backgrounds = emptyMap())
-    return if (align.lines.isEmpty() && textPart.isEmpty) VisualTransformation.None
-    else FormattedTextTransformation(firstLine, segmentStart, align, textPart, soft)
+    return FormattedTextTransformation(firstLine, segmentStart, align, textPart, soft)
 }
 
 fun lineAlignTransformation(firstLine: Int, spec: LineAlign): VisualTransformation =

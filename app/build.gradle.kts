@@ -21,8 +21,8 @@ android {
         applicationId = "com.zilo1002.cangxia"
         minSdk = 26
         targetSdk = 34
-        versionCode = 77
-        versionName = "2.0.2"
+        versionCode = 78
+        versionName = "2.0.3"
         // 1.6.2 i18n: ship only the app's own languages (drops unused library translations).
         // values/ = English (fallback), values-zh = 简体中文, zh-rTW / zh-rHK = 繁體中文, ja, ko.
         resourceConfigurations += listOf("en", "zh", "zh-rTW", "zh-rHK", "ja", "ko")
@@ -109,4 +109,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    // 2.0.3: editor and share-card behaviour is exercised under Robolectric (typing, deleting, drawing).
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 }

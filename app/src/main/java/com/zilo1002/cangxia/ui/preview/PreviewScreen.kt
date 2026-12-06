@@ -770,7 +770,7 @@ internal fun printableInk(hex: String): Int {
 }
 
 /** Draws the letter's share card and writes it to the share cache (call off the main thread). */
-private fun renderNoteCardImage(context: Context, note: Note, attachments: List<Attachment>): File {
+internal fun renderNoteCardImage(context: Context, note: Note, attachments: List<Attachment>): File {
     val margin = 100f
     val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f
@@ -966,8 +966,11 @@ private fun renderNoteCardImage(context: Context, note: Note, attachments: List<
     }
 
     // 1.8.1: the card is fully opaque, so a high-quality JPEG looks the same as the old PNG and encodes much faster.
-    File(context.cacheDir, "shared/letter-${note.id}.png").delete()
-    val file = File(context.cacheDir, "shared/letter-${note.id}.jpg").apply { parentFile?.mkdirs() }
+    // 2.0.3: a new file name every time, so the share sheet (and the app it goes to) never shows an older card it
+    // kept for the same address; the earlier cards of this letter are removed.
+    val dir = File(context.cacheDir, "shared").apply { mkdirs() }
+    dir.listFiles { f -> f.name.startsWith("letter-${note.id}.") || f.name.startsWith("letter-${note.id}-") }?.forEach { it.delete() }
+    val file = File(dir, "letter-${note.id}-${System.currentTimeMillis()}.jpg")
     file.outputStream().buffered().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     bitmap.recycle()
     return file
