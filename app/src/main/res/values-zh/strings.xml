@@ -470,7 +470,7 @@
     <string name="privacy_policy">隐私政策</string>
     <string name="privacy_policy_sub">仓匣保存了什么、需要哪些权限、如何删除</string>
     <string name="reader_placeholder">在左边选一封信，在这里阅读</string>
-    <string name="reader_title">阅读记录</string>
+    <string name="reader_title">阅读</string>
     <string name="record_system_audio">录系统声音</string>
     <string name="record_time">记录时间</string>
     <string name="record_time_hint">使用 24 小时制，格式为 时:分。</string>
@@ -762,4 +762,8 @@
     <string name="editor_unsaved_body">你改过这篇笔记，还没有保存。</string>
     <string name="editor_unsaved_save">保存</string>
     <string name="editor_unsaved_discard">不保存</string>
+    <string name="reader_search_hint">搜索本篇内容</string>
+    <string name="reader_search_none">无结果</string>
+    <string name="reader_search_previous">上一处</string>
+    <string name="reader_search_next">下一处</string>
 </resources>

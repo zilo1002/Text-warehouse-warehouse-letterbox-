@@ -768,4 +768,8 @@
     <string name="editor_unsaved_body">You changed this letter but haven\'t saved it.</string>
     <string name="editor_unsaved_save">Save</string>
     <string name="editor_unsaved_discard">Don\'t save</string>
+    <string name="reader_search_hint">Search this letter</string>
+    <string name="reader_search_none">No results</string>
+    <string name="reader_search_previous">Previous</string>
+    <string name="reader_search_next">Next</string>
 </resources>

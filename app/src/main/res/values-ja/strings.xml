@@ -762,4 +762,8 @@
     <string name="editor_unsaved_body">このメモは変更されていますが、まだ保存されていません。</string>
     <string name="editor_unsaved_save">保存</string>
     <string name="editor_unsaved_discard">保存しない</string>
+    <string name="reader_search_hint">この手紙を検索</string>
+    <string name="reader_search_none">見つかりません</string>
+    <string name="reader_search_previous">前へ</string>
+    <string name="reader_search_next">次へ</string>
 </resources>

@@ -24,6 +24,7 @@ import android.graphics.Typeface
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
@@ -56,6 +57,9 @@ import androidx.compose.material.icons.filled.Close
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -86,6 +90,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -206,6 +212,13 @@ fun PreviewScreen(
         )
     }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    // 1.9.4 搜索本篇: query, the current match (global index over the body) and where the scroll viewport sits.
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchIndex by remember { mutableStateOf(0) }
+    val readerScroll = rememberScrollState()
+    var viewportTop by remember { mutableStateOf(0f) }
+    var viewportHeight by remember { mutableStateOf(0) }
     var showHistoryDialog by remember { mutableStateOf(false) }
     var revisions by remember { mutableStateOf<List<NoteRevision>>(emptyList()) }
     var selectedRevision by remember { mutableStateOf<NoteRevision?>(null) }
@@ -331,6 +344,18 @@ fun PreviewScreen(
         )
     }
 
+    val searchSegments = remember(current?.body) { InlineMediaAnchors.parse(current?.body.orEmpty()) }
+    val activeQuery = if (searchOpen) searchQuery.trim() else ""
+    // Matches per text segment (stable lists, so each paragraph only redraws when the query changes).
+    val segmentMatches = remember(searchSegments, activeQuery) {
+        searchSegments.map { seg ->
+            if (seg.divider != null || seg.anchorId != null) emptyList()
+            else com.zilo1002.cangxia.data.TextSearch.find(seg.text.orEmpty(), activeQuery)
+        }
+    }
+    val searchMatchCount = segmentMatches.sumOf { it.size }
+    val scrollScope = rememberCoroutineScope()
+    BackHandler(enabled = searchOpen) { searchOpen = false; searchQuery = ""; searchIndex = 0 }
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, current?.envelopeCropX ?: .5f, current?.envelopeCropY ?: .5f, fallback = pageBackground)
@@ -338,12 +363,17 @@ fun PreviewScreen(
     Scaffold(
         containerColor = if (hasPhoto) Color.Transparent else pageBackground,
         topBar = {
-            Row(
+            Column(
                 modifier = Modifier
                     .then(if (photoColors != null) Modifier.background(Brush.verticalGradient(listOf(photoColors.scrim.copy(alpha = (photoColors.scrim.alpha + .25f).coerceAtMost(.7f)), Color.Transparent))) else Modifier)
                     .statusBarsPadding()
+                    .fillMaxWidth(),
+            ) {
+            // 1.9.4: back / title on the left, the four actions as one evenly spaced group on the right.
+            Row(
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
@@ -357,8 +387,10 @@ fun PreviewScreen(
                     text = tr(R.string.reader_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = chromeColor,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
                 )
-                Spacer(modifier = Modifier.weight(1f))
                 IconButton(
                     onClick = {
                         viewModel.toggleEyeProtection()
@@ -392,6 +424,10 @@ fun PreviewScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                        DropdownMenuItem(text = { Text(tr(R.string.search)) }, onClick = {
+                            menuExpanded = false
+                            searchOpen = true
+                        })
                         // 1.8.6 置顶: pinned letters list first on every home view.
                         val pinned = (note?.pinnedAt ?: 0L) > 0L
                         DropdownMenuItem(text = { Text(tr(if (pinned) R.string.unpin_note else R.string.pin_note)) }, onClick = {
@@ -425,6 +461,19 @@ fun PreviewScreen(
                     }
                 }
             }
+            if (searchOpen) {
+                ReaderSearchBar(
+                    query = searchQuery,
+                    onQuery = { searchQuery = it; searchIndex = 0 },
+                    position = if (searchMatchCount == 0) 0 else searchIndex + 1,
+                    count = searchMatchCount,
+                    color = chromeColor,
+                    onPrevious = { searchIndex = com.zilo1002.cangxia.data.TextSearch.step(searchIndex, searchMatchCount, -1).coerceAtLeast(0) },
+                    onNext = { searchIndex = com.zilo1002.cangxia.data.TextSearch.step(searchIndex, searchMatchCount, 1).coerceAtLeast(0) },
+                    onClose = { searchOpen = false; searchQuery = ""; searchIndex = 0 },
+                )
+            }
+            }
         },
     ) { padding ->
         if (current == null) {
@@ -448,14 +497,20 @@ fun PreviewScreen(
                     .fillMaxSize()
                     .mediaBleedHost(bleedBounds)
                     .padding(padding)
-                    .verticalScroll(rememberScrollState())
+                    .onGloballyPositioned { viewportTop = it.positionInRoot().y; viewportHeight = it.size.height }
+                    .verticalScroll(readerScroll)
                     .readableWidth()
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
+                // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
+                val untitled = current.title.isBlank()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
-                    if (current.title.isBlank()) Spacer(Modifier.weight(1f)) else Text(
+                    if (untitled) Column(Modifier.weight(1f)) {
+                        Text(tr(R.string.created_at, formatDateTime(current.createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                        Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                    } else Text(
                         text = current.title,
                         style = MaterialTheme.typography.titleLarge.copy(
                             color = effectiveTextColor,
@@ -475,9 +530,11 @@ fun PreviewScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(tr(R.string.created_at, formatDateTime(current.createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
-                Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                if (!untitled) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(tr(R.string.created_at, formatDateTime(current.createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                    Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                }
                 val tags = tagsOf(current)
                 if (tags.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -502,7 +559,7 @@ fun PreviewScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                val inlineSegments = remember(current.body) { InlineMediaAnchors.parse(current.body) }
+                val inlineSegments = searchSegments
                 val inlineAttachments = attachments.mapNotNull { attachment ->
                     InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
                 }.toMap()
@@ -524,7 +581,11 @@ fun PreviewScreen(
                             fontSize = fontSizeSp.sp,
                             textAlign = textAlignment,
                         )
-                        for (segment in inlineSegments) {
+                        var matchBase = 0
+                        for ((segIndex, segment) in inlineSegments.withIndex()) {
+                            val matches = segmentMatches.getOrElse(segIndex) { emptyList() }
+                            val base = matchBase
+                            matchBase += matches.size
                             val divider = segment.divider
                             if (divider != null) {
                                 // 1.8.6 分割线.
@@ -539,6 +600,13 @@ fun PreviewScreen(
                                     align = lineAlign,
                                     para = paraSpec,
                                     style = bodyStyle,
+                                    matches = matches,
+                                    currentMatch = if (searchIndex - base in matches.indices) searchIndex - base else -1,
+                                    onCurrentMatchTop = if (matches.isEmpty()) null else { top ->
+                                        // Bring the current match to about a third of the way down the screen.
+                                        val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
+                                        scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
+                                    },
                                 )
                             } else {
                                 val attachment = inlineAttachments[segment.anchorId]
@@ -1018,4 +1086,64 @@ private fun wrapPdfText(text: String, paint: Paint, maxWidth: Float): List<Strin
         }
     }
     return result
+}
+
+
+/** 1.9.4 搜索本篇: a field under the reader's top bar, with 2/5, previous / next and close. */
+@Composable
+private fun ReaderSearchBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    position: Int,
+    count: Int,
+    color: Color,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 4.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .border(1.dp, color.copy(alpha = .35f), RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+        ) {
+            if (query.isEmpty()) Text(tr(R.string.reader_search_hint), color = color.copy(alpha = .5f), fontSize = 15.sp, maxLines = 1)
+            androidx.compose.foundation.text.BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = color, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(color),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onNext() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        }
+        if (query.isNotBlank()) {
+            Text(
+                text = if (count == 0) tr(R.string.reader_search_none) else "$position/$count",
+                color = color.copy(alpha = .7f),
+                fontSize = 13.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 10.dp),
+            )
+        }
+        IconButton(onClick = onPrevious, enabled = count > 1) {
+            Icon(Icons.Default.KeyboardArrowUp, contentDescription = tr(R.string.reader_search_previous), tint = color.copy(alpha = if (count > 1) 1f else .35f))
+        }
+        IconButton(onClick = onNext, enabled = count > 1) {
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = tr(R.string.reader_search_next), tint = color.copy(alpha = if (count > 1) 1f else .35f))
+        }
+        IconButton(onClick = onClose) {
+            Icon(Icons.Default.Close, contentDescription = tr(R.string.search_close), tint = color)
+        }
+    }
 }

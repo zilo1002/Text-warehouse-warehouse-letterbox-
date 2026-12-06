@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -106,26 +107,62 @@ fun ParaText(
     para: ParaStyle,
     style: TextStyle,
     modifier: Modifier = Modifier,
+    /** 1.9.4 阅读页搜索: matches in [rawText] coordinates, and which of them is the current one (-1: none here). */
+    matches: List<IntRange> = emptyList(),
+    currentMatch: Int = -1,
+    /** Called with the current match's top, in root coordinates, so the reader can scroll to it. */
+    onCurrentMatchTop: ((Float) -> Unit)? = null,
 ) {
     val soft = isSoftPaper(style.color)
     val formatted = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedTransformed(rawText, firstLine, segmentStart, align, para, soft) }
-    val drawn = formatted.text
-    val backgrounds = para.backgrounds
-    if (backgrounds.isEmpty()) {
-        Text(drawn, style = style, modifier = modifier.fillMaxWidth())
-        return
+    val drawn = remember(formatted, matches, currentMatch) {
+        if (matches.isEmpty()) formatted.text else {
+            val map = formatted.offsetMapping
+            val len = formatted.text.length
+            androidx.compose.ui.text.AnnotatedString.Builder(formatted.text).apply {
+                matches.forEachIndexed { i, r ->
+                    val a = map.originalToTransformed(r.first).coerceIn(0, len)
+                    val b = map.originalToTransformed(r.last + 1).coerceIn(a, len)
+                    addStyle(
+                        androidx.compose.ui.text.SpanStyle(
+                            background = if (i == currentMatch) SearchCurrentColor else SearchMatchColor,
+                            color = if (i == currentMatch) CangxiaInk else androidx.compose.ui.graphics.Color.Unspecified,
+                        ),
+                        a, b,
+                    )
+                }
+            }.toAnnotatedString()
+        }
     }
+    val backgrounds = para.backgrounds
     val painter = remember { ParagraphBackgroundPainter() }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    if (currentMatch in matches.indices && onCurrentMatchTop != null) {
+        val l = layout
+        val c = coords
+        androidx.compose.runtime.LaunchedEffect(currentMatch, matches, l != null, c != null) {
+            if (l != null && c != null && c.isAttached) {
+                val at = formatted.offsetMapping.originalToTransformed(matches[currentMatch].first).coerceIn(0, l.layoutInput.text.length)
+                val top = l.getLineTop(l.getLineForOffset(at))
+                onCurrentMatchTop(c.localToRoot(androidx.compose.ui.geometry.Offset(0f, top)).y)
+            }
+        }
+    }
     Text(
         drawn,
         style = style,
         onTextLayout = { layout = it },
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft, formatted.offsetMapping) },
+            .then(if (onCurrentMatchTop != null) Modifier.onGloballyPositioned { coords = it } else Modifier)
+            .then(if (backgrounds.isEmpty()) Modifier else Modifier.drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft, formatted.offsetMapping) }),
     )
 }
+
+/** 1.9.4 阅读页搜索 colours: every match softly, the current one strongly. */
+val SearchMatchColor = androidx.compose.ui.graphics.Color(0x66FFD54F)
+val SearchCurrentColor = androidx.compose.ui.graphics.Color(0xFFFFB74D)
 
 /**
  * Editor body field used between blocks (media, dividers) and whenever 段落背景 is set: looks like the borderless

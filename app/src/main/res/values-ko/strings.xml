@@ -762,4 +762,8 @@
     <string name="editor_unsaved_body">이 메모를 수정했지만 아직 저장하지 않았습니다.</string>
     <string name="editor_unsaved_save">저장</string>
     <string name="editor_unsaved_discard">저장 안 함</string>
+    <string name="reader_search_hint">이 글에서 검색</string>
+    <string name="reader_search_none">결과 없음</string>
+    <string name="reader_search_previous">이전</string>
+    <string name="reader_search_next">다음</string>
 </resources>

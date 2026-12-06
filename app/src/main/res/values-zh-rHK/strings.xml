@@ -470,7 +470,7 @@
     <string name="privacy_policy">隱私政策</string>
     <string name="privacy_policy_sub">倉匣保存了什麼、需要哪些權限、如何刪除</string>
     <string name="reader_placeholder">在左邊選一封信，在這裏閲讀</string>
-    <string name="reader_title">閲讀記錄</string>
+    <string name="reader_title">閲讀</string>
     <string name="record_system_audio">錄系統聲音</string>
     <string name="record_time">記錄時間</string>
     <string name="record_time_hint">使用 24 小時制，格式為 時:分。</string>
@@ -762,4 +762,8 @@
     <string name="editor_unsaved_body">你改過這篇筆記，還沒有儲存。</string>
     <string name="editor_unsaved_save">儲存</string>
     <string name="editor_unsaved_discard">不儲存</string>
+    <string name="reader_search_hint">搜尋本篇內容</string>
+    <string name="reader_search_none">無結果</string>
+    <string name="reader_search_previous">上一處</string>
+    <string name="reader_search_next">下一處</string>
 </resources>
