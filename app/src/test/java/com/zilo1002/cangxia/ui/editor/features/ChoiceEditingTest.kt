@@ -34,6 +34,7 @@ import org.robolectric.annotation.GraphicsMode
  * 2.0.3: editing ☐ / ○ lines (deleting the marks with the keyboard, replacing them, emptying the field) never
  * crashes, with or without other formatting, and the field keeps drawing.
  */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
