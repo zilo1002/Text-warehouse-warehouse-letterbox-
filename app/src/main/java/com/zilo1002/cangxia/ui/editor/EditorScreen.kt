@@ -46,6 +46,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -170,6 +171,8 @@ fun EditorScreen(
     viewModel: CangxiaViewModel,
     onSaved: (Long) -> Unit,
     onBack: () -> Unit,
+    /** 1.9.1: the letter was emptied and deleted for good on leaving. */
+    onDeleted: () -> Unit = onBack,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -252,6 +255,14 @@ fun EditorScreen(
         }
     }
 
+    // 1.9.1: what the letter looked like when opened (before any draft), to ask about unsaved changes on leaving.
+    fun editorSignature(): String = listOf(
+        title.trim(), bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY,
+        envelopePatternKey, mood, tags.joinToString(","), backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign,
+        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, StickerLayer.encode(stickers),
+        attachments.joinToString("|") { "${it.kind}#${it.path}#${it.extra}#${it.stickerEmoji}#${it.anchorId}#${it.layout.encode()}#${it.scale},${it.rotation},${it.offsetX},${it.offsetY}" },
+    ).joinToString("\u0001")
+    var baselineSignature by remember { mutableStateOf<String?>(null) }
     // Load the letter being edited, or a locally auto-saved draft if one
     // exists (a draft wins for the newest edits). Rich draft fields and
     // attachment placement are restored from richJson; saved media files
@@ -291,6 +302,7 @@ fun EditorScreen(
                 }
             }
         }
+        if (baselineSignature == null) baselineSignature = editorSignature()
         if (draft != null) {
             title = draft.title
             bodyState = TextFieldValue(draft.body)
@@ -680,6 +692,60 @@ fun EditorScreen(
     // Typing again (the keyboard comes up) puts the 表情 / 贴纸 panel away.
     val imeShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(imeShown) { if (imeShown) panel = null }
+    // 1.9.1 leaving the editor: an emptied letter asks to be deleted (for good, not to 回收站); changes not saved
+    // ask whether to save. The panel / sticker handler below is composed later, so it still goes first.
+    var exitDialog by remember { mutableStateOf<String?>(null) }
+    val isExisting = noteId != null && noteId > 0
+    fun isEmptyLetter() = bodyState.text.isBlank() && title.isBlank() && attachments.isEmpty() && stickers.isEmpty()
+    fun discardAndLeave() {
+        scope.launch {
+            viewModel.deleteDraft(key)
+            val unsaved = attachments.filter { it.saved == null && it.path.isNotBlank() }.map { it.path }
+            if (unsaved.isNotEmpty()) withContext(Dispatchers.IO) { unsaved.distinct().forEach { MediaFiles.delete(context, it) } }
+            onBack()
+        }
+    }
+    fun requestExit() {
+        if (saving) return
+        when {
+            !loaded -> onBack()
+            isEmptyLetter() && isExisting -> exitDialog = "empty"
+            isEmptyLetter() -> discardAndLeave()
+            baselineSignature != null && editorSignature() != baselineSignature -> exitDialog = "unsaved"
+            else -> { scope.launch { viewModel.deleteDraft(key) }; onBack() }
+        }
+    }
+    BackHandler(enabled = loaded && !saving) { requestExit() }
+    when (exitDialog) {
+        "empty" -> AlertDialog(
+            onDismissRequest = { exitDialog = null },
+            title = { Text(tr(R.string.editor_empty_delete_title)) },
+            text = { Text(tr(R.string.editor_empty_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    exitDialog = null
+                    scope.launch {
+                        viewModel.deleteDraft(key)
+                        noteId?.let { viewModel.deleteNoteForever(it) }
+                        onDeleted()
+                    }
+                }) { Text(tr(R.string.editor_empty_delete_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { exitDialog = null }) { Text(tr(R.string.editor_keep_editing)) } },
+        )
+        "unsaved" -> AlertDialog(
+            onDismissRequest = { exitDialog = null },
+            title = { Text(tr(R.string.editor_unsaved_title)) },
+            text = { Text(tr(R.string.editor_unsaved_body)) },
+            confirmButton = { TextButton(onClick = { exitDialog = null; save() }) { Text(tr(R.string.editor_unsaved_save)) } },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { exitDialog = null; discardAndLeave() }) { Text(tr(R.string.editor_unsaved_discard)) }
+                    TextButton(onClick = { exitDialog = null }) { Text(tr(R.string.m2_cancel)) }
+                }
+            },
+        )
+    }
     BackHandler(enabled = panel != null || selectedSticker != null) {
         if (selectedSticker != null) selectedSticker = null else panel = null
     }
@@ -787,7 +853,7 @@ fun EditorScreen(
                 isEditing = noteId != null && noteId > 0,
                 mood = mood,
                 eyeProtection = eyeProtection,
-                onBack = onBack,
+                onBack = { requestExit() },
                 onMoodClick = { sheet = "mood" },
                 onPreviewClick = { showDraftPreview = true },
                 onToggleEyeProtection = {

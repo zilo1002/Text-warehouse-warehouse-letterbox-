@@ -754,4 +754,12 @@
     <string name="pdf_size_medium">中</string>
     <string name="pdf_size_large">大</string>
     <string name="pdf_show_date">显示日期</string>
+    <string name="editor_empty_delete_title">删除这篇空白页？</string>
+    <string name="editor_empty_delete_body">这篇笔记已经没有内容了。删除后不会进回收站，直接删掉。</string>
+    <string name="editor_empty_delete_confirm">删除</string>
+    <string name="editor_keep_editing">继续编辑</string>
+    <string name="editor_unsaved_title">保存修改吗？</string>
+    <string name="editor_unsaved_body">你改过这篇笔记，还没有保存。</string>
+    <string name="editor_unsaved_save">保存</string>
+    <string name="editor_unsaved_discard">不保存</string>
 </resources>

@@ -754,4 +754,12 @@
     <string name="pdf_size_medium">보통</string>
     <string name="pdf_size_large">크게</string>
     <string name="pdf_show_date">날짜 표시</string>
+    <string name="editor_empty_delete_title">빈 페이지를 삭제할까요?</string>
+    <string name="editor_empty_delete_body">이 메모는 내용이 없습니다. 휴지통에 넣지 않고 바로 삭제합니다.</string>
+    <string name="editor_empty_delete_confirm">삭제</string>
+    <string name="editor_keep_editing">계속 편집</string>
+    <string name="editor_unsaved_title">변경 내용을 저장할까요?</string>
+    <string name="editor_unsaved_body">이 메모를 수정했지만 아직 저장하지 않았습니다.</string>
+    <string name="editor_unsaved_save">저장</string>
+    <string name="editor_unsaved_discard">저장 안 함</string>
 </resources>

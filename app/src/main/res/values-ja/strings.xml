@@ -754,4 +754,12 @@
     <string name="pdf_size_medium">中</string>
     <string name="pdf_size_large">大</string>
     <string name="pdf_show_date">日付を表示</string>
+    <string name="editor_empty_delete_title">この白紙を削除しますか？</string>
+    <string name="editor_empty_delete_body">このメモは空になりました。ゴミ箱には入らず、完全に削除されます。</string>
+    <string name="editor_empty_delete_confirm">削除</string>
+    <string name="editor_keep_editing">編集を続ける</string>
+    <string name="editor_unsaved_title">変更を保存しますか？</string>
+    <string name="editor_unsaved_body">このメモは変更されていますが、まだ保存されていません。</string>
+    <string name="editor_unsaved_save">保存</string>
+    <string name="editor_unsaved_discard">保存しない</string>
 </resources>

@@ -228,7 +228,8 @@ fun PreviewScreen(
     val backgroundTextColor = photoColors?.text ?: paperTextColor
     val chromeColor = photoColors?.text ?: CangxiaInk
     // In the reader pane the list sits beside it, so the window stays as it is; full screen goes edge to edge.
-    EdgeToEdgeWhile(enabled = hasPhoto && !inPane, lightIcons = photoColors?.lightText ?: false)
+    // 1.9.1: full screen always goes edge to edge, like the editor (1.9.0), so both top bars sit at the same height.
+    EdgeToEdgeWhile(enabled = !inPane, lightIcons = photoColors?.lightText ?: com.zilo1002.cangxia.ui.editor.features.isSoftPaper(paperTextColor))
     // Keep the selected paper while applying the warm eye-protection tint to every background.
     val pageBackground = if (eyeProtection) {
         Color(

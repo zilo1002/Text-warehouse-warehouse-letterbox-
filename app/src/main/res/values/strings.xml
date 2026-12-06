@@ -760,4 +760,12 @@
     <string name="pdf_size_medium">Medium</string>
     <string name="pdf_size_large">Large</string>
     <string name="pdf_show_date">Show the date</string>
+    <string name="editor_empty_delete_title">Delete this blank page?</string>
+    <string name="editor_empty_delete_body">This letter is now empty. It will be deleted for good, not moved to the trash.</string>
+    <string name="editor_empty_delete_confirm">Delete</string>
+    <string name="editor_keep_editing">Keep editing</string>
+    <string name="editor_unsaved_title">Save your changes?</string>
+    <string name="editor_unsaved_body">You changed this letter but haven\'t saved it.</string>
+    <string name="editor_unsaved_save">Save</string>
+    <string name="editor_unsaved_discard">Don\'t save</string>
 </resources>

@@ -754,4 +754,12 @@
     <string name="pdf_size_medium">中</string>
     <string name="pdf_size_large">大</string>
     <string name="pdf_show_date">顯示日期</string>
+    <string name="editor_empty_delete_title">刪除這篇空白頁？</string>
+    <string name="editor_empty_delete_body">這篇筆記已經沒有內容了。刪除後不會進回收站，直接刪掉。</string>
+    <string name="editor_empty_delete_confirm">刪除</string>
+    <string name="editor_keep_editing">繼續編輯</string>
+    <string name="editor_unsaved_title">儲存修改嗎？</string>
+    <string name="editor_unsaved_body">你改過這篇筆記，還沒有儲存。</string>
+    <string name="editor_unsaved_save">儲存</string>
+    <string name="editor_unsaved_discard">不儲存</string>
 </resources>

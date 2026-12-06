@@ -518,9 +518,12 @@ fun DrawingPad(
                 onClick = { saveDrawing() },
                 enabled = !saving && strokes.isNotEmpty(),
                 modifier = Modifier.widthIn(min = 144.dp),
+                // 1.9.1: 「插入」 stays readable before anything is drawn (the default disabled colours hid it).
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CangxiaAccent,
                     contentColor = CangxiaInk,
+                    disabledContainerColor = CangxiaAccent.copy(alpha = .45f),
+                    disabledContentColor = CangxiaInk.copy(alpha = .55f),
                 ),
             ) {
                 Icon(Icons.Default.Check, contentDescription = null)

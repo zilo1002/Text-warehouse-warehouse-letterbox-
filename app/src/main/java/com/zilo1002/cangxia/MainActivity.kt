@@ -305,17 +305,22 @@ class MainActivity : ComponentActivity() {
                             noteId = noteId.takeIf { it > 0 },
                             viewModel = viewModel,
                             onSaved = { id ->
-                                val returnDestination = editorSaveReturnDestination(returnView)
-                                if (returnDestination != null) {
-                                    // Keep the originating fixed view, including its saveable selection and scroll.
-                                    navController.popBackStack(returnDestination, inclusive = false)
-                                } else {
-                                    navController.navigate("preview/$id") {
-                                        popUpTo("home")
-                                    }
+                                // 1.9.1: saving opens the letter in the reader. Back from there returns to where the
+                                // editor was opened from (home / calendar keep their selection and scroll).
+                                val previous = navController.previousBackStackEntry
+                                val fromReader = previous?.destination?.route?.startsWith("preview/") == true && previous.arguments?.getLong("noteId") == id
+                                val originView = if (fromReader) previous?.arguments?.getString("originView") ?: returnView else returnView
+                                // The editor (and the reader it was opened from) make way for a fresh reader.
+                                if (fromReader) navController.popBackStack()
+                                navController.navigate("preview/$id?originView=$originView") {
+                                    popUpTo(navController.currentBackStackEntry?.destination?.id ?: backStackEntry.destination.id) { inclusive = true }
                                 }
                             },
                             onBack = { navController.popBackStack() },
+                            onDeleted = {
+                                val home = editorSaveReturnDestination(returnView) ?: "home"
+                                if (!navController.popBackStack(home, inclusive = false)) navController.popBackStack()
+                            },
                         )
                     }
                     composable(
