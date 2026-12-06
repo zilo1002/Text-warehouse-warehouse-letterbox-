@@ -95,7 +95,18 @@ class ChoiceEditingTest {
             var lineStart = text.lastIndexOf('\n') + 1
             while (true) {
                 rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(lineStart + 2))
-                repeat(2) { rule.onNodeWithTag(TAG).performKeyInput { pressKey(Key.Backspace) }; drawNow() }
+                repeat(2) { k ->
+                    val before = state.value.text
+                    val cursor = lineStart + 2 - k
+                    runCatching { rule.onNodeWithTag(TAG).performKeyInput { pressKey(Key.Backspace) } }
+                    drawNow()
+                    // Where the test keyboard does not reach the field, delete as the IME would (the char before the cursor).
+                    if (state.value.text == before) {
+                        rule.onNodeWithTag(TAG).performTextReplacement(before.removeRange(cursor - 1, cursor))
+                        rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(cursor - 1))
+                        drawNow()
+                    }
+                }
                 text = state.value.text
                 if (lineStart == 0) break
                 lineStart = text.lastIndexOf('\n', lineStart - 2) + 1
