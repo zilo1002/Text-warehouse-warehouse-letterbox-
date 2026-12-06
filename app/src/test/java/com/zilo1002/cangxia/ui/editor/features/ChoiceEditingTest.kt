@@ -99,6 +99,8 @@ class ChoiceEditingTest {
                     val cursor = lineStart + 2 - k
                     text = text.removeRange(cursor - 1, cursor)
                     rule.onNodeWithTag(TAG).performTextReplacement(text)
+                    // Let the field take the new text before moving the cursor (frames are advanced by hand here).
+                    rule.mainClock.advanceTimeBy(50)
                     rule.onNodeWithTag(TAG).performTextInputSelection(TextRange(cursor - 1))
                     drawNow()
                 }
