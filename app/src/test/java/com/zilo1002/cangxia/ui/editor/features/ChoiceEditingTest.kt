@@ -142,6 +142,11 @@ class ChoiceEditingTest {
         }
     }
 
+    /** 2.0.4: marks after a drawn zero-width-space line break are found too (they were missed, so untappable). */
+    @Test fun marksAfterDrawnLineBreaksAreFound() {
+        assertTrue(choiceMarkOffsets("☐ 一\u200B○ 二\n\u3000\u3000☑ 三\u200B普通") == listOf(0, 4, 10))
+    }
+
     /** Where line [line]'s mark is drawn, in the field's own coordinates (the field pads its text by 16 dp). */
     private fun markBox(line: Int): androidx.compose.ui.geometry.Rect {
         var layout: androidx.compose.ui.text.TextLayoutResult? = null
@@ -155,11 +160,13 @@ class ChoiceEditingTest {
         }
         val l = checkNotNull(layout) { "the field never laid out its text" }
         val text = l.layoutInput.text.text
-        var offset = 0
-        repeat(line) { offset = text.indexOf('\n', offset) + 1 }
-        while (offset < text.length && text[offset] == '\u3000') offset++
         val pad = 16f * rule.density.density
-        return l.getBoundingBox(offset).translate(pad, pad)
+        val marks = choiceMarkOffsets(text)
+        if (line < marks.size) return l.getBoundingBox(marks[line]).translate(pad, pad)
+        // A plain line: where its first character would be, one line further down.
+        val box = l.getBoundingBox(marks[0])
+        val top = l.getLineTop(line)
+        return androidx.compose.ui.geometry.Rect(box.left, top, box.right, top + box.height).translate(pad, pad)
     }
 
     private fun tap(at: androidx.compose.ui.geometry.Offset) {
@@ -200,7 +207,7 @@ class ChoiceEditingTest {
             // The ○ on line 2 ticks on its own; line 1 stays as it is.
             val first = state.value.text[0]
             tap(markBox(1).center)
-            assertTrue(state.value.text, state.value.text.lines()[1].startsWith(ChoiceMarks.RADIO_ON.toString()))
+            assertTrue("line 2 not ticked: ${state.value.text.replace("\n", "⏎")}", state.value.text.lines()[1].startsWith(ChoiceMarks.RADIO_ON.toString()))
             assertTrue(state.value.text[0] == first)
             // Taps on the words, or on a plain line, tick nothing.
             val words = state.value.text

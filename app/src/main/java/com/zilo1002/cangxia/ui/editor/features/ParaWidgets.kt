@@ -213,8 +213,11 @@ fun choiceMarkOffsets(text: String): List<Int> {
         var j = i
         while (j < text.length && text[j] == '\u3000') j++
         if (j < text.length && com.zilo1002.cangxia.data.ChoiceMarks.isChoice(text[j])) out += j
-        val nl = text.indexOf('\n', i)
-        if (nl < 0) break
+        // 2.0.4: the drawn copy turns line breaks between differently styled lines into a zero-width space (see
+        // LineAlignText.kt), so a mark after one starts a line too; missing that left later lines' marks untappable.
+        var nl = i
+        while (nl < text.length && text[nl] != '\n' && text[nl] != '\u200B') nl++
+        if (nl >= text.length) break
         i = nl + 1
     }
     return out
