@@ -453,16 +453,7 @@ fun EditorScreen(
     fun onBodyChange(newValue: TextFieldValue) {
         val old = bodyState
         var value = newValue
-        // 2.0.0 多选 / 单选: a tap on a ☐ / ○ at the start of a line ticks it (the text itself did not change).
-        if (newValue.text == old.text && newValue.selection.collapsed && newValue.selection != old.selection) {
-            val at = com.zilo1002.cangxia.data.ChoiceMarks.markNear(newValue.text, newValue.selection.start)
-            val ticked = if (at >= 0) com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(newValue.text, at) else null
-            if (ticked != null) {
-                val after = (at + if (ticked.getOrNull(at + 1) == ' ') 2 else 1).coerceAtMost(ticked.length)
-                bodyState = TextFieldValue(ticked, TextRange(after))
-                return
-            }
-        }
+        // 2.0.3: ☐ / ○ are ticked by the field's own touch handling (ParaTextField onToggleChoice), not by where the cursor lands.
         if (newValue.text.length == old.text.length + 1) {
             val cursor = newValue.selection.start
             if (cursor in 1..newValue.text.length && newValue.text[cursor - 1] == '\n') {
@@ -1143,6 +1134,12 @@ fun EditorScreen(
                                             textAlign = textAlignment,
                                         ),
                                         modifier = Modifier.fillMaxWidth(),
+                                        onToggleChoice = { localAt ->
+                                            val at = sourceStart + localAt
+                                            com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, at)?.let { ticked ->
+                                                bodyState = bodyState.copy(text = ticked)
+                                            }
+                                        },
                                     )
                                 }
                             }

@@ -37,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -167,23 +170,40 @@ fun ParaText(
             .then(if (!hasChoices || onToggleChoice == null) Modifier else Modifier.pointerInput(formatted, onToggleChoice) {
                 detectTapGestures { pos ->
                     val l = layout ?: return@detectTapGestures
-                    val at = choiceMarkAt(l, pos) ?: return@detectTapGestures
+                    val at = choiceMarkAt(l, pos, CHOICE_TOUCH_TARGET.toPx()) ?: return@detectTapGestures
                     onToggleChoice(segmentStart + formatted.offsetMapping.transformedToOriginal(at))
                 }
             }),
     )
 }
 
-/** 2.0.0: drawn offset of the ☐ / ○ under [pos] (its own box, a little enlarged), or null. */
-fun choiceMarkAt(layout: TextLayoutResult, pos: Offset): Int? {
+/**
+ * 2.0.0: drawn offset of the ☐ / ○ under [pos], or null. 2.0.3 (灵敏度): the touch area is at least [minTouch] px
+ * square around the painted box (a finger-sized target), reaches left to the text's edge and right over the space
+ * after the mark, and the nearest mark wins when two areas meet.
+ */
+fun choiceMarkAt(layout: TextLayoutResult, pos: Offset, minTouch: Float = 0f): Int? {
     val text = layout.layoutInput.text.text
+    var best: Int? = null
+    var bestDistance = Float.MAX_VALUE
     for (i in choiceMarkOffsets(text)) {
-        val b = layout.getBoundingBox(i)
-        val pad = b.height * .35f
-        if (pos.x >= b.left - pad && pos.x <= b.right + pad && pos.y >= b.top - pad / 2 && pos.y <= b.bottom + pad / 2) return i
+        val b = runCatching { layout.getBoundingBox(i) }.getOrNull() ?: continue
+        val cx = (b.left + b.right) / 2f
+        val cy = (b.top + b.bottom) / 2f
+        // Left: to the text's edge and a little past it (the field's padding); right: over the space after the mark,
+        // never onto the first character; up / down: finger height, at most three quarters of a line either way.
+        val left = minOf(b.left - b.height * .35f, cx - minTouch / 2f, 0f) - minTouch / 4f
+        val right = b.right + b.width * .55f
+        val halfH = maxOf(b.height * .6f, minOf(minTouch / 2f, b.height * .75f))
+        if (pos.x < left || pos.x > right || pos.y < cy - halfH || pos.y > cy + halfH) continue
+        val d = kotlin.math.abs(pos.y - cy) * 2f + kotlin.math.abs(pos.x - cx)
+        if (d < bestDistance) { bestDistance = d; best = i }
     }
-    return null
+    return best
 }
+
+/** 2.0.3: the finger-sized touch target for ☐ / ○ (Material's minimum). */
+val CHOICE_TOUCH_TARGET = 44.dp
 
 /** Offsets (in drawn text) of choice marks that start a line, the 首行缩进 spaces before them allowed. */
 fun choiceMarkOffsets(text: String): List<Int> {
@@ -254,8 +274,10 @@ fun ParaTextField(
     backgrounds: Map<Int, String>,
     placeholder: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    onToggleChoice: ((Int) -> Unit)? = null,
 ) {
     val painter = remember { ParagraphBackgroundPainter() }
+    val toggle = androidx.compose.runtime.rememberUpdatedState(onToggleChoice)
     val layoutHolder = remember { mutableStateOf<TextLayoutResult?>(null) }
     val cursor = MaterialTheme.colorScheme.primary
     val soft = isSoftPaper(textStyle.color)
@@ -277,6 +299,22 @@ fun ParaTextField(
             Box(
                 Modifier
                     .fillMaxWidth()
+                    // 2.0.3 (灵敏度): a tap on a ☐ / ○ ticks it where the finger lands, on the first touch, without
+                    // moving the cursor or opening the keyboard; it is taken before the text field sees it.
+                    .then(if (!hasChoices || onToggleChoice == null) Modifier else Modifier.pointerInput(value.text, visualTransformation) {
+                        val inset = 16.dp.toPx()
+                        val touch = CHOICE_TOUCH_TARGET.toPx()
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            val l = layoutHolder.value ?: return@awaitEachGesture
+                            val at = choiceMarkAt(l, down.position - Offset(inset, inset), touch) ?: return@awaitEachGesture
+                            down.consume()
+                            val up = waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial) ?: return@awaitEachGesture
+                            up.consume()
+                            val original = visualTransformation.filter(androidx.compose.ui.text.AnnotatedString(value.text)).offsetMapping.transformedToOriginal(at)
+                            toggle.value?.invoke(original)
+                        }
+                    })
                     .padding(16.dp)
                     .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft, mapping) }
                     .drawWithContent { drawContent(); if (hasChoices) paintChoiceMarks(layoutHolder.value, textStyle.color) },

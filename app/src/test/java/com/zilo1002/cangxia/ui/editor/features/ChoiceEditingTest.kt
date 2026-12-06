@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -65,6 +67,7 @@ class ChoiceEditingTest {
                 value = v, onValueChange = { state.value = it }, textStyle = TextStyle(fontSize = 16.sp),
                 visualTransformation = transformation, firstLine = 0, backgrounds = para.backgrounds,
                 placeholder = null, modifier = Modifier.testTag(TAG),
+                onToggleChoice = { at -> ChoiceMarks.toggleAt(state.value.text, at)?.let { state.value = state.value.copy(text = it) } },
             )
         } else {
             BasicTextField(v, { state.value = it }, visualTransformation = transformation, modifier = Modifier.testTag(TAG))
@@ -136,6 +139,67 @@ class ChoiceEditingTest {
                 for (o in 0..t.text.length) assertTrue("$text t=$o", m.transformedToOriginal(o) in 0..text.length)
                 for (r in t.text.spanStyles) assertTrue(r.start in 0..r.end && r.end <= t.text.length)
             }
+        }
+    }
+
+    /** Where line [line]'s mark is drawn, in the field's own coordinates (the field pads its text by 16 dp). */
+    private fun markBox(line: Int): androidx.compose.ui.geometry.Rect {
+        val node = rule.onNodeWithTag(TAG).fetchSemanticsNode()
+        val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val layout = results.first()
+        val text = layout.layoutInput.text.text
+        var offset = 0
+        repeat(line) { offset = text.indexOf('\n', offset) + 1 }
+        while (offset < text.length && text[offset] == '\u3000') offset++
+        val pad = 16f * rule.density.density
+        return layout.getBoundingBox(offset).translate(pad, pad)
+    }
+
+    private fun tap(at: androidx.compose.ui.geometry.Offset) {
+        rule.onNodeWithTag(TAG).performTouchInput { click(at) }
+        rule.mainClock.advanceTimeBy(400)
+        drawNow()
+    }
+
+    /** 2.0.3 灵敏度: one tap = one tick, on the first touch, anywhere on a finger-sized area around the box. */
+    @Test fun tappingMarksIsReliable() {
+        val start = "☐ 第一项\n○ 第二项\n普通一行"
+        for ((para, align) in styles(start)) {
+            rule.runOnUiThread { style.value = para to align; state.value = TextFieldValue(start, TextRange(start.length)) }
+            drawNow()
+            val box = markBox(0)
+            val h = box.height
+            val selection = state.value.selection
+            // Ten taps on the box alternate ☐ / ☑ every time, and never move the cursor.
+            for (n in 1..10) {
+                tap(box.center)
+                val expect = if (n % 2 == 1) ChoiceMarks.BOX_ON else ChoiceMarks.BOX_OFF
+                assertTrue("tap $n: ${state.value.text}", state.value.text[0] == expect)
+                assertTrue("tap $n moved the cursor", state.value.selection == selection)
+            }
+            // The edges of the touch area count too: left in the padding, right over the space, a little above / below.
+            val edges = listOf(
+                androidx.compose.ui.geometry.Offset(2f, box.center.y),
+                androidx.compose.ui.geometry.Offset(box.right + box.width * .45f, box.center.y),
+                androidx.compose.ui.geometry.Offset(box.center.x, box.center.y - h * .55f),
+                androidx.compose.ui.geometry.Offset(box.center.x, box.center.y + h * .55f),
+            )
+            for ((k, p) in edges.withIndex()) {
+                val before = state.value.text[0]
+                tap(p)
+                assertTrue("edge $k did not tick", state.value.text[0] != before)
+            }
+            // The ○ on line 2 ticks on its own; line 1 stays as it is.
+            val first = state.value.text[0]
+            tap(markBox(1).center)
+            assertTrue(state.value.text, state.value.text.lines()[1].startsWith(ChoiceMarks.RADIO_ON.toString()))
+            assertTrue(state.value.text[0] == first)
+            // Taps on the words, or on a plain line, tick nothing.
+            val words = state.value.text
+            tap(androidx.compose.ui.geometry.Offset(box.right + box.width * 3f, box.center.y))
+            tap(androidx.compose.ui.geometry.Offset(markBox(2).center.x, markBox(2).center.y))
+            assertTrue("a tap on text ticked a mark: ${state.value.text}", state.value.text == words)
         }
     }
 
