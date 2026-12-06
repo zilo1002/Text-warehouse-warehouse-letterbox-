@@ -33,6 +33,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -927,10 +929,18 @@ fun EditorScreen(
         ) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { showCreatedDatePicker = true }) {
+                // 1.9.3: tight date / time buttons so the mood emoji at the end of the row always fits.
+                TextButton(
+                    onClick = { showCreatedDatePicker = true },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 1.dp),
+                ) {
                     Text(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
                 }
-                TextButton(onClick = {
+                TextButton(
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 1.dp),
+                    onClick = {
                     timeInput = java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
                         .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT))
                     timeInputError = false
@@ -939,13 +949,18 @@ fun EditorScreen(
                     Text(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
                         .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 if (draftSaved) {
                     Text(
                         text = stringResource(R.string.editor_draft_saved),
                         style = MaterialTheme.typography.labelMedium,
                         color = hintColor,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
                 val moodIcon = moodEmoji(mood)
                 if (moodIcon.isNotEmpty()) {
