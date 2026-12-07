@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Copies every "## x.y.z 更新" section of README.md into app/src/main/assets/changelog.md (关于 → 更新日志)."""
+"""Copies every "## x.y.z 更新" section of CHANGELOG.md into app/src/main/assets/changelog.md (关于 → 更新日志)."""
 import re, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
-lines = (root / "README.md").read_text(encoding="utf-8").splitlines()
+lines = (root / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
 out, keep = [], False
 for line in lines:
     if line.startswith("## "):
