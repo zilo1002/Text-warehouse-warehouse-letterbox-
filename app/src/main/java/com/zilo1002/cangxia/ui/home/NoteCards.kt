@@ -290,11 +290,12 @@ private fun Modifier.themeCardStripe(colors: List<Color>): Modifier = if (colors
     val width = 4f * density
     val seg = 10f * density
     val inset = 14f * density
+    val cardHeight = this.size.height
     val rects = buildList {
         var y = inset
         var i = 0
-        while (y < size.height - inset) {
-            add(colors[i % colors.size] to androidx.compose.ui.geometry.Rect(6f * density, y, 6f * density + width, minOf(y + seg, size.height - inset)))
+        while (y < cardHeight - inset) {
+            add(colors[i % colors.size] to androidx.compose.ui.geometry.Rect(6f * density, y, 6f * density + width, minOf(y + seg, cardHeight - inset)))
             y += seg; i++
         }
     }
