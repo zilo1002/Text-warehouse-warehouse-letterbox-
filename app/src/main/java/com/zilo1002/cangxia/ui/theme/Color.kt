@@ -151,7 +151,7 @@ object CangxiaPalettes {
         CangxiaPaletteOption(
             key = "hark_echo", nameRes = R.string.palette_hark_echo,
             background = Color(0xFFF3EEE6), paper = Color(0xFFFFFDF9), ink = Color(0xFF1F1C18),
-            muted = Color(0xFF8A8175), accent = Color(0xFFD98A3D), accentDark = Color(0xFF5E7D6B),
+            muted = Color(0xFF8A8175), accent = Color(0xFFD98A3D), accentDark = Color(0xFF587664),
             accentSoft = Color(0xFFF3D9BC), border = Color(0xFFE6DDD0), pattern = ThemePattern.RIPPLE,
             card = ThemeCardStyle(16, Color(0x33A08C74), echoIcon = true, warmShadow = true, onAccent = Color.White),
         ),
