@@ -409,10 +409,12 @@ fun HomeScreen(
             Box {
                 androidx.compose.material3.Surface(
                     shape = androidx.compose.material3.FloatingActionButtonDefaults.shape,
-                    color = CangxiaAccent,
+                    // 2.0.5 主题: new themes set their own on-accent colour; 毛玻璃 gets a frosted violet button.
+                    color = CangxiaPalettes.current.card.let { if (it.glass) CangxiaAccent.copy(alpha = .62f) else CangxiaAccent },
                     // Ink "+" on terracotta: 5.33:1, AA. White on terracotta
                     // would only be 3.12:1, so the icon is ink, not white.
-                    contentColor = CangxiaInk,
+                    contentColor = CangxiaPalettes.current.card.onAccent ?: CangxiaInk,
+                    border = if (CangxiaPalettes.current.card.glass) androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .6f)) else null,
                     shadowElevation = 6.dp,
                 ) {
                     Box(
@@ -575,6 +577,13 @@ fun HomeScreen(
                                         selected = timelineGranularity == option,
                                         onClick = { timelineGranularity = option },
                                         label = { Text(tr(option.labelRes)) },
+                                        colors = CangxiaPalettes.current.let { p ->
+                                            androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = p.accent,
+                                                selectedLabelColor = p.card.onAccent ?: if (p.isDark) com.zilo1002.cangxia.ui.theme.CangxiaDarkOnAccent else Color.White,
+                                            )
+                                        },
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
                                     )
                                 }
                             }

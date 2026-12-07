@@ -22,6 +22,22 @@ data class CangxiaPaletteOption(
     val isDark: Boolean = false,
     /** 1.9.0 主题: the backdrop pattern the home screen draws over [background]. */
     val pattern: ThemePattern = ThemePattern.NONE,
+    /** 2.0.5 主题: how home cards, the selected chip and the + button look in this theme. */
+    val card: ThemeCardStyle = ThemeCardStyle(),
+)
+
+/**
+ * 2.0.5 主题: a theme's card style (interface only; a letter's own paper colour and picture never change).
+ * [stripe] empty = no left stripe; several colours alternate. [onAccent] null = the old ink-on-accent.
+ */
+data class ThemeCardStyle(
+    val cornerDp: Int = 12,
+    val edge: Color? = null,
+    val stripe: List<Color> = emptyList(),
+    val echoIcon: Boolean = false,
+    val warmShadow: Boolean = false,
+    val glass: Boolean = false,
+    val onAccent: Color? = null,
 )
 
 /** Appearance is a local preference; all record data remains unchanged. */
@@ -95,6 +111,49 @@ object CangxiaPalettes {
             background = Color(0xFFDFF1EC), paper = Color(0xFFF5FBF9), ink = Color(0xFF15302A),
             muted = Color(0xFF47625B), accent = Color(0xFF6CC3AE), accentDark = Color(0xFF22695A),
             accentSoft = Color(0xFFBFE6DC), border = Color(0xFFC9E3DC), pattern = ThemePattern.WAVES,
+        ),
+        // 2.0.5 主题: six themes with their own card styles. Muted tones are the user's own spec.
+        CangxiaPaletteOption(
+            key = "airmail", nameRes = R.string.palette_airmail,
+            background = Color(0xFFF6F0E2), paper = Color(0xFFFFFDF7), ink = Color(0xFF2B2B33),
+            muted = Color(0xFF8A8172), accent = Color(0xFFC8323C), accentDark = Color(0xFF1F4E9C),
+            accentSoft = Color(0xFFF3D6D3), border = Color(0xFFE8DCC8), pattern = ThemePattern.AIRMAIL,
+            card = ThemeCardStyle(14, Color(0x55C8323C), listOf(Color(0xFFC8323C), Color(0xFF1F4E9C)), onAccent = Color.White),
+        ),
+        CangxiaPaletteOption(
+            key = "cinnabar", nameRes = R.string.palette_cinnabar,
+            background = Color(0xFFEFE5CE), paper = Color(0xFFF8F1E0), ink = Color(0xFF3A2E24),
+            muted = Color(0xFF8E7D66), accent = Color(0xFFB8322A), accentDark = Color(0xFFB8322A),
+            accentSoft = Color(0xFFEBCFC2), border = Color(0xFFDCCDAE), pattern = ThemePattern.FIBER,
+            card = ThemeCardStyle(14, Color(0x55B8322A), listOf(Color(0xFFB8322A)), onAccent = Color.White),
+        ),
+        CangxiaPaletteOption(
+            key = "newsprint", nameRes = R.string.palette_newsprint,
+            background = Color(0xFFE4DDCB), paper = Color(0xFFEEE8D8), ink = Color(0xFF1E1E1E),
+            muted = Color(0xFF6E6858), accent = Color(0xFF1E1E1E), accentDark = Color(0xFF7A2A20),
+            accentSoft = Color(0xFFD3CBB6), border = Color(0xFFCFC6B0), pattern = ThemePattern.NEWSPRINT,
+            card = ThemeCardStyle(14, Color(0x441E1E1E), listOf(Color(0xFF1E1E1E), Color(0xFF7A2A20)), onAccent = Color.White),
+        ),
+        CangxiaPaletteOption(
+            key = "terminal", nameRes = R.string.palette_terminal,
+            background = Color(0xFF070B07), paper = Color(0xFF0E160E), ink = Color(0xFF7CFF8A),
+            muted = Color(0xFF3E8F48), accent = Color(0xFF39FF5A), accentDark = Color(0xFF39FF5A),
+            accentSoft = Color(0xFF123A18), border = Color(0xFF1B3A1F), isDark = true, pattern = ThemePattern.SCANLINES,
+            card = ThemeCardStyle(14, Color(0x6639FF5A), onAccent = Color(0xFF041004)),
+        ),
+        CangxiaPaletteOption(
+            key = "frosted", nameRes = R.string.palette_frosted,
+            background = Color(0xFFE9E4F7), paper = Color(0xFFF7F5FD), ink = Color(0xFF22203A),
+            muted = Color(0xFF5E5A7A), accent = Color(0xFF6C5CE7), accentDark = Color(0xFF6C5CE7),
+            accentSoft = Color(0xFFD9D3F7), border = Color(0xFFD6D0EE), pattern = ThemePattern.GLASS_BLOBS,
+            card = ThemeCardStyle(18, Color(0x99FFFFFF), glass = true, onAccent = Color.White),
+        ),
+        CangxiaPaletteOption(
+            key = "hark_echo", nameRes = R.string.palette_hark_echo,
+            background = Color(0xFFF3EEE6), paper = Color(0xFFFFFDF9), ink = Color(0xFF1F1C18),
+            muted = Color(0xFF8A8175), accent = Color(0xFFD98A3D), accentDark = Color(0xFF5E7D6B),
+            accentSoft = Color(0xFFF3D9BC), border = Color(0xFFE6DDD0), pattern = ThemePattern.RIPPLE,
+            card = ThemeCardStyle(16, Color(0x33A08C74), echoIcon = true, warmShadow = true, onAccent = Color.White),
         ),
     )
 

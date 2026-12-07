@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import com.zilo1002.cangxia.ui.editor.features.voiceDurationFromExtra
 
 import com.zilo1002.cangxia.util.tr
@@ -173,7 +175,18 @@ internal fun NoteCard(
     val (noteSurfaceColor, paperTextColor) = backgroundColors(note.backgroundKey)
     // 1.6.4: an uploaded picture is painted behind the card, cropped to the card's own (text-sized) bounds.
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
-    val noteTextColor = photo?.palette?.text ?: paperTextColor
+    // 2.0.5 主题: a plain-paper letter takes the theme's card colour; a letter's own colour or picture stays.
+    val palette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
+    val style = palette.card
+    val themedPaper = style.onAccent != null && photo == null && note.backgroundKey == "paper"
+    val surface = when {
+        !themedPaper -> noteSurfaceColor
+        style.glass && android.os.Build.VERSION.SDK_INT >= 31 -> Color.White.copy(alpha = .43f)
+        style.glass -> Color.White.copy(alpha = .62f)
+        else -> palette.paper
+    }
+    val noteTextColor = photo?.palette?.text ?: if (themedPaper) palette.ink else paperTextColor
+    val shape = RoundedCornerShape(style.cornerDp.dp)
     val highlightStyle = SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold)
     val titleText = remember(note.title, searchTerms) {
         highlightSearchMatches(note.title.trim(), searchTerms, highlightStyle)
@@ -185,10 +198,12 @@ internal fun NoteCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(noteSurfaceColor)
+            .then(if (style.warmShadow) Modifier.shadow(6.dp, shape, ambientColor = Color(0x66D98A3D), spotColor = Color(0x66D98A3D)) else Modifier)
+            .clip(shape)
+            .background(surface)
             .cardPhoto(photo)
-            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
+            .themeCardStripe(style.stripe)
+            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -197,6 +212,7 @@ internal fun NoteCard(
                 Text(tr(R.string.created_at, formatDateTime(note.createdAt)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f))
                 Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
             }
+            if (style.echoIcon) EchoMark(palette.accent, Modifier.padding(end = 6.dp))
             if (note.pinnedAt > 0) PinnedMark(noteTextColor.copy(alpha = .78f), Modifier.padding(end = 6.dp))
             val moodIcon = moodEmoji(note.mood)
             if (moodIcon.isNotEmpty()) {
@@ -265,6 +281,35 @@ internal fun NoteCard(
                 }
             }
         }
+        }
+    }
+}
+
+/** 2.0.5 主题: a small left stripe, its colours alternating in short segments. Drawn from a cache. */
+private fun Modifier.themeCardStripe(colors: List<Color>): Modifier = if (colors.isEmpty()) this else drawWithCache {
+    val width = 4f * density
+    val seg = 10f * density
+    val inset = 14f * density
+    val rects = buildList {
+        var y = inset
+        var i = 0
+        while (y < size.height - inset) {
+            add(colors[i % colors.size] to androidx.compose.ui.geometry.Rect(6f * density, y, 6f * density + width, minOf(y + seg, size.height - inset)))
+            y += seg; i++
+        }
+    }
+    onDrawBehind { rects.forEach { (c, r) -> drawRect(c, r.topLeft, r.size) } }
+}
+
+/** 2.0.5 Hark·回响: three orange sound-wave arcs. */
+@Composable
+private fun EchoMark(color: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(14.dp)) {
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.4f * density, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val origin = androidx.compose.ui.geometry.Offset(size.width * .15f, size.height * .5f)
+        listOf(.28f, .55f, .82f).forEach { f ->
+            val r = size.width * f
+            drawArc(color, -45f, 90f, false, androidx.compose.ui.geometry.Offset(origin.x - r, origin.y - r), androidx.compose.ui.geometry.Size(2 * r, 2 * r), style = stroke)
         }
     }
 }

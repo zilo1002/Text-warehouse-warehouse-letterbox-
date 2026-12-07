@@ -733,6 +733,12 @@
     <string name="palette_galaxy">銀河（ダーク）</string>
     <string name="palette_lemon">レモンチェック</string>
     <string name="palette_mint">ミント・シーソルト</string>
+    <string name="palette_airmail">エアメール</string>
+    <string name="palette_cinnabar">朱砂和紙</string>
+    <string name="palette_newsprint">古新聞</string>
+    <string name="palette_terminal">ターミナル</string>
+    <string name="palette_frosted">すりガラス</string>
+    <string name="palette_hark_echo">Hark・エコー</string>
     <string name="pdf_options_title">PDFを書き出す</string>
     <string name="pdf_columns">段組み</string>
     <string name="pdf_columns_1">1段</string>

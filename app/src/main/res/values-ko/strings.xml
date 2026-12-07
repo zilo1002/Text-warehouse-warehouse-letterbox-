@@ -733,6 +733,12 @@
     <string name="palette_galaxy">은하(다크)</string>
     <string name="palette_lemon">레몬 체크</string>
     <string name="palette_mint">민트 바다소금</string>
+    <string name="palette_airmail">에어메일</string>
+    <string name="palette_cinnabar">주사 화선지</string>
+    <string name="palette_newsprint">옛 신문</string>
+    <string name="palette_terminal">터미널</string>
+    <string name="palette_frosted">반투명 유리</string>
+    <string name="palette_hark_echo">Hark 에코</string>
     <string name="pdf_options_title">PDF 내보내기</string>
     <string name="pdf_columns">단 나누기</string>
     <string name="pdf_columns_1">1단</string>

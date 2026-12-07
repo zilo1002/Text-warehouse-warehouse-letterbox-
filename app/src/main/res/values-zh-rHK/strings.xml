@@ -733,6 +733,12 @@
     <string name="palette_galaxy">星河</string>
     <string name="palette_lemon">檸檬格</string>
     <string name="palette_mint">薄荷海鹽</string>
+    <string name="palette_airmail">航空信</string>
+    <string name="palette_cinnabar">硃砂宣紙</string>
+    <string name="palette_newsprint">舊報紙</string>
+    <string name="palette_terminal">終端綠</string>
+    <string name="palette_frosted">毛玻璃</string>
+    <string name="palette_hark_echo">Hark·回響</string>
     <string name="pdf_options_title">匯出 PDF</string>
     <string name="pdf_columns">分欄</string>
     <string name="pdf_columns_1">一欄</string>

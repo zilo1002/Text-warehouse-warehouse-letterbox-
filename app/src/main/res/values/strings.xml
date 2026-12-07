@@ -739,6 +739,12 @@
     <string name="palette_galaxy">Galaxy (dark)</string>
     <string name="palette_lemon">Lemon gingham</string>
     <string name="palette_mint">Mint sea salt</string>
+    <string name="palette_airmail">Airmail</string>
+    <string name="palette_cinnabar">Cinnabar</string>
+    <string name="palette_newsprint">Newsprint</string>
+    <string name="palette_terminal">Terminal</string>
+    <string name="palette_frosted">Frosted</string>
+    <string name="palette_hark_echo">Hark Echo</string>
     <string name="pdf_options_title">Export PDF</string>
     <string name="pdf_columns">Columns</string>
     <string name="pdf_columns_1">One</string>

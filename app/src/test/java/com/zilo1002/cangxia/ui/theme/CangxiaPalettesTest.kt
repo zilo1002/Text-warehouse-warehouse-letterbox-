@@ -10,7 +10,7 @@ class CangxiaPalettesTest {
         val keys = CangxiaPalettes.options.map { it.key }
         // Stored in preferences: the first three ids never change.
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
-        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint"), keys)
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo"), keys)
         // 1.9.0 主题: every theme has its own backdrop pattern.
         assertTrue(CangxiaPalettes.options.all { it.pattern != ThemePattern.NONE })
         assertTrue(CangxiaPalettes.options.first { it.key == "galaxy" }.isDark)
@@ -22,7 +22,7 @@ class CangxiaPalettesTest {
 
     @Test
     fun newPalettesKeepBodyTextAtLeastAaContrast() {
-        CangxiaPalettes.options.drop(3).forEach { p ->
+        CangxiaPalettes.options.drop(3).filter { it.card.onAccent == null }.forEach { p ->
             val onAccent = if (p.isDark) CangxiaDarkOnAccent else p.ink
             listOf(
                 "ink/background" to contrastRatio(p.ink, p.background),
@@ -34,6 +34,21 @@ class CangxiaPalettesTest {
                 "ink/accentSoft" to contrastRatio(p.ink, p.accentSoft),
             ).forEach { (pair, ratio) -> assertTrue("${p.key} $pair = $ratio", ratio >= 4.5) }
         }
+    }
+
+    @Test
+    fun twoPointOhFiveThemesHaveCardStylesAndReadableText() {
+        val fresh = CangxiaPalettes.options.filter { it.card.onAccent != null }
+        assertEquals(6, fresh.size)
+        fresh.forEach { p ->
+            assertTrue(p.key, contrastRatio(p.ink, p.background) >= 7.0)
+            assertTrue(p.key, contrastRatio(p.ink, p.paper) >= 7.0)
+            assertTrue(p.key, contrastRatio(p.muted, p.background) >= 2.5)
+        }
+        assertTrue(CangxiaPalettes.options.first { it.key == "frosted" }.card.glass)
+        assertTrue(CangxiaPalettes.options.first { it.key == "hark_echo" }.card.let { it.echoIcon && it.stripe.isEmpty() })
+        assertTrue(CangxiaPalettes.options.first { it.key == "terminal" }.isDark)
+        assertEquals(5, glassBlobs(1080f, 2400f).size)
     }
 
     @Test
