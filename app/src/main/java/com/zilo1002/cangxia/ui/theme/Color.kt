@@ -144,7 +144,7 @@ object CangxiaPalettes {
         CangxiaPaletteOption(
             key = "frosted", nameRes = R.string.palette_frosted,
             background = Color(0xFFE9E4F7), paper = Color(0xFFF7F5FD), ink = Color(0xFF22203A),
-            muted = Color(0xFF5E5A7A), accent = Color(0xFF6C5CE7), accentDark = Color(0xFF6C5CE7),
+            muted = Color(0xFF5E5A7A), accent = Color(0xFF6C5CE7), accentDark = Color(0xFF5B4BD6),
             accentSoft = Color(0xFFD9D3F7), border = Color(0xFFD6D0EE), pattern = ThemePattern.GLASS_BLOBS,
             card = ThemeCardStyle(18, Color(0x99FFFFFF), glass = true, onAccent = Color.White),
         ),
