@@ -82,10 +82,13 @@ jobs:
 
       - name: Upload stable-signed APK
         if: steps.signing.outputs.available == 'true'
+        # The Release below is the real download; a full artifact quota must not stop publishing.
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: cangxia-latest-apk
           path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
 
       # Each new versionName becomes a GitHub Release (downloadable in the GitHub app by the signed-in owner).
       - name: Publish GitHub Release for this version
