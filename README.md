@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.0.6-blue)
+![Version](https://img.shields.io/badge/Version-2.0.7-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -99,6 +99,10 @@
 
 ## 📜 版本历史
 
+### [2.0.7] — 2026-12-14
+
+- 修复：修复Bug。
+
 ### [2.0.6] — 2026-12-13
 
 - 修复：修复Bug。
@@ -106,10 +110,6 @@
 ### [2.0.5] — 2026-12-07
 
 - 新增：6 个主题：航空信、朱砂宣纸、旧报纸、终端绿、毛玻璃、Hark·回响，各有自己的底纹和卡片样式。
-
-### [2.0.4] — 2026-12-07
-
-- 变更：优化一些细节。
 
 完整记录见 [CHANGELOG.md](CHANGELOG.md)。
 

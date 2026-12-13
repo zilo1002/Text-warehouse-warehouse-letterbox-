@@ -1100,6 +1100,13 @@ fun EditorScreen(
                                 val localEnd = (globalSelection.end - sourceStart).coerceIn(0, shownText.length)
                                 val fieldKey = segmentFieldKeys[segmentIndex]
                                 androidx.compose.runtime.key(fieldKey) {
+                                    // 2.0.7: the keyboard can send several edits before the next recomposition (vivo
+                                    // types （ then ） for a pair). Each edit must splice into where the previous one
+                                    // left this block, not into the range captured at the last recomposition, or the
+                                    // second edit doubles the first: （）（.
+                                    val tracker = remember { SegmentEditTracker() }
+                                    tracker.start = sourceStart
+                                    tracker.end = sourceEnd
                                     ParaTextField(
                                         // 2.0.6: keep the keyboard's composing range. Dropping it made keyboards that pair
                                         // brackets (（ → （）) restart input and type the pair again: （）（.
@@ -1112,8 +1119,8 @@ fun EditorScreen(
                                         firstLine = segmentLines[segmentIndex],
                                         backgrounds = paraSpec.backgrounds,
                                         onValueChange = { localValue ->
-                                            val raw = bodyState.text
-                                            val updated = raw.substring(0, sourceStart) + localValue.text + raw.substring(sourceEnd)
+                                            val sourceStart = tracker.start
+                                            val updated = tracker.splice(bodyState.text, localValue.text)
                                             val selection = TextRange(
                                                 (sourceStart + localValue.selection.start).coerceIn(0, updated.length),
                                                 (sourceStart + localValue.selection.end).coerceIn(0, updated.length),
@@ -1125,6 +1132,8 @@ fun EditorScreen(
                                                 )
                                             }
                                             onBodyChange(TextFieldValue(updated, selection, composition))
+                                            // A continued bullet adds text inside this block too.
+                                            tracker.end += bodyState.text.length - updated.length
                                         },
                                         placeholder = if (segmentIndex == 0 && shownText.isEmpty()) {
                                             { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge, color = hintColor) }
@@ -1423,4 +1432,17 @@ internal fun localComposition(composition: TextRange?, start: Int, end: Int): Te
     composition ?: return null
     if (composition.start < start || composition.end > end) return null
     return TextRange(composition.start - start, composition.end - start)
+}
+
+/**
+ * 2.0.7: where one block text field sits in the whole body. [splice] puts the field's new text in and moves [end]
+ * at once, so a second edit arriving before recomposition replaces the first instead of adding to it.
+ */
+internal class SegmentEditTracker(var start: Int = 0, var end: Int = 0) {
+    fun splice(raw: String, local: String): String {
+        val a = start.coerceIn(0, raw.length)
+        val b = end.coerceIn(a, raw.length)
+        end = a + local.length
+        return raw.substring(0, a) + local + raw.substring(b)
+    }
 }
