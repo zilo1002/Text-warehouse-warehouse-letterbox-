@@ -210,8 +210,14 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             stickers = stickers,
         )
         refreshDays()
+        if (id == null) _homeScrollTop.value += 1
         return savedId
     }
+
+    private val _homeScrollTop = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** 2.0.6: bumps after a new letter is saved, so home opens at the top again (where the new letter is). */
+    val homeScrollTop: StateFlow<Int> = _homeScrollTop
 
     /** Attachments of a note, in display order, as a live stream. */
     val galleryAttachments: StateFlow<List<Attachment>> = repository.observeGalleryAttachments()

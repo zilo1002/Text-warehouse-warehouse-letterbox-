@@ -1101,9 +1101,12 @@ fun EditorScreen(
                                 val fieldKey = segmentFieldKeys[segmentIndex]
                                 androidx.compose.runtime.key(fieldKey) {
                                     ParaTextField(
+                                        // 2.0.6: keep the keyboard's composing range. Dropping it made keyboards that pair
+                                        // brackets (（ → （）) restart input and type the pair again: （）（.
                                         value = TextFieldValue(
                                             text = shownText,
                                             selection = TextRange(localStart, localEnd),
+                                            composition = localComposition(bodyState.composition, sourceStart, sourceEnd),
                                         ),
                                         visualTransformation = formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper),
                                         firstLine = segmentLines[segmentIndex],
@@ -1414,3 +1417,10 @@ private fun clipboardWithHtml(context: android.content.Context): Pair<String, St
 /** 2.0.1 清单 template: the editor route's template value and the text a new checklist opens with. */
 const val CHECKLIST_TEMPLATE = "checklist"
 val CHECKLIST_START = com.zilo1002.cangxia.data.ChoiceMarks.RADIO_OFF + " "
+
+/** 2.0.6: the body's composing range seen from one block field [start, end), or null when it lies outside it. */
+internal fun localComposition(composition: TextRange?, start: Int, end: Int): TextRange? {
+    composition ?: return null
+    if (composition.start < start || composition.end > end) return null
+    return TextRange(composition.start - start, composition.end - start)
+}

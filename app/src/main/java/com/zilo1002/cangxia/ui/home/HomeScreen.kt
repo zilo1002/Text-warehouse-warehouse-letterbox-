@@ -127,6 +127,7 @@ fun HomeScreen(
 ) {
     val updateBanner by viewModel.updateBanner.collectAsState()
     val notes by viewModel.notes.collectAsState()
+    val homeScrollTop by viewModel.homeScrollTop.collectAsState()
     val galleryAttachments by viewModel.galleryAttachments.collectAsState()
     val allAttachments by viewModel.allAttachments.collectAsState()
     val attachmentsByNote = remember(allAttachments) { allAttachments.groupBy { it.noteId } }
@@ -446,6 +447,8 @@ fun HomeScreen(
             }
         },
     ) { padding ->
+        // 2.0.6: a new letter resets every view's scroll so home shows the top, where it is listed.
+        androidx.compose.runtime.key(homeScrollTop) {
         if (notes.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
@@ -650,6 +653,7 @@ fun HomeScreen(
                 }
                 item { Spacer(modifier = Modifier.height(80.dp)) }
             }
+        }
         }
     }
     }
