@@ -181,6 +181,8 @@ fun PreviewScreen(
     showFold: Boolean = false,
 ) {
     var note by remember { mutableStateOf<Note?>(null) }
+    // 2.0.8: the first tick after opening keeps one history version of the letter before it.
+    var tickedSinceOpen by remember { mutableStateOf(false) }
     var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val context = LocalContext.current
@@ -672,8 +674,10 @@ fun PreviewScreen(
                                     style = bodyStyle,
                                     onToggleChoice = { at ->
                                         val id = current.id
+                                        val snapshot = !tickedSinceOpen
+                                        tickedSinceOpen = true
                                         scope.launch {
-                                            viewModel.toggleChoice(id, at)?.let { body -> note = note?.copy(body = body) }
+                                            viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
                                         }
                                     },
                                     matches = matches,

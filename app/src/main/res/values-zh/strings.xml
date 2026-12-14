@@ -798,4 +798,6 @@
     <string name="create_plain_note">普通笔记</string>
     <string name="create_checklist">清单</string>
     <string name="pdf_thumb_pages">共 %1$d 页 · 点开查看全部</string>
+    <string name="editor_save_failed">保存失败，草稿还在，请再试一次。</string>
+    <string name="backup_err_too_large">这个备份太大，手机剩余空间放不下。</string>
 </resources>

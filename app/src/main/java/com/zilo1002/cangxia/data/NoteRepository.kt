@@ -185,10 +185,22 @@ class NoteRepository(private val db: AppDatabase) {
         noteDao.setPinnedAt(noteId, if (pinned) now.coerceAtLeast(1) else 0) > 0
 
     /** 2.0.0: tick / untick the choice mark at [at] in a saved letter; returns the new body, or null. */
-    suspend fun toggleChoice(noteId: Long, at: Int): String? {
-        val note = noteDao.getById(noteId) ?: return null
-        val body = ChoiceMarks.toggleAt(note.body, at) ?: return null
-        return if (noteDao.setBody(noteId, body) > 0) body else null
+    /**
+     * 2.0.8: the tick updates 修改时间, and with [snapshot] (the first tick since the letter was opened) the state
+     * before it is kept as one history version, so a run of mistaken ticks can be undone in one step.
+     */
+    suspend fun toggleChoice(noteId: Long, at: Int, snapshot: Boolean = false): Note? = db.withTransaction {
+        val note = noteDao.getById(noteId) ?: return@withTransaction null
+        val body = ChoiceMarks.toggleAt(note.body, at) ?: return@withTransaction null
+        val now = System.currentTimeMillis()
+        if (snapshot) {
+            val attachments = attachmentDao.getByNote(note.id)
+            ensureBaseline(note, attachments)
+            addRevision(note, attachments, now)
+        }
+        val updated = note.copy(body = body, updatedAt = now)
+        noteDao.update(updated)
+        updated
     }
 
     /** Ids of trashed letters whose 30 days are over. */
@@ -240,8 +252,9 @@ class NoteRepository(private val db: AppDatabase) {
     /** Rename one exact tag across all notes, preserving each note's creation time and content. */
     suspend fun renameTag(oldTag: String, newTag: String) {
         val old = oldTag.trim().removePrefix("#")
-        val new = newTag.trim().removePrefix("#")
-        require(old.isNotBlank() && new.isNotBlank() && ',' !in new)
+        val new = TagText.single(newTag)
+        require(old.isNotBlank() && new.isNotBlank())
+        if (old == new) return
         db.withTransaction {
             noteDao.getAllOnce().forEach { note ->
                 val tags = tagsList(note)

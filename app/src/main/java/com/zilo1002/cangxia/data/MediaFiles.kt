@@ -34,15 +34,20 @@ object MediaFiles {
      * dir. Returns the file name, or null if the copy fails.
      */
     fun copyUri(context: Context, uri: Uri): String? {
+        var created: File? = null
         return try {
             val name = uniqueName(suffixFor(context, uri))
             context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(file(context, name)).use { output ->
+                val target = file(context, name)
+                created = target
+                FileOutputStream(target).use { output ->
                     input.copyTo(output)
                 }
             } ?: return null
             name
         } catch (_: Exception) {
+            // 2.0.8: no half-copied file left behind.
+            runCatching { created?.delete() }
             null
         }
     }

@@ -241,7 +241,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** 1.8.6 置顶: pinned letters list first on every home view. */
     suspend fun setPinned(id: Long, pinned: Boolean): Boolean = repository.setPinned(id, pinned)
 
-    suspend fun toggleChoice(id: Long, at: Int): String? = repository.toggleChoice(id, at)
+    suspend fun toggleChoice(id: Long, at: Int, snapshot: Boolean): Note? = repository.toggleChoice(id, at, snapshot)
 
     /** Letters in the 回收站, most recently deleted first. */
     val trash: StateFlow<List<Note>> = repository.observeTrash()

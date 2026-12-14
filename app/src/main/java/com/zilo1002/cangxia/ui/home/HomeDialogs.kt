@@ -34,6 +34,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +75,8 @@ internal fun TagBrowserDialog(
     onDismiss: () -> Unit,
 ) {
     val tags = notes.flatMap(::tagsOf).distinct().sorted()
+    // 2.0.8: the number beside a tag is how many letters carry it.
+    val tagCounts = remember(notes) { com.zilo1002.cangxia.data.TagText.counts(notes.map(::tagsOf)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr(R.string.tags_manage)) },
@@ -88,7 +91,7 @@ internal fun TagBrowserDialog(
                             androidx.compose.material3.TextButton(
                                 onClick = { onOpenTag(tag) },
                                 modifier = Modifier.weight(1f),
-                            ) { Text("#$tag · ${tagsOf(notes.filter { tag in tagsOf(it) }.firstOrNull() ?: return@TextButton).size}") }
+                            ) { Text("#$tag · ${tagCounts[tag] ?: 0}") }
                             androidx.compose.material3.TextButton(onClick = { onRenameTag(tag) }) { Text(tr(R.string.rename)) }
                             androidx.compose.material3.TextButton(onClick = { onDeleteTag(tag) }) { Text(tr(R.string.remove)) }
                         }

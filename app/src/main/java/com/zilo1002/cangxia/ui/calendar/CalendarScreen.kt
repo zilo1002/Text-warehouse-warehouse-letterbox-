@@ -101,8 +101,8 @@ fun CalendarScreen(
         text = { Text(trPlural(R.plurals.delete_selection_body, selectedIds.size)) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
             val ids = selectedIds.toList(); confirmDelete = false
-            scope.launch { ids.forEach { viewModel.deleteNote(it) }; selectedIds = emptySet(); selectionMode = false
-                Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, ids.size), Toast.LENGTH_SHORT).show() }
+            scope.launch { val moved = ids.count { runCatching { viewModel.deleteNote(it) }.getOrDefault(false) }; selectedIds = emptySet(); selectionMode = false
+                Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, moved), Toast.LENGTH_SHORT).show() }
         }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(tr(R.string.cancel)) } },
     )

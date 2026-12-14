@@ -61,10 +61,9 @@ fun TagEditor(
     var input by remember { mutableStateOf("") }
 
     fun addTag() {
-        val cleaned = input.trim().removePrefix("#").trim()
-        if (cleaned.isNotEmpty() && cleaned !in tags) {
-            onTagsChange(tags + cleaned)
-        }
+        // 2.0.8: tags are stored comma-joined, so a comma (either width) splits the input into several tags.
+        val added = com.zilo1002.cangxia.data.TagText.split(input).filter { it !in tags }
+        if (added.isNotEmpty()) onTagsChange(tags + added)
         input = ""
     }
 

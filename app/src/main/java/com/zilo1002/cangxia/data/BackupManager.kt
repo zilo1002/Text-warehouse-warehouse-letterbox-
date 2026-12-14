@@ -127,14 +127,8 @@ object BackupManager {
     suspend fun inspect(context: Context, db: AppDatabase, source: Uri): Summary {
         val manifest = readAndValidateArchive(context, source)
         val notes = manifest.getJSONArray("notes")
-        var media = 0
-        for (i in 0 until notes.length()) {
-            val attachments = notes.getJSONObject(i).optJSONArray("attachments") ?: JSONArray()
-            for (j in 0 until attachments.length()) {
-                if (attachments.getJSONObject(j).optString("fileEntry").isNotBlank()) media++
-            }
-            if (notes.getJSONObject(i).optString("envelopeBackgroundFileEntry").isNotBlank()) media++
-        }
+        // 2.0.8: the media files actually in the backup (each stored once, including history and drawn stickers).
+        val media = lastMediaEntryCount
         val existingIds = db.noteDao().getAllOnce().mapTo(mutableSetOf()) { it.id }
         val archiveIds = mutableSetOf<Long>()
         var conflicts = 0
@@ -157,10 +151,9 @@ object BackupManager {
         val fontFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
         val installedPaths = mutableMapOf<String, String>()
-        fun installMedia(entryName: String, originalName: String): String {
+        fun installMediaOrNull(entryName: String, originalName: String): String? {
             installedPaths[entryName]?.let { return it }
-            val temp = mediaFiles[entryName] ?: return "missing_${UUID.randomUUID()}"
-            if (!temp.isFile) return "missing_${UUID.randomUUID()}"
+            val temp = mediaFiles[entryName]?.takeIf { it.isFile } ?: return null
             val ext = originalName.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
             val stored = "restore_${UUID.randomUUID()}" + if (ext.isNotBlank()) ".$ext" else ""
             val installed = temp.copyTo(MediaFiles.file(context, stored), overwrite = false)
@@ -168,6 +161,10 @@ object BackupManager {
             installedPaths[entryName] = stored
             return stored
         }
+        fun installMedia(entryName: String, originalName: String): String =
+            installMediaOrNull(entryName, originalName) ?: "missing_${UUID.randomUUID()}"
+        // 2.0.8: files of letters being replaced; the ones nothing refers to afterwards are deleted.
+        val replacedFiles = mutableSetOf<String>()
         try {
             // Extract only safe media entries into a private temporary directory.
             context.contentResolver.openInputStream(source)?.use { input ->
@@ -209,10 +206,12 @@ object BackupManager {
                     val note = item.toNote().let { restored ->
                         restored.copy(
                             envelopeBackgroundPath = backgroundPath,
-                            stickers = StickerLayer.renameDrawn(restored.stickers) { installMedia("media/$it", it) },
+                            // 2.0.8: a drawn sticker whose picture is not in the backup is left out, not shown broken.
+                            stickers = StickerLayer.renameDrawnOrDrop(restored.stickers) { installMediaOrNull("media/$it", it) },
                         )
                     }
                     val insertedId = if (replacing) {
+                        replacedFiles += mediaReferences(db, originalId)
                         db.attachmentDao().deleteByNote(originalId)
                         db.noteRevisionDao().deleteForNote(originalId)
                         db.noteDao().update(note)
@@ -248,7 +247,7 @@ object BackupManager {
                         val oldBackground = snapNote.optString("envelopeBackgroundPath")
                         if (oldBackground.isNotBlank()) snapNote.put("envelopeBackgroundPath", installMedia("media/${oldBackground.substringAfterLast('/')}" , oldBackground))
                         snapNote.optString("stickers").takeIf { it.isNotBlank() }?.let { raw ->
-                            snapNote.put("stickers", StickerLayer.renameDrawn(raw) { installMedia("media/$it", it) })
+                            snapNote.put("stickers", StickerLayer.renameDrawnOrDrop(raw) { installMediaOrNull("media/$it", it) })
                         }
                         val snapAttachments = snapshot.optJSONArray("attachments") ?: JSONArray()
                         for (k in 0 until snapAttachments.length()) {
@@ -262,6 +261,14 @@ object BackupManager {
                             title = rev.optString("title", note.title), body = rev.optString("body", note.body), snapshotJson = snapshot.toString()))
                     }
                 }
+            }
+            // 2.0.8: old pictures of replaced letters that no letter or version uses any more.
+            if (replacedFiles.isNotEmpty()) runCatching {
+                val stillUsed = db.noteDao().getAllOnce().flatMapTo(mutableSetOf()) { mediaReferences(db, it.id) }
+                // An unsaved draft may still point at an old picture: those stay.
+                val draftText = db.draftDao().getAll().joinToString("\n") { it.richJson }
+                replacedFiles.filter { it !in stillUsed && it !in draftText && StickerLayer.isPlainFileName(it) }
+                    .forEach { MediaFiles.delete(context, it) }
             }
             // Imported fonts are best effort and outside the database transaction: a font that is
             // already installed or unreadable is skipped and notes simply fall back to the default font.
@@ -291,6 +298,8 @@ object BackupManager {
         val input = context.contentResolver.openInputStream(uri) ?: error(tr(R.string.backup_err_unreadable))
         val entries = mutableSetOf<String>()
         var manifestText: String? = null
+        var totalBytes = 0L
+        val freeBytes = runCatching { context.filesDir.usableSpace }.getOrDefault(Long.MAX_VALUE).takeIf { it > 0 } ?: Long.MAX_VALUE
         input.use { raw ->
             ZipInputStream(raw).use { zip ->
                 val buffer = ByteArray(16 * 1024)
@@ -300,12 +309,19 @@ object BackupManager {
                     require(name.isNotBlank() && !name.startsWith("/") && ".." !in name.split('/')) { tr(R.string.backup_err_unsafe_path) }
                     if (!entry.isDirectory) {
                         require(entries.add(name)) { tr(R.string.backup_err_duplicate_entry) }
+                        require(entries.size <= MAX_ENTRIES) { tr(R.string.backup_err_too_large) }
                         val isManifest = name == "manifest.json"
                         val captured = if (isManifest) java.io.ByteArrayOutputStream() else null
                         var size = 0
+                        var entryBytes = 0L
                         while (true) {
                             val count = zip.read(buffer)
                             if (count < 0) break
+                            entryBytes += count
+                            totalBytes += count
+                            require(entryBytes <= MAX_ENTRY_BYTES && totalBytes <= MAX_TOTAL_BYTES && totalBytes <= freeBytes) {
+                                tr(R.string.backup_err_too_large)
+                            }
                             if (captured != null) {
                                 size += count
                                 require(size <= MAX_MANIFEST_BYTES) { tr(R.string.backup_err_manifest_large) }
@@ -322,6 +338,7 @@ object BackupManager {
                 }
             }
         }
+        lastMediaEntryCount = entries.count { it.startsWith("media/") }
         val manifest = JSONObject(manifestText ?: error(tr(R.string.backup_err_no_manifest)))
         require(manifest.optInt("formatVersion") in 1..SUPPORTED_FORMAT_VERSION) { tr(R.string.backup_err_version) }
         val notes = manifest.optJSONArray("notes") ?: error(tr(R.string.backup_err_no_notes))
@@ -365,7 +382,31 @@ object BackupManager {
         return manifest
     }
 
+    /** 2.0.8: every media file name a letter (and its history versions) refers to. */
+    private suspend fun mediaReferences(db: AppDatabase, noteId: Long): Set<String> {
+        val names = mutableSetOf<String>()
+        val note = db.noteDao().getById(noteId) ?: return names
+        note.envelopeBackgroundPath.takeIf { it.isNotBlank() }?.let { names += it.substringAfterLast('/') }
+        names += StickerLayer.drawnFiles(note.stickers)
+        db.attachmentDao().getByNote(noteId).forEach { if (it.path.isNotBlank()) names += it.path.substringAfterLast('/') }
+        for (revision in db.noteRevisionDao().forNote(noteId)) {
+            val snapshot = runCatching { JSONObject(revision.snapshotJson) }.getOrNull() ?: continue
+            snapshot.optJSONObject("note")?.let { n ->
+                n.optString("envelopeBackgroundPath").takeIf { it.isNotBlank() }?.let { names += it.substringAfterLast('/') }
+                names += StickerLayer.drawnFiles(n.optString("stickers"))
+            }
+            val list = snapshot.optJSONArray("attachments") ?: continue
+            for (i in 0 until list.length()) list.optJSONObject(i)?.optString("path")?.takeIf { it.isNotBlank() }?.let { names += it.substringAfterLast('/') }
+        }
+        return names
+    }
+
+    @Volatile private var lastMediaEntryCount = 0
     private const val SUPPORTED_FORMAT_VERSION = 2
+    // 2.0.8: limits far above any real backup, so a broken or hostile file cannot fill the phone.
+    internal const val MAX_ENTRIES = 100_000
+    internal const val MAX_ENTRY_BYTES = 4L * 1024 * 1024 * 1024
+    internal const val MAX_TOTAL_BYTES = 32L * 1024 * 1024 * 1024
     private val USER_FONT_ENTRY = Regex("fonts/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "sticker")

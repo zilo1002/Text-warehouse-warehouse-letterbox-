@@ -246,11 +246,15 @@ fun EditorScreen(
     val layoutRefs = remember { arrayOfNulls<LayoutCoordinates>(3) }
     // Unsaved media removed while editing: deleted for good only once the letter is saved (so 上一步 can bring it back).
     val discardedFiles = remember { mutableListOf<String>() }
+    // 2.0.8: background pictures and drawn stickers made in this session; any the letter does not keep are deleted
+    // when it is saved or discarded.
+    val sessionFiles = remember { mutableSetOf<String>() }
     var drawMode by remember { mutableStateOf("sticker") }
     val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
             if (copied != null) {
+                sessionFiles += copied
                 envelopeBackgroundPath = copied
                 backgroundKey = "photo"
                 envelopeCropX = 0.5f
@@ -607,14 +611,19 @@ fun EditorScreen(
                     stickers = StickerLayer.encode(stickers),
                 )
                 // Media removed while writing (and not brought back with 上一步) is deleted now.
-                val kept = attachments.map { it.path }.toSet()
-                val gone = discardedFiles.filter { it !in kept }.distinct()
+                val kept = attachments.map { it.path }.toSet() + envelopeBackgroundPath +
+                    StickerLayer.drawnFiles(StickerLayer.encode(stickers))
+                val gone = (discardedFiles + sessionFiles).filter { it.isNotBlank() && it !in kept }.distinct()
                 if (gone.isNotEmpty()) withContext(Dispatchers.IO) { gone.forEach { MediaFiles.delete(context, it) } }
                 viewModel.deleteDraft(key)
                 onSaved(id)
-            } catch (e: Throwable) {
-                saving = false // let the user retry; the draft is still there
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                saving = false
                 throw e
+            } catch (e: Exception) {
+                // 2.0.8: stay in the editor with the draft instead of crashing; the user can save again.
+                saving = false
+                Toast.makeText(context, tr(R.string.editor_save_failed), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -708,7 +717,8 @@ fun EditorScreen(
     fun discardAndLeave() {
         scope.launch {
             viewModel.deleteDraft(key)
-            val unsaved = attachments.filter { it.saved == null && it.path.isNotBlank() }.map { it.path }
+            val unsaved = attachments.filter { it.saved == null && it.path.isNotBlank() }.map { it.path } +
+                sessionFiles.filter { it.isNotBlank() }
             if (unsaved.isNotEmpty()) withContext(Dispatchers.IO) { unsaved.distinct().forEach { MediaFiles.delete(context, it) } }
             onBack()
         }
@@ -1299,7 +1309,7 @@ fun EditorScreen(
                     sheet = null
                     // 1.9.0: a drawn sticker floats over the letter like any sticker; a drawn picture is inserted
                     // like a picture from the media library (same floating toolbar, layouts and caption).
-                    if (mode == "sticker") placeSticker(PlacedSticker.KIND_DRAWN, fileName, null)
+                    if (mode == "sticker") { sessionFiles += fileName; placeSticker(PlacedSticker.KIND_DRAWN, fileName, null) }
                     else insertInlineAttachment(EditorAttachment(kind = "photo", path = fileName))
                 },
                 onDismiss = { sheet = null },

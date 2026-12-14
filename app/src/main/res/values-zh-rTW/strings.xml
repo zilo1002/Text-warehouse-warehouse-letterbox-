@@ -798,4 +798,6 @@
     <string name="create_plain_note">普通筆記</string>
     <string name="create_checklist">清單</string>
     <string name="pdf_thumb_pages">共 %1$d 頁 · 點開查看全部</string>
+    <string name="editor_save_failed">儲存失敗，草稿仍在，請再試一次。</string>
+    <string name="backup_err_too_large">這個備份太大，手機剩餘空間放不下。</string>
 </resources>

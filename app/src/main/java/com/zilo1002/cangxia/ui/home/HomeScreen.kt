@@ -228,9 +228,9 @@ fun HomeScreen(
                 val ids = selectedNoteIds.toList()
                 deleteSelectionOpen = false
                 scope.launch {
-                    ids.forEach { viewModel.deleteNote(it) }
+                    val moved = ids.count { runCatching { viewModel.deleteNote(it) }.getOrDefault(false) }
                     selectedNoteIds = emptySet(); selectionMode = false
-                    Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, ids.size), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, moved), Toast.LENGTH_SHORT).show()
                 }
             },
             onDismiss = { deleteSelectionOpen = false },
@@ -251,9 +251,13 @@ fun HomeScreen(
             input = renameTagInput,
             onInputChange = { renameTagInput = it },
             onSave = {
-                val newTag = renameTagInput.trim().removePrefix("#")
-                scope.launch { runCatching { viewModel.renameTag(oldTag, newTag) }.onFailure { Toast.makeText(context, tr(R.string.tag_update_failed), Toast.LENGTH_LONG).show() } }
-                if (selectedTag == oldTag) selectedTag = newTag
+                val newTag = com.zilo1002.cangxia.data.TagText.single(renameTagInput)
+                // 2.0.8: the filter follows only once the rename is saved.
+                scope.launch {
+                    runCatching { viewModel.renameTag(oldTag, newTag) }
+                        .onSuccess { if (selectedTag == oldTag) selectedTag = newTag }
+                        .onFailure { Toast.makeText(context, tr(R.string.tag_update_failed), Toast.LENGTH_LONG).show() }
+                }
                 renameTagSource = null
             },
             onDismiss = { renameTagSource = null },
@@ -263,8 +267,11 @@ fun HomeScreen(
         DeleteTagDialog(
             tag = tag,
             onConfirm = {
-                scope.launch { runCatching { viewModel.deleteTag(tag) }.onFailure { Toast.makeText(context, tr(R.string.tag_remove_failed), Toast.LENGTH_LONG).show() } }
-                if (selectedTag == tag) selectedTag = null
+                scope.launch {
+                    runCatching { viewModel.deleteTag(tag) }
+                        .onSuccess { if (selectedTag == tag) selectedTag = null }
+                        .onFailure { Toast.makeText(context, tr(R.string.tag_remove_failed), Toast.LENGTH_LONG).show() }
+                }
                 deleteTagTarget = null
             },
             onDismiss = { deleteTagTarget = null },

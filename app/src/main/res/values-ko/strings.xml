@@ -798,4 +798,6 @@
     <string name="create_plain_note">일반 노트</string>
     <string name="create_checklist">체크리스트</string>
     <string name="pdf_thumb_pages">총 %1$d페이지 · 눌러서 모두 보기</string>
+    <string name="editor_save_failed">저장하지 못했어요. 임시 저장본은 남아 있으니 다시 시도해 주세요.</string>
+    <string name="backup_err_too_large">이 백업은 휴대폰 남은 공간에 비해 너무 커요.</string>
 </resources>

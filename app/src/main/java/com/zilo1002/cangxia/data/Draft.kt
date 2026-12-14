@@ -28,6 +28,9 @@ data class Draft(
 
 @Dao
 interface DraftDao {
+    @Query("SELECT * FROM drafts")
+    suspend fun getAll(): List<Draft>
+
     @Query("SELECT * FROM drafts WHERE `key` = :key")
     suspend fun getByKey(key: String): Draft?
 

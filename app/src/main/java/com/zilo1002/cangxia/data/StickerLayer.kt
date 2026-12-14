@@ -91,6 +91,13 @@ object StickerLayer {
         return encode(list.map { if (it.kind == PlacedSticker.KIND_DRAWN) it.copy(value = rename(it.value)) else it })
     }
 
+    /** 2.0.8: like [renameDrawn], but a drawn sticker whose picture is missing ([rename] gives null) is left out. */
+    fun renameDrawnOrDrop(raw: String?, rename: (String) -> String?): String {
+        val list = parse(raw)
+        if (list.none { it.kind == PlacedSticker.KIND_DRAWN }) return raw.orEmpty()
+        return encode(list.mapNotNull { if (it.kind == PlacedSticker.KIND_DRAWN) rename(it.value)?.let { name -> it.copy(value = name) } else it })
+    }
+
     fun isPlainFileName(name: String): Boolean =
         name.isNotBlank() && !name.contains('/') && !name.contains('\\') && !name.contains("..")
 
