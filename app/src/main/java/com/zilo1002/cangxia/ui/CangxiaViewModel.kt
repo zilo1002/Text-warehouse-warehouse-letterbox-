@@ -70,15 +70,28 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** A newer 仓匣 install package found by the once-a-day check of the 安装更新包 folder (home banner). */
     val updateBanner: StateFlow<com.zilo1002.cangxia.data.ApkCandidate?> = _updateBanner
 
+    private var trashPurgeRunning = false
+
+    /** 回收站: removes letters deleted 30+ days ago. 2.0.9: also runs each time 仓匣 comes back to the front. */
+    fun purgeExpiredTrash() {
+        if (trashPurgeRunning) return
+        trashPurgeRunning = true
+        viewModelScope.launch {
+            try {
+                runCatching { repository.expiredTrashIds().forEach { deleteNoteForever(it) } }
+            } finally {
+                trashPurgeRunning = false
+            }
+        }
+    }
+
     fun dismissUpdateBanner() {
         _updateBanner.value = null
     }
 
     init {
         // 回收站: letters deleted more than 30 days ago are removed for good.
-        viewModelScope.launch {
-            runCatching { repository.expiredTrashIds().forEach { deleteNoteForever(it) } }
-        }
+        purgeExpiredTrash()
         // 安装更新包: at most once a day, and only when a folder was granted earlier, look for a newer package.
         viewModelScope.launch {
             _updateBanner.value = withContext(Dispatchers.IO) {

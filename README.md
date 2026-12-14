@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.0.8-blue)
+![Version](https://img.shields.io/badge/Version-2.0.9-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -99,15 +99,15 @@
 
 ## 📜 版本历史
 
+### [2.0.9] — 2026-12-14
+
+- 优化：优化一些细节。
+
 ### [2.0.8] — 2026-12-14
 
 - 修复：修复Bug。
 
 ### [2.0.7] — 2026-12-14
-
-- 修复：修复Bug。
-
-### [2.0.6] — 2026-12-13
 
 - 修复：修复Bug。
 

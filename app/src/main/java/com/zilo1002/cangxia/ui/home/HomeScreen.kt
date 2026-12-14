@@ -163,6 +163,23 @@ fun HomeScreen(
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedNoteIds by rememberSaveable(stateSaver = SelectedNoteIdsSaver) { mutableStateOf<Set<Long>>(emptySet()) }
+    // 2.0.9: letters deleted or moved elsewhere drop out of the selection.
+    LaunchedEffect(notes) {
+        if (notes.isNotEmpty() && selectedNoteIds.isNotEmpty()) {
+            val alive = notes.mapTo(HashSet()) { it.id }
+            val kept = selectedNoteIds.filterTo(HashSet()) { it in alive }
+            if (kept.size != selectedNoteIds.size) selectedNoteIds = kept
+        }
+    }
+    // 2.0.9: letters that have been in the trash for 30 days are cleared whenever 仓匣 comes back to the front.
+    val trashLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(trashLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) viewModel.purgeExpiredTrash()
+        }
+        trashLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { trashLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var deleteSelectionOpen by remember { mutableStateOf(false) }
     var mindMapGrouping by rememberSaveable { mutableStateOf("tag") }
     // Search input is debounced; keyword filtering runs on a background dispatcher so typing

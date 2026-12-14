@@ -28,14 +28,27 @@ object BackupManager {
         output.use { raw ->
             ZipOutputStream(raw).use { zip ->
                 // 1.8.0: letters in the trash are not exported.
-                val notes = db.noteDao().getLiveOnce()
+                // 2.0.9: letters, attachments and versions are read together in one transaction, so a letter
+                // edited during export cannot end up half old, half new. Files are written afterwards.
+                val snapshot = db.withTransaction {
+                    db.noteDao().getLiveOnce().map { note ->
+                        var revisions = db.noteRevisionDao().forNote(note.id)
+                        val noteAttachments = db.attachmentDao().getByNote(note.id)
+                        if (revisions.isEmpty()) {
+                            db.noteRevisionDao().insert(NoteRevision(noteId = note.id, savedAt = note.updatedAt,
+                                title = note.title, body = note.body, snapshotJson = NoteRevisionSnapshot.encode(note, noteAttachments)))
+                            revisions = db.noteRevisionDao().forNote(note.id)
+                        }
+                        Triple(note, noteAttachments, revisions)
+                    }
+                }
                 val manifest = JSONObject().put("formatVersion", 2).put("notes", JSONArray())
                 val mediaWritten = mutableSetOf<String>()
                 val usedUserFonts = mutableSetOf<String>()
-                for (note in notes) {
+                for ((note, noteAttachments, revisions) in snapshot) {
                     if (UserFontStore.isUserFontId(note.fontFamily)) usedUserFonts += note.fontFamily
                     val attachments = JSONArray()
-                    for (attachment in db.attachmentDao().getByNote(note.id)) {
+                    for (attachment in noteAttachments) {
                         val entryName = "media/${attachment.path.substringAfterLast('/')}"
                         val file = MediaFiles.file(context, attachment.path)
                         val hasFile = file.isFile
@@ -68,13 +81,6 @@ object BackupManager {
                             file.inputStream().use { it.copyTo(zip) }
                             zip.closeEntry()
                         }
-                    }
-                    var revisions = db.noteRevisionDao().forNote(note.id)
-                    if (revisions.isEmpty()) {
-                        val currentAttachments = db.attachmentDao().getByNote(note.id)
-                        db.noteRevisionDao().insert(NoteRevision(noteId = note.id, savedAt = note.updatedAt,
-                            title = note.title, body = note.body, snapshotJson = NoteRevisionSnapshot.encode(note, currentAttachments)))
-                        revisions = db.noteRevisionDao().forNote(note.id)
                     }
                     val revisionArray = JSONArray()
                     for (revision in revisions) {
