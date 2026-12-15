@@ -834,7 +834,6 @@
     <string name="template_name_12">竖排信笺</string>
     <string name="template_name_13">明信片</string>
     <string name="template_name_15">借书卡</string>
-    <string name="template_name_16">食谱卡</string>
     <string name="template_name_17">收据小票</string>
     <string name="template_name_18">梦境记录</string>
     <string name="template_name_19">情绪处方笺</string>
@@ -856,7 +855,6 @@
     <string name="template_desc_12">从右往左竖着写，像一封旧信。</string>
     <string name="template_desc_13">一面风景，一面写字，寄给想念的人。</string>
     <string name="template_desc_15">借出、书名、归还，记下这阵子读过的书。</string>
-    <string name="template_desc_16">一道菜的配料和步骤，配一张成品图。</string>
     <string name="template_desc_17">把今天的花销和心情打成一张小票。</string>
     <string name="template_desc_18">醒来就记，夜色里写下昨晚的梦。</string>
     <string name="template_desc_19">给自己开一张处方：症状、药方和医嘱。</string>

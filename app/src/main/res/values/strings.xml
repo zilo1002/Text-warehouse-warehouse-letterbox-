@@ -840,7 +840,6 @@
     <string name="template_name_12">Vertical Letter</string>
     <string name="template_name_13">Postcard</string>
     <string name="template_name_15">Library Card</string>
-    <string name="template_name_16">Recipe Card</string>
     <string name="template_name_17">Receipt</string>
     <string name="template_name_18">Dream Log</string>
     <string name="template_name_19">Mood Prescription</string>
@@ -862,7 +861,6 @@
     <string name="template_desc_12">Written top to bottom, right to left, like an old letter.</string>
     <string name="template_desc_13">A view on one side, your words on the other, for someone you miss.</string>
     <string name="template_desc_15">Borrowed, title, returned: the books you have been reading lately.</string>
-    <string name="template_desc_16">A dish\'s ingredients and steps, with a photo of how it turned out.</string>
     <string name="template_desc_17">Today\'s spending and mood, printed as a little receipt.</string>
     <string name="template_desc_18">Write last night\'s dream down as soon as you wake, under the night sky.</string>
     <string name="template_desc_19">Write yourself a prescription: symptoms, remedies and advice.</string>

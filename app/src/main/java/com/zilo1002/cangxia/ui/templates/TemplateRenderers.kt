@@ -79,7 +79,6 @@ object TemplateRenderers {
         "12" to TplRenderer(::drawT12),
         "13" to TplRenderer(::drawT13),
         "15" to TplRenderer(::drawT15),
-        "16" to TplRenderer(::drawT16),
         "17" to TplRenderer(::drawT17),
         "18" to TplRenderer(::drawT18),
         "19" to TplRenderer(::drawT19),

@@ -12,7 +12,7 @@ import java.time.ZoneId
 import kotlin.math.ceil
 
 /*
- * 2.2.0 模板市集: the templates kept in their earlier drawings (scripts/art2.py t04, t12, t13, t15–t19, t23–t25),
+ * 2.2.0 模板市集: the templates kept in their earlier drawings (scripts/art2.py t04, t12, t13, t15, t17–t19, t23–t25),
  * at the drawing's dp. Text that can grow pushes what follows down; the page is never shorter than the drawing.
  */
 
@@ -192,49 +192,6 @@ internal fun drawT15(p: TplPainter, d: TplInput): Float {
     p.text(20f + pw / 2, pocketY + 70f, tr(R.string.template_15_pocket), p.sans(14f, 700), TplPainter.argb(250, 240, 220, 220), "mm")
     p.text(20f + pw / 2, pocketY + 96f, tr(R.string.template_15_due), p.sans(9f), TplPainter.argb(250, 240, 220, 200), "mm")
     return h
-}
-
-/** 16 食谱卡 (art2.t16). */
-internal fun drawT16(p: TplPainter, d: TplInput): Float {
-    val bg = TplPainter.hex("#FFFDF8"); val m = 28f; val tomato = TplPainter.hex("#C4553F")
-    val photo = d.photo(0)
-    val dy = if (photo != null) 0f else -180f
-    val ingredients = ArrayList<Pair<String, Boolean>>(); val steps = ArrayList<String>()
-    for (line in d.textLines()) {
-        val t = line.trimStart(); val c = t.first()
-        if (ChoiceMarks.isBox(c) || ChoiceMarks.isRadio(c)) ingredients += t.drop(1).trim() to (c == ChoiceMarks.BOX_ON || c == ChoiceMarks.RADIO_ON)
-        else steps += t.replace(Regex("^[0-9]+[.\u3001)]\\s*"), "")
-    }
-    val ingRows = (ingredients.size + 1) / 2
-    val stepsY = 308f + ingRows * 24f + 12f + dy
-    val stepFont = p.sans(11f, 300)
-    var end = stepsY + 26f
-    steps.forEach { end += p.wrap(it, stepFont, W - 2 * m - 20f).size * 11f * 1.7f + 8f }
-    val h = maxOf(600f, end + 30f)
-    if (d.drawBackground) p.canvas?.drawColor(bg)
-    if (photo != null) { p.cover(photo, 0f, 0f, W, 220f); p.fadeToColor(0f, 0f, W, 220f, .75f, bg) }
-    if (d.drawBackground) p.grain(p.pageH, 4)
-    p.text(m, 214f + dy, d.titleOrHint(), p.sans(26f, 300), INKW)
-    p.text(m, 252f + dy, listOf("serves", "time", "from").map { d.v(it) }.filter { it.isNotEmpty() }.joinToString("  \u00B7  "), p.sans(9.5f, 300), SUBW)
-    p.text(m, 282f + dy, "Ingredients", p.instrument(16f), tomato)
-    ingredients.forEachIndexed { i, (t, c) ->
-        val x = m + (i % 2) * 140f; val y = 308f + (i / 2) * 24f + dy
-        p.rect(x, y + 3f, x + 12f, y + 15f, fill = if (c) TplPainter.argb(196, 85, 63, 160) else null, stroke = tomato, strokeW = 1.2f, radius = 2f)
-        p.text(x + 20f, y, t, p.sans(11f, 300), INKW)
-    }
-    p.text(m, stepsY, "Steps", p.instrument(16f), tomato)
-    var y = stepsY + 26f
-    steps.forEachIndexed { i, t ->
-        p.text(m, y - 1f, "${i + 1}", p.instrument(17f), tomato)
-        y = p.para(m + 20f, y, t, stepFont, INKW, W - 2 * m - 20f, 1.7f) + 8f
-    }
-    return h
-}
-
-/** A receipt line: (item, amount) when the line ends with a number. */
-internal fun receiptLine(line: String): Pair<String, String> {
-    val m = Regex("^(.*?)\\s+([0-9]+(?:[.,][0-9]{1,2})?)$").find(line.trim()) ?: return line.trim() to ""
-    return m.groupValues[1] to m.groupValues[2]
 }
 
 /** 17 收据小票 (art2.t17). */

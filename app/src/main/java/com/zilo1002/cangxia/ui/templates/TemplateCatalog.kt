@@ -6,7 +6,7 @@ import com.zilo1002.cangxia.data.templates.LetterTemplate
 import com.zilo1002.cangxia.data.templates.LetterTemplateJson
 
 /**
- * 2.2.0 模板市集: the 22 built-in templates (numbers kept from the original 25; 14, 21 and 22 were dropped).
+ * 2.2.0 模板市集: the 21 built-in templates (numbers kept from the original 25; 14, 16, 21 and 22 were dropped).
  * 01 清单 always lists first. Each one's look and fields come from assets/templates/<id>.json, its name,
  * one-line description and category name from the string resources, and its drawing from [TemplateRenderers].
  */
@@ -28,7 +28,6 @@ object TemplateCatalog {
         Entry("12", R.string.template_name_12, R.string.template_desc_12),
         Entry("13", R.string.template_name_13, R.string.template_desc_13),
         Entry("15", R.string.template_name_15, R.string.template_desc_15),
-        Entry("16", R.string.template_name_16, R.string.template_desc_16),
         Entry("17", R.string.template_name_17, R.string.template_desc_17),
         Entry("18", R.string.template_name_18, R.string.template_desc_18),
         Entry("19", R.string.template_name_19, R.string.template_desc_19),

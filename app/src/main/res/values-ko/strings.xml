@@ -834,7 +834,6 @@
     <string name="template_name_12">세로 편지지</string>
     <string name="template_name_13">엽서</string>
     <string name="template_name_15">도서 대출 카드</string>
-    <string name="template_name_16">레시피 카드</string>
     <string name="template_name_17">영수증</string>
     <string name="template_name_18">꿈 기록</string>
     <string name="template_name_19">감정 처방전</string>
@@ -856,7 +855,6 @@
     <string name="template_desc_12">오른쪽에서 왼쪽으로 세로로 쓰는 옛 편지.</string>
     <string name="template_desc_13">한 면엔 풍경, 한 면엔 글. 그리운 사람에게.</string>
     <string name="template_desc_15">대출, 제목, 반납으로 요즘 읽은 책을 기록해요.</string>
-    <string name="template_desc_16">요리의 재료와 순서를 완성 사진과 함께.</string>
     <string name="template_desc_17">오늘의 지출과 기분을 작은 영수증으로.</string>
     <string name="template_desc_18">깨자마자 밤하늘 아래 어젯밤 꿈을 적어요.</string>
     <string name="template_desc_19">나에게 처방전을: 증상, 처방, 그리고 당부.</string>

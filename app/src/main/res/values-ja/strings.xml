@@ -834,7 +834,6 @@
     <string name="template_name_12">縦書き便箋</string>
     <string name="template_name_13">ポストカード</string>
     <string name="template_name_15">図書カード</string>
-    <string name="template_name_16">レシピカード</string>
     <string name="template_name_17">レシート</string>
     <string name="template_name_18">夢日記</string>
     <string name="template_name_19">こころの処方箋</string>
@@ -856,7 +855,6 @@
     <string name="template_desc_12">右から左へ縦書きで、昔の手紙のように。</string>
     <string name="template_desc_13">片面に風景、もう片面に言葉を。会いたい人へ。</string>
     <string name="template_desc_15">貸出・書名・返却で、最近読んだ本を記録。</string>
-    <string name="template_desc_16">一皿の材料と手順を、出来上がりの写真と一緒に。</string>
     <string name="template_desc_17">今日の出費と気分を、小さなレシートに。</string>
     <string name="template_desc_18">目覚めたらすぐ、夜空の下に昨夜の夢を。</string>
     <string name="template_desc_19">自分に処方箋を：症状、処方、そしてひとこと。</string>

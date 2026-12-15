@@ -834,7 +834,6 @@
     <string name="template_name_12">直排信箋</string>
     <string name="template_name_13">明信片</string>
     <string name="template_name_15">借書卡</string>
-    <string name="template_name_16">食譜卡</string>
     <string name="template_name_17">收據小票</string>
     <string name="template_name_18">夢境記錄</string>
     <string name="template_name_19">情緒處方箋</string>
@@ -856,7 +855,6 @@
     <string name="template_desc_12">從右往左直著寫，像一封舊信。</string>
     <string name="template_desc_13">一面風景，一面寫字，寄給想念的人。</string>
     <string name="template_desc_15">借出、書名、歸還，記下這陣子讀過的書。</string>
-    <string name="template_desc_16">一道菜的配料和步驟，配一張成品圖。</string>
     <string name="template_desc_17">把今天的花銷和心情打成一張小票。</string>
     <string name="template_desc_18">醒來就記，夜色裡寫下昨晚的夢。</string>
     <string name="template_desc_19">給自己開一張處方：症狀、藥方和醫囑。</string>
