@@ -488,11 +488,7 @@ fun EditorScreen(
     }
 
     fun insertBullet(symbol: String) {
-        val index = if (symbol == "123") {
-            bodyState.text.lines().count { it.trim().matches(Regex("\\d+\\..*")) }
-        } else {
-            0
-        }
+        val index = com.zilo1002.cangxia.ui.editor.features.numberedItemCount(bodyState.text, symbol)
         insertAtCursor(bulletForLine(symbol, index) + " ")
         sheet = null
     }

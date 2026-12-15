@@ -209,6 +209,8 @@
     <string name="font_name_noto_sans_sc_thin">Noto Sans SC Thin</string>
     <string name="font_name_noto_serif_sc_black">Noto Serif SC Black</string>
     <string name="font_name_fusion_pixel">Fusion Pixel</string>
+    <string name="font_name_wing_sans_pinyin">Wing Sans Pinyin</string>
+    <string name="font_name_nanguo_heiti_pinyin">NanGuo Heiti Pinyin</string>
     <string name="font_name_zcool_kuai_le">ZCOOL KuaiLe</string>
     <string name="font_name_zcool_qing_ke">ZCOOL QingKe HuangYou</string>
     <string name="font_name_zcool_xiao_wei">ZCOOL XiaoWei</string>
@@ -249,6 +251,8 @@
     <string name="font_style_noto_sans_sc_thin">아주 가는 고딕</string>
     <string name="font_style_noto_serif_sc_black">굵은 명조</string>
     <string name="font_style_fusion_pixel">픽셀</string>
+    <string name="font_style_wing_sans_pinyin">병음·넉넉하게</string>
+    <string name="font_style_nanguo_heiti_pinyin">병음 고딕</string>
     <string name="font_style_zcool_kuai_le">재미있는</string>
     <string name="font_style_zcool_qing_ke">굵은 둥근 고딕</string>
     <string name="font_style_zcool_xiao_wei">문예 명조</string>
@@ -732,6 +736,10 @@
     <string name="sticker_cat_sky">하늘</string>
     <string name="sticker_cat_sweets">디저트</string>
     <string name="sticker_cat_plants">식물</string>
+    <string name="sticker_cat_post">우표</string>
+    <string name="sticker_cat_animals">동물</string>
+    <string name="sticker_cat_holiday">명절</string>
+    <string name="sticker_cat_cyber">사이버</string>
     <string name="sticker_tap_or_drag">탭하면 편지지에 붙이고, 길게 눌러 원하는 곳으로 끌어요</string>
     <string name="emoji_drag_hint">탭하면 입력, 길게 눌러 편지지로 끌면 스티커가 돼요</string>
     <string name="sticker_delete">스티커 삭제</string>

@@ -1,6 +1,6 @@
 # 字体与许可证
 
-> 自 1.7.1 起，中文字体（现 17 款）不再打包进 APK，存放在仓库 `cloud-fonts/`，首次使用时从 Gitee / GitHub 发行版 `fonts-1` 下载并校验 SHA-256；英文字体仍随 APK 打包。下文大小为字体文件本身大小。
+> 自 1.7.1 起，中文字体（现 19 款）不再打包进 APK，存放在仓库 `cloud-fonts/`，首次使用时从 Gitee / GitHub 发行版 `fonts-1` 下载并校验 SHA-256；英文字体仍随 APK 打包。下文大小为字体文件本身大小。
 
 所有内置字体都是开源字体，可免费商用、可随 App 分发：SIL Open Font License 1.1 或 Apache License 2.0。许可证全文在 `app/src/main/assets/licenses/fonts/`，也随 APK 一起打包。字体文件都在 `app/src/main/res/font/`。
 
@@ -25,6 +25,8 @@
 | 思源黑体·极细 Noto Sans SC Thin | 极细黑 | cx_noto_sans_sc_thin.ttf | 2.3 MB | Google / Adobe | SIL OFL 1.1（保留字体名：Source，名字不含） | 是：可变字体固定为 Thin(100) + GB2312 子集 | google/fonts |
 | 思源宋体·特粗 Noto Serif SC Black | 特粗宋 | cx_noto_serif_sc_black.ttf | 3.2 MB | Google / Adobe | SIL OFL 1.1（无保留字体名） | 是：可变字体固定为 Black(900) + GB2312 子集 | google/fonts |
 | 缝合像素 Fusion Pixel 12px | 像素风 | cx_fusion_pixel.ttf | 7.0 MB | TakWolf（含方舟像素、Cubic 11、Galmuri） | SIL OFL 1.1（各组成部分许可一并附上） | 否：原样打包（12px 比例 zh_hans 版） | TakWolf/fusion-pixel-font 2026.11.10 |
+| 颖黑·拼音 Wing Sans Putonghua Pinyin | 带拼音·宽松 | cx_wing_sans_pinyin.ttf | 9.2 MB | Wing Sans Project Authors（基于思源黑体） | SIL OFL 1.1（保留字体名：Source，名字不含） | 是：GB2312 子集（保留多音字替换规则） | Wing-Font/wing-sans-chinese v1.003 |
+| 南国黑体·拼音 NanGuo Heiti Pinyin | 带拼音黑体 | cx_nanguo_heiti_pinyin.ttf | 3.6 MB | NanGuo Pinyin Project Authors（基于 Noto CJK） | SIL OFL 1.1（无保留字体名） | 是：GB2312 子集（保留多音字替换规则） | catusf/NanGuo-Fonts v1.2.0（NanGuoHeitiPinyin-1） |
 
 关于子集化和「保留字体名」（Reserved Font Name）：OFL 规定，声明了保留字体名的字体，修改（包括子集化）后的版本不能再用这个名字。所以声明了保留字体名的霞鹜文楷、得意黑都**原样打包、没有子集化**（霞鹜文楷用的是作者自己发布的 Lite 精简版，作者许可里额外允许的子集化只限网页字体，不适用于 App）；思源宋体、小赖、站酷庆科黄油体没有声明保留字体名，才做了子集化：用 fontTools `pyftsubset` 保留 GB2312 全部字符（6763 个汉字 + 符号）、ASCII、全角字符和常用中文标点（「」『』·…—“”‘’《》、。，！？：；（）等），去掉 hinting。1.6.0 的 6 款保持原样。生僻字和个别缺的标点（例如站酷庆科黄油体没有「·」）由系统字体补齐。
 
@@ -52,7 +54,7 @@
 | Quicksand | 圆润 | cx_en_quicksand.ttf | 121 KB | SIL OFL 1.1 | 否 |
 | Comfortaa | 圆润可爱 | cx_en_comfortaa.ttf | 197 KB | SIL OFL 1.1 | 否 |
 
-内置字体合计约 102.9 MB（未压缩，中文字体按需下载，不在安装包里）。
+内置字体合计约 115.7 MB（未压缩，中文字体按需下载，不在安装包里）。
 
 ### 导入的字体
 

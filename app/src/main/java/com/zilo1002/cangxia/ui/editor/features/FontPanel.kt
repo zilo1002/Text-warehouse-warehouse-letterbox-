@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -128,13 +127,15 @@ fun FontPanel(
     currentHighlight: String? = null,
     onHighlight: (String?) -> Unit = {},
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .background(CangxiaPaper)
-            .padding(16.dp),
+    // 2.1.0: one list for the whole panel (tools, then the font tabs pinned on top, then the fonts), so a swipe
+    // always scrolls the panel itself; the old inner font list only moved after the outer one hit its end.
+    FontPicker(
+        currentFamily = currentFamily,
+        onFamily = onFamily,
+        modifier = Modifier.fillMaxWidth().background(CangxiaPaper),
     ) {
+      item(key = "font-tools") {
+      Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.m2_font_title),
             fontSize = 18.sp,
@@ -270,17 +271,16 @@ fun FontPanel(
         Spacer(modifier = Modifier.height(8.dp))
         SwatchRow(colors = HighlightColors, selected = currentHighlight, onPick = { onHighlight(it) }, onClear = { onHighlight(null) })
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Font picker: 中文 / English / 我的字体, each row previewed in its own font (loaded lazily).
-        FontPicker(currentFamily = currentFamily, onFamily = onFamily)
+        Spacer(modifier = Modifier.height(8.dp))
+      }
+      }
     }
 }
 
 /** The custom-colour swatch (a colour wheel, or the chosen colour when it is not a preset) and its HSV editor. */
 @Composable
 internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit, custom: Boolean = !isPresetFontColor(currentColorHex)) {
-    var open by remember { mutableStateOf(false) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val currentColor = remember(currentColorHex) {
         runCatching { Color(AndroidColor.parseColor(currentColorHex)) }.getOrDefault(Color(0xFF1F1E1D))
     }

@@ -69,13 +69,7 @@ import kotlin.math.sin
  * None of them repeat an emoji: they are illustrations, so the 贴纸 and 表情 panels never overlap.
  */
 object StickerArt {
-    val categories: List<Pair<String, Int>> = listOf(
-        "stationery" to R.string.sticker_cat_stationery,
-        "cat" to R.string.sticker_cat_cat,
-        "sky" to R.string.sticker_cat_sky,
-        "sweets" to R.string.sticker_cat_sweets,
-        "plants" to R.string.sticker_cat_plants,
-    )
+    val categories: List<Pair<String, Int>> get() = StickerCategories
 
     @Volatile private var listing: Map<String, List<String>>? = null
     private val cache = LruCache<String, ImageBitmap>(80)

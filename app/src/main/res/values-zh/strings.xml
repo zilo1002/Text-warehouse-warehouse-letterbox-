@@ -209,6 +209,8 @@
     <string name="font_name_noto_sans_sc_thin">思源黑体·极细</string>
     <string name="font_name_noto_serif_sc_black">思源宋体·特粗</string>
     <string name="font_name_fusion_pixel">缝合像素</string>
+    <string name="font_name_wing_sans_pinyin">颖黑·拼音</string>
+    <string name="font_name_nanguo_heiti_pinyin">南国黑体·拼音</string>
     <string name="font_name_zcool_kuai_le">站酷快乐体</string>
     <string name="font_name_zcool_qing_ke">站酷庆科黄油体</string>
     <string name="font_name_zcool_xiao_wei">站酷小薇</string>
@@ -249,6 +251,8 @@
     <string name="font_style_noto_sans_sc_thin">极细黑</string>
     <string name="font_style_noto_serif_sc_black">特粗宋</string>
     <string name="font_style_fusion_pixel">像素风</string>
+    <string name="font_style_wing_sans_pinyin">带拼音·宽松</string>
+    <string name="font_style_nanguo_heiti_pinyin">带拼音黑体</string>
     <string name="font_style_zcool_kuai_le">趣味</string>
     <string name="font_style_zcool_qing_ke">粗圆黑</string>
     <string name="font_style_zcool_xiao_wei">文艺宋</string>
@@ -732,6 +736,10 @@
     <string name="sticker_cat_sky">天空</string>
     <string name="sticker_cat_sweets">甜点</string>
     <string name="sticker_cat_plants">花草</string>
+    <string name="sticker_cat_post">邮票</string>
+    <string name="sticker_cat_animals">小动物</string>
+    <string name="sticker_cat_holiday">节日</string>
+    <string name="sticker_cat_cyber">赛博</string>
     <string name="sticker_tap_or_drag">点一下放到信纸上，长按可拖到想放的位置</string>
     <string name="emoji_drag_hint">点一下插入文字，长按拖到信纸上就是一张贴纸</string>
     <string name="sticker_delete">删除贴纸</string>

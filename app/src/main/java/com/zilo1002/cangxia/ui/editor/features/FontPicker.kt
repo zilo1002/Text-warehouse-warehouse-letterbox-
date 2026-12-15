@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -112,8 +114,18 @@ private fun rememberPreviewFamily(key: String): FontFamily? {
     return state.value
 }
 
+/**
+ * 2.1.0: the font picker is the panel's only scrolling list. [header] items (the font tools) come first, the
+ * 中文 / English / 我的字体 tabs stay pinned at the top once scrolled to, then the fonts of the chosen tab.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
+internal fun FontPicker(
+    currentFamily: String,
+    onFamily: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    header: LazyListScope.() -> Unit = {},
+) {
     val context = LocalContext.current
     remember { UserFontStore.init(context) }
     val userFonts by UserFontStore.fonts.collectAsState()
@@ -144,7 +156,11 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
         }
     }
 
-    // Tabs.
+    LazyColumn(modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)) {
+        header()
+        // Tabs, pinned while the fonts scroll under them.
+        stickyHeader(key = "font-tabs") {
+    Box(modifier = Modifier.fillMaxWidth().background(CangxiaPaper).padding(bottom = 8.dp)) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -165,9 +181,8 @@ internal fun FontPicker(currentFamily: String, onFamily: (String) -> Unit) {
             }
         }
     }
-    Spacer(modifier = Modifier.size(8.dp))
-
-    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+    }
+        }
         when (tab) {
             0 -> {
                 item(key = "h-system") { SectionHeader(tr(R.string.font_section_system)) }

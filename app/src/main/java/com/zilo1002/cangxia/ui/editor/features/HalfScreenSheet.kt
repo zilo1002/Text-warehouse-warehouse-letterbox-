@@ -10,6 +10,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
@@ -32,7 +37,17 @@ fun HalfScreenSheet(onDismissRequest: () -> Unit, scroll: Boolean = true, conten
             Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
+                .nestedScroll(KeepSheetOpen)
                 .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         ) { content() }
     }
+}
+
+/**
+ * 2.1.0: scrolling the content back to its top no longer drags the sheet down and closes it: whatever the
+ * content does not use of a swipe or fling stops here. The sheet still closes from its handle or a tap outside.
+ */
+private val KeepSheetOpen = object : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset = Offset(0f, available.y)
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity = Velocity(0f, available.y)
 }

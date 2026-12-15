@@ -37,7 +37,7 @@ class FontChoicesTest {
 
     @Test
     fun manyChineseAndEnglishFontsAreBundled() {
-        assertTrue(BundledFonts.count { it.group == FontGroup.Chinese } >= 17)
+        assertTrue(BundledFonts.count { it.group == FontGroup.Chinese } >= 19)
         assertTrue(BundledFonts.count { it.group == FontGroup.English } >= 15)
         assertEquals(BundledFontKeys, FontChoiceKeys.filter { it in BundledFontKeys }.toSet())
     }
@@ -96,7 +96,7 @@ class FontChoicesTest {
 
     @Test
     fun fontsAddedIn210AppendAfterEarlierOnes() {
-        val v210 = listOf("gensenRoundedHeavy", "yozai", "lxgwZhenKai", "notoSansScThin", "notoSerifScBlack", "fusionPixel")
+        val v210 = listOf("gensenRoundedHeavy", "yozai", "lxgwZhenKai", "notoSansScThin", "notoSerifScBlack", "fusionPixel", "wingSansPinyin", "nanguoHeitiPinyin")
         val chinese = BundledFonts.filter { it.group == FontGroup.Chinese }.map { it.key }
         assertEquals(v210, chinese.takeLast(v210.size))
         assertTrue(chinese.indexOf("smileySans") < chinese.indexOf("gensenRoundedHeavy"))
