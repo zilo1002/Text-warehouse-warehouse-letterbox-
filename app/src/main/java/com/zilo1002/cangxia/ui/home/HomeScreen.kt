@@ -140,7 +140,15 @@ fun HomeScreen(
     var tagBrowserOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var settingsSection by remember { mutableStateOf("about") }
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    // 2.2.3: the chosen tag (the 标签分类 row on top of the list views) is kept across launches.
+    val tagBarPreference = remember { HomeTagBarPreference(context.getSharedPreferences("cangxia_preferences", android.content.Context.MODE_PRIVATE)) }
+    var selectedTag by rememberSaveable { mutableStateOf(tagBarPreference.selected()) }
+    var tagBarOpen by rememberSaveable { mutableStateOf(tagBarPreference.isOpen()) }
+    LaunchedEffect(selectedTag) {
+        tagBarPreference.setSelected(selectedTag)
+        // A tag picked elsewhere (标签管理) opens the row so the filter is never hidden.
+        if (selectedTag != null && !tagBarOpen) { tagBarOpen = true; tagBarPreference.setOpen(true) }
+    }
     var renameTagSource by remember { mutableStateOf<String?>(null) }
     var renameTagInput by remember { mutableStateOf("") }
     var deleteTagTarget by remember { mutableStateOf<String?>(null) }
@@ -193,6 +201,11 @@ fun HomeScreen(
         }
     }
     val activeSearchTerms = remember(debouncedQuery) { searchTerms(debouncedQuery) }
+    val allTags = remember(notes) { HomeTagBar.allTags(notes) }
+    // A remembered tag no letter carries any more goes back to 全部 (once the letters have loaded).
+    LaunchedEffect(allTags) {
+        if (notes.isNotEmpty() && selectedTag != null && HomeTagBar.validSelection(selectedTag, allTags) == null) selectedTag = null
+    }
     val unsearchedNotes = remember(notes, selectedTag, oldestFirst) { filterHomeNotes(notes, "", selectedTag, oldestFirst) }
     var searchedNotes by remember { mutableStateOf<List<Note>?>(null) }
     LaunchedEffect(notes, debouncedQuery, selectedTag, oldestFirst) {
@@ -471,7 +484,24 @@ fun HomeScreen(
                 }
             }
         },
-    ) { padding ->
+    ) { scaffoldPadding ->
+        // 2.2.3 标签分类: the tag row sits on top of 列表 / 网格 / 瀑布流 / 卡片 / 动态 once a tag exists.
+        Column(Modifier.fillMaxSize().padding(scaffoldPadding)) {
+        if (HomeTagBar.shows(viewMode, allTags) && !selectionMode) {
+            HomeTagFilterBar(
+                tags = allTags,
+                selected = selectedTag,
+                open = tagBarOpen,
+                onToggle = {
+                    val (open, tag) = HomeTagBar.afterToggle(tagBarOpen, selectedTag)
+                    tagBarOpen = open; tagBarPreference.setOpen(open); selectedTag = tag
+                },
+                onSelect = { selectedTag = it },
+                modifier = Modifier.readableWidth(),
+            )
+        }
+        Box(Modifier.weight(1f)) {
+        val padding = androidx.compose.foundation.layout.PaddingValues(0.dp)
         // 2.0.6: a new letter resets every view's scroll so home shows the top, where it is listed.
         androidx.compose.runtime.key(homeScrollTop) {
         if (notes.isEmpty()) {
@@ -554,6 +584,7 @@ fun HomeScreen(
         } else if (viewMode == HomeViewMode.TABLE) {
             LetterTable(
                 notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
+                showTags = HomeTagBar.tableShowsTags(allTags),
                 onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
                 modifier = Modifier.padding(padding),
             )
@@ -678,6 +709,8 @@ fun HomeScreen(
                 }
                 item { Spacer(modifier = Modifier.height(80.dp)) }
             }
+        }
+        }
         }
         }
     }

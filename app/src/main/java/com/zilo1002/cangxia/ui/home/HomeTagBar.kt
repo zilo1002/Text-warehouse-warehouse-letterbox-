@@ -1,0 +1,126 @@
+package com.zilo1002.cangxia.ui.home
+
+import android.content.SharedPreferences
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.util.tr
+
+/**
+ * 2.2.3 标签分类: once the writer has tagged a letter, 列表 / 网格 / 瀑布流 / 卡片 / 动态 show a row of tags on top —
+ * a triangle, 全部, then every tag. Triangle pointing right = the row is open; turned back up = closed (only the
+ * triangle stays). 表格 shows a 标签 column after 心情 instead. Without any tag neither appears.
+ * The filter is the existing home tag filter (the same one 标签管理 › a tag uses), so nothing new is stored on letters.
+ */
+internal object HomeTagBar {
+    /** The views that show the tag row. */
+    val modes = setOf(HomeViewMode.LIST, HomeViewMode.GRID, HomeViewMode.WATERFALL, HomeViewMode.CARDS, HomeViewMode.FEED)
+
+    /** Every tag on the writer's letters, in the order 标签管理 lists them. */
+    fun allTags(notes: List<Note>): List<String> = notes.flatMap(::tagsOf).distinct().sorted()
+
+    /** Whether [viewMode] shows the row: one of [modes], and at least one tag exists. */
+    fun shows(viewMode: String, tags: List<String>): Boolean = tags.isNotEmpty() && viewMode in modes
+
+    /** Whether 表格 shows its 标签 column: only once some letter has a tag. */
+    fun tableShowsTags(tags: List<String>): Boolean = tags.isNotEmpty()
+
+    /** A remembered tag that no letter carries any more falls back to 全部 (null). */
+    fun validSelection(selected: String?, tags: List<String>): String? = selected?.takeIf { it in tags }
+
+    /** A letter's 标签 cell: its tags joined, or blank when it has none. */
+    fun tableCell(note: Note): String = tagsOf(note).distinct().joinToString(" · ")
+
+    /** Closing the row goes back to 全部, so a hidden row never leaves a filter on. */
+    fun afterToggle(open: Boolean, selected: String?): Pair<Boolean, String?> = !open to (if (open) null else selected)
+}
+
+/** The row's open / closed state and the chosen tag, kept across launches. */
+class HomeTagBarPreference(private val prefs: SharedPreferences) {
+    fun isOpen(): Boolean = prefs.getBoolean(KEY_OPEN, true)
+    fun setOpen(open: Boolean) { prefs.edit().putBoolean(KEY_OPEN, open).apply() }
+    fun selected(): String? = prefs.getString(KEY_SELECTED, null)?.takeIf { it.isNotEmpty() }
+    fun setSelected(tag: String?) {
+        prefs.edit().apply { if (tag == null) remove(KEY_SELECTED) else putString(KEY_SELECTED, tag) }.apply()
+    }
+
+    companion object {
+        const val KEY_OPEN = "home_tag_bar_open"
+        const val KEY_SELECTED = "home_tag_bar_selected"
+    }
+}
+
+/** The row itself: ▸ 全部 · tag · tag …, scrolling sideways when it is long. */
+@Composable
+internal fun HomeTagFilterBar(
+    tags: List<String>,
+    selected: String?,
+    open: Boolean,
+    onToggle: () -> Unit,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = CangxiaPalettes.current
+    // Up (0°) = closed; turned a quarter to the right (90°) = open.
+    val rotation by animateFloatAsState(if (open) 90f else 0f, label = "tagBarTriangle")
+    val toggleLabel = tr(if (open) R.string.tag_bar_collapse else R.string.tag_bar_expand)
+    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onToggle, modifier = Modifier.size(40.dp).semantics { contentDescription = toggleLabel }) {
+            Icon(Icons.Filled.ArrowDropUp, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.size(28.dp).rotate(rotation))
+        }
+        if (!open) {
+            Text(tr(R.string.tag_bar_title), color = CangxiaMuted, modifier = Modifier.padding(start = 2.dp))
+            return@Row
+        }
+        val chipColors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = palette.accent,
+            selectedLabelColor = palette.card.onAccent ?: if (palette.isDark) com.zilo1002.cangxia.ui.theme.CangxiaDarkOnAccent else Color.White,
+        )
+        LazyRow(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(vertical = 4.dp),
+        ) {
+            item(key = "all") {
+                FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(tr(R.string.tag_bar_all)) },
+                    colors = chipColors, shape = RoundedCornerShape(50))
+            }
+            items(tags, key = { "tag-$it" }) { tag ->
+                FilterChip(
+                    selected = selected == tag,
+                    onClick = { onSelect(if (selected == tag) null else tag) },
+                    label = { Text("#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = chipColors, shape = RoundedCornerShape(50),
+                )
+            }
+        }
+    }
+}

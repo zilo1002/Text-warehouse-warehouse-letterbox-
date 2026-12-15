@@ -979,4 +979,9 @@
     <string name="template_folder_contains">이 폴더에 있어요</string>
     <string name="template_remove_from_folder">‘%1$s’에서 빼기</string>
     <string name="template_folder_empty_user">이 폴더는 비어 있어요. 템플릿을 길게 눌러 ‘폴더에 추가…’를 고르세요.</string>
+    <string name="tag_bar_all">전체</string>
+    <string name="tag_bar_title">태그</string>
+    <string name="tag_bar_expand">태그 펼치기</string>
+    <string name="tag_bar_collapse">태그 접기</string>
+    <string name="table_col_tags">태그</string>
 </resources>

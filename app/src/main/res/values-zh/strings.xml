@@ -979,4 +979,9 @@
     <string name="template_folder_contains">已在此文件夹</string>
     <string name="template_remove_from_folder">从「%1$s」移除</string>
     <string name="template_folder_empty_user">这个文件夹还是空的。长按模板，选「添加到文件夹…」放进来。</string>
+    <string name="tag_bar_all">全部</string>
+    <string name="tag_bar_title">标签</string>
+    <string name="tag_bar_expand">展开标签</string>
+    <string name="tag_bar_collapse">收起标签</string>
+    <string name="table_col_tags">标签</string>
 </resources>

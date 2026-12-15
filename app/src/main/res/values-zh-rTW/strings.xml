@@ -979,4 +979,9 @@
     <string name="template_folder_contains">已在此資料夾</string>
     <string name="template_remove_from_folder">從「%1$s」移除</string>
     <string name="template_folder_empty_user">這個資料夾還是空的。長按範本，選「加入資料夾…」放進來。</string>
+    <string name="tag_bar_all">全部</string>
+    <string name="tag_bar_title">標籤</string>
+    <string name="tag_bar_expand">展開標籤</string>
+    <string name="tag_bar_collapse">收合標籤</string>
+    <string name="table_col_tags">標籤</string>
 </resources>

@@ -979,4 +979,9 @@
     <string name="template_folder_contains">このフォルダにあります</string>
     <string name="template_remove_from_folder">「%1$s」から外す</string>
     <string name="template_folder_empty_user">このフォルダは空です。テンプレートを長押しして「フォルダに追加…」を選んでください。</string>
+    <string name="tag_bar_all">すべて</string>
+    <string name="tag_bar_title">タグ</string>
+    <string name="tag_bar_expand">タグを表示</string>
+    <string name="tag_bar_collapse">タグを隠す</string>
+    <string name="table_col_tags">タグ</string>
 </resources>

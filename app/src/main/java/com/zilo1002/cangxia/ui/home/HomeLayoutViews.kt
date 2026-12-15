@@ -460,6 +460,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
 private val DateColumnWidth = 116.dp
 private val MoodColumnWidth = 52.dp
 private val LengthColumnWidth = 60.dp
+private val TagsColumnWidth = 104.dp
 private val MinTitleWidth = 150.dp
 private const val TABLE_THUMB_PX = 96
 
@@ -477,6 +478,8 @@ internal fun LetterTable(
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    /** 2.2.3: a 标签 column after 心情, only once the writer has tagged a letter. */
+    showTags: Boolean = false,
 ) {
     var sortColumn by rememberSaveable { mutableStateOf<LetterTableColumn?>(null) }
     var ascending by rememberSaveable { mutableStateOf(false) }
@@ -485,7 +488,8 @@ internal fun LetterTable(
         sortColumn?.let { sortLetterRows(notes, it, ascending, lengthOf = { n -> lengths[n.id] ?: noteLength(n) }) } ?: notes
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val fixed = DateColumnWidth + MoodColumnWidth + LengthColumnWidth + 24.dp
+        val tagsWidth = if (showTags) TagsColumnWidth else 0.dp
+        val fixed = DateColumnWidth + MoodColumnWidth + tagsWidth + LengthColumnWidth + 24.dp
         val tableWidth = maxOf(maxWidth, fixed + MinTitleWidth)
         val titleWidth = tableWidth - fixed
         val hScroll = rememberScrollState()
@@ -505,6 +509,10 @@ internal fun LetterTable(
                         HeaderCell(tr(R.string.table_col_mood), LetterTableColumn.MOOD, sortColumn, ascending, Modifier.width(MoodColumnWidth)) { tapped ->
                             nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
                         }
+                        if (showTags) Text(
+                            tr(R.string.table_col_tags), Modifier.width(TagsColumnWidth).padding(end = 8.dp),
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = CangxiaMuted, maxLines = 1,
+                        )
                         HeaderCell(tr(R.string.table_col_length), LetterTableColumn.LENGTH, sortColumn, ascending, Modifier.width(LengthColumnWidth)) { tapped ->
                             nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
                         }
@@ -530,6 +538,9 @@ internal fun LetterTable(
                         Text(highlightedTitle(note, searchTerms), Modifier.width(if (thumb != null) titleWidth - 26.dp else titleWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(formatDate(note.createdAt), Modifier.width(DateColumnWidth), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
                         Text(moodEmoji(note.mood).ifEmpty { "—" }, Modifier.width(MoodColumnWidth), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+                        // Letters without a tag leave the cell blank.
+                        if (showTags) Text(HomeTagBar.tableCell(note), Modifier.width(TagsColumnWidth).padding(end = 8.dp),
+                            style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text((lengths[note.id] ?: 0).toString(), Modifier.width(LengthColumnWidth), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
                     }
                     HorizontalDivider(Modifier.width(tableWidth), color = CangxiaBorder.copy(alpha = .6f), thickness = .5.dp)

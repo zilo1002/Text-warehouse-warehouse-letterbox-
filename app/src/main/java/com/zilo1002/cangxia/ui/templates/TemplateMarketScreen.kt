@@ -231,16 +231,16 @@ fun TemplateMarketScreen(
     val tabs = TemplateCatalog.categories + (USER_TEMPLATE_CATEGORY to R.string.template_cat_mine)
     // A folder deleted (or restored away) while open closes.
     val openFolder = folder?.takeIf { ShelfFolders.isBuiltIn(it) || userFolders.any { f -> f.id == it } }
+    val title = when (openFolder) {
+        TemplateFolders.FAVORITES -> tr(R.string.template_folder_favorites)
+        TemplateFolders.RECENT -> tr(R.string.template_folder_recent)
+        null -> tr(if (picking) R.string.template_change_title else R.string.template_market_title)
+        else -> userFolders.firstOrNull { it.id == openFolder }?.name.orEmpty()
+    }
     Column(Modifier.fillMaxSize().background(MarketBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (openFolder != null) folder = null else onBack() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
-            }
-            val title = when (openFolder) {
-                TemplateFolders.FAVORITES -> tr(R.string.template_folder_favorites)
-                TemplateFolders.RECENT -> tr(R.string.template_folder_recent)
-                null -> tr(if (picking) R.string.template_change_title else R.string.template_market_title)
-                else -> userFolders.firstOrNull { it.id == openFolder }?.name.orEmpty()
             }
             Text(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
             if (picking && openFolder == null) TextButton(onClick = onPickNone) { Text(tr(R.string.template_none), color = CangxiaInk) }

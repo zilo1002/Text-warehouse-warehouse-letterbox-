@@ -985,4 +985,9 @@
     <string name="template_folder_contains">In this folder</string>
     <string name="template_remove_from_folder">Remove from “%1$s”</string>
     <string name="template_folder_empty_user">This folder is empty. Long-press a template and choose “Add to folder…”.</string>
+    <string name="tag_bar_all">All</string>
+    <string name="tag_bar_title">Tags</string>
+    <string name="tag_bar_expand">Show tags</string>
+    <string name="tag_bar_collapse">Hide tags</string>
+    <string name="table_col_tags">Tags</string>
 </resources>
