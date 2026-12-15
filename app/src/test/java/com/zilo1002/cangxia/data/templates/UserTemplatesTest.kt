@@ -81,7 +81,7 @@ class UserTemplatesTest {
     }
 
     @Test
-    fun templatesTravelWithTheBackup() = runBlocking {
+    fun templatesTravelWithTheBackup(): Unit = runBlocking {
         val source = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         val target = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         try {
