@@ -3,6 +3,8 @@ package com.zilo1002.cangxia.ui.editor.features
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.zilo1002.cangxia.data.chineseNumber
+import com.zilo1002.cangxia.data.chineseValue
 import org.junit.Test
 
 class BulletPickerTest {
@@ -29,8 +31,8 @@ class BulletPickerTest {
         assertEquals("㊿", bulletForLine("①②③", 49))
         assertEquals("c. ", nextBulletForLine("b. second"))
         assertEquals("C. ", nextBulletForLine("  B. second"))
-        assertEquals("十一、", nextBulletForLine("十、第十条"))
-        assertEquals("二十、", nextBulletForLine("十九、"+"x"))
+        assertEquals("十一、 ", nextBulletForLine("十、第十条"))
+        assertEquals("二十、 ", nextBulletForLine("十九、"+"x"))
         assertEquals("③ ", nextBulletForLine("② 第二"))
         assertEquals("(4) ", nextBulletForLine("(3) third"))
         assertEquals("", nextBulletForLine("b."))

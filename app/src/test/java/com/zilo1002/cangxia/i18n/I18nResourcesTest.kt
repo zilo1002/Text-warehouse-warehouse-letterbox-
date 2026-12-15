@@ -58,6 +58,7 @@ class I18nResourcesTest {
             "FontCatalog.kt" to "canonical Chinese font names (display names come from resources)",
             "FontPicker.kt" to "font preview sample glyphs",
             "TimeFormat.kt" to "date patterns for zh / ja / ko",
+            "NumberedBullets.kt" to "Chinese numerals written as 一、二、 list markers",
         )
         val cjkLiteral = Regex("\"[^\"\\n]*[\\u4e00-\\u9fff][^\"\\n]*\"")
         val offenders = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name !in allowed }.flatMap { file ->
