@@ -26,24 +26,37 @@ b+='<path d="M150 360 L160 432" stroke="#d9d2c6" stroke-width="5"/>'
 for k,x in enumerate([190,210,230]):
     b+=f'<path d="M{x} 345 q-12 -22 0 -40 q12 -18 0 -40" fill="none" stroke="#ffffff" stroke-width="4" opacity=".45" stroke-linecap="round"/>'
 render(svg(W,H,b,d),W,H,'film1.webp',grain=7,blur=.6)
-# 2: car parked in the sun
+# 2: a bicycle left in the sunlight
 r=random.Random(2)
-d=lg('wall',[(0,'#e9c38f'),(1,'#d9a46c')])+lg('road',[(0,'#8d7f72'),(1,'#5f544a')])
+d=lg('wall',[(0,'#efd2a4'),(1,'#e2b783')])+lg('ground',[(0,'#c9b291'),(1,'#a98f6e')])
 b='<rect width="416" height="480" fill="url(#wall)"/>'
-for i in range(3):
-    x=40+i*130
-    b+=f'<rect x="{x}" y="40" width="80" height="120" fill="#b8835a"/><rect x="{x+6}" y="46" width="68" height="108" fill="#5b4a43"/><line x1="{x+40}" y1="46" x2="{x+40}" y2="154" stroke="#b8835a" stroke-width="4"/>'
-b+='<polygon points="0,0 416,0 416,120 0,300" fill="#7a5a44" opacity=".28"/>'
-b+='<rect x="0" y="300" width="416" height="180" fill="url(#road)"/><rect x="0" y="292" width="416" height="12" fill="#cdb79c"/>'
-b+='<polygon points="40,410 380,410 300,470 0,470" fill="#3e352e" opacity=".45"/>'
-# car body
-b+='<path d="M50 390 Q52 350 90 345 L130 300 Q140 290 160 290 L270 290 Q290 290 300 302 L335 345 Q372 350 372 390 L372 405 L50 405 Z" fill="#4f8a86"/>'
-b+='<path d="M142 305 L162 298 L215 298 L215 345 L120 345 Z" fill="#cfe0dc"/><path d="M225 298 L272 298 Q285 300 292 310 L318 345 L225 345 Z" fill="#cfe0dc"/>'
-b+='<rect x="50" y="368" width="322" height="8" fill="#3c6e6a"/>'
-for cx in [120,300]:
-    b+=f'<circle cx="{cx}" cy="405" r="30" fill="#2b2622"/><circle cx="{cx}" cy="405" r="13" fill="#c9c2b8"/>'
-b+='<rect x="340" y="352" width="22" height="10" rx="3" fill="#f4e3b0"/><rect x="52" y="356" width="14" height="10" rx="3" fill="#d8644a"/>'
-b+='<path d="M150 300 L215 300 L215 340 L130 340 Z" fill="#ffffff" opacity=".25"/>'
+for k in range(9):
+    b+=f'<line x1="0" y1="{40+k*34}" x2="416" y2="{40+k*34}" stroke="#d9b07c" stroke-width="2" opacity=".5"/>'
+b+='<polygon points="0,0 170,0 416,190 416,330 0,330" fill="#fff4dc" opacity=".35"/>'
+b+='<polygon points="250,0 416,0 416,120" fill="#7a5a44" opacity=".18"/>'
+b+='<rect x="0" y="330" width="416" height="150" fill="url(#ground)"/><rect x="0" y="324" width="416" height="8" fill="#b99a74"/>'
+for k in range(8):
+    b+=f'<line x1="{k*60}" y1="332" x2="{k*60-40}" y2="480" stroke="#9a8061" stroke-width="2" opacity=".6"/>'
+# long shadow of the bicycle on the ground
+b+='<ellipse cx="240" cy="420" rx="150" ry="12" fill="#5d4a36" opacity=".35"/>'
+def wheel(cx,cy):
+    w=f'<circle cx="{cx}" cy="{cy}" r="62" fill="none" stroke="#2b2622" stroke-width="7"/><circle cx="{cx}" cy="{cy}" r="56" fill="none" stroke="#6a5d50" stroke-width="2"/>'
+    for k in range(16):
+        a=k*3.14159/8
+        w+=f'<line x1="{cx}" y1="{cy}" x2="{cx+56*math.cos(a):.1f}" y2="{cy+56*math.sin(a):.1f}" stroke="#7d7064" stroke-width="1.2"/>'
+    return w+f'<circle cx="{cx}" cy="{cy}" r="6" fill="#2b2622"/>'
+b+=wheel(110,360)+wheel(310,360)
+frame='#2f6f73'
+b+=f'<polyline points="110,360 175,262 290,262 310,360" fill="none" stroke="{frame}" stroke-width="8" stroke-linejoin="round"/>'
+b+=f'<polyline points="175,262 205,360 290,262" fill="none" stroke="{frame}" stroke-width="8" stroke-linejoin="round"/><line x1="110" y1="360" x2="205" y2="360" stroke="{frame}" stroke-width="7"/>'
+b+=f'<line x1="175" y1="262" x2="165" y2="236" stroke="{frame}" stroke-width="7"/><rect x="140" y="226" width="50" height="12" rx="6" fill="#4a3426"/>'
+b+=f'<line x1="290" y1="262" x2="300" y2="222" stroke="{frame}" stroke-width="7"/><path d="M285 218 Q302 210 322 220" stroke="#2b2622" stroke-width="6" fill="none" stroke-linecap="round"/>'
+# basket with flowers
+b+='<path d="M300 232 L352 232 L346 272 L306 272 Z" fill="#c69a5c" stroke="#8a6438" stroke-width="2"/>'
+for k in range(4): b+=f'<line x1="{306+k*12}" y1="234" x2="{308+k*11}" y2="270" stroke="#8a6438" stroke-width="1.5"/>'
+for x,y,c in [(312,222,'#e8a0a8'),(326,214,'#f3d36b'),(340,222,'#e8a0a8'),(332,228,'#f5f0e6')]:
+    b+=f'<circle cx="{x}" cy="{y}" r="9" fill="{c}"/>'
+b+='<circle cx="205" cy="360" r="12" fill="none" stroke="#2b2622" stroke-width="4"/>'
 render(svg(W,H,b,d),W,H,'film2.webp',grain=7,blur=.5)
 # 3: end of the pier at dusk
 d=lg('sky',[(0,'#3d4a72'),(.45,'#c9707a'),(.72,'#f0a66a'),(1,'#f6cf8f')])+lg('sea',[(0,'#e7a271'),(1,'#3b3f5c')])

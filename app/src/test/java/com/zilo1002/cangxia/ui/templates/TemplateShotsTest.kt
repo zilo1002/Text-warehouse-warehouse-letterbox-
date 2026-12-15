@@ -36,6 +36,8 @@ class TemplateShotsTest {
         installFonts()
         val out = File("build/template-shots").apply { mkdirs() }
         for (lang in listOf("zh", "en")) {
+            // The template's own words (stamps, mastheads) in the same language as its example.
+            org.robolectric.RuntimeEnvironment.setQualifiers(if (lang == "zh") "zh-rCN" else "en")
             for (id in TemplateCatalog.ids) {
                 val renderer = TemplateRenderers.get(id) ?: continue
                 val t = TemplateCatalog.get(context, id)!!
@@ -45,7 +47,7 @@ class TemplateShotsTest {
                     art = { TemplateArt.art(context, it) }, sample = true)
                 val measure = TplPainter(null, 1f)
                 val h = renderer.draw(measure, input)
-                assertTrue("$id height $h", h >= 600f)
+                assertTrue("$id height $h", h >= 500f)
                 val s = 3f
                 val bmp = Bitmap.createBitmap((340 * s).toInt(), (h * s).toInt(), Bitmap.Config.ARGB_8888)
                 val p = TplPainter(Canvas(bmp), s).also { it.pageH = h }

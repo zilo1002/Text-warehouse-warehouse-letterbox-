@@ -94,7 +94,7 @@ data class TemplateDoc(
 
     companion object {
         /** "<label>：<value>" (full- or half-width colon). */
-        internal val fieldLine = Regex("^\\s*([^：:\\n]{1,12}?)\\s*[：:]\\s?(.*)$")
+        internal val fieldLine = Regex("^\\s*([^：:\\n]{1,24}?)\\s*[：:]\\s?(.*)$")
 
         fun parse(template: LetterTemplate, title: String, body: String, photos: List<String>, date: Long, tags: List<String> = emptyList(), mood: String = ""): TemplateDoc {
             val byLabel = HashMap<String, String>()

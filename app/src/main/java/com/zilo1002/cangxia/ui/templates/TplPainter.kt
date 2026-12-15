@@ -88,7 +88,16 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         for (ch in str) {
             if (ch == '\n') { lines += cur.toString(); cur.clear(); continue }
             if (cur.isNotEmpty() && p.measureText(cur.toString() + ch) / s > maxW && ch !in NO_BREAK_BEFORE) {
-                lines += cur.toString(); cur.clear(); cur.append(ch)
+                // 2.2.0: Latin words move to the next line whole (CJK still breaks between any two characters).
+                val space = cur.lastIndexOf(" ")
+                val tail = if (space > 0) cur.substring(space + 1) else ""
+                when {
+                    ch == ' ' -> { lines += cur.toString(); cur.clear() }
+                    isWordChar(ch) && space > 0 && tail.all(::isWordChar) -> {
+                        lines += cur.substring(0, space); cur.clear(); cur.append(tail).append(ch)
+                    }
+                    else -> { lines += cur.toString(); cur.clear(); cur.append(ch) }
+                }
             } else cur.append(ch)
         }
         if (cur.isNotEmpty()) lines += cur.toString()
@@ -341,6 +350,9 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     companion object {
+        /** A letter or digit of a Latin-style word (kept together when wrapping). */
+        fun isWordChar(c: Char): Boolean = (c.isLetterOrDigit() && c.code < 0x2E80) || c == '\'' || c == '\u2019' || c == '-'
+
         const val NO_BREAK_BEFORE = "，。、；：！？）」』”’,."
 
         fun hex(h: String, alpha: Int = 255): Int {

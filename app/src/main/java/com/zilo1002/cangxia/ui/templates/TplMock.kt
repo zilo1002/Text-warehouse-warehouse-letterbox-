@@ -23,6 +23,9 @@ import kotlin.math.ceil
  */
 
 private const val W = 340f
+
+/** The 780 × 1180 px mockups are 340 × 514 dp: the pages drawn from them are at least this tall. */
+private const val PAGE = 514f
 private val INK = TplPainter.hex("#2B2622")
 private val GREY = TplPainter.hex("#8A7E72")
 private val RUST = TplPainter.hex("#B5523B")
@@ -147,8 +150,8 @@ internal fun drawT02(p: TplPainter, d: TplInput): Float {
     val perCol = maxOf(1, ceil(wrapped.size / 2f).toInt())
     val pitch = 25f
     val colBottom = colTop + perCol * pitch
-    val footerY = maxOf(566f, colBottom + 34f)
-    val h = maxOf(600f, footerY + 22f)
+    val footerY = maxOf(492f, colBottom + 30f)
+    val h = maxOf(PAGE, footerY + 22f)
     if (d.drawBackground) { p.canvas?.drawColor(bg); p.grain(p.pageH, 4) }
     if (photo != null) p.cover(photo, 0f, 0f, W, photoH)
     p.rect(0f, bandT, W, bandB, fill = TplPainter.hex("#151413"))
@@ -174,7 +177,7 @@ internal fun drawT03(p: TplPainter, d: TplInput): Float {
     val lines = d.mText().flatMap { p.wrap(it, lineFont, 218f) }
     val cardT = 331f + shift
     val cardB = maxOf(cardT + 122f, cardT + 66f + lines.size * 23f + 12f)
-    val h = maxOf(600f, cardB + 40f)
+    val h = maxOf(PAGE, cardB + 40f)
     if (d.drawBackground) p.notebookPaper(p.pageH, 31, TplPainter.hex("#DCD9C6"), TplPainter.hex("#F2F0E6"), TplPainter.hex("#DEDBCB"))
     if (photo != null) {
         p.whiteFrame(photo, 20f, 23f, 320f, 303f, 5f)
@@ -205,7 +208,7 @@ internal fun drawT05(p: TplPainter, d: TplInput): Float {
     val body = d.mText().flatMap { p.wrap(it, bodyFont, 224f) }
     val bodyT = 432f + shift
     val bodyEnd = bodyT + body.size * 20f
-    val h = maxOf(600f, maxOf(bodyEnd, bodyT + 50f) + 50f)
+    val h = maxOf(PAGE, maxOf(bodyEnd, bodyT + 50f) + 40f)
     if (d.drawBackground) p.notebookPaper(p.pageH, 51, TplPainter.hex("#E2D6C2"), TplPainter.hex("#F6F1E6"), TplPainter.hex("#E3DACA"))
     if (photo != null) {
         p.whiteFrame(photo, 20f, 24f, 320f, 259f, 5f, -1f)
@@ -249,7 +252,7 @@ internal fun drawT06(p: TplPainter, d: TplInput): Float {
     val logT = rowsEnd + 8f
     val logLines = log.map { (t, _) -> p.wrap(t, logFont, W - 70f).ifEmpty { listOf("") } }
     val logEnd = logT + 36f + logLines.sumOf { it.size } * 24f
-    val h = maxOf(600f, logEnd + 30f)
+    val h = maxOf(PAGE, logEnd + 30f)
     if (d.drawBackground) {
         p.warmPaper(p.pageH, TplPainter.hex("#EFE8DF"), TplPainter.hex("#E1D7C8"), 61)
         p.shadow(10f, 76f, W - 10f, p.pageH - 14f, 6f, 2f, 30)
@@ -298,8 +301,8 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
     val notes = d.mText().flatMap { p.wrap(it, noteFont, 250f) }
     val logT = rowsEnd + 24f
     val ruleCount = maxOf(3, notes.size)
-    val cardB = maxOf(560f, logT + 34f + ruleCount * 27f + 30f)
-    val h = maxOf(600f, cardB + 28f)
+    val cardB = maxOf(486f, logT + 34f + ruleCount * 27f + 30f)
+    val h = maxOf(PAGE, cardB + 28f)
     if (d.drawBackground) p.notebookPaper(p.pageH, 71, TplPainter.hex("#E3D9C8"), TplPainter.hex("#F4EFE6"), TplPainter.hex("#E4DCCD"))
     p.shadow(21f, 28f, 319f, cardB, 6f, 3f, 40, 6f)
     p.rect(21f, 28f, 319f, cardB, fill = TplPainter.hex("#FBF8F1"), stroke = TplPainter.hex("#CFC3AE"), strokeW = 1f, radius = 6f)
@@ -346,7 +349,7 @@ internal fun drawT08(p: TplPainter, d: TplInput): Float {
     val ruleY = maxOf(captionY + 24f, belowT + below.size * 24.5f + 4f)
     val suppFont = p.sans(10.5f)
     val supp = p.wrap(d.orHint("supplement"), suppFont, W - 42f)
-    val h = maxOf(600f, ruleY + 54f + supp.size * 18f + 30f)
+    val h = maxOf(PAGE, ruleY + 54f + supp.size * 18f + 30f)
     if (d.drawBackground) {
         p.canvas?.drawColor(TplPainter.hex("#F7F4EC"))
         p.newsprintTexture(p.pageH, 81)
@@ -383,14 +386,14 @@ internal fun drawT10(p: TplPainter, d: TplInput): Float {
     val lines = d.mText().flatMap { p.wrap(it, lineFont, panelW - 40f) }
     val titleEnd = 61f + n * size * 1.45f
     val linesT = maxOf(314f, titleEnd + 30f)
-    val h = maxOf(600f, linesT + lines.size * 24f + 70f)
+    val h = maxOf(PAGE, linesT + lines.size * 24f + 70f)
     if (d.drawBackground) p.canvas?.drawColor(TplPainter.hex("#C6C6C4"))
     p.cover(d.photo(0) ?: d.art("mag_open"), panelW, 0f, W - panelW, p.pageH, .1f, .5f)
     p.rect(0f, 0f, panelW, p.pageH, fill = TplPainter.hex("#121212"))
     val white = TplPainter.hex("#F6F3EC")
     p.vtext(48f, 61f, title, p.serif(size, 700), white, 1.45f)
     lines.forEachIndexed { i, s -> p.text(30f, linesT + i * 24f, s, lineFont, TplPainter.hex("#D9D4CA")) }
-    p.text(30f, p.pageH - 44f, d.orHint("page"), p.serif(16f, 700), white)
+    p.text(30f, p.pageH - 40f, d.orHint("page"), p.serif(16f, 700), white)
     p.text(W - 12f, p.pageH - 24f, "MAGAZINE", p.sans(7.5f, 500), white, "rs", spacing = 1.5f)
     if (d.drawBackground) p.grain(p.pageH, 4)
     return h
