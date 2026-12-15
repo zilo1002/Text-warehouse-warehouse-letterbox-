@@ -1,6 +1,6 @@
 {
  "id": "10",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "collect",
  "look": {
@@ -37,13 +37,27 @@
     "zh": "17",
     "en": "17"
    }
+  },
+  {
+   "key": "brand",
+   "label": {
+    "zh": "刊名",
+    "zh-Hant": "刊名",
+    "en": "Magazine",
+    "ja": "誌名",
+    "ko": "잡지명"
+   },
+   "hint": {
+    "zh": "MAGAZINE",
+    "en": "MAGAZINE"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "杂志内页",
-   "body": "页码：17\n大标题占满一栏\n图片跨页出血",
+   "body": "页码：17\n刊名：MAGAZINE\n大标题占满一栏\n图片跨页出血",
    "art": [
     "mag_open"
    ],
@@ -51,7 +65,7 @@
   },
   "en": {
    "title": "Magazine Spread",
-   "body": "Page: 17\nA big title fills a column\nThe picture bleeds off the page",
+   "body": "Page: 17\nMagazine: MAGAZINE\nA big title fills a column\nThe picture bleeds off the page",
    "art": [
     "mag_open"
    ],

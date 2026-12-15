@@ -27,6 +27,8 @@ data class LetterTemplate(
     val startBody: String,
     /** Example content for the market thumbnails and details, per language ("zh", "en"). */
     val samples: Map<String, TemplateSample>,
+    /** 2.2.2: the name of a writer's own template (built-in names come from the string resources). */
+    val displayName: String = "",
 ) {
     fun field(key: String): TemplateField? = fields.firstOrNull { it.key == key }
 

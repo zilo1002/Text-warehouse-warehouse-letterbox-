@@ -1,6 +1,6 @@
 {
  "id": "18",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "record",
  "look": {
@@ -107,13 +107,27 @@
     "zh": "否",
     "en": "No"
    }
+  },
+  {
+   "key": "scale",
+   "label": {
+    "zh": "梦境强度",
+    "zh-Hant": "夢境強度",
+    "en": "Intensity",
+    "ja": "強さ",
+    "ko": "강도"
+   },
+   "hint": {
+    "zh": "3",
+    "en": "3"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "会飞的鲸",
-   "body": "编号：112\n醒来：03:40\n睡眠：6.5 小时\n清醒度：低\n情绪：平静\n重复梦：否\n梦里我站在楼顶，一头鲸从云里慢慢游过去，影子把整座城市盖住了。一点也不害怕，只觉得很安静。",
+   "body": "编号：112\n醒来：03:40\n睡眠：6.5 小时\n清醒度：低\n情绪：平静\n重复梦：否\n梦境强度：3\n梦里我站在楼顶，一头鲸从云里慢慢游过去，影子把整座城市盖住了。一点也不害怕，只觉得很安静。",
    "art": [
     "dream"
    ],
@@ -121,7 +135,7 @@
   },
   "en": {
    "title": "The flying whale",
-   "body": "No.: 112\nWoke: 03:40\nSlept: 6.5 h\nLucidity: Low\nMood: Calm\nRecurring: No\nI stood on a rooftop while a whale swam slowly out of the clouds, its shadow covering the whole city. I wasn't afraid at all; it was just very quiet.",
+   "body": "No.: 112\nWoke: 03:40\nSlept: 6.5 h\nLucidity: Low\nMood: Calm\nRecurring: No\nIntensity: 3\nI stood on a rooftop while a whale swam slowly out of the clouds, its shadow covering the whole city. I wasn't afraid at all; it was just very quiet.",
    "art": [
     "dream"
    ],

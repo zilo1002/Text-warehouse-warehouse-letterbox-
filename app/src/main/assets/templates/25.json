@@ -1,6 +1,6 @@
 {
  "id": "25",
- "version": 2,
+ "version": 3,
  "minAppVersion": "2.2.0",
  "category": "review",
  "look": {
@@ -57,13 +57,27 @@
     "ja": "灯台の下で",
     "ko": "등대 아래에서"
    }
+  },
+  {
+   "key": "subtitle",
+   "label": {
+    "zh": "副标题",
+    "zh-Hant": "副標題",
+    "en": "Subtitle",
+    "ja": "サブタイトル",
+    "ko": "부제"
+   },
+   "hint": {
+    "zh": "a month in letters",
+    "en": "a month in letters"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "十一月",
-   "body": "月份：2026-11\n最喜欢的一张：灯塔下面",
+   "body": "月份：2026-11\n最喜欢的一张：灯塔下面\n副标题：a month in letters",
    "art": [
     "postcard"
    ],
@@ -71,7 +85,7 @@
   },
   "en": {
    "title": "November",
-   "body": "Month: 2026-11\nFavourite picture: Under the lighthouse",
+   "body": "Month: 2026-11\nFavourite picture: Under the lighthouse\nSubtitle: a month in letters",
    "art": [
     "postcard"
    ],

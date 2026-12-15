@@ -4,6 +4,7 @@ import android.content.Context
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.templates.LetterTemplate
 import com.zilo1002.cangxia.data.templates.LetterTemplateJson
+import com.zilo1002.cangxia.data.templates.UserTemplateStore
 
 /**
  * 2.2.0 模板市集: the 21 built-in templates (numbers kept from the original 25; 14, 16, 21 and 22 were dropped).
@@ -62,5 +63,13 @@ object TemplateCatalog {
         }.toMap().also { loaded = it }
     }
 
-    fun get(context: Context, id: String): LetterTemplate? = if (id.isEmpty()) null else all(context)[id]
+    /** A built-in template, or one the writer made (2.2.2, ids "u…"). */
+    fun get(context: Context, id: String): LetterTemplate? = when {
+        id.isEmpty() -> null
+        UserTemplateStore.isUserId(id) -> UserTemplateStore.get(context, id)?.toLetterTemplate()
+        else -> all(context)[id]
+    }
+
+    /** Whether [id] names a template that exists (built-in or the writer's own). */
+    fun exists(context: Context, id: String): Boolean = id in ids || (UserTemplateStore.isUserId(id) && UserTemplateStore.get(context, id) != null)
 }

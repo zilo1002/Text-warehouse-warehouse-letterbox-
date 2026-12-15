@@ -123,6 +123,8 @@ object BackupManager {
                     fontArray.put(JSONObject().put("id", font.id).put("name", font.name).put("fileEntry", entryName))
                 }
                 manifest.put("userFonts", fontArray)
+                // 2.2.2: the writer's own templates (新建模板). Older versions ignore the key.
+                manifest.put("userTemplates", com.zilo1002.cangxia.data.templates.UserTemplateStore.toJsonArray(context))
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -284,6 +286,8 @@ object BackupManager {
                 val temp = fontFiles[font.optString("fileEntry")] ?: continue
                 runCatching { UserFontStore.installFromBackup(context, font.optString("id"), font.optString("name"), temp) }
             }
+            // 2.2.2: the writer's own templates join the ones on this device (best effort, like fonts).
+            runCatching { com.zilo1002.cangxia.data.templates.UserTemplateStore.mergeFromBackup(context, manifest.optJSONArray("userTemplates")) }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.

@@ -14,6 +14,9 @@ private const val W = 340f
 /** Text, or its grey hint in the market. */
 internal fun TplInput.orHint(key: String, value: String = value(key)): String = value.ifEmpty { if (sample) hint(key) else "" }
 
+/** 2.2.2: a field that has a printed default in the drawing (stamp, masthead, …): the writer's text, else the default. */
+internal fun TplInput.fieldOr(key: String, default: String): String = value(key).trim().ifEmpty { default }
+
 /** 01 清单 (art3.n01). */
 internal fun drawT01(p: TplPainter, d: TplInput): Float {
     val m = 24f
@@ -100,7 +103,7 @@ internal fun drawT09(p: TplPainter, d: TplInput): Float {
         p.punch(tkL, tkT + cut, 10f)
         p.punch(tkL + tkW, tkT + cut, 10f)
     }
-    p.ringStamp(W - m - 52f, 98f, 34f, tr(R.string.template_stamp_memorial), Tv.RUST, -8f)
+    p.ringStamp(W - m - 52f, 98f, 34f, d.fieldOr("stamp", tr(R.string.template_stamp_memorial)), Tv.RUST, -8f)
 
     if (photo != null) {
         val pw = 210f + 12f; val ph = 150f + 12f
@@ -171,7 +174,7 @@ internal fun drawT20(p: TplPainter, d: TplInput): Float {
         ty = maxOf(ty + 12f - 13.5f * 1.6f + 13.5f * 1.6f, y + 70f)
         nLines.forEach { p.text(m + 16f, ty, it, nFont, Tv.SUB); ty += 11f * 1.7f }
     }
-    p.ringStamp(W - m - 34f, 268f + shift, 24f, tr(R.string.template_stamp_seen), Tv.GREEN, 10f)
+    p.ringStamp(W - m - 34f, 268f + shift, 24f, d.fieldOr("stamp", tr(R.string.template_stamp_seen)), Tv.GREEN, 10f)
     p.text(W - m, footerY, d.name, p.serif(10.5f), Tv.SUB, "ra")
     return h
 }

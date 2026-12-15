@@ -1,6 +1,6 @@
 {
  "id": "23",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "collect",
  "look": {
@@ -23,13 +23,41 @@
     "en": "CANGXIA 400"
    },
    "skeleton": false
+  },
+  {
+   "key": "film",
+   "label": {
+    "zh": "胶卷",
+    "zh-Hant": "膠卷",
+    "en": "Film",
+    "ja": "フィルム",
+    "ko": "필름"
+   },
+   "hint": {
+    "zh": "CANGXIA 400",
+    "en": "CANGXIA 400"
+   }
+  },
+  {
+   "key": "frame",
+   "label": {
+    "zh": "起始帧号",
+    "zh-Hant": "起始幀號",
+    "en": "First frame",
+    "ja": "開始コマ",
+    "ko": "시작 컷"
+   },
+   "hint": {
+    "zh": "12",
+    "en": "12"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "",
-   "body": "窗边的咖啡，等雨停\n有人把车停在阳光里\n栈桥尽头是黄昏\n落叶铺满整条街",
+   "body": "胶卷：CANGXIA 400\n起始帧号：12\n窗边的咖啡，等雨停\n有人把车停在阳光里\n栈桥尽头是黄昏\n落叶铺满整条街",
    "art": [
     "film1",
     "film2",
@@ -40,7 +68,7 @@
   },
   "en": {
    "title": "",
-   "body": "Coffee by the window, waiting for the rain\nSomeone parked their bike in the sun\nDusk at the end of the pier\nLeaves covering the whole street",
+   "body": "Film: CANGXIA 400\nFirst frame: 12\nCoffee by the window, waiting for the rain\nSomeone parked their bike in the sun\nDusk at the end of the pier\nLeaves covering the whole street",
    "art": [
     "film1",
     "film2",

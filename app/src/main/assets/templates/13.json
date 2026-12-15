@@ -1,6 +1,6 @@
 {
  "id": "13",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "letter",
  "look": {
@@ -51,13 +51,27 @@
     "zh": "SEASIDE",
     "en": "SEASIDE"
    }
+  },
+  {
+   "key": "address",
+   "label": {
+    "zh": "地址",
+    "zh-Hant": "地址",
+    "en": "Address",
+    "ja": "住所",
+    "ko": "주소"
+   },
+   "hint": {
+    "zh": "海边小镇灯塔路 1 号",
+    "en": "1 Lighthouse Road, Seaside"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "海边",
-   "body": "寄给：十年后的自己\n邮戳：SEASIDE\n海边的风很大，灯塔下面有只狗一直跟着我。这里的落日比照片里还慢。",
+   "body": "寄给：十年后的自己\n邮戳：SEASIDE\n地址：海边小镇灯塔路 1 号\n海边的风很大，灯塔下面有只狗一直跟着我。这里的落日比照片里还慢。",
    "art": [
     "postcard"
    ],
@@ -65,7 +79,7 @@
   },
   "en": {
    "title": "Seaside",
-   "body": "To: Myself in ten years\nPostmark: SEASIDE\nThe wind is strong by the sea and a dog followed me under the lighthouse. Sunsets here are slower than in photos.",
+   "body": "To: Myself in ten years\nPostmark: SEASIDE\nAddress: 1 Lighthouse Road, Seaside\nThe wind is strong by the sea and a dog followed me under the lighthouse. Sunsets here are slower than in photos.",
    "art": [
     "postcard"
    ],

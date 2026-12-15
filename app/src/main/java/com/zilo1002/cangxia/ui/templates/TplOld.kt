@@ -99,7 +99,7 @@ internal fun drawT12(p: TplPainter, d: TplInput): Float {
             val text = columns.getOrNull(b * cols + i) ?: break
             p.vtext(x1 - cw * (i + .5f), y0 + 10f, text, f, ink, 1.22f)
         }
-        if (b == blocks - 1) p.seal(x0 + cw * .5f, y1 - 26f, 30f, TplPainter.argb(178, 52, 40, 230), tr(R.string.template_seal_cangxia))
+        if (b == blocks - 1) p.seal(x0 + cw * .5f, y1 - 26f, 30f, TplPainter.argb(178, 52, 40, 230), d.fieldOr("seal", tr(R.string.template_seal_cangxia)))
     }
     return h
 }
@@ -132,7 +132,12 @@ internal fun drawT13(p: TplPainter, d: TplInput): Float {
         val sx = l + fw - 64f; val sy = t + 12f
         p.rect(sx, sy, sx + 48f, sy + 58f, stroke = ROSE, strokeW = 1f)
         p.cover(photo, sx + 4f, sy + 4f, 40f, 50f, .85f, .3f)
-        for (k in 0 until 3) p.line(l + fw * .6f, t + 100f + k * 22f, l + fw - 14f, t + 100f + k * 22f, TplPainter.argb(155, 143, 132, 160), 1f)
+        val addrFont = p.sans(8.5f, 300)
+        val addr = p.wrap(d.v("address"), addrFont, fw * .4f - 16f).take(3)
+        for (k in 0 until 3) {
+            addr.getOrNull(k)?.let { p.text(l + fw * .6f, t + 100f + k * 22f - 13f, it, addrFont, INKW) }
+            p.line(l + fw * .6f, t + 100f + k * 22f, l + fw - 14f, t + 100f + k * 22f, TplPainter.argb(155, 143, 132, 160), 1f)
+        }
         p.text(l + fw * .6f, t + 80f, listOf(d.label("to"), d.v("to")).filter { it.isNotEmpty() }.joinToString(" "), p.sans(9f, 300), INKW)
     }
     p.postmark(W - 132f, 330f, 30f, TplPainter.argb(185, 120, 110, 170), d.v("place").uppercase(), d.dotDate(), p.inter(8f, 600), p.inter(6f))
@@ -189,8 +194,8 @@ internal fun drawT15(p: TplPainter, d: TplInput): Float {
     val pw = W - 40f
     p.shadow(20f, pocketY, 20f + pw, pocketY + 170f, 6f, -2f, 80)
     p.rect(20f, pocketY, 20f + pw, pocketY + 170f, fill = TplPainter.hex("#B88B5C"))
-    p.text(20f + pw / 2, pocketY + 70f, tr(R.string.template_15_pocket), p.sans(14f, 700), TplPainter.argb(250, 240, 220, 220), "mm")
-    p.text(20f + pw / 2, pocketY + 96f, tr(R.string.template_15_due), p.sans(9f), TplPainter.argb(250, 240, 220, 200), "mm")
+    p.text(20f + pw / 2, pocketY + 70f, d.fieldOr("library", tr(R.string.template_15_pocket)), p.sans(14f, 700), TplPainter.argb(250, 240, 220, 220), "mm")
+    p.text(20f + pw / 2, pocketY + 96f, d.fieldOr("notice", tr(R.string.template_15_due)), p.sans(9f), TplPainter.argb(250, 240, 220, 200), "mm")
     return h
 }
 
@@ -220,7 +225,7 @@ internal fun drawT17(p: TplPainter, d: TplInput): Float {
                 p.punchTriangle(x, t, 6f); p.punchTriangle(x, t + rh, -6f)
                 x += 10f
             }
-            p.text(c, t + 24f, tr(R.string.template_17_shop), p.sans(14f, 700), ink, "ma")
+            p.text(c, t + 24f, d.fieldOr("shop", tr(R.string.template_17_shop)), p.sans(14f, 700), ink, "ma")
             p.text(c, t + 46f, d.titleOrHint().let { if (it.isEmpty()) "RECEIPT" else "$it \u00B7 RECEIPT" }, p.sans(9f), ink, "ma")
             p.text(c, t + 62f, d.format("yyyy-MM-dd  HH:mm"), mf, ink, "ma")
             p.dashed(l + 14f, l + rw - 14f, t + 84f, ink, 3f, 2f, 1f)
@@ -270,9 +275,11 @@ internal fun drawT18(p: TplPainter, d: TplInput): Float {
         d.v("slept").takeIf { it.isNotEmpty() }?.let { tr(R.string.template_18_slept, it) },
     ).joinToString("  \u00B7  ")
     p.text(m, y + 42f, meta, p.sans(9.5f, 300), lav)
+    // 2.2.2 梦境强度: the n-th of five dots (left to right) is filled; 3 when not written.
+    val scale = dreamScale(d.value("scale"))
     for (k in 0 until 5) {
-        val cx = W - m - 10f - k * 22f; val cy = y + 16f
-        p.circle(cx, cy, 7f, fill = if (k == 2) TplPainter.argb(230, 225, 242, 230) else null, stroke = lav, strokeW = 1f)
+        val cx = W - m - 98f + k * 22f; val cy = y + 16f
+        p.circle(cx, cy, 7f, fill = if (k == scale - 1) TplPainter.argb(230, 225, 242, 230) else null, stroke = lav, strokeW = 1f)
     }
     p.para(m, y + 74f, body, bodyFont, sil, W - 2 * m, 1.95f)
     listOf("lucid", "mood", "repeat").forEachIndexed { i, key ->
@@ -307,10 +314,10 @@ internal fun drawT19(p: TplPainter, d: TplInput): Float {
     p.rect(pl, pt, pl + cw, pt + paperH, fill = TplPainter.hex("#FBFCFA"))
     fun X(v: Float) = pl + v
     fun Y(v: Float) = pt + v
-    p.text(X(cw / 2), Y(18f), tr(R.string.template_19_clinic), p.sans(16f, 700), teal, "ma")
+    p.text(X(cw / 2), Y(18f), d.fieldOr("clinic", tr(R.string.template_19_clinic)), p.sans(16f, 700), teal, "ma")
     p.text(X(cw / 2), Y(42f), tr(R.string.template_19_paper), p.sans(12f, 300), teal, "ma")
     p.rect(X(cw - 66f), Y(16f), X(cw - 16f), Y(36f), stroke = teal, strokeW = 1f, radius = 3f)
-    p.text(X(cw - 41f), Y(26f), tr(R.string.template_19_normal), p.sans(9f), teal, "mm")
+    p.text(X(cw - 41f), Y(26f), d.fieldOr("kind", tr(R.string.template_19_normal)), p.sans(9f), teal, "mm")
     p.hline(X(16f), X(cw - 16f), Y(68f), teal, 1.2f)
     val grid = listOf(d.label("name") to d.v("name"), tr(R.string.template_19_date) to d.dotDate(), d.label("dept") to d.v("dept"), d.label("fee") to d.v("fee"))
     grid.forEachIndexed { i, (k, v) ->
@@ -357,14 +364,14 @@ internal fun drawT23(p: TplPainter, d: TplInput): Float {
         val y = 20f + 26f + i * (fh + 18f)
         val photo = d.photo(i)
         if (photo != null) p.cover(photo, sx + 22f, y, sw - 44f, fh) else p.rect(sx + 22f, y, sx + sw - 22f, y + fh, fill = TplPainter.hex("#2A2420"))
-        val n = "${12 + i}A"
+        val n = "${filmFrameStart(d.value("frame")) + i}A"
         p.text(sx + 4f, y + fh / 2, n, p.mono(7f, true), org, "lm")
         val cy = y + fh / 2
         p.text(sx + sw + 20f, cy - 16f, n, p.mono(13f), org)
         var ty = cy + 6f
         p.wrap(captions.getOrElse(i) { "" }, capFont, W - (sx + sw + 20f) - 14f).take(3).forEach { p.text(sx + sw + 20f, ty, it, capFont, TplPainter.hex("#EDE6D6")); ty += 11f * 1.5f }
     }
-    p.text(sx + sw + 20f, 26f, d.titleOrHint().ifEmpty { "CANGXIA 400" }, p.mono(10f), org)
+    p.text(sx + sw + 20f, 26f, d.value("film").trim().ifEmpty { d.titleOrHint() }.ifEmpty { "CANGXIA 400" }, p.mono(10f), org)
     return h
 }
 
@@ -383,10 +390,10 @@ internal fun drawT24(p: TplPainter, d: TplInput): Float {
     val ruleY = maxOf(492f + shift, colBottom + 12f)
     val h = maxOf(600f, ruleY + 40f)
     if (d.drawBackground) p.canvas?.drawColor(TplPainter.hex("#ECE6D8"))
-    p.text(W / 2, 20f, tr(R.string.template_24_masthead), p.sans(34f, 900), ink, "ma")
+    p.text(W / 2, 20f, d.fieldOr("masthead", tr(R.string.template_24_masthead)), p.sans(34f, 900), ink, "ma")
     p.hline(m, W - m, 70f, ink, 2f); p.hline(m, W - m, 74f, ink, .6f)
     p.text(m, 78f, d.format(tr(R.string.template_24_date)), p.sans(8.5f), ink)
-    p.text(W - m, 78f, tr(R.string.template_24_issue, d.v("issue")), p.sans(8.5f), ink, "ra")
+    p.text(W - m, 78f, tr(R.string.template_24_issue, d.v("issue"), d.fieldOr("pages", "4")), p.sans(8.5f), ink, "ra")
     p.hline(m, W - m, 94f, ink, .6f)
     var y = 102f
     headLines.forEach { p.text(m, y, it, headFont, ink); y += 44f }
@@ -406,7 +413,17 @@ internal fun drawT24(p: TplPainter, d: TplInput): Float {
         if (i > 0) p.line(x - 6f, colTop, x - 6f, colBottom, ink, .5f)
     }
     p.hline(m, W - m, ruleY, ink, .6f)
-    p.text(W / 2, ruleY + 14f, tr(R.string.template_24_footer), p.sans(8f), ink, "ma")
+    p.text(W / 2, ruleY + 14f, d.value("footer").trim().let { if (it.isEmpty()) tr(R.string.template_24_footer) else "\u2014 $it \u2014" }, p.sans(8f), ink, "ma")
     if (d.drawBackground) p.grain(p.pageH, 8)
     return h
 }
+
+/** 2.2.2 梦境强度: "4", "4/5" or "●●●●" → 4 (1–5); 3 when empty or unreadable. */
+internal fun dreamScale(raw: String): Int {
+    val dots = raw.count { it == '\u25CF' || it == '\u2605' }
+    if (dots > 0) return dots.coerceIn(1, 5)
+    return raw.trim().firstOrNull { it.isDigit() }?.digitToInt()?.coerceIn(1, 5) ?: 3
+}
+
+/** 2.2.2 起始帧号: the first frame's number ("12", "12A"); 12 when empty. */
+internal fun filmFrameStart(raw: String): Int = Regex("\\d{1,3}").find(raw)?.value?.toIntOrNull() ?: 12

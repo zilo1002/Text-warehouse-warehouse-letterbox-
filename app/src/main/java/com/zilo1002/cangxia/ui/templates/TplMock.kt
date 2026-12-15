@@ -163,7 +163,7 @@ internal fun drawT02(p: TplPainter, d: TplInput): Float {
         p.line(171f, colTop - 2f, 171f, colBottom - 6f, TplPainter.hex("#D9D3C8"), .8f)
     }
     val sub = TplPainter.hex("#9B948A")
-    p.text(25f, footerY, magazineFooter(d.orHint("issue"), d.name), p.serif(9.8f), sub)
+    p.text(25f, footerY, magazineFooter(d.orHint("issue"), d.fieldOr("column", d.name)), p.serif(9.8f), sub)
     p.text(W - 25f, footerY, d.orHint("page"), p.serif(9.8f), sub, "ra")
     return h
 }
@@ -231,7 +231,7 @@ internal fun drawT05(p: TplPainter, d: TplInput): Float {
         }
     }
     body.forEachIndexed { i, s -> p.text(25f, bodyT + i * 20f, s, bodyFont, INK) }
-    p.ringStamp(279f, bodyT + 8f, 30f, tr(R.string.template_05_arrived), RUST, -10f)
+    p.ringStamp(279f, bodyT + 8f, 30f, d.fieldOr("stamp", tr(R.string.template_05_arrived)), RUST, -10f)
     return h
 }
 
@@ -291,6 +291,7 @@ internal fun drawT06(p: TplPainter, d: TplInput): Float {
 
 internal fun drawT07(p: TplPainter, d: TplInput): Float {
     val valueFont = p.serif(13f)
+    // 2.2.2: 名称 / 分类 / 日期 / 状态 / 备注, then 观察记录 on the ruled lines.
     val rows = listOf("name", "kind", "date", "state", "remark").map { key ->
         val v = if (key == "date") d.value("date").ifEmpty { if (d.sample) d.hint("date") else d.format("yyyy-MM-dd") } else d.orHint(key)
         d.label(key) to p.wrap(v, valueFont, 189f).ifEmpty { listOf("") }
@@ -298,7 +299,7 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
     val rowH = rows.map { 45f + (it.second.size - 1) * 19f }
     val rowsEnd = 104f + rowH.sum()
     val noteFont = p.serif(10.5f)
-    val notes = d.mText().flatMap { p.wrap(it, noteFont, 250f) }
+    val notes = (listOf(d.orHint("observe")) + d.mText()).filter { it.isNotBlank() }.flatMap { p.wrap(it.trim(), noteFont, 250f) }
     val logT = rowsEnd + 24f
     val ruleCount = maxOf(3, notes.size)
     val cardB = maxOf(486f, logT + 34f + ruleCount * 27f + 30f)
@@ -306,9 +307,10 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
     if (d.drawBackground) p.notebookPaper(p.pageH, 71, TplPainter.hex("#E3D9C8"), TplPainter.hex("#F4EFE6"), TplPainter.hex("#E4DCCD"))
     p.shadow(21f, 28f, 319f, cardB, 6f, 3f, 40, 6f)
     p.rect(21f, 28f, 319f, cardB, fill = TplPainter.hex("#FBF8F1"), stroke = TplPainter.hex("#CFC3AE"), strokeW = 1f, radius = 6f)
-    p.text(42f, 50f, d.mTitle(), p.serif(22.5f, 700), INK)
-    val number = d.orHint("number")
-    if (number.isNotEmpty()) p.text(298f, 56f, "No. $number", p.sans(12f, 700), RUST, "ra")
+    p.text(42f, 50f, d.mTitle().ifEmpty { d.name }, p.serif(22.5f, 700), INK)
+    // No. in the corner: an old letter's 编号 line, else the letter's month and day.
+    val number = d.value("number").trim().ifEmpty { d.format("MMdd") }
+    p.text(298f, 56f, "No. $number", p.sans(12f, 700), RUST, "ra")
     p.line(42f, 85f, 298f, 85f, RUST, 1.4f)
     var y = 104f
     rows.forEachIndexed { i, (label, lines) ->
@@ -317,7 +319,7 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
         p.hline(42f, 298f, y + rowH[i] - 13f, TplPainter.hex("#E2D9C9"), .8f)
         y += rowH[i]
     }
-    p.text(42f, logT, tr(R.string.template_07_log), p.serif(11.5f, 700), INK)
+    p.text(42f, logT, d.label("observe"), p.serif(11.5f, 700), INK)
     for (k in 0 until ruleCount) {
         val ly = logT + 34f + k * 27f
         notes.getOrNull(k)?.let { p.text(42f, ly, it, noteFont, INK) }
@@ -355,7 +357,7 @@ internal fun drawT08(p: TplPainter, d: TplInput): Float {
         p.newsprintTexture(p.pageH, 81)
         p.grain(p.pageH, 6)
     }
-    p.text(W / 2, 33f, tr(R.string.template_08_masthead), p.serif(28f, 900), ink, "ma")
+    p.text(W / 2, 33f, d.fieldOr("masthead", tr(R.string.template_08_masthead)), p.serif(28f, 900), ink, "ma")
     p.hline(21f, W - 21f, 73f, ink, 1.8f)
     p.hline(21f, W - 21f, 77.5f, ink, .7f)
     p.text(21f, 84f, d.format(tr(R.string.template_24_date)), p.sans(9.6f), GREY)
@@ -394,7 +396,7 @@ internal fun drawT10(p: TplPainter, d: TplInput): Float {
     p.vtext(48f, 61f, title, p.serif(size, 700), white, 1.45f)
     lines.forEachIndexed { i, s -> p.text(30f, linesT + i * 24f, s, lineFont, TplPainter.hex("#D9D4CA")) }
     p.text(30f, p.pageH - 40f, d.orHint("page"), p.serif(16f, 700), white)
-    p.text(W - 12f, p.pageH - 24f, "MAGAZINE", p.sans(7.5f, 500), white, "rs", spacing = 1.5f)
+    p.text(W - 12f, p.pageH - 24f, d.fieldOr("brand", "MAGAZINE"), p.sans(7.5f, 500), white, "rs", spacing = 1.5f)
     if (d.drawBackground) p.grain(p.pageH, 4)
     return h
 }
@@ -486,7 +488,7 @@ internal fun drawT25(p: TplPainter, d: TplInput): Float {
     if (d.drawBackground) { p.canvas?.drawColor(TplPainter.hex("#FAF7F1")); p.grain(p.pageH, 4) }
     val title = d.doc.title.ifEmpty { if (d.sample) d.hint("title").ifEmpty { d.monthName(st.month) } else d.monthName(st.month) }
     val tw = p.text(m, 34f, title, p.sans(40f, 300), INKW)
-    p.text(m + maxOf(120f, tw + 10f), 54f, "a month in letters", p.instrument(16f), ROSE)
+    p.text(m + maxOf(120f, tw + 10f), 54f, d.fieldOr("subtitle", "a month in letters"), p.instrument(16f), ROSE)
     p.hline(m, m + 30f, 100f, ROSE, 1f)
     listOf(st.letters to R.string.template_25_unit_letters, st.words to R.string.template_25_unit_words, st.pictures to R.string.template_25_unit_pictures)
         .forEachIndexed { i, (n, unit) ->

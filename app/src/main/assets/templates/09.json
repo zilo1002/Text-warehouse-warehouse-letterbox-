@@ -1,6 +1,6 @@
 {
  "id": "09",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "travel",
  "look": {
@@ -107,13 +107,27 @@
     "zh": "202612060047",
     "en": "202612060047"
    }
+  },
+  {
+   "key": "stamp",
+   "label": {
+    "zh": "印章",
+    "zh-Hant": "印章",
+    "en": "Stamp",
+    "ja": "スタンプ",
+    "ko": "도장"
+   },
+   "hint": {
+    "zh": "纪念",
+    "en": "MEMO"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "坂本龙一 · 音乐的美术馆",
-   "body": "日期：12月6日 周日\n场馆：木木美术馆\n时间：14:30\n座位：自由入场\n票价：¥ 180.00\n票号：202612060047",
+   "body": "日期：12月6日 周日\n场馆：木木美术馆\n时间：14:30\n座位：自由入场\n票价：¥ 180.00\n票号：202612060047\n印章：纪念",
    "art": [
     "hall"
    ],
@@ -121,7 +135,7 @@
   },
   "en": {
    "title": "Ryuichi Sakamoto · A Museum of Music",
-   "body": "Date: Sun, Dec 6\nVenue: M Woods Museum\nTime: 14:30\nSeat: Free seating\nPrice: ¥ 180.00\nNo.: 202612060047",
+   "body": "Date: Sun, Dec 6\nVenue: M Woods Museum\nTime: 14:30\nSeat: Free seating\nPrice: ¥ 180.00\nNo.: 202612060047\nStamp: MEMO",
    "art": [
     "hall"
    ],

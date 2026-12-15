@@ -499,7 +499,12 @@ fun EditorScreen(
                         .let { if (it < 0) 0 else it + 1 }
                 }
                 val line = newValue.text.substring(lineStart, cursor - 1)
-                val next = com.zilo1002.cangxia.data.ChoiceMarks.nextForLine(line) ?: nextBulletForLine(line)
+                // 2.2.2: the line above tells "i." (Roman) from "i." (the letter after h.).
+                val previousLine = if (lineStart >= 1) {
+                    val ps = newValue.text.lastIndexOf('\n', startIndex = lineStart - 2).let { if (it < 0) 0 else it + 1 }
+                    newValue.text.substring(ps, lineStart - 1)
+                } else null
+                val next = com.zilo1002.cangxia.data.ChoiceMarks.nextForLine(line) ?: nextBulletForLine(line, previousLine)
                 if (next != null) {
                     value = if (next.isEmpty()) {
                         // Empty bullet line: drop the bullet, keep the newline.

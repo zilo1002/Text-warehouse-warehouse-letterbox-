@@ -26,7 +26,7 @@ class TplInput(
     /** 25 月度回顾: the month's numbers, read from the letters on this device (null in the market and in tests). */
     val month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
 ) {
-    val name: String get() = TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty()
+    val name: String get() = template.displayName.ifEmpty { TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty() }
 
     fun value(key: String): String = doc.value(key)
 
@@ -88,7 +88,10 @@ object TemplateRenderers {
         "25" to TplRenderer(::drawT25),
     )
 
-    fun get(id: String): TplRenderer? = renderers[id]
+    private val userRenderer = TplRenderer(::drawUserTemplate)
+
+    /** The drawing of a built-in template, or the labelled card of a writer's own (2.2.2). */
+    fun get(id: String): TplRenderer? = renderers[id] ?: if (com.zilo1002.cangxia.data.templates.UserTemplateStore.isUserId(id)) userRenderer else null
 }
 
 /** Colours of the 2.2.0 visual system (SPEC 第三节). */

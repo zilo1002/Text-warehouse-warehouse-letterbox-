@@ -1,6 +1,6 @@
 {
  "id": "07",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "work",
  "look": {
@@ -23,20 +23,6 @@
     "en": "Index Card"
    },
    "skeleton": false
-  },
-  {
-   "key": "number",
-   "label": {
-    "zh": "编号",
-    "zh-Hant": "編號",
-    "en": "No.",
-    "ja": "番号",
-    "ko": "번호"
-   },
-   "hint": {
-    "zh": "0013",
-    "en": "0013"
-   }
   },
   {
    "key": "name",
@@ -107,19 +93,48 @@
     "zh": "字段逐行对齐，可检索",
     "en": "Fields aligned, easy to search"
    }
+  },
+  {
+   "key": "observe",
+   "label": {
+    "zh": "观察记录",
+    "zh-Hant": "觀察記錄",
+    "en": "Observations",
+    "ja": "観察記録",
+    "ko": "관찰 기록"
+   },
+   "hint": {
+    "zh": "编号在右上角，字段逐行对齐",
+    "en": "Fields line up row by row"
+   }
+  },
+  {
+   "key": "number",
+   "label": {
+    "zh": "编号",
+    "zh-Hant": "編號",
+    "en": "No.",
+    "ja": "番号",
+    "ko": "번호"
+   },
+   "hint": {
+    "zh": "0013",
+    "en": "0013"
+   },
+   "skeleton": false
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "档案卡",
-   "body": "编号：0013\n名称：手帐模板库\n分类：D · 视觉版式\n日期：2026-12-15\n状态：定调中\n备注：字段逐行对齐，可检索\n编号在右上角，字段逐行对齐。\n像索引卡一样，可以检索。",
+   "body": "名称：手帐模板库\n分类：D · 视觉版式\n日期：2026-12-15\n状态：定调中\n备注：字段逐行对齐，可检索\n观察记录：编号在右上角，字段逐行对齐。\n像索引卡一样，可以检索。",
    "art": [],
    "date": 1797307200000
   },
   "en": {
    "title": "Index Card",
-   "body": "No.: 0013\nName: Journal templates\nType: D · Visual layout\nDate: 2026-12-15\nStatus: In progress\nNote: Fields aligned, easy to search\nThe number sits top right, fields line up.\nLike an index card, easy to search.",
+   "body": "Name: Journal templates\nType: D · Visual layout\nDate: 2026-12-15\nStatus: In progress\nNote: Fields aligned, easy to search\nObservations: The number sits top right, fields line up.\nLike an index card, easy to search.",
    "art": [],
    "date": 1797307200000
   }

@@ -1,6 +1,26 @@
 package com.zilo1002.cangxia.ui.templates
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.zilo1002.cangxia.data.templates.USER_TEMPLATE_CATEGORY
+import com.zilo1002.cangxia.data.templates.UserTemplateStore
+import com.zilo1002.cangxia.data.templates.templateLanguage
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,12 +37,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -65,40 +83,87 @@ import com.zilo1002.cangxia.util.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 2.2.0 模板市集: 收藏 and 最近使用, kept in the app's preferences. */
+/** 2.2.2: the list moves of the 收藏 / 最近使用 folders, kept free of Android so they can be tested. */
+object TemplateFolders {
+    const val FAVORITES = "favorites"
+    const val RECENT = "recent"
+    const val RECENT_MAX = 12
+
+    /** [id] moved [delta] places within [list] (clamped to the ends); the list unchanged when [id] is not in it. */
+    fun moved(list: List<String>, id: String, delta: Int): List<String> {
+        val from = list.indexOf(id)
+        if (from < 0) return list
+        val to = (from + delta).coerceIn(0, list.size - 1)
+        if (to == from) return list
+        return list.toMutableList().apply { removeAt(from); add(to, id) }
+    }
+
+    /** [id] taken out of [from] and put first in [to] (kept to [max] entries). */
+    fun transferred(from: List<String>, to: List<String>, id: String, max: Int = Int.MAX_VALUE): Pair<List<String>, List<String>> =
+        (from - id) to (listOf(id) + (to - id)).take(max)
+}
+
+/** 2.2.0 模板市集: 收藏 and 最近使用, kept in the app's preferences (2.2.2: two folders, each in its own order). */
 object TemplateMarketPrefs {
     /** Picked in 换模板 to go back to a plain letter. */
     const val NO_TEMPLATE = "none"
     private const val FAVORITES = "template_favorites"
     private const val RECENT = "template_recent"
-    private const val RECENT_MAX = 8
 
     private fun prefs(context: Context) = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
-    private fun list(context: Context, key: String) =
-        prefs(context).getString(key, "").orEmpty().split(',').filter { it in TemplateCatalog.ids }
+    private fun key(folder: String) = if (folder == TemplateFolders.FAVORITES) FAVORITES else RECENT
+    private fun raw(context: Context, folder: String) =
+        prefs(context).getString(key(folder), "").orEmpty().split(',').filter { it.isNotEmpty() }.distinct()
+    private fun list(context: Context, folder: String) = raw(context, folder).filter { TemplateCatalog.exists(context, it) }
+    private fun put(context: Context, folder: String, ids: List<String>) =
+        prefs(context).edit().putString(key(folder), ids.joinToString(",")).apply()
 
-    fun favorites(context: Context): List<String> = list(context, FAVORITES)
-    fun recent(context: Context): List<String> = list(context, RECENT)
+    fun favorites(context: Context): List<String> = list(context, TemplateFolders.FAVORITES)
+    fun recent(context: Context): List<String> = list(context, TemplateFolders.RECENT)
+    fun folder(context: Context, folder: String): List<String> = list(context, folder)
 
     fun toggleFavorite(context: Context, id: String): Boolean {
         val now = favorites(context)
         val next = if (id in now) now - id else listOf(id) + now
-        prefs(context).edit().putString(FAVORITES, next.joinToString(",")).apply()
+        put(context, TemplateFolders.FAVORITES, next)
         return id in next
     }
 
     fun markUsed(context: Context, id: String) {
-        val next = (listOf(id) + recent(context).filter { it != id }).take(RECENT_MAX)
-        prefs(context).edit().putString(RECENT, next.joinToString(",")).apply()
+        put(context, TemplateFolders.RECENT, (listOf(id) + recent(context).filter { it != id }).take(TemplateFolders.RECENT_MAX))
+    }
+
+    /** 长按 → 删除: takes [id] out of [folder] only (the template itself stays). */
+    fun remove(context: Context, folder: String, id: String) = put(context, folder, list(context, folder) - id)
+
+    /** 长按 → 移动: [id] goes from [folder] to the first place of the other folder. */
+    fun moveToOther(context: Context, folder: String, id: String) {
+        val other = if (folder == TemplateFolders.FAVORITES) TemplateFolders.RECENT else TemplateFolders.FAVORITES
+        val max = if (other == TemplateFolders.RECENT) TemplateFolders.RECENT_MAX else Int.MAX_VALUE
+        val (from, to) = TemplateFolders.transferred(list(context, folder), list(context, other), id, max)
+        put(context, folder, from); put(context, other, to)
+    }
+
+    /** 长按 → 上移 / 下移 within [folder]. */
+    fun move(context: Context, folder: String, id: String, delta: Int) = put(context, folder, TemplateFolders.moved(list(context, folder), id, delta))
+
+    /** A deleted template leaves both folders. */
+    fun forget(context: Context, id: String) {
+        put(context, TemplateFolders.FAVORITES, raw(context, TemplateFolders.FAVORITES) - id)
+        put(context, TemplateFolders.RECENT, raw(context, TemplateFolders.RECENT) - id)
     }
 }
 
 private val MarketBg = androidx.compose.ui.graphics.Color(0xFFF0EEE6)
 
 /**
- * The market: 收藏 + 最近使用 on top, category tabs, then every template as a two-column grid of cards drawn
- * with its own example. A card opens its details ([TemplateDetailScreen]).
+ * The market (2.2.2): a shelf of folder tiles on top — 收藏, 最近使用 and 新建模板 — then category tabs and every
+ * template (the built-in ones and the writer's own) as a two-column grid of cards drawn with its own example.
+ * A card opens its details ([TemplateDetailScreen]); a folder opens its own grid; 新建模板 opens the template editor.
+ * Long-press: inside a folder → move to the other folder, move up / down, remove from the folder; on a writer's own
+ * template → edit or delete it.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TemplateMarketScreen(
     onBack: () -> Unit,
@@ -108,62 +173,262 @@ fun TemplateMarketScreen(
     onPickNone: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val templates by produceState<Map<String, LetterTemplate>?>(null) { value = withContext(Dispatchers.IO) { TemplateCatalog.all(context) } }
+    var version by remember { mutableIntStateOf(0) }
+    // Folders and templates change on other screens (收藏 in the details, 最近使用 in the editor): read them again on return.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) version++ }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val builtIn by produceState<Map<String, LetterTemplate>?>(null) { value = withContext(Dispatchers.IO) { TemplateCatalog.all(context) } }
+    val mine by produceState<List<LetterTemplate>>(emptyList(), version) {
+        value = withContext(Dispatchers.IO) { UserTemplateStore.list(context).map { it.toLetterTemplate() } }
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val favorites = remember { TemplateMarketPrefs.favorites(context) }
-    val recent = remember { TemplateMarketPrefs.recent(context) }
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    /** "new", a template id being edited, or null. */
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf<LetterTemplate?>(null) }
+    val favorites = remember(version) { TemplateMarketPrefs.favorites(context) }
+    val recent = remember(version) { TemplateMarketPrefs.recent(context) }
+    val refresh: () -> Unit = { version++ }
+
+    BackHandler(enabled = editing != null || folder != null) { if (editing != null) editing = null else folder = null }
+
+    val editingId = editing
+    if (editingId != null) {
+        UserTemplateEditorScreen(
+            id = editingId.takeIf { it != "new" },
+            onBack = { editing = null },
+            onSaved = { editing = null; refresh() },
+        )
+        return
+    }
+
+    val all = builtIn
+    val byId: Map<String, LetterTemplate> = (all ?: emptyMap()) + mine.associateBy { it.id }
+    val tabs = TemplateCatalog.categories + (USER_TEMPLATE_CATEGORY to R.string.template_cat_mine)
+    val openFolder = folder
     Column(Modifier.fillMaxSize().background(MarketBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk) }
-            Text(tr(if (picking) R.string.template_change_title else R.string.template_market_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
-            if (picking) TextButton(onClick = onPickNone) { Text(tr(R.string.template_none), color = CangxiaInk) }
-        }
-        ScrollableTabRow(selectedTabIndex = tab, containerColor = MarketBg, contentColor = CangxiaInk, edgePadding = 12.dp, divider = {}) {
-            TemplateCatalog.categories.forEachIndexed { i, (_, res) ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(tr(res)) })
+            IconButton(onClick = { if (openFolder != null) folder = null else onBack() }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
             }
+            val title = when (openFolder) {
+                TemplateFolders.FAVORITES -> tr(R.string.template_folder_favorites)
+                TemplateFolders.RECENT -> tr(R.string.template_folder_recent)
+                else -> tr(if (picking) R.string.template_change_title else R.string.template_market_title)
+            }
+            Text(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
+            if (picking && openFolder == null) TextButton(onClick = onPickNone) { Text(tr(R.string.template_none), color = CangxiaInk) }
         }
-        val all = templates ?: return@Column
-        val category = TemplateCatalog.categories[tab].first
-        val shown = TemplateCatalog.ids.filter { category == "all" || all[it]?.category == category }
-        val pinned = (favorites + recent.filter { it !in favorites }).filter { it in all }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (category == "all" && pinned.isNotEmpty()) {
-                item(key = "pinned", span = { GridItemSpan(2) }) {
-                    Column {
-                        Text(tr(R.string.template_favorites_recent), style = MaterialTheme.typography.labelLarge, color = CangxiaMuted)
-                        Spacer(Modifier.height(8.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items(pinned, key = { "p$it" }) { id ->
-                                val t = all.getValue(id)
-                                Column(Modifier.width(76.dp).clickable { onOpen(id) }) {
-                                    TemplateThumb(t, Modifier.fillMaxWidth())
-                                    Text(templateName(id), fontSize = 11.sp, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                                }
+        if (all == null) return@Column
+        if (openFolder != null) {
+            val ids = if (openFolder == TemplateFolders.FAVORITES) favorites else recent
+            FolderGrid(
+                folder = openFolder,
+                ids = ids.filter { it in byId },
+                templates = byId,
+                onOpen = onOpen,
+                onChanged = refresh,
+                onEdit = { editing = it },
+                onDelete = { deleting = byId[it] },
+            )
+        } else {
+            ScrollableTabRow(selectedTabIndex = tab.coerceAtMost(tabs.size - 1), containerColor = MarketBg, contentColor = CangxiaInk, edgePadding = 12.dp, divider = {}) {
+                tabs.forEachIndexed { i, (_, res) -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(tr(res)) }) }
+            }
+            val category = tabs[tab.coerceAtMost(tabs.size - 1)].first
+            val shown: List<String> = when (category) {
+                "all" -> TemplateCatalog.ids + mine.map { it.id }
+                USER_TEMPLATE_CATEGORY -> mine.map { it.id }
+                else -> TemplateCatalog.ids.filter { all[it]?.category == category }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (category == "all" || category == USER_TEMPLATE_CATEGORY) {
+                    item(key = "shelf", span = { GridItemSpan(2) }) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FolderTile(tr(R.string.template_folder_favorites), favorites.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.FAVORITES }
+                            FolderTile(tr(R.string.template_folder_recent), recent.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.RECENT }
+                            NewTemplateTile(Modifier.weight(1f)) { editing = "new" }
+                        }
+                    }
+                }
+                items(shown, key = { it }) { id ->
+                    val t = byId[id] ?: return@items
+                    var menu by remember { mutableStateOf(false) }
+                    val isMine = UserTemplateStore.isUserId(id)
+                    Box {
+                        Column(Modifier.combinedClickable(onClick = { onOpen(id) }, onLongClick = { menu = true })) {
+                            TemplateThumb(t, Modifier.fillMaxWidth())
+                            Text(templateName(id), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            val fav = id in favorites
+                            DropdownMenuItem(text = { Text(tr(if (fav) R.string.template_unfavorite else R.string.template_favorite)) },
+                                onClick = { menu = false; TemplateMarketPrefs.toggleFavorite(context, id); refresh() })
+                            if (isMine) {
+                                DropdownMenuItem(text = { Text(tr(R.string.template_edit)) }, onClick = { menu = false; editing = id })
+                                DropdownMenuItem(text = { Text(tr(R.string.template_delete)) }, onClick = { menu = false; deleting = t })
                             }
                         }
                     }
                 }
+                item(key = "end", span = { GridItemSpan(2) }) { Spacer(Modifier.navigationBarsPadding()) }
             }
-            items(shown, key = { it }) { id ->
-                val t = all.getValue(id)
-                Column(Modifier.clickable { onOpen(id) }) {
-                    TemplateThumb(t, Modifier.fillMaxWidth())
-                    Text(templateName(id), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-            item(key = "end", span = { GridItemSpan(2) }) { Spacer(Modifier.navigationBarsPadding()) }
         }
+    }
+    deleting?.let { t ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(tr(R.string.template_delete_confirm_title, t.displayName)) },
+            text = { Text(tr(R.string.template_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    UserTemplateStore.delete(context, t.id)
+                    TemplateMarketPrefs.forget(context, t.id)
+                    deleting = null
+                    refresh()
+                }) { Text(tr(R.string.delete), color = CangxiaAccentDark) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel)) } },
+        )
     }
 }
 
-fun templateName(id: String): String = TemplateCatalog.entry(id)?.let { tr(it.nameRes) }.orEmpty()
+/** One folder's own grid (收藏 or 最近使用), three to a row like a bookshelf; long-press for its menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FolderGrid(
+    folder: String,
+    ids: List<String>,
+    templates: Map<String, LetterTemplate>,
+    onOpen: (String) -> Unit,
+    onChanged: () -> Unit,
+    onEdit: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val favorites = folder == TemplateFolders.FAVORITES
+    if (ids.isEmpty()) {
+        Text(
+            tr(if (favorites) R.string.template_folder_empty_favorites else R.string.template_folder_empty_recent),
+            style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+        )
+        return
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item(key = "hint", span = { GridItemSpan(3) }) {
+            Text(tr(R.string.template_folder_hint), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+        }
+        items(ids, key = { it }) { id ->
+            val t = templates[id] ?: return@items
+            var menu by remember { mutableStateOf(false) }
+            val index = ids.indexOf(id)
+            Box {
+                Column(Modifier.combinedClickable(onClick = { onOpen(id) }, onLongClick = { menu = true })) {
+                    TemplateThumb(t, Modifier.fillMaxWidth())
+                    Text(templateName(id), fontSize = 12.sp, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 5.dp))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(tr(if (favorites) R.string.template_move_to_recent else R.string.template_move_to_favorites)) },
+                        onClick = { menu = false; TemplateMarketPrefs.moveToOther(context, folder, id); onChanged() },
+                    )
+                    if (index > 0) DropdownMenuItem(text = { Text(tr(R.string.template_move_up)) },
+                        onClick = { menu = false; TemplateMarketPrefs.move(context, folder, id, -1); onChanged() })
+                    if (index < ids.size - 1) DropdownMenuItem(text = { Text(tr(R.string.template_move_down)) },
+                        onClick = { menu = false; TemplateMarketPrefs.move(context, folder, id, 1); onChanged() })
+                    DropdownMenuItem(
+                        text = { Text(tr(if (favorites) R.string.template_remove_from_favorites else R.string.template_remove_from_recent)) },
+                        onClick = { menu = false; TemplateMarketPrefs.remove(context, folder, id); onChanged() },
+                    )
+                    if (UserTemplateStore.isUserId(id)) {
+                        DropdownMenuItem(text = { Text(tr(R.string.template_edit)) }, onClick = { menu = false; onEdit(id) })
+                        DropdownMenuItem(text = { Text(tr(R.string.template_delete)) }, onClick = { menu = false; onDelete(id) })
+                    }
+                }
+            }
+        }
+        item(key = "end", span = { GridItemSpan(3) }) { Spacer(Modifier.navigationBarsPadding()) }
+    }
+}
+
+private val FolderBody = androidx.compose.ui.graphics.Color(0xFFE6DCCB)
+private val FolderTab = androidx.compose.ui.graphics.Color(0xFFD8CAB3)
+
+/** A folder on the shelf: a tab, up to three covers fanned inside, then its name and count. */
+@Composable
+private fun FolderTile(name: String, covers: List<LetterTemplate>, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(.92f)) {
+            Box(Modifier.padding(start = 6.dp).width(38.dp).height(12.dp).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(FolderTab))
+            Box(
+                Modifier.padding(top = 9.dp).fillMaxSize().clip(RoundedCornerShape(8.dp)).background(FolderBody)
+                    .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)).padding(8.dp),
+            ) {
+                val shown = covers.take(3)
+                shown.forEachIndexed { i, t ->
+                    Box(
+                        Modifier.fillMaxHeight().aspectRatio(340f / 600f)
+                            .offset(x = (i * 14).dp)
+                            .graphicsLayer { rotationZ = (i - 1) * 4f }
+                            .shadow(2.dp, RoundedCornerShape(4.dp))
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(androidx.compose.ui.graphics.Color(0xFFF3EDE3)),
+                    ) { TemplateSampleCanvas(t, Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) }
+                }
+                if (shown.isEmpty()) Text("\u2014", color = CangxiaMuted, modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(tr(R.string.template_folder_count, covers.size), fontSize = 11.sp, color = CangxiaMuted, maxLines = 1)
+    }
+}
+
+/** 新建模板: a dashed empty card with a plus. */
+@Composable
+private fun NewTemplateTile(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(.92f).padding(top = 9.dp)) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawRoundRect(
+                    color = androidx.compose.ui.graphics.Color(0xFFB9AC97),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(
+                        width = 1.2.dp.toPx(),
+                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                    ),
+                )
+            }
+            Icon(Icons.Filled.Add, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.align(Alignment.Center).size(30.dp))
+        }
+        Text(tr(R.string.template_new), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(" ", fontSize = 11.sp)
+    }
+}
+
+/** A template's name: the string resource of a built-in one, the writer's own name for theirs. */
+fun templateName(id: String): String =
+    TemplateCatalog.entry(id)?.let { tr(it.nameRes) } ?: UserTemplateStore.cachedName(id).orEmpty()
 
 /** A template's example at the design's page proportions (340 × 600), top-aligned and clipped. */
 @Composable
@@ -193,7 +458,7 @@ fun TemplateDetailScreen(
     Column(Modifier.fillMaxSize().background(MarketBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk) }
-            Text(templateName(id), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
+            Text(template?.displayName?.ifEmpty { null } ?: templateName(id), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
             IconButton(onClick = { favorite = TemplateMarketPrefs.toggleFavorite(context, id) }) {
                 Icon(
                     if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -208,7 +473,9 @@ fun TemplateDetailScreen(
                 TemplateSampleCanvas(t)
             }
             Spacer(Modifier.height(12.dp))
-            Text(TemplateCatalog.entry(id)?.let { tr(it.descRes) }.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+            val desc = TemplateCatalog.entry(id)?.let { tr(it.descRes) }
+                ?: tr(R.string.template_user_desc, t.fields.joinToString(" \u00B7 ") { it.label(templateLanguage(context.resources.configuration.locales[0])) })
+            Text(desc, style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
             Spacer(Modifier.height(16.dp))
         }
         Button(

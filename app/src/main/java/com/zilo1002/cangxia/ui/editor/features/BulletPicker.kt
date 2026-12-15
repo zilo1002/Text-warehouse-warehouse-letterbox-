@@ -1,6 +1,10 @@
 package com.zilo1002.cangxia.ui.editor.features
 
 import com.zilo1002.cangxia.data.CHINESE_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.CIRCLED_IDEOGRAPH_BULLET
+import com.zilo1002.cangxia.data.FINANCIAL_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.ORDINAL_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.STEMS_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.NumberedBullets
 
 import com.zilo1002.cangxia.util.tr
@@ -12,7 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -49,6 +55,18 @@ val BulletStyles: List<BulletStyle> = listOf(
     BulletStyle(CHINESE_NUMBERED_BULLET, R.string.bullet_numbers),
     BulletStyle("①②③", R.string.bullet_numbers),
     BulletStyle("(1)", R.string.bullet_numbers),
+    // 2.2.2: more numbering styles (Roman, (a), 1), ⑴, ❶, ㊀, 甲乙丙, 壹贰叁, 第一、).
+    BulletStyle("1)", R.string.bullet_numbers),
+    BulletStyle("i.", R.string.bullet_numbers),
+    BulletStyle("I.", R.string.bullet_numbers),
+    BulletStyle("(a)", R.string.bullet_numbers),
+    BulletStyle("(A)", R.string.bullet_numbers),
+    BulletStyle("⑴⑵⑶", R.string.bullet_numbers),
+    BulletStyle("❶❷❸", R.string.bullet_numbers),
+    BulletStyle(CIRCLED_IDEOGRAPH_BULLET, R.string.bullet_numbers),
+    BulletStyle(STEMS_NUMBERED_BULLET, R.string.bullet_numbers),
+    BulletStyle(FINANCIAL_NUMBERED_BULLET, R.string.bullet_numbers),
+    BulletStyle(ORDINAL_NUMBERED_BULLET, R.string.bullet_numbers),
     BulletStyle("★", R.string.bullet_star),
     BulletStyle("🌲", R.string.bullet_tree),
     BulletStyle("☁", R.string.bullet_cloud),
@@ -88,21 +106,31 @@ fun shouldShowBulletStyleLabel(symbol: String): Boolean = !isNumberedBullet(symb
 /** What the picker shows for a style: the first item for numbered styles, else the symbol. */
 fun bulletPreview(symbol: String): String = if (isNumberedBullet(symbol)) bulletForLine(symbol, 0) else symbol
 
-/** Return the marker to append after Enter, or null when the line is not a list item. */
-fun nextBulletForLine(line: String): String? {
+/**
+ * Return the marker to append after Enter, or null when the line is not a list item. When a marker could be two
+ * styles ("i." is Roman 1 or the letter i, "c." is the letter c or Roman 100), the style that counts on from the
+ * [previous] line wins; without that, the one giving the smaller number (2.2.2).
+ */
+fun nextBulletForLine(line: String, previous: String? = null): String? {
     val trimmed = line.trimStart()
     val bare = line.trim()
+    val numbered = NumberedBullets.mapNotNull { style -> style.read(line)?.let { (n, len) -> Triple(style, n, len) } }
+    if (numbered.isNotEmpty()) {
+        val continuing = previous?.let { p -> numbered.filter { (style, n, _) -> style.read(p)?.first == n - 1 } }.orEmpty()
+        val (style, number, length) = continuing.firstOrNull() ?: numbered.minBy { it.second }
+        return if (bare.length <= length) "" else style.format(number + 1) + " "
+    }
     for (style in BulletStyles) {
-        val numbered = numberedBySymbol[style.symbol]
-        if (numbered != null) {
-            val (number, length) = numbered.read(line) ?: continue
-            return if (bare.length <= length) "" else numbered.format(number + 1) + " "
-        } else if (trimmed.startsWith(style.symbol)) {
+        if (style.symbol !in numberedBySymbol && trimmed.startsWith(style.symbol)) {
             return if (bare == style.symbol) "" else style.symbol + " "
         }
     }
     return null
 }
+
+/** The picker's two groups: symbols, then numbering styles. */
+val SymbolBulletStyles: List<BulletStyle> get() = BulletStyles.filter { !isNumberedBullet(it.symbol) }
+val NumberedBulletStyles: List<BulletStyle> get() = BulletStyles.filter { isNumberedBullet(it.symbol) }
 
 /**
  * Bottom sheet with a grid of bullet styles. Tapping one calls [onPicked]
@@ -130,29 +158,39 @@ fun BulletPickerSheet(
             Spacer(modifier = Modifier.height(16.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
             ) {
-                items(BulletStyles, key = { it.symbol }) { style ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPicked(style.symbol) }
-                            .padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
+                for ((titleRes, group) in listOf(R.string.bullet_group_symbols to SymbolBulletStyles, R.string.bullet_group_numbers to NumberedBulletStyles)) {
+                    item(key = "h$titleRes", span = { GridItemSpan(maxLineSpan) }) {
                         Text(
-                            text = bulletPreview(style.symbol),
-                            maxLines = 1,
-                            fontSize = if (isNumberedBullet(style.symbol)) 24.sp else 28.sp,
-                            textAlign = TextAlign.Center,
+                            text = stringResource(titleRes),
+                            fontSize = 13.sp,
+                            color = CangxiaMuted,
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
                         )
-                        if (shouldShowBulletStyleLabel(style.symbol)) {
+                    }
+                    items(group, key = { it.symbol }) { style ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPicked(style.symbol) }
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Text(
-                                text = style.label,
-                                fontSize = 12.sp,
-                                color = CangxiaMuted,
+                                text = bulletPreview(style.symbol),
+                                maxLines = 1,
+                                fontSize = if (isNumberedBullet(style.symbol)) 22.sp else 28.sp,
                                 textAlign = TextAlign.Center,
                             )
+                            if (shouldShowBulletStyleLabel(style.symbol)) {
+                                Text(
+                                    text = style.label,
+                                    fontSize = 12.sp,
+                                    color = CangxiaMuted,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
                         }
                     }
                 }

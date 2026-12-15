@@ -1,6 +1,6 @@
 {
  "id": "20",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "collect",
  "look": {
@@ -108,13 +108,27 @@
     "en": "It was raining outside too, just like in the film."
    },
    "skeleton": false
+  },
+  {
+   "key": "stamp",
+   "label": {
+    "zh": "印章",
+    "zh-Hant": "印章",
+    "en": "Stamp",
+    "ja": "スタンプ",
+    "ko": "도장"
+   },
+   "hint": {
+    "zh": "已看",
+    "en": "SEEN"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "雨夜同伞",
-   "body": "第几次：第二次看\n影院：4 号厅 · 7排 8座\n同行：一个人\n评分：★★★★☆\n台词：下雨的时候，伞总是不够大。\n散场时外面也在下雨，和电影里一模一样。",
+   "body": "第几次：第二次看\n影院：4 号厅 · 7排 8座\n同行：一个人\n评分：★★★★☆\n台词：下雨的时候，伞总是不够大。\n印章：已看\n散场时外面也在下雨，和电影里一模一样。",
    "art": [
     "rain"
    ],
@@ -122,7 +136,7 @@
   },
   "en": {
    "title": "Umbrella in the Rain",
-   "body": "Viewing: Second time\nCinema: Hall 4 · Row 7, Seat 8\nWith: On my own\nRating: ★★★★☆\nLine: An umbrella is never big enough when it rains.\nIt was raining outside too, just like in the film.",
+   "body": "Viewing: Second time\nCinema: Hall 4 · Row 7, Seat 8\nWith: On my own\nRating: ★★★★☆\nLine: An umbrella is never big enough when it rains.\nStamp: SEEN\nIt was raining outside too, just like in the film.",
    "art": [
     "rain"
    ],

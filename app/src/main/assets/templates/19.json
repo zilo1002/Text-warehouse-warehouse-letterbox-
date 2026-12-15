@@ -1,6 +1,6 @@
 {
  "id": "19",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "record",
  "look": {
@@ -107,19 +107,47 @@
     "zh": "大太阳",
     "en": "Dr Sunshine"
    }
+  },
+  {
+   "key": "clinic",
+   "label": {
+    "zh": "门诊",
+    "zh-Hant": "門診",
+    "en": "Clinic",
+    "ja": "診療所",
+    "ko": "의원"
+   },
+   "hint": {
+    "zh": "仓匣情绪门诊",
+    "en": "Cangxia Mood Clinic"
+   }
+  },
+  {
+   "key": "kind",
+   "label": {
+    "zh": "类别",
+    "zh-Hant": "類別",
+    "en": "Type",
+    "ja": "区分",
+    "ko": "구분"
+   },
+   "hint": {
+    "zh": "普通",
+    "en": "General"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "处方",
-   "body": "姓名：宝宝\n科别：心情内科\n费别：免费\n症状：周一综合征，轻度想放假，偶发「什么都不想干」。\n晒太阳  15 分钟 × 1\n热可可  一杯 × 1\n给朋友发条消息  × 1\n早睡  连服 7 日\n医嘱：不舒服就先休息，不必硬撑。\n医师：大太阳",
+   "body": "姓名：宝宝\n科别：心情内科\n费别：免费\n症状：周一综合征，轻度想放假，偶发「什么都不想干」。\n晒太阳  15 分钟 × 1\n热可可  一杯 × 1\n给朋友发条消息  × 1\n早睡  连服 7 日\n医嘱：不舒服就先休息，不必硬撑。\n医师：大太阳\n门诊：仓匣情绪门诊\n类别：普通",
    "art": [],
    "date": 1797307200000
   },
   "en": {
    "title": "Prescription",
-   "body": "Name: Me\nDept.: Mood clinic\nFee: Free\nSymptoms: Monday blues, mild urge for a holiday, occasional 'can't be bothered'.\nSunshine  15 min × 1\nHot cocoa  1 cup × 1\nText a friend  × 1\nEarly night  for 7 days\nAdvice: Rest when you need to; no need to push.\nDoctor: Dr Sunshine",
+   "body": "Name: Me\nDept.: Mood clinic\nFee: Free\nSymptoms: Monday blues, mild urge for a holiday, occasional 'can't be bothered'.\nSunshine  15 min × 1\nHot cocoa  1 cup × 1\nText a friend  × 1\nEarly night  for 7 days\nAdvice: Rest when you need to; no need to push.\nDoctor: Dr Sunshine\nClinic: Cangxia Mood Clinic\nType: General",
    "art": [],
    "date": 1797307200000
   }

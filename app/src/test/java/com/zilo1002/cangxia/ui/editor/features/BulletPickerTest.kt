@@ -5,6 +5,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import com.zilo1002.cangxia.data.chineseNumber
 import com.zilo1002.cangxia.data.chineseValue
+import com.zilo1002.cangxia.data.CIRCLED_IDEOGRAPH_BULLET
+import com.zilo1002.cangxia.data.FINANCIAL_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.ORDINAL_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.STEMS_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.financialNumber
+import com.zilo1002.cangxia.data.financialValue
+import com.zilo1002.cangxia.data.romanNumber
+import com.zilo1002.cangxia.data.romanValue
 import org.junit.Test
 
 class BulletPickerTest {
@@ -45,5 +53,61 @@ class BulletPickerTest {
         assertEquals(2, numberedItemCount("a. one\nb. two\nplain", "abc"))
         assertEquals(0, numberedItemCount("a. one", "★"))
         for (n in 1..99) assertEquals(n, chineseValue(chineseNumber(n)))
+    }
+
+    @Test
+    fun theNewNumberingStylesCountUpAndContinueOnEnter() {
+        val symbols = listOf("1)", "i.", "I.", "(a)", "(A)", "\u2474\u2475\u2476", "\u2776\u2777\u2778", CIRCLED_IDEOGRAPH_BULLET, STEMS_NUMBERED_BULLET, FINANCIAL_NUMBERED_BULLET, ORDINAL_NUMBERED_BULLET)
+        assertEquals(
+            listOf("1)", "i.", "I.", "(a)", "(A)", "\u2474", "\u2776", "\u3280", "\u7532\u3001", "\u58F9\u3001", "\u7B2C\u4E00\u3001"),
+            symbols.map { bulletForLine(it, 0) },
+        )
+        symbols.forEach { assertTrue(it, isNumberedBullet(it)); assertFalse(it, shouldShowBulletStyleLabel(it)) }
+        // Enter continues every one of them, and an empty item ends the list.
+        for (symbol in symbols) for (n in 0 until 9) {
+            assertEquals("$symbol #$n", bulletForLine(symbol, n + 1) + " ", nextBulletForLine(bulletForLine(symbol, n) + " item"))
+            assertEquals("$symbol #$n empty", "", nextBulletForLine(bulletForLine(symbol, n)))
+        }
+        assertEquals("xiv.", bulletForLine("i.", 13))
+        assertEquals("MMXXVI.", bulletForLine("I.", 2025))
+        assertEquals("(aa)", bulletForLine("(a)", 26))
+        assertEquals("\u2487", bulletForLine("\u2474\u2475\u2476", 19))
+        assertEquals("\u24F4", bulletForLine("\u2776\u2777\u2778", 19))
+        assertEquals("\u7678\u3001", bulletForLine(STEMS_NUMBERED_BULLET, 9))
+        assertEquals("\u62FE\u58F9\u3001", bulletForLine(FINANCIAL_NUMBERED_BULLET, 10))
+        assertEquals("\u7B2C\u5341\u4E8C\u3001", bulletForLine(ORDINAL_NUMBERED_BULLET, 11))
+        for (n in 1..3999) assertEquals(n, romanValue(romanNumber(n)))
+        assertEquals(null, romanValue("IIII"))
+        assertEquals(null, romanValue("VX"))
+        for (n in 1..99) assertEquals(n, financialValue(financialNumber(n)))
+        assertEquals("6) ", nextBulletForLine("5) fifth"))
+        assertEquals("(c) ", nextBulletForLine("(b) second"))
+    }
+
+    @Test
+    fun romanAndLetterMarkersAreToldApart() {
+        // On its own "i." starts a Roman list, "c." stays a letter.
+        assertEquals("ii. ", nextBulletForLine("i. first"))
+        assertEquals("d. ", nextBulletForLine("c. third"))
+        assertEquals("V. ", nextBulletForLine("IV. four"))
+        // The line above decides when both read it.
+        assertEquals("j. ", nextBulletForLine("i. ninth", previous = "h. eighth"))
+        assertEquals("ii. ", nextBulletForLine("i. first", previous = "intro"))
+        assertEquals("vi. ", nextBulletForLine("v. five", previous = "iv. four"))
+        assertEquals("w. ", nextBulletForLine("v. twenty-second", previous = "u. twenty-first"))
+        assertEquals("ci. ", nextBulletForLine("c. hundred", previous = "xcix. ninety-nine"))
+        // Plain sentences are not list items.
+        assertEquals(null, nextBulletForLine("mid. not a list"))
+    }
+
+    @Test
+    fun thePickerGroupsSymbolsAndNumbering() {
+        assertTrue(SymbolBulletStyles.none { isNumberedBullet(it.symbol) })
+        assertTrue(NumberedBulletStyles.all { isNumberedBullet(it.symbol) })
+        assertEquals(BulletStyles.size, SymbolBulletStyles.size + NumberedBulletStyles.size)
+        assertEquals(17, NumberedBulletStyles.size)
+        // 2.2.2 adds numbering styles only: the symbol bullets are the same as in 2.2.1.
+        assertEquals(listOf("\u25CF", "\u2605", "\uD83C\uDF32", "\u2601", "\uD83C\uDF38", "\u2764", "\uD83C\uDF81", "\uD83D\uDC3E", "\uD83C\uDF08", "\uD83C\uDF40", "\uD83C\uDF80", "\u2600", "\uD83C\uDF53", "\u2713"), SymbolBulletStyles.map { it.symbol })
+        assertEquals(BulletStyles.size, BulletStyles.map { it.symbol }.toSet().size)
     }
 }

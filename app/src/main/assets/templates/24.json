@@ -1,6 +1,6 @@
 {
  "id": "24",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "review",
  "look": {
@@ -65,13 +65,55 @@
     "zh": "凌晨两点的巷口。本报记者 宝宝 摄",
     "en": "The lane at 2 a.m. Photo by our reporter"
    }
+  },
+  {
+   "key": "masthead",
+   "label": {
+    "zh": "报头",
+    "zh-Hant": "報頭",
+    "en": "Masthead",
+    "ja": "題字",
+    "ko": "제호"
+   },
+   "hint": {
+    "zh": "仓匣日报",
+    "en": "THE CANGXIA DAILY"
+   }
+  },
+  {
+   "key": "pages",
+   "label": {
+    "zh": "版数",
+    "zh-Hant": "版數",
+    "en": "Pages",
+    "ja": "ページ数",
+    "ko": "면수"
+   },
+   "hint": {
+    "zh": "4",
+    "en": "4"
+   }
+  },
+  {
+   "key": "footer",
+   "label": {
+    "zh": "报尾",
+    "zh-Hant": "報尾",
+    "en": "Footer",
+    "ja": "欄外",
+    "ko": "하단 문구"
+   },
+   "hint": {
+    "zh": "本报由仓匣印制 · 只发给自己",
+    "en": "Printed by Cangxia · for my eyes only"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "初雪落下",
-   "body": "副标题：本市安静了一整夜\n期号：001\n图注：凌晨两点的巷口。本报记者 宝宝 摄\n本报讯 凌晨一时许，今冬第一场雪悄然而至。据当事人回忆，窗外忽然安静下来，连远处的车声都听不见了。她起身拉开窗帘，才发现对面屋顶已经白了一片。当事人表示：「没有人通知我，但我知道它来了。」随后她泡了一杯热牛奶，看了很久。【天气】明日晴转多云，最低零下三度。【提醒】出门记得戴手套，别让耳朵冻红。【副刊】第 3 版：雪天适合写的五封信。",
+   "body": "副标题：本市安静了一整夜\n期号：001\n图注：凌晨两点的巷口。本报记者 宝宝 摄\n报头：仓匣日报\n版数：4\n报尾：本报由仓匣印制 · 只发给自己\n本报讯 凌晨一时许，今冬第一场雪悄然而至。据当事人回忆，窗外忽然安静下来，连远处的车声都听不见了。她起身拉开窗帘，才发现对面屋顶已经白了一片。当事人表示：「没有人通知我，但我知道它来了。」随后她泡了一杯热牛奶，看了很久。【天气】明日晴转多云，最低零下三度。【提醒】出门记得戴手套，别让耳朵冻红。【副刊】第 3 版：雪天适合写的五封信。",
    "art": [
     "news"
    ],
@@ -79,7 +121,7 @@
   },
   "en": {
    "title": "First snow falls",
-   "body": "Subhead: The city stayed quiet all night\nIssue: 001\nCaption: The lane at 2 a.m. Photo by our reporter\nOur reporter: just after 1 a.m. the first snow of the winter arrived without a sound. Witnesses say it suddenly went quiet outside; even distant traffic could not be heard. She drew the curtains and found the roofs opposite already white. 'Nobody told me, but I knew it had come,' she said, then made a glass of hot milk and watched for a long time. Weather: sunny to cloudy tomorrow, low of minus three. Reminder: wear gloves. Supplement, page 3: five letters for a snowy day.",
+   "body": "Subhead: The city stayed quiet all night\nIssue: 001\nCaption: The lane at 2 a.m. Photo by our reporter\nMasthead: THE CANGXIA DAILY\nPages: 4\nFooter: Printed by Cangxia · for my eyes only\nOur reporter: just after 1 a.m. the first snow of the winter arrived without a sound. Witnesses say it suddenly went quiet outside; even distant traffic could not be heard. She drew the curtains and found the roofs opposite already white. 'Nobody told me, but I knew it had come,' she said, then made a glass of hot milk and watched for a long time. Weather: sunny to cloudy tomorrow, low of minus three. Reminder: wear gloves. Supplement, page 3: five letters for a snowy day.",
    "art": [
     "news"
    ],

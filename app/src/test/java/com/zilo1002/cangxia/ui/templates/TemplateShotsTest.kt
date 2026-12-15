@@ -55,5 +55,17 @@ class TemplateShotsTest {
                 File(out, "${id}_$lang.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
+        // 2.2.2 新建模板: a writer's own template, filled in, drawn with the generic labelled card.
+        org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
+        val mine = com.zilo1002.cangxia.data.templates.UserTemplate.build(
+            "ushot", "\u690D\u7269\u89C2\u5BDF", listOf("\u540D\u79F0", "\u54C1\u79CD", "\u6D47\u6C34\u65E5\u671F", "\u5149\u7167", "\u72B6\u6001"), null, 0L,
+        )!!.toLetterTemplate()
+        val body = "\u540D\u79F0\uFF1A\u7EFF\u841D\n\u54C1\u79CD\uFF1A\u9EC4\u91D1\u845B\n\u6D47\u6C34\u65E5\u671F\uFF1A12\u670816\u65E5\n\u5149\u7167\uFF1A\u6563\u5C04\u5149\n\u72B6\u6001\uFF1A\u53C8\u957F\u4E86\u4E00\u7247\u65B0\u53F6\n\u53F6\u5B50\u5F80\u7A97\u8FB9\u4FA7\uFF0C\u4E0B\u5468\u8F6C\u4E2A\u65B9\u5411\u3002"
+        val doc = TemplateDoc.parse(mine, "\u7A97\u53F0\u4E0A\u7684\u7EFF\u841D", body, emptyList(), 1797307200000L)
+        val input = TplInput(mine, doc, "zh", photo = { null }, art = { null }, sample = false)
+        val h = TemplateRenderers.get(mine.id)!!.draw(TplPainter(null, 1f), input)
+        val bmp = Bitmap.createBitmap(1020, (h * 3f).toInt(), Bitmap.Config.ARGB_8888)
+        TemplateRenderers.get(mine.id)!!.draw(TplPainter(Canvas(bmp), 3f).also { it.pageH = h }, input)
+        File(out, "user_zh.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

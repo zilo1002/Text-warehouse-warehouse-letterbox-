@@ -1,6 +1,6 @@
 {
  "id": "15",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "collect",
  "look": {
@@ -23,19 +23,47 @@
     "en": "Library Card"
    },
    "skeleton": false
+  },
+  {
+   "key": "library",
+   "label": {
+    "zh": "图书室",
+    "zh-Hant": "圖書室",
+    "en": "Library",
+    "ja": "図書室",
+    "ko": "도서실"
+   },
+   "hint": {
+    "zh": "仓匣图书室",
+    "en": "Cangxia Library"
+   }
+  },
+  {
+   "key": "notice",
+   "label": {
+    "zh": "提示",
+    "zh-Hant": "提示",
+    "en": "Notice",
+    "ja": "注意書き",
+    "ko": "안내"
+   },
+   "hint": {
+    "zh": "请于到期日前归还",
+    "en": "Please return by the due date"
+   }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
    "title": "借书卡",
-   "body": "11.02 额尔古纳河右岸 11.20\n11.21 海边的卡夫卡 12.09\n12.10 夜晚的潜水艇",
+   "body": "图书室：仓匣图书室\n提示：请于到期日前归还\n11.02 额尔古纳河右岸 11.20\n11.21 海边的卡夫卡 12.09\n12.10 夜晚的潜水艇",
    "art": [],
    "date": 1797307200000
   },
   "en": {
    "title": "Library Card",
-   "body": "11.02 The Last Quarter of the Moon 11.20\n11.21 Kafka on the Shore 12.09\n12.10 Night Submarine",
+   "body": "Library: Cangxia Library\nNotice: Please return by the due date\n11.02 The Last Quarter of the Moon 11.20\n11.21 Kafka on the Shore 12.09\n12.10 Night Submarine",
    "art": [],
    "date": 1797307200000
   }
