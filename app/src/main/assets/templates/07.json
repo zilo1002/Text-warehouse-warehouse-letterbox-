@@ -1,0 +1,127 @@
+{
+ "id": "07",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "work",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "档案卡",
+    "en": "Index Card"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "number",
+   "label": {
+    "zh": "编号",
+    "zh-Hant": "編號",
+    "en": "No.",
+    "ja": "番号",
+    "ko": "번호"
+   },
+   "hint": {
+    "zh": "0013",
+    "en": "0013"
+   }
+  },
+  {
+   "key": "name",
+   "label": {
+    "zh": "名称",
+    "zh-Hant": "名稱",
+    "en": "Name",
+    "ja": "名称",
+    "ko": "이름"
+   },
+   "hint": {
+    "zh": "手帐模板库",
+    "en": "Journal templates"
+   }
+  },
+  {
+   "key": "kind",
+   "label": {
+    "zh": "分类",
+    "zh-Hant": "分類",
+    "en": "Type",
+    "ja": "分類",
+    "ko": "분류"
+   },
+   "hint": {
+    "zh": "D · 视觉版式",
+    "en": "D · Visual layout"
+   }
+  },
+  {
+   "key": "date",
+   "label": {
+    "zh": "日期",
+    "zh-Hant": "日期",
+    "en": "Date",
+    "ja": "日付",
+    "ko": "날짜"
+   },
+   "hint": {
+    "zh": "2026-12-15",
+    "en": "2026-12-15"
+   }
+  },
+  {
+   "key": "state",
+   "label": {
+    "zh": "状态",
+    "zh-Hant": "狀態",
+    "en": "Status",
+    "ja": "状態",
+    "ko": "상태"
+   },
+   "hint": {
+    "zh": "定调中",
+    "en": "In progress"
+   }
+  },
+  {
+   "key": "remark",
+   "label": {
+    "zh": "备注",
+    "zh-Hant": "備註",
+    "en": "Note",
+    "ja": "備考",
+    "ko": "비고"
+   },
+   "hint": {
+    "zh": "字段逐行对齐，可检索",
+    "en": "Fields aligned, easy to search"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "档案卡",
+   "body": "编号：0013\n名称：手帐模板库\n分类：D · 视觉版式\n日期：2026-12-15\n状态：定调中\n备注：字段逐行对齐，可检索\n编号在右上角，字段逐行对齐。\n像索引卡一样，可以检索。",
+   "art": [],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Index Card",
+   "body": "No.: 0013\nName: Journal templates\nType: D · Visual layout\nDate: 2026-12-15\nStatus: In progress\nNote: Fields aligned, easy to search\nThe number sits top right, fields line up.\nLike an index card, easy to search.",
+   "art": [],
+   "date": 1797307200000
+  }
+ }
+}

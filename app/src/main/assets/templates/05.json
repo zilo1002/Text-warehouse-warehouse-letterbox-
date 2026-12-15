@@ -1,0 +1,75 @@
+{
+ "id": "05",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "travel",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "目的地",
+    "zh-Hant": "目的地",
+    "en": "Trip",
+    "ja": "行き先",
+    "ko": "여행지"
+   },
+   "hint": {
+    "zh": "旅行纪念",
+    "en": "Travel Keepsake"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "status",
+   "label": {
+    "zh": "状态",
+    "zh-Hant": "狀態",
+    "en": "Status",
+    "ja": "状態",
+    "ko": "상태"
+   },
+   "hint": {
+    "zh": "出发",
+    "en": "Departure"
+   }
+  },
+  {
+   "key": "route",
+   "label": {
+    "zh": "路线",
+    "zh-Hant": "路線",
+    "en": "Route",
+    "ja": "ルート",
+    "ko": "경로"
+   },
+   "hint": {
+    "zh": "车站 → 老街 → 河边 → 山顶",
+    "en": "Station → Old street → River → Summit"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "旅行纪念",
+   "body": "状态：出发\n路线：车站 → 老街 → 河边 → 山顶\n票据和照片一起贴，路线按时间排。",
+   "art": [
+    "collage_travel"
+   ],
+   "date": 1796270400000
+  },
+  "en": {
+   "title": "Travel Keepsake",
+   "body": "Status: Departure\nRoute: Station → Old street → River → Summit\nTickets and photos together, the route in order.",
+   "art": [
+    "collage_travel"
+   ],
+   "date": 1796270400000
+  }
+ }
+}

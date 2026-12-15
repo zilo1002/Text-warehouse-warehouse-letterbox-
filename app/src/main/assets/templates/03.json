@@ -1,0 +1,61 @@
+{
+ "id": "03",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "名称",
+    "zh-Hant": "名稱",
+    "en": "Name",
+    "ja": "名前",
+    "ko": "이름"
+   },
+   "hint": {
+    "zh": "自然物语",
+    "en": "Nature Notes"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "place",
+   "label": {
+    "zh": "采集地",
+    "zh-Hant": "採集地",
+    "en": "Found at",
+    "ja": "採集地",
+    "ko": "채집지"
+   },
+   "hint": {
+    "zh": "窗边",
+    "en": "By the window"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "自然物语",
+   "body": "采集地：窗边\n叶子边缘完整，叶脉清晰。\n光线好的时候，绿色最安静。",
+   "art": [
+    "collage_green"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Nature Notes",
+   "body": "Found at: By the window\nThe leaf edge is whole, the veins are clear.\nIn good light, green is at its quietest.",
+   "art": [
+    "collage_green"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

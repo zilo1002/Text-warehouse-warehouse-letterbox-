@@ -1,0 +1,89 @@
+{
+ "id": "04",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "collect",
+ "look": {
+  "background": "custom:#FBF8F2",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "书名",
+    "zh-Hant": "書名",
+    "en": "Book",
+    "ja": "書名",
+    "ko": "책 제목"
+   },
+   "hint": {
+    "zh": "额尔古纳河右岸",
+    "en": "The Last Quarter of the Moon"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "author",
+   "label": {
+    "zh": "作者",
+    "zh-Hant": "作者",
+    "en": "Author",
+    "ja": "著者",
+    "ko": "저자"
+   },
+   "hint": {
+    "zh": "迟子建",
+    "en": "Chi Zijian"
+   }
+  },
+  {
+   "key": "page",
+   "label": {
+    "zh": "页码",
+    "zh-Hant": "頁碼",
+    "en": "Page",
+    "ja": "ページ",
+    "ko": "페이지"
+   },
+   "hint": {
+    "zh": "86",
+    "en": "86"
+   }
+  },
+  {
+   "key": "note",
+   "label": {
+    "zh": "批注",
+    "zh-Hant": "批註",
+    "en": "Note",
+    "ja": "メモ",
+    "ko": "메모"
+   },
+   "hint": {
+    "zh": "第一次读到「看老」，时间好像有了重量。",
+    "en": "The first time I read 'watched them grow old', time felt heavy."
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "额尔古纳河右岸",
+   "body": "作者：迟子建\n页码：86\n批注：第一次读到「看老」，时间好像有了重量。\n我是雨和雪的老熟人了，我有九十岁了。雨雪看老了我，我也把它们给看老了。",
+   "art": [
+    "read"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "The Last Quarter of the Moon",
+   "body": "Author: Chi Zijian\nPage: 86\nNote: The first time I read 'watched them grow old', time felt heavy.\nI am an old friend of rain and snow; I am ninety. The rain and snow have watched me grow old, and I have watched them grow old too.",
+   "art": [
+    "read"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

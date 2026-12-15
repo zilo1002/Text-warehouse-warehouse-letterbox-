@@ -1,0 +1,103 @@
+{
+ "id": "08",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "头条",
+    "zh-Hant": "頭條",
+    "en": "Headline",
+    "ja": "見出し",
+    "ko": "헤드라인"
+   },
+   "hint": {
+    "zh": "模板定调完成",
+    "en": "Templates styled"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "issue",
+   "label": {
+    "zh": "期号",
+    "zh-Hant": "期號",
+    "en": "Issue",
+    "ja": "号",
+    "ko": "호"
+   },
+   "hint": {
+    "zh": "14",
+    "en": "14"
+   }
+  },
+  {
+   "key": "subtitle",
+   "label": {
+    "zh": "副标题",
+    "zh-Hant": "副標題",
+    "en": "Subhead",
+    "ja": "サブ見出し",
+    "ko": "부제"
+   },
+   "hint": {
+    "zh": "十八款模板全部有了样子",
+    "en": "All eighteen have their look"
+   }
+  },
+  {
+   "key": "caption",
+   "label": {
+    "zh": "图注",
+    "zh-Hant": "圖註",
+    "en": "Caption",
+    "ja": "キャプション",
+    "ko": "캡션"
+   },
+   "hint": {
+    "zh": "旧报纸版面 · 资料图",
+    "en": "Old newspaper · archive photo"
+   }
+  },
+  {
+   "key": "supplement",
+   "label": {
+    "zh": "副刊",
+    "zh-Hant": "副刊",
+    "en": "Supplement",
+    "ja": "別刷り",
+    "ko": "부록"
+   },
+   "hint": {
+    "zh": "纸张库整理完毕，素材纸与硫酸纸胶带各就其位。",
+    "en": "The paper library is sorted; papers and tapes are in place."
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "模板定调完成",
+   "body": "期号：14\n副标题：十八款模板全部有了样子\n图注：旧报纸版面 · 资料图\n副刊：纸张库整理完毕，素材纸与硫酸纸胶带各就其位。\n刊头居中，日期线在下。头条最大，正文分栏，配图带图注。这一页适合把一天写成新闻。",
+   "art": [
+    "old_paper"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Templates styled",
+   "body": "Issue: 14\nSubhead: All eighteen have their look\nCaption: Old newspaper · archive photo\nSupplement: The paper library is sorted; papers and tapes are in place.\nMasthead centred, dateline below. The headline is biggest, the text in columns, the photo captioned. A page for writing your day as the news.",
+   "art": [
+    "old_paper"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

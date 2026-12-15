@@ -1,0 +1,43 @@
+{
+ "id": "12",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "letter",
+ "look": {
+  "background": "custom:#F2EDE3",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "见字如面",
+    "en": "Dear friend"
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "",
+   "body": "见字如面：\n京中初雪，\n檐下积了薄薄一层。\n想起去年此时，\n你说要来看梅花。\n今年的梅开得早，\n我替你多看了几眼。\n天冷，添衣。",
+   "art": [],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "",
+   "body": "Dear friend,\nThe first snow fell,\na thin layer under the eaves.\nThis time last year\nyou said you would come for the plum blossom.\nThey opened early this year;\nI looked a little longer for you.\nIt is cold. Keep warm.",
+   "art": [],
+   "date": 1797307200000
+  }
+ }
+}

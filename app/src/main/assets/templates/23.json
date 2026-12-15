@@ -1,0 +1,53 @@
+{
+ "id": "23",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "collect",
+ "look": {
+  "background": "custom:#1F1C19",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "CANGXIA 400",
+    "en": "CANGXIA 400"
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "",
+   "body": "窗边的咖啡，等雨停\n有人把车停在阳光里\n栈桥尽头是黄昏\n落叶铺满整条街",
+   "art": [
+    "film1",
+    "film2",
+    "film3",
+    "film4"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "",
+   "body": "Coffee by the window, waiting for the rain\nSomeone parked their bike in the sun\nDusk at the end of the pier\nLeaves covering the whole street",
+   "art": [
+    "film1",
+    "film2",
+    "film3",
+    "film4"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

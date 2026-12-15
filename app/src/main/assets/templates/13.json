@@ -1,0 +1,75 @@
+{
+ "id": "13",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "letter",
+ "look": {
+  "background": "custom:#E6E9EA",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "海边",
+    "en": "Seaside"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "to",
+   "label": {
+    "zh": "寄给",
+    "zh-Hant": "寄給",
+    "en": "To",
+    "ja": "宛先",
+    "ko": "받는 사람"
+   },
+   "hint": {
+    "zh": "十年后的自己",
+    "en": "Myself in ten years"
+   }
+  },
+  {
+   "key": "place",
+   "label": {
+    "zh": "邮戳",
+    "zh-Hant": "郵戳",
+    "en": "Postmark",
+    "ja": "消印",
+    "ko": "소인"
+   },
+   "hint": {
+    "zh": "SEASIDE",
+    "en": "SEASIDE"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "海边",
+   "body": "寄给：十年后的自己\n邮戳：SEASIDE\n海边的风很大，灯塔下面有只狗一直跟着我。这里的落日比照片里还慢。",
+   "art": [
+    "postcard"
+   ],
+   "date": 1786680000000
+  },
+  "en": {
+   "title": "Seaside",
+   "body": "To: Myself in ten years\nPostmark: SEASIDE\nThe wind is strong by the sea and a dog followed me under the lighthouse. Sunsets here are slower than in photos.",
+   "art": [
+    "postcard"
+   ],
+   "date": 1786680000000
+  }
+ }
+}

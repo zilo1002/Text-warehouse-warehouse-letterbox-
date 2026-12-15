@@ -1,0 +1,127 @@
+{
+ "id": "19",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "custom:#DCE6E2",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "处方",
+    "en": "Prescription"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "name",
+   "label": {
+    "zh": "姓名",
+    "zh-Hant": "姓名",
+    "en": "Name",
+    "ja": "氏名",
+    "ko": "이름"
+   },
+   "hint": {
+    "zh": "宝宝",
+    "en": "Me"
+   }
+  },
+  {
+   "key": "dept",
+   "label": {
+    "zh": "科别",
+    "zh-Hant": "科別",
+    "en": "Dept.",
+    "ja": "診療科",
+    "ko": "진료과"
+   },
+   "hint": {
+    "zh": "心情内科",
+    "en": "Mood clinic"
+   }
+  },
+  {
+   "key": "fee",
+   "label": {
+    "zh": "费别",
+    "zh-Hant": "費別",
+    "en": "Fee",
+    "ja": "費用",
+    "ko": "비용"
+   },
+   "hint": {
+    "zh": "免费",
+    "en": "Free"
+   }
+  },
+  {
+   "key": "symptom",
+   "label": {
+    "zh": "症状",
+    "zh-Hant": "症狀",
+    "en": "Symptoms",
+    "ja": "症状",
+    "ko": "증상"
+   },
+   "hint": {
+    "zh": "周一综合征，轻度想放假，偶发「什么都不想干」。",
+    "en": "Monday blues, mild urge for a holiday, occasional 'can't be bothered'."
+   }
+  },
+  {
+   "key": "advice",
+   "label": {
+    "zh": "医嘱",
+    "zh-Hant": "醫囑",
+    "en": "Advice",
+    "ja": "指示",
+    "ko": "당부"
+   },
+   "hint": {
+    "zh": "不舒服就先休息，不必硬撑。",
+    "en": "Rest when you need to; no need to push."
+   }
+  },
+  {
+   "key": "doctor",
+   "label": {
+    "zh": "医师",
+    "zh-Hant": "醫師",
+    "en": "Doctor",
+    "ja": "医師",
+    "ko": "의사"
+   },
+   "hint": {
+    "zh": "大太阳",
+    "en": "Dr Sunshine"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "处方",
+   "body": "姓名：宝宝\n科别：心情内科\n费别：免费\n症状：周一综合征，轻度想放假，偶发「什么都不想干」。\n晒太阳  15 分钟 × 1\n热可可  一杯 × 1\n给朋友发条消息  × 1\n早睡  连服 7 日\n医嘱：不舒服就先休息，不必硬撑。\n医师：大太阳",
+   "art": [],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Prescription",
+   "body": "Name: Me\nDept.: Mood clinic\nFee: Free\nSymptoms: Monday blues, mild urge for a holiday, occasional 'can't be bothered'.\nSunshine  15 min × 1\nHot cocoa  1 cup × 1\nText a friend  × 1\nEarly night  for 7 days\nAdvice: Rest when you need to; no need to push.\nDoctor: Dr Sunshine",
+   "art": [],
+   "date": 1797307200000
+  }
+ }
+}

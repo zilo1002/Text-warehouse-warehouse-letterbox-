@@ -70,6 +70,8 @@ object TemplateArt {
     /** Decorations each template draws (decoded with the template). */
     fun decorFor(id: String): List<String> = when (id) {
         "01" -> listOf("basket")
+        "12" -> listOf("plum")
+        "18" -> listOf("dream")
         else -> emptyList()
     }
 }

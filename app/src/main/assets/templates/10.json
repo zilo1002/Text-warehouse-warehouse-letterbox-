@@ -1,0 +1,61 @@
+{
+ "id": "10",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "collect",
+ "look": {
+  "background": "custom:#C6C6C6",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "杂志内页",
+    "en": "Magazine Spread"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "page",
+   "label": {
+    "zh": "页码",
+    "zh-Hant": "頁碼",
+    "en": "Page",
+    "ja": "ページ",
+    "ko": "페이지"
+   },
+   "hint": {
+    "zh": "17",
+    "en": "17"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "杂志内页",
+   "body": "页码：17\n大标题占满一栏\n图片跨页出血",
+   "art": [
+    "mag_open"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Magazine Spread",
+   "body": "Page: 17\nA big title fills a column\nThe picture bleeds off the page",
+   "art": [
+    "mag_open"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

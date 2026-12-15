@@ -1,0 +1,89 @@
+{
+ "id": "02",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "collect",
+ "look": {
+  "background": "custom:#FAF9F5",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "图文杂志",
+    "en": "Photo Magazine"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "lead",
+   "label": {
+    "zh": "导语",
+    "zh-Hant": "導語",
+    "en": "Lead",
+    "ja": "リード",
+    "ko": "리드"
+   },
+   "hint": {
+    "zh": "一张大图定调，标题紧跟其后。",
+    "en": "One big picture sets the tone, the headline follows."
+   }
+  },
+  {
+   "key": "issue",
+   "label": {
+    "zh": "期号",
+    "zh-Hant": "期號",
+    "en": "Issue",
+    "ja": "号",
+    "ko": "호"
+   },
+   "hint": {
+    "zh": "07",
+    "en": "07"
+   }
+  },
+  {
+   "key": "page",
+   "label": {
+    "zh": "页码",
+    "zh-Hant": "頁碼",
+    "en": "Page",
+    "ja": "ページ",
+    "ko": "페이지"
+   },
+   "hint": {
+    "zh": "12",
+    "en": "12"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "图文杂志",
+   "body": "导语：一张大图定调，标题紧跟其后。\n期号：07\n页码：12\n正文双栏排版，栏线对齐，字距统一。图片和文字互相让位，不打架。这一页适合记录展览、旅行和任何值得大图呈现的事情。",
+   "art": [
+    "mag_spread"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Photo Magazine",
+   "body": "Lead: One big picture sets the tone, the headline follows.\nIssue: 07\nPage: 12\nThe text runs in two columns, lined up and evenly spaced. Pictures and words make room for each other. Good for exhibitions, trips and anything worth a big picture.",
+   "art": [
+    "mag_spread"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

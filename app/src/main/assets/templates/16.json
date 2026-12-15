@@ -1,0 +1,89 @@
+{
+ "id": "16",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "custom:#FFFDF8",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "菜名",
+    "zh-Hant": "菜名",
+    "en": "Dish",
+    "ja": "料理名",
+    "ko": "요리명"
+   },
+   "hint": {
+    "zh": "番茄炒蛋",
+    "en": "Tomato and egg"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "serves",
+   "label": {
+    "zh": "份量",
+    "zh-Hant": "份量",
+    "en": "Serves",
+    "ja": "分量",
+    "ko": "분량"
+   },
+   "hint": {
+    "zh": "2 人份",
+    "en": "Serves 2"
+   }
+  },
+  {
+   "key": "time",
+   "label": {
+    "zh": "用时",
+    "zh-Hant": "用時",
+    "en": "Time",
+    "ja": "時間",
+    "ko": "시간"
+   },
+   "hint": {
+    "zh": "15 分钟",
+    "en": "15 min"
+   }
+  },
+  {
+   "key": "from",
+   "label": {
+    "zh": "来源",
+    "zh-Hant": "來源",
+    "en": "From",
+    "ja": "レシピ",
+    "ko": "출처"
+   },
+   "hint": {
+    "zh": "妈妈的做法",
+    "en": "Mum's way"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "番茄炒蛋",
+   "body": "份量：2 人份\n用时：15 分钟\n来源：妈妈的做法\n☑ 番茄 3 个\n☑ 鸡蛋 4 个\n☐ 葱 1 根\n☐ 糖 一小勺\n☐ 盐 少许\n☐ 番茄酱 可选\n1. 鸡蛋加一点盐打散，炒到半凝固盛出。\n2. 番茄切块下锅，压出汁，加糖。\n3. 倒回鸡蛋翻匀，撒葱花出锅。",
+   "art": [
+    "recipe"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Tomato and egg",
+   "body": "Serves: Serves 2\nTime: 15 min\nFrom: Mum's way\n☑ 3 tomatoes\n☑ 4 eggs\n☐ 1 spring onion\n☐ A spoon of sugar\n☐ A pinch of salt\n☐ Ketchup (optional)\n1. Beat the eggs with a little salt, scramble until half set, set aside.\n2. Cook the chopped tomatoes until juicy, add sugar.\n3. Return the eggs, toss, finish with spring onion.",
+   "art": [
+    "recipe"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

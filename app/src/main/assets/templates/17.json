@@ -1,0 +1,71 @@
+{
+ "id": "17",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "custom:#C9CFD3",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "今日小结",
+    "en": "Today"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "rating",
+   "label": {
+    "zh": "开心指数",
+    "zh-Hant": "開心指數",
+    "en": "Happiness",
+    "ja": "しあわせ度",
+    "ko": "행복 지수"
+   },
+   "hint": {
+    "zh": "★★★★☆",
+    "en": "★★★★☆"
+   }
+  },
+  {
+   "key": "closing",
+   "label": {
+    "zh": "结语",
+    "zh-Hant": "結語",
+    "en": "Sign-off",
+    "ja": "ひとこと",
+    "ko": "맺음말"
+   },
+   "hint": {
+    "zh": "今天也辛苦了",
+    "en": "Well done today"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "今日小结",
+   "body": "早餐 豆浆油条 8.00\n咖啡 燕麦拿铁 18.00\n地铁 ×2 8.00\n书 夜晚的潜水艇 39.00\n给自己买花 25.00\n开心指数：★★★★☆\n结语：今天也辛苦了",
+   "art": [],
+   "date": 1797340020000
+  },
+  "en": {
+   "title": "Today",
+   "body": "Breakfast 8.00\nOat latte 18.00\nSubway ×2 8.00\nBook: Night Submarine 39.00\nFlowers for me 25.00\nHappiness: ★★★★☆\nSign-off: Well done today",
+   "art": [],
+   "date": 1797340020000
+  }
+ }
+}

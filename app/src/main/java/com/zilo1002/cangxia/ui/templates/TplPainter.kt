@@ -315,6 +315,20 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         paint.xfermode = null
     }
 
+    /** Cuts a 10 dp wide notch from an edge at [edgeY], [depth] dp deep (negative points up): receipt zigzags. */
+    fun punchTriangle(x: Float, edgeY: Float, depth: Float) {
+        val c = canvas ?: return
+        path.reset()
+        path.moveTo(x * s, (edgeY - depth.coerceAtLeast(0f) * 0f - (if (depth > 0) 1f else -1f)) * s)
+        path.lineTo((x + 5f) * s, (edgeY + depth) * s)
+        path.lineTo((x + 10f) * s, (edgeY - (if (depth > 0) 1f else -1f)) * s)
+        path.close()
+        paint.reset(); paint.isAntiAlias = true
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        c.drawPath(path, paint)
+        paint.xfermode = null
+    }
+
     /** Fine monochrome grain like PIL's grain(img, amt): a repeating noise tile, strength [amt]. */
     fun grain(h: Float, amt: Int) {
         val c = canvas ?: return

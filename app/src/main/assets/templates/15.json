@@ -1,0 +1,43 @@
+{
+ "id": "15",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "collect",
+ "look": {
+  "background": "custom:#93A3A8",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "借书卡",
+    "en": "Library Card"
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "借书卡",
+   "body": "11.02 额尔古纳河右岸 11.20\n11.21 海边的卡夫卡 12.09\n12.10 夜晚的潜水艇",
+   "art": [],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Library Card",
+   "body": "11.02 The Last Quarter of the Moon 11.20\n11.21 Kafka on the Shore 12.09\n12.10 Night Submarine",
+   "art": [],
+   "date": 1797307200000
+  }
+ }
+}

@@ -1,0 +1,159 @@
+{
+ "id": "25",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "review",
+ "look": {
+  "background": "custom:#FAF7F1",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "十一月",
+    "en": "November"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "letters",
+   "label": {
+    "zh": "封信",
+    "zh-Hant": "封信",
+    "en": "Letters",
+    "ja": "通",
+    "ko": "통"
+   },
+   "hint": {
+    "zh": "23",
+    "en": "23"
+   }
+  },
+  {
+   "key": "words",
+   "label": {
+    "zh": "字数",
+    "zh-Hant": "字數",
+    "en": "Words",
+    "ja": "文字",
+    "ko": "글자"
+   },
+   "hint": {
+    "zh": "4,812",
+    "en": "4,812"
+   }
+  },
+  {
+   "key": "pictures",
+   "label": {
+    "zh": "图片",
+    "zh-Hant": "圖片",
+    "en": "Pictures",
+    "ja": "枚",
+    "ko": "장"
+   },
+   "hint": {
+    "zh": "37",
+    "en": "37"
+   }
+  },
+  {
+   "key": "mood",
+   "label": {
+    "zh": "最常出现的心情",
+    "zh-Hant": "最常出現的心情",
+    "en": "Most frequent mood",
+    "ja": "いちばん多い気分",
+    "ko": "가장 많았던 기분"
+   },
+   "hint": {
+    "zh": "平静",
+    "en": "Calm"
+   }
+  },
+  {
+   "key": "photo",
+   "label": {
+    "zh": "最喜欢的一张",
+    "zh-Hant": "最喜歡的一張",
+    "en": "Favourite picture",
+    "ja": "お気に入りの一枚",
+    "ko": "가장 좋아하는 한 장"
+   },
+   "hint": {
+    "zh": "灯塔下面",
+    "en": "Under the lighthouse"
+   }
+  },
+  {
+   "key": "longest",
+   "label": {
+    "zh": "写得最长的一封",
+    "zh-Hant": "寫得最長的一封",
+    "en": "Longest letter",
+    "ja": "いちばん長い手紙",
+    "ko": "가장 긴 편지"
+   },
+   "hint": {
+    "zh": "给十年后的自己",
+    "en": "To myself in ten years"
+   }
+  },
+  {
+   "key": "longestWords",
+   "label": {
+    "zh": "字",
+    "zh-Hant": "字",
+    "en": "words",
+    "ja": "文字",
+    "ko": "자"
+   },
+   "hint": {
+    "zh": "1,204",
+    "en": "1,204"
+   }
+  },
+  {
+   "key": "latest",
+   "label": {
+    "zh": "最晚的一封",
+    "zh-Hant": "最晚的一封",
+    "en": "Latest letter",
+    "ja": "いちばん遅い手紙",
+    "ko": "가장 늦은 편지"
+   },
+   "hint": {
+    "zh": "2:17",
+    "en": "2:17"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "十一月",
+   "body": "封信：23\n字数：4,812\n图片：37\n最常出现的心情：平静\n最喜欢的一张：灯塔下面\n写得最长的一封：给十年后的自己\n字：1,204\n最晚的一封：2:17",
+   "art": [
+    "postcard"
+   ],
+   "date": 1796011200000
+  },
+  "en": {
+   "title": "November",
+   "body": "Letters: 23\nWords: 4,812\nPictures: 37\nMost frequent mood: Calm\nFavourite picture: Under the lighthouse\nLongest letter: To myself in ten years\nwords: 1,204\nLatest letter: 2:17",
+   "art": [
+    "postcard"
+   ],
+   "date": 1796011200000
+  }
+ }
+}

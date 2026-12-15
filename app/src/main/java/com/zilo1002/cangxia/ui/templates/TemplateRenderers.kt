@@ -64,8 +64,19 @@ fun interface TplRenderer {
 object TemplateRenderers {
     private val renderers: Map<String, TplRenderer> = mapOf(
         "01" to TplRenderer(::drawT01),
+        "04" to TplRenderer(::drawT04),
         "09" to TplRenderer(::drawT09),
+        "12" to TplRenderer(::drawT12),
+        "13" to TplRenderer(::drawT13),
+        "15" to TplRenderer(::drawT15),
+        "16" to TplRenderer(::drawT16),
+        "17" to TplRenderer(::drawT17),
+        "18" to TplRenderer(::drawT18),
+        "19" to TplRenderer(::drawT19),
         "20" to TplRenderer(::drawT20),
+        "23" to TplRenderer(::drawT23),
+        "24" to TplRenderer(::drawT24),
+        "25" to TplRenderer(::drawT25),
     )
 
     fun get(id: String): TplRenderer? = renderers[id]

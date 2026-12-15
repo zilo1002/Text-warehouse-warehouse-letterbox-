@@ -1,0 +1,68 @@
+{
+ "id": "06",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "work",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "项目",
+    "zh-Hant": "專案",
+    "en": "Project",
+    "ja": "プロジェクト",
+    "ko": "프로젝트"
+   },
+   "hint": {
+    "zh": "项目档案",
+    "en": "Project File"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "goal",
+   "label": {
+    "zh": "目标",
+    "zh-Hant": "目標",
+    "en": "Goal",
+    "ja": "目標",
+    "ko": "목표"
+   },
+   "hint": {
+    "zh": "18 款模板全部定调",
+    "en": "All 18 templates styled"
+   }
+  },
+  {
+   "key": "log",
+   "label": {
+    "zh": "进展记录",
+    "zh-Hant": "進展記錄",
+    "en": "Progress",
+    "ja": "進捗記録",
+    "ko": "진행 기록"
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "项目档案",
+   "body": "目标：18 款模板全部定调\n分类梳理 100%\n例图设计 70%\n纸张库 40%\n上线 0%\n☑ A–D 四组分类完成\n☑ 例图风格确认\n☐ 纸张库素材补齐",
+   "art": [],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Project File",
+   "body": "Goal: All 18 templates styled\nCategories 100%\nSample art 70%\nPaper library 40%\nLaunch 0%\n☑ Groups A–D sorted\n☑ Sample style approved\n☐ Paper library complete",
+   "art": [],
+   "date": 1797307200000
+  }
+ }
+}

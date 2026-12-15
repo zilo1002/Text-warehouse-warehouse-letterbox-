@@ -1,0 +1,89 @@
+{
+ "id": "11",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "exhibit",
+ "look": {
+  "background": "custom:#FAF9F5",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "作品",
+    "zh-Hant": "作品",
+    "en": "Work",
+    "ja": "作品",
+    "ko": "작품"
+   },
+   "hint": {
+    "zh": "展览说明牌",
+    "en": "Exhibition Label"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "year",
+   "label": {
+    "zh": "年份",
+    "zh-Hant": "年份",
+    "en": "Year",
+    "ja": "制作年",
+    "ko": "연도"
+   },
+   "hint": {
+    "zh": "2026",
+    "en": "2026"
+   }
+  },
+  {
+   "key": "material",
+   "label": {
+    "zh": "材质",
+    "zh-Hant": "材質",
+    "en": "Medium",
+    "ja": "素材",
+    "ko": "재료"
+   },
+   "hint": {
+    "zh": "数字纸张 · 硫酸纸胶带",
+    "en": "Digital paper · glassine tape"
+   }
+  },
+  {
+   "key": "number",
+   "label": {
+    "zh": "编号",
+    "zh-Hant": "編號",
+    "en": "No.",
+    "ja": "番号",
+    "ko": "번호"
+   },
+   "hint": {
+    "zh": "18 / 18",
+    "en": "18 / 18"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "展览说明牌",
+   "body": "年份：2026\n材质：数字纸张 · 硫酸纸胶带\n编号：18 / 18\n标题、年份、材质逐行排，\n说明文字一段讲完。\n大量留白，像展签一样安静。",
+   "art": [
+    "gallery"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Exhibition Label",
+   "body": "Year: 2026\nMedium: Digital paper · glassine tape\nNo.: 18 / 18\nTitle, year and medium line by line,\none paragraph of text.\nLots of white space, quiet like a gallery label.",
+   "art": [
+    "gallery"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

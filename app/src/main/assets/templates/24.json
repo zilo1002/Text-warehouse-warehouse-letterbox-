@@ -1,0 +1,89 @@
+{
+ "id": "24",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "review",
+ "look": {
+  "background": "custom:#ECE6D8",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "头条",
+    "zh-Hant": "頭條",
+    "en": "Headline",
+    "ja": "見出し",
+    "ko": "헤드라인"
+   },
+   "hint": {
+    "zh": "初雪落下",
+    "en": "First snow falls"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "subtitle",
+   "label": {
+    "zh": "副标题",
+    "zh-Hant": "副標題",
+    "en": "Subhead",
+    "ja": "サブ見出し",
+    "ko": "부제"
+   },
+   "hint": {
+    "zh": "本市安静了一整夜",
+    "en": "The city stayed quiet all night"
+   }
+  },
+  {
+   "key": "issue",
+   "label": {
+    "zh": "期号",
+    "zh-Hant": "期號",
+    "en": "Issue",
+    "ja": "号",
+    "ko": "호"
+   },
+   "hint": {
+    "zh": "001",
+    "en": "001"
+   }
+  },
+  {
+   "key": "caption",
+   "label": {
+    "zh": "图注",
+    "zh-Hant": "圖註",
+    "en": "Caption",
+    "ja": "キャプション",
+    "ko": "캡션"
+   },
+   "hint": {
+    "zh": "凌晨两点的巷口。本报记者 宝宝 摄",
+    "en": "The lane at 2 a.m. Photo by our reporter"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "初雪落下",
+   "body": "副标题：本市安静了一整夜\n期号：001\n图注：凌晨两点的巷口。本报记者 宝宝 摄\n本报讯 凌晨一时许，今冬第一场雪悄然而至。据当事人回忆，窗外忽然安静下来，连远处的车声都听不见了。她起身拉开窗帘，才发现对面屋顶已经白了一片。当事人表示：「没有人通知我，但我知道它来了。」随后她泡了一杯热牛奶，看了很久。【天气】明日晴转多云，最低零下三度。【提醒】出门记得戴手套，别让耳朵冻红。【副刊】第 3 版：雪天适合写的五封信。",
+   "art": [
+    "news"
+   ],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "First snow falls",
+   "body": "Subhead: The city stayed quiet all night\nIssue: 001\nCaption: The lane at 2 a.m. Photo by our reporter\nOur reporter: just after 1 a.m. the first snow of the winter arrived without a sound. Witnesses say it suddenly went quiet outside; even distant traffic could not be heard. She drew the curtains and found the roofs opposite already white. 'Nobody told me, but I knew it had come,' she said, then made a glass of hot milk and watched for a long time. Weather: sunny to cloudy tomorrow, low of minus three. Reminder: wear gloves. Supplement, page 3: five letters for a snowy day.",
+   "art": [
+    "news"
+   ],
+   "date": 1797307200000
+  }
+ }
+}

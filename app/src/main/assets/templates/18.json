@@ -1,0 +1,131 @@
+{
+ "id": "18",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "custom:#1A2140",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "梦",
+    "zh-Hant": "夢",
+    "en": "Dream",
+    "ja": "夢",
+    "ko": "꿈"
+   },
+   "hint": {
+    "zh": "会飞的鲸",
+    "en": "The flying whale"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "number",
+   "label": {
+    "zh": "编号",
+    "zh-Hant": "編號",
+    "en": "No.",
+    "ja": "番号",
+    "ko": "번호"
+   },
+   "hint": {
+    "zh": "112",
+    "en": "112"
+   }
+  },
+  {
+   "key": "woke",
+   "label": {
+    "zh": "醒来",
+    "zh-Hant": "醒來",
+    "en": "Woke",
+    "ja": "目覚め",
+    "ko": "깬 시간"
+   },
+   "hint": {
+    "zh": "03:40",
+    "en": "03:40"
+   }
+  },
+  {
+   "key": "slept",
+   "label": {
+    "zh": "睡眠",
+    "zh-Hant": "睡眠",
+    "en": "Slept",
+    "ja": "睡眠",
+    "ko": "수면"
+   },
+   "hint": {
+    "zh": "6.5 小时",
+    "en": "6.5 h"
+   }
+  },
+  {
+   "key": "lucid",
+   "label": {
+    "zh": "清醒度",
+    "zh-Hant": "清醒度",
+    "en": "Lucidity",
+    "ja": "明晰度",
+    "ko": "자각도"
+   },
+   "hint": {
+    "zh": "低",
+    "en": "Low"
+   }
+  },
+  {
+   "key": "mood",
+   "label": {
+    "zh": "情绪",
+    "zh-Hant": "情緒",
+    "en": "Mood",
+    "ja": "気分",
+    "ko": "기분"
+   },
+   "hint": {
+    "zh": "平静",
+    "en": "Calm"
+   }
+  },
+  {
+   "key": "repeat",
+   "label": {
+    "zh": "重复梦",
+    "zh-Hant": "重複夢",
+    "en": "Recurring",
+    "ja": "繰り返し",
+    "ko": "반복"
+   },
+   "hint": {
+    "zh": "否",
+    "en": "No"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "会飞的鲸",
+   "body": "编号：112\n醒来：03:40\n睡眠：6.5 小时\n清醒度：低\n情绪：平静\n重复梦：否\n梦里我站在楼顶，一头鲸从云里慢慢游过去，影子把整座城市盖住了。一点也不害怕，只觉得很安静。",
+   "art": [
+    "dream"
+   ],
+   "date": 1797277200000
+  },
+  "en": {
+   "title": "The flying whale",
+   "body": "No.: 112\nWoke: 03:40\nSlept: 6.5 h\nLucidity: Low\nMood: Calm\nRecurring: No\nI stood on a rooftop while a whale swam slowly out of the clouds, its shadow covering the whole city. I wasn't afraid at all; it was just very quiet.",
+   "art": [
+    "dream"
+   ],
+   "date": 1797277200000
+  }
+ }
+}
