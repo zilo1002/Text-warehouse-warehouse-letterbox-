@@ -194,6 +194,12 @@ internal fun drawT15(p: TplPainter, d: TplInput): Float {
     return h
 }
 
+/** A receipt line: (item, amount) when the line ends with a number. */
+internal fun receiptLine(line: String): Pair<String, String> {
+    val m = Regex("^(.*?)\\s+([0-9]+(?:[.,][0-9]{1,2})?)$").find(line.trim()) ?: return line.trim() to ""
+    return m.groupValues[1] to m.groupValues[2]
+}
+
 /** 17 收据小票 (art2.t17). */
 internal fun drawT17(p: TplPainter, d: TplInput): Float {
     val rw = 250f; val l = (W - rw) / 2; val t = 40f
