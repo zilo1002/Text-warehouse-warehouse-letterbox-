@@ -48,7 +48,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.VerticalSplit
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Check
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
 
@@ -83,6 +82,7 @@ internal fun HomeTopBar(
     onUpdateBannerDismiss: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    var sortOpen by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -106,14 +106,6 @@ internal fun HomeTopBar(
                     contentDescription = if (searchOpen) tr(R.string.search_close) else tr(R.string.search),
                     tint = CangxiaInk,
                 )
-            }
-            // 2.2.4 排序: a small popup with 常规 (标签 / 名称) and 时间 (最后修改时间 / 创建时间).
-            Box {
-                var sortOpen by remember { mutableStateOf(false) }
-                IconButton(onClick = { sortOpen = true }) {
-                    Icon(Icons.Default.SwapVert, contentDescription = tr(R.string.sort_title), tint = CangxiaInk)
-                }
-                HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
             }
             IconButton(onClick = onCalendarClick) {
                 Icon(
@@ -153,7 +145,10 @@ internal fun HomeTopBar(
                     DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                    // 2.2.4 排序: the last item (it was 最新在前 / 最早在前) opens the small 排序 popup.
+                    DropdownMenuItem(text = { Text(tr(R.string.sort_title)) }, onClick = { menuExpanded = false; sortOpen = true })
                 }
+                HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
             }
         }
         if (searchOpen) {

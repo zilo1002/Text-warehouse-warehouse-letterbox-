@@ -7,7 +7,7 @@ import java.text.Collator
 import java.util.Locale
 
 /**
- * 2.2.4 排序: how home lists the letters, chosen from the 排序 button at the top right.
+ * 2.2.4 排序: how home lists the letters, chosen from 排序, the last item of the home ⋮ menu.
  * 常规: 标签 / 名称(A-Z) / 名称(Z-A); 时间: 最后修改时间 and 创建时间, each newest or oldest first.
  * Looking at a letter never changes its place: only a real edit moves 最后修改时间 (see NoteRepository.saveNoteFull).
  * Pinned letters (置顶) stay on top whatever the order. The mind map keeps its own branches and order.
