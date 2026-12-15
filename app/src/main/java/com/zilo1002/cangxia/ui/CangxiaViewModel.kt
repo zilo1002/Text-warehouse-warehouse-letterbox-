@@ -159,6 +159,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun getNote(id: Long): Note? = repository.getNote(id)
 
+    /** 2.2.0 月度回顾: the numbers of one month, from the letters on this device. */
+    suspend fun monthStats(month: java.time.YearMonth): com.zilo1002.cangxia.data.templates.MonthStats =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.monthStats(month) }
+
     /** Saves a letter and returns its id. Editing keeps the original createdAt. */
     suspend fun saveNote(
         id: Long?,

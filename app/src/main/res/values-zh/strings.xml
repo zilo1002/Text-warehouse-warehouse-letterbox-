@@ -918,4 +918,14 @@
     <string name="template_25_morning">上午</string>
     <string name="template_25_afternoon">下午</string>
     <string name="template_25_evening">晚上</string>
+    <string name="template_05_arrived">到达</string>
+    <string name="template_07_log">观察记录</string>
+    <string name="template_07_stamp">归档</string>
+    <string name="template_08_masthead">手 帐 日 报</string>
+    <string name="template_08_issue">第 %1$s 期</string>
+    <string name="template_25_top_mood">最常出现的心情</string>
+    <string name="template_25_longest">写得最长的一封</string>
+    <string name="template_25_latest">最晚的一封</string>
+    <string name="template_25_untitled">没有标题的一封</string>
+    <string name="template_25_sample_longest">给十年后的自己</string>
 </resources>

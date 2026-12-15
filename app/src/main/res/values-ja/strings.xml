@@ -918,4 +918,14 @@
     <string name="template_25_morning">午前</string>
     <string name="template_25_afternoon">午後</string>
     <string name="template_25_evening">夜</string>
+    <string name="template_05_arrived">到着</string>
+    <string name="template_07_log">観察メモ</string>
+    <string name="template_07_stamp">保管</string>
+    <string name="template_08_masthead">手 帳 日 報</string>
+    <string name="template_08_issue">第 %1$s 号</string>
+    <string name="template_25_top_mood">いちばん多い気分</string>
+    <string name="template_25_longest">いちばん長い手紙</string>
+    <string name="template_25_latest">いちばん遅い手紙</string>
+    <string name="template_25_untitled">無題の手紙</string>
+    <string name="template_25_sample_longest">十年後の自分へ</string>
 </resources>

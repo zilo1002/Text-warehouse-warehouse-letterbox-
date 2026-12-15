@@ -583,6 +583,14 @@ fun PreviewScreen(
                     else withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, current.templateId) }
                 }
                 val shownTemplate = letterTemplate
+                // 2.2.0 月度回顾: the month's numbers come from the letters on this device (read again when they change).
+                val liveNotes by viewModel.notes.collectAsState()
+                val reviewMonth = remember(shownTemplate, current.title, current.body, current.createdAt) {
+                    shownTemplate?.let { com.zilo1002.cangxia.ui.templates.TemplateExport.reviewMonth(it, current) }
+                }
+                val monthStats by produceState<com.zilo1002.cangxia.data.templates.MonthStats?>(null, reviewMonth, liveNotes) {
+                    value = reviewMonth?.let { viewModel.monthStats(it) }
+                }
                 if (shownTemplate != null && com.zilo1002.cangxia.ui.templates.TemplateRenderers.get(shownTemplate.id) != null) {
                     Box(
                         Modifier
@@ -601,6 +609,7 @@ fun PreviewScreen(
                             template = shownTemplate,
                             note = current,
                             attachments = attachments,
+                            month = monthStats,
                             onToggleChoice = { at ->
                                 val id = current.id
                                 val snapshot = !tickedSinceOpen
@@ -813,6 +822,8 @@ internal fun printableInk(hex: String): Int {
 
 /** Draws the letter's share card and writes it to the share cache (call off the main thread). */
 internal fun renderNoteCardImage(context: Context, note: Note, attachments: List<Attachment>): File {
+    // 2.2.0 模板市集: a template letter is shared exactly as the reader draws it.
+    com.zilo1002.cangxia.ui.templates.TemplateExport.cardBitmap(context, note, attachments)?.let { return saveShareCard(context, note, it) }
     val margin = 100f
     val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f
@@ -1007,9 +1018,16 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
         canvas.restore()
     }
 
-    // 1.8.1: the card is fully opaque, so a high-quality JPEG looks the same as the old PNG and encodes much faster.
-    // 2.0.3: a new file name every time, so the share sheet (and the app it goes to) never shows an older card it
-    // kept for the same address; the earlier cards of this letter are removed.
+    return saveShareCard(context, note, bitmap)
+}
+
+/**
+ * Writes a share card to the share cache and recycles it.
+ * 1.8.1: the card is fully opaque, so a high-quality JPEG looks the same as the old PNG and encodes much faster.
+ * 2.0.3: a new file name every time, so the share sheet (and the app it goes to) never shows an older card it
+ * kept for the same address; the earlier cards of this letter are removed.
+ */
+private fun saveShareCard(context: Context, note: Note, bitmap: Bitmap): File {
     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
     dir.listFiles { f -> f.name.startsWith("letter-${note.id}.") || f.name.startsWith("letter-${note.id}-") }?.forEach { it.delete() }
     val file = File(dir, "letter-${note.id}-${System.currentTimeMillis()}.jpg")
@@ -1031,6 +1049,8 @@ private fun shareNoteCardImage(context: Context, file: File) {
 }
 
 private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions()) {
+    // 2.2.0 模板市集: a template letter is printed exactly as the reader draws it (paper size from the options).
+    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper.widthPt, options.paper.heightPt)) return
     val pdf = PdfDocument()
     // 1.9.0 导出 PDF 选项: paper, columns (一栏 to 四栏), alignment, text size, date line.
     val pageWidth = options.paper.widthPt

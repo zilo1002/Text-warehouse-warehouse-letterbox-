@@ -924,4 +924,14 @@
     <string name="template_25_morning">morning</string>
     <string name="template_25_afternoon">afternoon</string>
     <string name="template_25_evening">evening</string>
+    <string name="template_05_arrived">Arrived</string>
+    <string name="template_07_log">Observations</string>
+    <string name="template_07_stamp">Filed</string>
+    <string name="template_08_masthead">THE JOURNAL DAILY</string>
+    <string name="template_08_issue">No. %1$s</string>
+    <string name="template_25_top_mood">Most frequent mood</string>
+    <string name="template_25_longest">Longest letter</string>
+    <string name="template_25_latest">Latest letter</string>
+    <string name="template_25_untitled">Untitled</string>
+    <string name="template_25_sample_longest">To myself in ten years</string>
 </resources>

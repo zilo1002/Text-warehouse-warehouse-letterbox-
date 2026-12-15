@@ -86,17 +86,13 @@
   "zh": {
    "title": "模板定调完成",
    "body": "期号：14\n副标题：十八款模板全部有了样子\n图注：旧报纸版面 · 资料图\n副刊：纸张库整理完毕，素材纸与硫酸纸胶带各就其位。\n刊头居中，日期线在下。头条最大，正文分栏，配图带图注。这一页适合把一天写成新闻。",
-   "art": [
-    "old_paper"
-   ],
+   "art": [],
    "date": 1797307200000
   },
   "en": {
    "title": "Templates styled",
    "body": "Issue: 14\nSubhead: All eighteen have their look\nCaption: Old newspaper · archive photo\nSupplement: The paper library is sorted; papers and tapes are in place.\nMasthead centred, dateline below. The headline is biggest, the text in columns, the photo captioned. A page for writing your day as the news.",
-   "art": [
-    "old_paper"
-   ],
+   "art": [],
    "date": 1797307200000
   }
  }

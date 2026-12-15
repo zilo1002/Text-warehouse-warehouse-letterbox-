@@ -926,7 +926,14 @@ fun EditorScreen(
     val textAlignment = textAlignOf(lineAlign.base)
     // 1.8.7 柔光高亮: light text (dark paper) draws highlights and paragraph blocks as a soft glow.
     val softPaper = com.zilo1002.cangxia.ui.editor.features.isSoftPaper(effectiveTextColor)
-    val singleFieldTransformation = remember(lineAlign, paraSpec, softPaper) { formattedTransformation(0, 0, lineAlign, paraSpec, softPaper) }
+    // 2.2.0 模板市集: empty field lines show the template's example in grey after the colon.
+    val fieldHintTemplate = editorTemplate
+    val fieldHintLang = remember { com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0]) }
+    fun withFieldHints(t: androidx.compose.ui.text.input.VisualTransformation): androidx.compose.ui.text.input.VisualTransformation =
+        if (fieldHintTemplate == null) t else FieldHintTransformation(t, fieldHintTemplate, fieldHintLang, hintColor)
+    val singleFieldTransformation = remember(lineAlign, paraSpec, softPaper, fieldHintTemplate, hintColor) {
+        withFieldHints(formattedTransformation(0, 0, lineAlign, paraSpec, softPaper))
+    }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { layoutRefs[0] = it }) {
     if (hasPhoto) {
@@ -1193,7 +1200,7 @@ fun EditorScreen(
                                             selection = TextRange(localStart, localEnd),
                                             composition = localComposition(bodyState.composition, sourceStart, sourceEnd),
                                         ),
-                                        visualTransformation = formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper),
+                                        visualTransformation = withFieldHints(formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper)),
                                         firstLine = segmentLines[segmentIndex],
                                         backgrounds = paraSpec.backgrounds,
                                         onValueChange = { localValue ->

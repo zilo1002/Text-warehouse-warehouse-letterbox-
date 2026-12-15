@@ -23,6 +23,8 @@ class TplInput(
     val drawBackground: Boolean = true,
     /** True in the market: empty fields show their example text. */
     val sample: Boolean = false,
+    /** 25 月度回顾: the month's numbers, read from the letters on this device (null in the market and in tests). */
+    val month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
 ) {
     val name: String get() = TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty()
 
@@ -64,8 +66,16 @@ fun interface TplRenderer {
 object TemplateRenderers {
     private val renderers: Map<String, TplRenderer> = mapOf(
         "01" to TplRenderer(::drawT01),
+        "02" to TplRenderer(::drawT02),
+        "03" to TplRenderer(::drawT03),
         "04" to TplRenderer(::drawT04),
+        "05" to TplRenderer(::drawT05),
+        "06" to TplRenderer(::drawT06),
+        "07" to TplRenderer(::drawT07),
+        "08" to TplRenderer(::drawT08),
         "09" to TplRenderer(::drawT09),
+        "10" to TplRenderer(::drawT10),
+        "11" to TplRenderer(::drawT11),
         "12" to TplRenderer(::drawT12),
         "13" to TplRenderer(::drawT13),
         "15" to TplRenderer(::drawT15),

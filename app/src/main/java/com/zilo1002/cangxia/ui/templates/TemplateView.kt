@@ -70,6 +70,8 @@ object TemplateArt {
     /** Decorations each template draws (decoded with the template). */
     fun decorFor(id: String): List<String> = when (id) {
         "01" -> listOf("basket")
+        "10" -> listOf("mag_open")
+        "11" -> listOf("gallery")
         "12" -> listOf("plum")
         "18" -> listOf("dream")
         else -> emptyList()
@@ -155,6 +157,8 @@ fun rememberTemplateInput(
     sample: Boolean,
     /** Sample pictures (asset names) instead of the letter's photo files. */
     artPhotos: Boolean,
+    /** 25 月度回顾: the month's numbers. */
+    month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
 ): TplInput? {
     val context = LocalContext.current
     val lang = templateLanguage(LocalConfiguration.current.locales[0])
@@ -166,12 +170,12 @@ fun rememberTemplateInput(
         }
     }
     val loaded = pictures ?: return null
-    return remember(template, doc, drawBackground, sample, loaded, lang) {
+    return remember(template, doc, drawBackground, sample, loaded, lang, month) {
         TplInput(
             template = template, doc = doc, lang = lang,
             photo = { i -> loaded.first.getOrNull(i) },
             art = { name -> loaded.second[name] },
-            drawBackground = drawBackground, sample = sample,
+            drawBackground = drawBackground, sample = sample, month = month,
         )
     }
 }
@@ -194,12 +198,14 @@ fun TemplateLetter(
     attachments: List<Attachment>,
     modifier: Modifier = Modifier,
     onToggleChoice: ((Int) -> Unit)? = null,
+    /** 25 月度回顾: the month's numbers, read from the letters on this device. */
+    month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
 ) {
     val photos = remember(note.body, attachments) { templatePhotoPaths(note.body, attachments) }
     val tags = remember(note.tags) { note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() } }
     val doc = remember(template, note.title, note.body, photos, note.createdAt, tags, note.mood) {
         TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood)
     }
-    val input = rememberTemplateInput(template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false) ?: return
+    val input = rememberTemplateInput(template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false, month = month) ?: return
     TemplateCanvas(input, modifier, onTapItem = onToggleChoice?.let { toggle -> { i -> nthChoiceMarkOffset(note.body, i)?.let(toggle) } })
 }

@@ -64,6 +64,10 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY position ASC")
     suspend fun getByNote(noteId: Long): List<Attachment>
 
+    /** 2.2.0 月度回顾: every photo of the letters that are not in the trash. */
+    @Query("SELECT * FROM attachments WHERE kind = 'photo' AND noteId IN (SELECT id FROM notes WHERE deletedAt = 0)")
+    suspend fun getLivePhotosOnce(): List<Attachment>
+
     @Insert
     suspend fun insert(attachment: Attachment): Long
 

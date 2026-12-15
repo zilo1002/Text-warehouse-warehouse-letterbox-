@@ -93,7 +93,8 @@ data class TemplateDoc(
     val text: String get() = lines.joinToString("\n").trim('\n')
 
     companion object {
-        private val fieldLine = Regex("^\\s*([^：:\\n]{1,12}?)\\s*[：:]\\s?(.*)$")
+        /** "<label>：<value>" (full- or half-width colon). */
+        internal val fieldLine = Regex("^\\s*([^：:\\n]{1,12}?)\\s*[：:]\\s?(.*)$")
 
         fun parse(template: LetterTemplate, title: String, body: String, photos: List<String>, date: Long, tags: List<String> = emptyList(), mood: String = ""): TemplateDoc {
             val byLabel = HashMap<String, String>()
@@ -154,3 +155,27 @@ object LetterTemplateJson {
 
     private fun JSONObject.toStringMap(): Map<String, String> = keys().asSequence().associateWith { optString(it) }
 }
+
+/**
+ * 2.2.0 editor: where each grey example goes in [text] — just after a field line that has a label and a colon but no
+ * value yet — as (offset at the end of that line, example in [lang]). Fields without an example are skipped.
+ */
+fun emptyFieldHints(template: LetterTemplate, lang: String, text: String): List<Pair<Int, String>> {
+    val byLabel = HashMap<String, TemplateField>()
+    for (f in template.fields) for (l in f.labels.values) byLabel[l.trim().lowercase()] = f
+    val out = ArrayList<Pair<Int, String>>()
+    val seen = HashSet<String>()
+    var start = 0
+    while (start <= text.length) {
+        val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+        val m = TemplateDoc.fieldLine.find(text.substring(start, end))
+        val field = m?.let { byLabel[it.groupValues[1].trim().lowercase()] }
+        if (m != null && field != null && seen.add(field.key) && m.groupValues[2].isBlank()) {
+            val hint = field.hint(lang)
+            if (hint.isNotEmpty()) out += end to hint
+        }
+        start = end + 1
+    }
+    return out
+}
+

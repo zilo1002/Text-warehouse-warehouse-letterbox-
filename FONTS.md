@@ -54,7 +54,22 @@
 | Quicksand | 圆润 | cx_en_quicksand.ttf | 121 KB | SIL OFL 1.1 | 否 |
 | Comfortaa | 圆润可爱 | cx_en_comfortaa.ttf | 197 KB | SIL OFL 1.1 | 否 |
 
-内置字体合计约 115.7 MB（未压缩，中文字体按需下载，不在安装包里）。
+### 模板（2.2.0 模板市集）
+
+模板按设计图用固定字体绘制。设计图里旧版的打字机字体许可不允许随 App 分发，改用 **Courier Prime**（SIL OFL 1.1，google/fonts）；Regular 与英文字体里的 Courier Prime 共用同一个文件，Bold 另外打包。中文的思源宋体 / 思源黑体用可变字重版，所有字重（200–900 / 100–900）都是同一个文件的实例，和其他中文字体一样首次使用时下载，下载前用系统衬线 / 无衬线字体代替。
+
+| 字体 | 模板里的用途 | 文件 | 大小 | 许可证 | 子集化 / 修改 | 来源 |
+|---|---|---|---|---|---|---|
+| Courier Prime Regular | 打字机等宽：借书卡、收据小票、底片条 | cx_en_courier_prime.ttf（与英文字体共用） | 69 KB | SIL OFL 1.1 | 否 | google/fonts |
+| Courier Prime Bold | 打字机等宽粗体：借书卡日期章、小票合计 | cx_tpl_courier_prime_bold.ttf | 71 KB | SIL OFL 1.1 | 否 | google/fonts |
+| Instrument Serif | 英文衬线标题：梦境记录、明信片、月度回顾数字、展签原名 | cx_tpl_instrument_serif.ttf | 68 KB | SIL OFL 1.1 | 否 | google/fonts |
+| Inter Regular / SemiBold | 英文无衬线：明信片邮戳 | cx_tpl_inter_regular.ttf、cx_tpl_inter_semibold.ttf | 65 KB / 66 KB | SIL OFL 1.1（无保留字体名） | 是：可变字体固定为 400 / 600 字重 + 拉丁子集 | google/fonts |
+| 思源宋体·可变 Noto Serif SC VF | 模板中文衬线（全部字重） | cx_noto_serif_sc_vf.ttf（云端） | 5.4 MB | SIL OFL 1.1（无保留字体名） | 是：GB2312 子集，保留 wght 轴 | google/fonts |
+| 思源黑体·可变 Noto Sans SC VF | 模板中文无衬线（全部字重） | cx_noto_sans_sc_vf.ttf（云端） | 3.9 MB | SIL OFL 1.1（保留字体名：Source，名字不含） | 是：GB2312 子集，保留 wght 轴 | google/fonts |
+
+模板里的插画（底片、报纸配图、杂志、展签画作、拼贴）由 `tools/template_art/` 的脚本生成，纸张、笔记本和旧报纸纹理在代码里绘制，不含图库照片。
+
+内置字体合计约 125.4 MB（未压缩，中文字体按需下载，不在安装包里）。
 
 ### 导入的字体
 

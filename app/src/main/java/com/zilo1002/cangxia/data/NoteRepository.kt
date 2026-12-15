@@ -149,6 +149,18 @@ class NoteRepository(private val db: AppDatabase) {
     suspend fun getAttachments(noteId: Long): List<Attachment> =
         attachmentDao.getByNote(noteId)
 
+    /**
+     * 2.2.0 月度回顾: the numbers of [month], read from the letters on this device (review letters themselves,
+     * template 25, are not counted).
+     */
+    suspend fun monthStats(month: java.time.YearMonth, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): com.zilo1002.cangxia.data.templates.MonthStats {
+        val photos = attachmentDao.getLivePhotosOnce().groupingBy { it.noteId }.eachCount()
+        val letters = noteDao.getLiveOnce().filter { it.templateId != com.zilo1002.cangxia.data.templates.MONTH_REVIEW_TEMPLATE }.map {
+            com.zilo1002.cangxia.data.templates.MonthLetter(it.createdAt, it.title, it.body, it.mood, photos[it.id] ?: 0)
+        }
+        return com.zilo1002.cangxia.data.templates.MonthStats.of(month, letters, zone)
+    }
+
     suspend fun deleteAttachment(attachment: Attachment) =
         attachmentDao.delete(attachment)
 

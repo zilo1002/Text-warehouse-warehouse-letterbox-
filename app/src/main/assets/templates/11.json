@@ -1,6 +1,6 @@
 {
  "id": "11",
- "version": 1,
+ "version": 2,
  "minAppVersion": "2.2.0",
  "category": "exhibit",
  "look": {
@@ -19,10 +19,42 @@
     "ko": "작품"
    },
    "hint": {
-    "zh": "展览说明牌",
-    "en": "Exhibition Label"
+    "zh": "窗边的午后",
+    "zh-Hant": "窗邊的午後",
+    "en": "Afternoon by the Window",
+    "ja": "窓辺の午後",
+    "ko": "창가의 오후"
    },
    "skeleton": false
+  },
+  {
+   "key": "alt",
+   "label": {
+    "zh": "原名",
+    "zh-Hant": "原名",
+    "en": "Original title",
+    "ja": "原題",
+    "ko": "원제"
+   },
+   "hint": {
+    "zh": "Afternoon, Blinds",
+    "en": "Afternoon, Blinds"
+   }
+  },
+  {
+   "key": "artist",
+   "label": {
+    "zh": "作者",
+    "zh-Hant": "作者",
+    "en": "Artist",
+    "ja": "作者",
+    "ko": "작가"
+   },
+   "hint": {
+    "zh": "宝宝 (2000–)",
+    "zh-Hant": "寶寶 (2000–)",
+    "en": "Baobao (2000–)"
+   }
   },
   {
    "key": "year",
@@ -34,8 +66,11 @@
     "ko": "연도"
    },
    "hint": {
-    "zh": "2026",
-    "en": "2026"
+    "zh": "2026 年",
+    "zh-Hant": "2026 年",
+    "en": "2026",
+    "ja": "2026 年",
+    "ko": "2026년"
    }
   },
   {
@@ -48,38 +83,41 @@
     "ko": "재료"
    },
    "hint": {
-    "zh": "数字纸张 · 硫酸纸胶带",
-    "en": "Digital paper · glassine tape"
+    "zh": "布面油画，铅笔",
+    "zh-Hant": "布面油畫，鉛筆",
+    "en": "Oil on canvas, pencil",
+    "ja": "キャンバスに油彩、鉛筆",
+    "ko": "캔버스에 유채, 연필"
    }
   },
   {
-   "key": "number",
+   "key": "size",
    "label": {
-    "zh": "编号",
-    "zh-Hant": "編號",
-    "en": "No.",
-    "ja": "番号",
-    "ko": "번호"
+    "zh": "尺寸",
+    "zh-Hant": "尺寸",
+    "en": "Size",
+    "ja": "サイズ",
+    "ko": "크기"
    },
    "hint": {
-    "zh": "18 / 18",
-    "en": "18 / 18"
+    "zh": "40 × 50 cm",
+    "en": "40 × 50 cm"
    }
   }
  ],
  "startBody": "",
  "sample": {
   "zh": {
-   "title": "展览说明牌",
-   "body": "年份：2026\n材质：数字纸张 · 硫酸纸胶带\n编号：18 / 18\n标题、年份、材质逐行排，\n说明文字一段讲完。\n大量留白，像展签一样安静。",
+   "title": "窗边的午后",
+   "body": "原名：Afternoon, Blinds\n作者：宝宝 (2000–)\n年份：2026 年\n材质：布面油画，铅笔\n尺寸：40 × 50 cm\n阳光从百叶窗落下来，切成一条一条。",
    "art": [
     "gallery"
    ],
    "date": 1797307200000
   },
   "en": {
-   "title": "Exhibition Label",
-   "body": "Year: 2026\nMedium: Digital paper · glassine tape\nNo.: 18 / 18\nTitle, year and medium line by line,\none paragraph of text.\nLots of white space, quiet like a gallery label.",
+   "title": "Afternoon by the Window",
+   "body": "Original title: Afternoon, Blinds\nArtist: Baobao (2000–)\nYear: 2026\nMedium: Oil on canvas, pencil\nSize: 40 × 50 cm\nSunlight falls through the blinds in strips.",
    "art": [
     "gallery"
    ],

@@ -918,4 +918,14 @@
     <string name="template_25_morning">오전</string>
     <string name="template_25_afternoon">오후</string>
     <string name="template_25_evening">저녁</string>
+    <string name="template_05_arrived">도착</string>
+    <string name="template_07_log">관찰 기록</string>
+    <string name="template_07_stamp">보관</string>
+    <string name="template_08_masthead">다 이 어 리 일 보</string>
+    <string name="template_08_issue">제 %1$s 호</string>
+    <string name="template_25_top_mood">가장 많았던 기분</string>
+    <string name="template_25_longest">가장 긴 편지</string>
+    <string name="template_25_latest">가장 늦은 편지</string>
+    <string name="template_25_untitled">제목 없는 편지</string>
+    <string name="template_25_sample_longest">십 년 뒤의 나에게</string>
 </resources>
