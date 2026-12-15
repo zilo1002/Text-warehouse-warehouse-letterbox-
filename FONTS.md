@@ -1,6 +1,6 @@
 # 字体与许可证
 
-> 自 1.7.1 起，11 款中文字体不再打包进 APK，存放在仓库 `cloud-fonts/`，首次使用时从 Gitee / GitHub 发行版 `fonts-1` 下载并校验 SHA-256；英文字体仍随 APK 打包。下文大小为字体文件本身大小。
+> 自 1.7.1 起，中文字体（现 17 款）不再打包进 APK，存放在仓库 `cloud-fonts/`，首次使用时从 Gitee / GitHub 发行版 `fonts-1` 下载并校验 SHA-256；英文字体仍随 APK 打包。下文大小为字体文件本身大小。
 
 所有内置字体都是开源字体，可免费商用、可随 App 分发：SIL Open Font License 1.1 或 Apache License 2.0。许可证全文在 `app/src/main/assets/licenses/fonts/`，也随 APK 一起打包。字体文件都在 `app/src/main/res/font/`。
 
@@ -19,6 +19,12 @@
 | 小赖手写 Xiaolai | 可爱手写 | cx_xiaolai.ttf | 3.0 MB | LXGW（基于濑户字体） | SIL OFL 1.1（无保留字体名） | 是：GB2312 子集 | lxgw/kose-font v3.126 |
 | 站酷庆科黄油体 ZCOOL QingKe HuangYou | 粗圆黑 | cx_zcool_qingke_huangyou.ttf | 3.8 MB | ZCOOL / 庆科 | SIL OFL 1.1（无保留字体名） | 是：GB2312 子集 | google/fonts |
 | 得意黑 Smiley Sans | 斜体黑 | cx_smiley_sans.ttf | 2.5 MB | atelierAnchor | SIL OFL 1.1（保留字体名：Smiley / 得意黑） | 否 | atelier-anchor/smiley-sans v2.0.1 |
+| 源泉圆体·特粗 GenSen Rounded 2 Heavy | 特粗圆体 | cx_gensen_rounded_heavy.ttf | 3.0 MB | ButTaiwan（基于思源黑体） | SIL OFL 1.1（保留字体名：Source） | 是：取 TTC 里 TW 字面 + GB2312 子集（名字不含 Source） | ButTaiwan/gensen-font v2.100 |
+| 悠哉手写 Yozai | 细手写 | cx_yozai.ttf | 14.9 MB | LXGW（基于 Y.Oz 字体） | SIL OFL 1.1（保留字体名：含「Y.Oz」「YOz」的名字） | 否：原样打包 | lxgw/yozai-font v0.868 |
+| 霞鹜臻楷 LXGW ZhenKai | 粗楷 | cx_lxgw_zhenkai.ttf | 16.6 MB | LXGW | SIL OFL 1.1（保留字体名：霞鹜 / LXGW） | 否：原样打包（GB 版） | lxgw/LxgwZhenKai v0.828 |
+| 思源黑体·极细 Noto Sans SC Thin | 极细黑 | cx_noto_sans_sc_thin.ttf | 2.3 MB | Google / Adobe | SIL OFL 1.1（保留字体名：Source，名字不含） | 是：可变字体固定为 Thin(100) + GB2312 子集 | google/fonts |
+| 思源宋体·特粗 Noto Serif SC Black | 特粗宋 | cx_noto_serif_sc_black.ttf | 3.2 MB | Google / Adobe | SIL OFL 1.1（无保留字体名） | 是：可变字体固定为 Black(900) + GB2312 子集 | google/fonts |
+| 缝合像素 Fusion Pixel 12px | 像素风 | cx_fusion_pixel.ttf | 7.0 MB | TakWolf（含方舟像素、Cubic 11、Galmuri） | SIL OFL 1.1（各组成部分许可一并附上） | 否：原样打包（12px 比例 zh_hans 版） | TakWolf/fusion-pixel-font 2026.11.10 |
 
 关于子集化和「保留字体名」（Reserved Font Name）：OFL 规定，声明了保留字体名的字体，修改（包括子集化）后的版本不能再用这个名字。所以声明了保留字体名的霞鹜文楷、得意黑都**原样打包、没有子集化**（霞鹜文楷用的是作者自己发布的 Lite 精简版，作者许可里额外允许的子集化只限网页字体，不适用于 App）；思源宋体、小赖、站酷庆科黄油体没有声明保留字体名，才做了子集化：用 fontTools `pyftsubset` 保留 GB2312 全部字符（6763 个汉字 + 符号）、ASCII、全角字符和常用中文标点（「」『』·…—“”‘’《》、。，！？：；（）等），去掉 hinting。1.6.0 的 6 款保持原样。生僻字和个别缺的标点（例如站酷庆科黄油体没有「·」）由系统字体补齐。
 
@@ -46,7 +52,7 @@
 | Quicksand | 圆润 | cx_en_quicksand.ttf | 121 KB | SIL OFL 1.1 | 否 |
 | Comfortaa | 圆润可爱 | cx_en_comfortaa.ttf | 197 KB | SIL OFL 1.1 | 否 |
 
-内置字体合计约 55.9 MB（未压缩）。
+内置字体合计约 102.9 MB（未压缩，中文字体按需下载，不在安装包里）。
 
 ### 导入的字体
 

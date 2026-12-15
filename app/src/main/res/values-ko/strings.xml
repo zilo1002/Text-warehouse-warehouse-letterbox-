@@ -203,6 +203,12 @@
     <string name="font_name_noto_serif_sc">Noto Serif SC</string>
     <string name="font_name_smiley_sans">Smiley Sans</string>
     <string name="font_name_xiaolai">Xiaolai</string>
+    <string name="font_name_gensen_rounded_heavy">GenSen Rounded Heavy</string>
+    <string name="font_name_yozai">Yozai</string>
+    <string name="font_name_lxgw_zhen_kai">LXGW ZhenKai</string>
+    <string name="font_name_noto_sans_sc_thin">Noto Sans SC Thin</string>
+    <string name="font_name_noto_serif_sc_black">Noto Serif SC Black</string>
+    <string name="font_name_fusion_pixel">Fusion Pixel</string>
     <string name="font_name_zcool_kuai_le">ZCOOL KuaiLe</string>
     <string name="font_name_zcool_qing_ke">ZCOOL QingKe HuangYou</string>
     <string name="font_name_zcool_xiao_wei">ZCOOL XiaoWei</string>
@@ -237,6 +243,12 @@
     <string name="font_style_noto_serif_sc">명조</string>
     <string name="font_style_smiley_sans">기울임 고딕</string>
     <string name="font_style_xiaolai">귀여운 손글씨</string>
+    <string name="font_style_gensen_rounded_heavy">굵은 둥근 고딕</string>
+    <string name="font_style_yozai">가는 손글씨</string>
+    <string name="font_style_lxgw_zhen_kai">굵은 해서</string>
+    <string name="font_style_noto_sans_sc_thin">아주 가는 고딕</string>
+    <string name="font_style_noto_serif_sc_black">굵은 명조</string>
+    <string name="font_style_fusion_pixel">픽셀</string>
     <string name="font_style_zcool_kuai_le">재미있는</string>
     <string name="font_style_zcool_qing_ke">굵은 둥근 고딕</string>
     <string name="font_style_zcool_xiao_wei">문예 명조</string>

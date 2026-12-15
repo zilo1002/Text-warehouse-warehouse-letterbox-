@@ -203,6 +203,12 @@
     <string name="font_name_noto_serif_sc">思源宋體</string>
     <string name="font_name_smiley_sans">得意黑</string>
     <string name="font_name_xiaolai">小賴手寫</string>
+    <string name="font_name_gensen_rounded_heavy">源泉圓體·特粗</string>
+    <string name="font_name_yozai">悠哉手寫</string>
+    <string name="font_name_lxgw_zhen_kai">霞鶩臻楷</string>
+    <string name="font_name_noto_sans_sc_thin">思源黑體·極細</string>
+    <string name="font_name_noto_serif_sc_black">思源宋體·特粗</string>
+    <string name="font_name_fusion_pixel">縫合像素</string>
     <string name="font_name_zcool_kuai_le">站酷快樂體</string>
     <string name="font_name_zcool_qing_ke">站酷慶科黃油體</string>
     <string name="font_name_zcool_xiao_wei">站酷小薇</string>
@@ -237,6 +243,12 @@
     <string name="font_style_noto_serif_sc">宋體</string>
     <string name="font_style_smiley_sans">斜體黑</string>
     <string name="font_style_xiaolai">可愛手寫</string>
+    <string name="font_style_gensen_rounded_heavy">特粗圓體</string>
+    <string name="font_style_yozai">細手寫</string>
+    <string name="font_style_lxgw_zhen_kai">粗楷</string>
+    <string name="font_style_noto_sans_sc_thin">極細黑</string>
+    <string name="font_style_noto_serif_sc_black">特粗宋</string>
+    <string name="font_style_fusion_pixel">像素風</string>
     <string name="font_style_zcool_kuai_le">趣味</string>
     <string name="font_style_zcool_qing_ke">粗圓黑</string>
     <string name="font_style_zcool_xiao_wei">文藝宋</string>

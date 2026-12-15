@@ -203,6 +203,12 @@
     <string name="font_name_noto_serif_sc">Noto Serif SC</string>
     <string name="font_name_smiley_sans">Smiley Sans</string>
     <string name="font_name_xiaolai">Xiaolai</string>
+    <string name="font_name_gensen_rounded_heavy">GenSen Rounded Heavy</string>
+    <string name="font_name_yozai">Yozai</string>
+    <string name="font_name_lxgw_zhen_kai">LXGW ZhenKai</string>
+    <string name="font_name_noto_sans_sc_thin">Noto Sans SC Thin</string>
+    <string name="font_name_noto_serif_sc_black">Noto Serif SC Black</string>
+    <string name="font_name_fusion_pixel">Fusion Pixel</string>
     <string name="font_name_zcool_kuai_le">ZCOOL KuaiLe</string>
     <string name="font_name_zcool_qing_ke">ZCOOL QingKe HuangYou</string>
     <string name="font_name_zcool_xiao_wei">ZCOOL XiaoWei</string>
@@ -237,6 +243,12 @@
     <string name="font_style_noto_serif_sc">Serif (Song)</string>
     <string name="font_style_smiley_sans">Italic sans</string>
     <string name="font_style_xiaolai">Cute handwriting</string>
+    <string name="font_style_gensen_rounded_heavy">Heavy rounded</string>
+    <string name="font_style_yozai">Thin handwriting</string>
+    <string name="font_style_lxgw_zhen_kai">Bold kai</string>
+    <string name="font_style_noto_sans_sc_thin">Thin sans</string>
+    <string name="font_style_noto_serif_sc_black">Heavy serif</string>
+    <string name="font_style_fusion_pixel">Pixel</string>
     <string name="font_style_zcool_kuai_le">Playful</string>
     <string name="font_style_zcool_qing_ke">Bold rounded</string>
     <string name="font_style_zcool_xiao_wei">Literary serif</string>

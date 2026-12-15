@@ -37,7 +37,7 @@ class FontChoicesTest {
 
     @Test
     fun manyChineseAndEnglishFontsAreBundled() {
-        assertTrue(BundledFonts.count { it.group == FontGroup.Chinese } >= 11)
+        assertTrue(BundledFonts.count { it.group == FontGroup.Chinese } >= 17)
         assertTrue(BundledFonts.count { it.group == FontGroup.English } >= 15)
         assertEquals(BundledFontKeys, FontChoiceKeys.filter { it in BundledFontKeys }.toSet())
     }
@@ -62,7 +62,7 @@ class FontChoicesTest {
                     assertEquals(font.file, spec.sha256, sha256(it))
                 }
             }
-            assertTrue("${font.file} missing", f.isFile && f.length() in 20_000L..15_000_000L)
+            assertTrue("${font.file} missing", f.isFile && f.length() in 20_000L..18_000_000L)
             // Upstream licence files wrap lines differently; compare with whitespace and commas normalised.
             val text = File(module, "assets/licenses/fonts/${font.licence}").readText()
                 .replace(",", "").replace(Regex("\\s+"), " ").lowercase()
@@ -92,6 +92,15 @@ class FontChoicesTest {
             assertTrue(it.sha256.matches(Regex("[0-9a-f]{64}")))
         }
         assertEquals("5.6 MB", formatFontSize(5_857_936L))
+    }
+
+    @Test
+    fun fontsAddedIn210AppendAfterEarlierOnes() {
+        val v210 = listOf("gensenRoundedHeavy", "yozai", "lxgwZhenKai", "notoSansScThin", "notoSerifScBlack", "fusionPixel")
+        val chinese = BundledFonts.filter { it.group == FontGroup.Chinese }.map { it.key }
+        assertEquals(v210, chinese.takeLast(v210.size))
+        assertTrue(chinese.indexOf("smileySans") < chinese.indexOf("gensenRoundedHeavy"))
+        v210.forEach { assertNotNull(it, cloudFontSpec(it)) }
     }
 
     private fun sha256(file: File): String =
