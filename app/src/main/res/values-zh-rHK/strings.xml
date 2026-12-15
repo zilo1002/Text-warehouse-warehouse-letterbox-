@@ -958,4 +958,25 @@
     <string name="template_user_desc">我的範本 · %1$s</string>
     <string name="bullet_group_symbols">符號</string>
     <string name="bullet_group_numbers">編號</string>
+    <string name="template_new_folder">新增資料夾</string>
+    <string name="template_folder_rename_title">重新命名資料夾</string>
+    <string name="template_folder_name_label">資料夾名稱</string>
+    <string name="template_folder_name_hint">例如：植物</string>
+    <string name="template_folder_name_counter">%1$d/%2$d</string>
+    <string name="template_folder_name_empty">請為資料夾取個名字。</string>
+    <string name="template_folder_name_taken">已經有這個名字的資料夾了。</string>
+    <string name="template_folder_name_full">資料夾已達上限，請先刪除一個。</string>
+    <string name="template_folder_create">建立</string>
+    <string name="template_folder_rename">重新命名</string>
+    <string name="template_folder_delete">刪除資料夾</string>
+    <string name="template_folder_delete_title">刪除資料夾「%1$s」？</string>
+    <string name="template_folder_delete_body">只刪除這個資料夾，裡面的範本和用它們寫的信都不會刪除。</string>
+    <string name="template_add_to_folder">加入資料夾…</string>
+    <string name="template_move_to_folder">移到資料夾…</string>
+    <string name="template_pick_folder_add">加入資料夾</string>
+    <string name="template_pick_folder_move">移到資料夾</string>
+    <string name="template_pick_folder_note">一個範本可以放進多個資料夾；點已勾選的可以移出。</string>
+    <string name="template_folder_contains">已在此資料夾</string>
+    <string name="template_remove_from_folder">從「%1$s」移除</string>
+    <string name="template_folder_empty_user">這個資料夾還是空的。長按範本，選「加入資料夾…」放進來。</string>
 </resources>

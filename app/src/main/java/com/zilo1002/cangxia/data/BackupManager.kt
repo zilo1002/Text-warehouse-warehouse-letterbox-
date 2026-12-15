@@ -125,6 +125,8 @@ object BackupManager {
                 manifest.put("userFonts", fontArray)
                 // 2.2.2: the writer's own templates (新建模板). Older versions ignore the key.
                 manifest.put("userTemplates", com.zilo1002.cangxia.data.templates.UserTemplateStore.toJsonArray(context))
+                // 2.2.3: the writer's own folders on the market shelf (names, order, which templates). Older versions ignore it.
+                manifest.put("templateFolders", com.zilo1002.cangxia.data.templates.UserFolderStore.toJsonArray(context))
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -288,6 +290,8 @@ object BackupManager {
             }
             // 2.2.2: the writer's own templates join the ones on this device (best effort, like fonts).
             runCatching { com.zilo1002.cangxia.data.templates.UserTemplateStore.mergeFromBackup(context, manifest.optJSONArray("userTemplates")) }
+            // 2.2.3: folders merge by id, the newer copy wins.
+            runCatching { com.zilo1002.cangxia.data.templates.UserFolderStore.mergeFromBackup(context, manifest.optJSONArray("templateFolders")) }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.

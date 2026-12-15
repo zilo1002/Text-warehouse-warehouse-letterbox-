@@ -958,4 +958,25 @@
     <string name="template_user_desc">我的模板 · %1$s</string>
     <string name="bullet_group_symbols">符号</string>
     <string name="bullet_group_numbers">编号</string>
+    <string name="template_new_folder">新建文件夹</string>
+    <string name="template_folder_rename_title">重命名文件夹</string>
+    <string name="template_folder_name_label">文件夹名称</string>
+    <string name="template_folder_name_hint">比如：植物</string>
+    <string name="template_folder_name_counter">%1$d/%2$d</string>
+    <string name="template_folder_name_empty">请给文件夹起个名字。</string>
+    <string name="template_folder_name_taken">已经有叫这个名字的文件夹了。</string>
+    <string name="template_folder_name_full">文件夹已经到上限了，先删掉一个吧。</string>
+    <string name="template_folder_create">新建</string>
+    <string name="template_folder_rename">重命名</string>
+    <string name="template_folder_delete">删除文件夹</string>
+    <string name="template_folder_delete_title">删除文件夹「%1$s」？</string>
+    <string name="template_folder_delete_body">只删除这个文件夹，里面的模板和用它们写的信都不会删除。</string>
+    <string name="template_add_to_folder">添加到文件夹…</string>
+    <string name="template_move_to_folder">移到文件夹…</string>
+    <string name="template_pick_folder_add">添加到文件夹</string>
+    <string name="template_pick_folder_move">移到文件夹</string>
+    <string name="template_pick_folder_note">一个模板可以放进多个文件夹；点已勾选的可以移出。</string>
+    <string name="template_folder_contains">已在此文件夹</string>
+    <string name="template_remove_from_folder">从「%1$s」移除</string>
+    <string name="template_folder_empty_user">这个文件夹还是空的。长按模板，选「添加到文件夹…」放进来。</string>
 </resources>

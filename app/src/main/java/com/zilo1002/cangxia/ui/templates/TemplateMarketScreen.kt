@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.zilo1002.cangxia.data.templates.USER_TEMPLATE_CATEGORY
+import com.zilo1002.cangxia.data.templates.UserFolderStore
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.zilo1002.cangxia.data.templates.UserTemplateStore
 import com.zilo1002.cangxia.data.templates.templateLanguage
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -133,8 +136,16 @@ object TemplateMarketPrefs {
         put(context, TemplateFolders.RECENT, (listOf(id) + recent(context).filter { it != id }).take(TemplateFolders.RECENT_MAX))
     }
 
+    /** 2.2.3 添加到文件夹: [id] put first in [folder] (最近使用 keeps its cap); a template already there keeps its place. */
+    fun addTo(context: Context, folder: String, id: String) {
+        val now = list(context, folder)
+        if (id in now) return
+        val max = if (folder == TemplateFolders.RECENT) TemplateFolders.RECENT_MAX else Int.MAX_VALUE
+        put(context, folder, (listOf(id) + now).take(max))
+    }
+
     /** 长按 → 删除: takes [id] out of [folder] only (the template itself stays). */
-    fun remove(context: Context, folder: String, id: String) = put(context, folder, list(context, folder) - id)
+    fun remove(context: Context, folder: String, id: String) { put(context, folder, list(context, folder) - id) }
 
     /** 长按 → 移动: [id] goes from [folder] to the first place of the other folder. */
     fun moveToOther(context: Context, folder: String, id: String) {
@@ -145,7 +156,7 @@ object TemplateMarketPrefs {
     }
 
     /** 长按 → 上移 / 下移 within [folder]. */
-    fun move(context: Context, folder: String, id: String, delta: Int) = put(context, folder, TemplateFolders.moved(list(context, folder), id, delta))
+    fun move(context: Context, folder: String, id: String, delta: Int) { put(context, folder, TemplateFolders.moved(list(context, folder), id, delta)) }
 
     /** A deleted template leaves both folders. */
     fun forget(context: Context, id: String) {
@@ -162,6 +173,8 @@ private val MarketBg = androidx.compose.ui.graphics.Color(0xFFF0EEE6)
  * A card opens its details ([TemplateDetailScreen]); a folder opens its own grid; 新建模板 opens the template editor.
  * Long-press: inside a folder → move to the other folder, move up / down, remove from the folder; on a writer's own
  * template → edit or delete it.
+ * 2.2.3: the writer's own folders follow on a second shelf row, ending with 新建文件夹. Long-press one → rename, move
+ * up / down, delete (the grouping only). Every template's menu gains 添加到文件夹… (grid) / 移到文件夹… (folder).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -190,6 +203,13 @@ fun TemplateMarketScreen(
     /** "new", a template id being edited, or null. */
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<LetterTemplate?>(null) }
+    /** 2.2.3: "new" for 新建文件夹, a folder id for 重命名, or null. */
+    var naming by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    /** 添加到 / 移到文件夹: the template, and the folder it is moved out of ("" when adding from the grid). */
+    var pickingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingFrom by rememberSaveable { mutableStateOf("") }
+    val userFolders = remember(version) { UserFolderStore.list(context) }
     val favorites = remember(version) { TemplateMarketPrefs.favorites(context) }
     val recent = remember(version) { TemplateMarketPrefs.recent(context) }
     val refresh: () -> Unit = { version++ }
@@ -209,7 +229,8 @@ fun TemplateMarketScreen(
     val all = builtIn
     val byId: Map<String, LetterTemplate> = (all ?: emptyMap()) + mine.associateBy { it.id }
     val tabs = TemplateCatalog.categories + (USER_TEMPLATE_CATEGORY to R.string.template_cat_mine)
-    val openFolder = folder
+    // A folder deleted (or restored away) while open closes.
+    val openFolder = folder?.takeIf { ShelfFolders.isBuiltIn(it) || userFolders.any { f -> f.id == it } }
     Column(Modifier.fillMaxSize().background(MarketBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (openFolder != null) folder = null else onBack() }) {
@@ -218,22 +239,29 @@ fun TemplateMarketScreen(
             val title = when (openFolder) {
                 TemplateFolders.FAVORITES -> tr(R.string.template_folder_favorites)
                 TemplateFolders.RECENT -> tr(R.string.template_folder_recent)
-                else -> tr(if (picking) R.string.template_change_title else R.string.template_market_title)
+                null -> tr(if (picking) R.string.template_change_title else R.string.template_market_title)
+                else -> userFolders.firstOrNull { it.id == openFolder }?.name.orEmpty()
             }
             Text(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
             if (picking && openFolder == null) TextButton(onClick = onPickNone) { Text(tr(R.string.template_none), color = CangxiaInk) }
         }
         if (all == null) return@Column
         if (openFolder != null) {
-            val ids = if (openFolder == TemplateFolders.FAVORITES) favorites else recent
+            val ids = when (openFolder) {
+                TemplateFolders.FAVORITES -> favorites
+                TemplateFolders.RECENT -> recent
+                else -> userFolders.firstOrNull { it.id == openFolder }?.templateIds.orEmpty()
+            }
             FolderGrid(
                 folder = openFolder,
+                folderName = title,
                 ids = ids.filter { it in byId },
                 templates = byId,
                 onOpen = onOpen,
                 onChanged = refresh,
                 onEdit = { editing = it },
                 onDelete = { deleting = byId[it] },
+                onMoveToFolder = { pickingFor = it; pickingFrom = openFolder },
             )
         } else {
             ScrollableTabRow(selectedTabIndex = tab.coerceAtMost(tabs.size - 1), containerColor = MarketBg, contentColor = CangxiaInk, edgePadding = 12.dp, divider = {}) {
@@ -254,10 +282,39 @@ fun TemplateMarketScreen(
             ) {
                 if (category == "all" || category == USER_TEMPLATE_CATEGORY) {
                     item(key = "shelf", span = { GridItemSpan(2) }) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FolderTile(tr(R.string.template_folder_favorites), favorites.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.FAVORITES }
-                            FolderTile(tr(R.string.template_folder_recent), recent.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.RECENT }
-                            NewTemplateTile(Modifier.weight(1f)) { editing = "new" }
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                FolderTile(tr(R.string.template_folder_favorites), favorites.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.FAVORITES }
+                                FolderTile(tr(R.string.template_folder_recent), recent.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.RECENT }
+                                NewTemplateTile(Modifier.weight(1f)) { editing = "new" }
+                            }
+                            // 2.2.3: the writer's folders, three to a row, then 新建文件夹.
+                            val cells: List<String?> = userFolders.map { it.id } + listOf(null)
+                            cells.chunked(3).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    row.forEach { fid ->
+                                        if (fid == null) {
+                                            NewTemplateTile(Modifier.weight(1f), label = tr(R.string.template_new_folder), icon = Icons.Outlined.CreateNewFolder) { naming = "new" }
+                                        } else {
+                                            val f = userFolders.first { it.id == fid }
+                                            val at = userFolders.indexOf(f)
+                                            var folderMenu by remember(fid) { mutableStateOf(false) }
+                                            Box(Modifier.weight(1f)) {
+                                                FolderTile(f.name, f.templateIds.mapNotNull { byId[it] }, onLongClick = { folderMenu = true }) { folder = f.id }
+                                                DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
+                                                    DropdownMenuItem(text = { Text(tr(R.string.template_folder_rename)) }, onClick = { folderMenu = false; naming = f.id })
+                                                    if (at > 0) DropdownMenuItem(text = { Text(tr(R.string.template_move_up)) },
+                                                        onClick = { folderMenu = false; UserFolderStore.moveFolder(context, f.id, -1); refresh() })
+                                                    if (at < userFolders.size - 1) DropdownMenuItem(text = { Text(tr(R.string.template_move_down)) },
+                                                        onClick = { folderMenu = false; UserFolderStore.moveFolder(context, f.id, 1); refresh() })
+                                                    DropdownMenuItem(text = { Text(tr(R.string.template_folder_delete)) }, onClick = { folderMenu = false; deletingFolder = f.id })
+                                                }
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
                         }
                     }
                 }
@@ -275,6 +332,8 @@ fun TemplateMarketScreen(
                             val fav = id in favorites
                             DropdownMenuItem(text = { Text(tr(if (fav) R.string.template_unfavorite else R.string.template_favorite)) },
                                 onClick = { menu = false; TemplateMarketPrefs.toggleFavorite(context, id); refresh() })
+                            DropdownMenuItem(text = { Text(tr(R.string.template_add_to_folder)) },
+                                onClick = { menu = false; pickingFor = id; pickingFrom = "" })
                             if (isMine) {
                                 DropdownMenuItem(text = { Text(tr(R.string.template_edit)) }, onClick = { menu = false; editing = id })
                                 DropdownMenuItem(text = { Text(tr(R.string.template_delete)) }, onClick = { menu = false; deleting = t })
@@ -295,6 +354,7 @@ fun TemplateMarketScreen(
                 TextButton(onClick = {
                     UserTemplateStore.delete(context, t.id)
                     TemplateMarketPrefs.forget(context, t.id)
+                    UserFolderStore.forgetTemplate(context, t.id)
                     deleting = null
                     refresh()
                 }) { Text(tr(R.string.delete), color = CangxiaAccentDark) }
@@ -302,25 +362,46 @@ fun TemplateMarketScreen(
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel)) } },
         )
     }
+    naming?.let { n ->
+        FolderNameDialog(renaming = n.takeIf { it != "new" }, onDismiss = { naming = null }) { naming = null; refresh() }
+    }
+    deletingFolder?.let { fid ->
+        DeleteFolderDialog(fid, onDismiss = { deletingFolder = null }) {
+            deletingFolder = null
+            if (folder == fid) folder = null
+            refresh()
+        }
+    }
+    pickingFor?.let { tid ->
+        FolderPickerDialog(tid, from = pickingFrom.ifEmpty { null }, onDismiss = { pickingFor = null }, onChanged = refresh)
+    }
 }
 
-/** One folder's own grid (收藏 or 最近使用), three to a row like a bookshelf; long-press for its menu. */
+/** One folder's own grid (收藏, 最近使用 or one of the writer's), three to a row like a bookshelf; long-press for its menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FolderGrid(
     folder: String,
+    folderName: String,
     ids: List<String>,
     templates: Map<String, LetterTemplate>,
     onOpen: (String) -> Unit,
     onChanged: () -> Unit,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onMoveToFolder: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val favorites = folder == TemplateFolders.FAVORITES
+    val builtIn = ShelfFolders.isBuiltIn(folder)
+    val hasUserFolders = remember(ids) { UserFolderStore.list(context).isNotEmpty() }
     if (ids.isEmpty()) {
         Text(
-            tr(if (favorites) R.string.template_folder_empty_favorites else R.string.template_folder_empty_recent),
+            tr(when (folder) {
+                TemplateFolders.FAVORITES -> R.string.template_folder_empty_favorites
+                TemplateFolders.RECENT -> R.string.template_folder_empty_recent
+                else -> R.string.template_folder_empty_user
+            }),
             style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
         )
@@ -347,17 +428,26 @@ private fun FolderGrid(
                         modifier = Modifier.padding(top = 5.dp))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
+                    if (builtIn) DropdownMenuItem(
                         text = { Text(tr(if (favorites) R.string.template_move_to_recent else R.string.template_move_to_favorites)) },
                         onClick = { menu = false; TemplateMarketPrefs.moveToOther(context, folder, id); onChanged() },
                     )
+                    // 2.2.3: 移到文件夹… lists every other folder (and 新建文件夹).
+                    if (!builtIn || hasUserFolders) DropdownMenuItem(text = { Text(tr(R.string.template_move_to_folder)) },
+                        onClick = { menu = false; onMoveToFolder(id) })
                     if (index > 0) DropdownMenuItem(text = { Text(tr(R.string.template_move_up)) },
-                        onClick = { menu = false; TemplateMarketPrefs.move(context, folder, id, -1); onChanged() })
+                        onClick = { menu = false; ShelfFolders.moveWithin(context, folder, id, -1); onChanged() })
                     if (index < ids.size - 1) DropdownMenuItem(text = { Text(tr(R.string.template_move_down)) },
-                        onClick = { menu = false; TemplateMarketPrefs.move(context, folder, id, 1); onChanged() })
+                        onClick = { menu = false; ShelfFolders.moveWithin(context, folder, id, 1); onChanged() })
                     DropdownMenuItem(
-                        text = { Text(tr(if (favorites) R.string.template_remove_from_favorites else R.string.template_remove_from_recent)) },
-                        onClick = { menu = false; TemplateMarketPrefs.remove(context, folder, id); onChanged() },
+                        text = {
+                            Text(when (folder) {
+                                TemplateFolders.FAVORITES -> tr(R.string.template_remove_from_favorites)
+                                TemplateFolders.RECENT -> tr(R.string.template_remove_from_recent)
+                                else -> tr(R.string.template_remove_from_folder, folderName)
+                            })
+                        },
+                        onClick = { menu = false; ShelfFolders.remove(context, folder, id); onChanged() },
                     )
                     if (UserTemplateStore.isUserId(id)) {
                         DropdownMenuItem(text = { Text(tr(R.string.template_edit)) }, onClick = { menu = false; onEdit(id) })
@@ -374,9 +464,17 @@ private val FolderBody = androidx.compose.ui.graphics.Color(0xFFE6DCCB)
 private val FolderTab = androidx.compose.ui.graphics.Color(0xFFD8CAB3)
 
 /** A folder on the shelf: a tab, up to three covers fanned inside, then its name and count. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderTile(name: String, covers: List<LetterTemplate>, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.clickable(onClick = onClick)) {
+private fun FolderTile(
+    name: String,
+    covers: List<LetterTemplate>,
+    modifier: Modifier = Modifier,
+    /** 2.2.3: the writer's folders only; 收藏 and 最近使用 have no menu. */
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    Column(modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(.92f)) {
             Box(Modifier.padding(start = 6.dp).width(38.dp).height(12.dp).clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)).background(FolderTab))
             Box(
@@ -403,9 +501,14 @@ private fun FolderTile(name: String, covers: List<LetterTemplate>, modifier: Mod
     }
 }
 
-/** 新建模板: a dashed empty card with a plus. */
+/** 新建模板 (2.2.3: also 新建文件夹): a dashed empty card with a plus. */
 @Composable
-private fun NewTemplateTile(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun NewTemplateTile(
+    modifier: Modifier = Modifier,
+    label: String = tr(R.string.template_new),
+    icon: ImageVector = Icons.Filled.Add,
+    onClick: () -> Unit,
+) {
     Column(modifier.clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(.92f).padding(top = 9.dp)) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
@@ -418,9 +521,9 @@ private fun NewTemplateTile(modifier: Modifier = Modifier, onClick: () -> Unit) 
                     ),
                 )
             }
-            Icon(Icons.Filled.Add, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.align(Alignment.Center).size(30.dp))
+            Icon(icon, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.align(Alignment.Center).size(30.dp))
         }
-        Text(tr(R.string.template_new), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         Text(" ", fontSize = 11.sp)
     }

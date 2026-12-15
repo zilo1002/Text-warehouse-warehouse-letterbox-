@@ -964,4 +964,25 @@
     <string name="template_user_desc">My template · %1$s</string>
     <string name="bullet_group_symbols">Symbols</string>
     <string name="bullet_group_numbers">Numbering</string>
+    <string name="template_new_folder">New folder</string>
+    <string name="template_folder_rename_title">Rename folder</string>
+    <string name="template_folder_name_label">Folder name</string>
+    <string name="template_folder_name_hint">e.g. Plants</string>
+    <string name="template_folder_name_counter">%1$d/%2$d</string>
+    <string name="template_folder_name_empty">Give the folder a name.</string>
+    <string name="template_folder_name_taken">A folder with this name already exists.</string>
+    <string name="template_folder_name_full">You have the most folders allowed. Delete one first.</string>
+    <string name="template_folder_create">Create</string>
+    <string name="template_folder_rename">Rename</string>
+    <string name="template_folder_delete">Delete folder</string>
+    <string name="template_folder_delete_title">Delete folder “%1$s”?</string>
+    <string name="template_folder_delete_body">Only the folder goes. The templates in it and the letters written with them stay.</string>
+    <string name="template_add_to_folder">Add to folder…</string>
+    <string name="template_move_to_folder">Move to folder…</string>
+    <string name="template_pick_folder_add">Add to folder</string>
+    <string name="template_pick_folder_move">Move to folder</string>
+    <string name="template_pick_folder_note">A template can be in several folders. Tap a ticked one to take it out.</string>
+    <string name="template_folder_contains">In this folder</string>
+    <string name="template_remove_from_folder">Remove from “%1$s”</string>
+    <string name="template_folder_empty_user">This folder is empty. Long-press a template and choose “Add to folder…”.</string>
 </resources>

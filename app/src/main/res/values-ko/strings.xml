@@ -958,4 +958,25 @@
     <string name="template_user_desc">내 템플릿 · %1$s</string>
     <string name="bullet_group_symbols">기호</string>
     <string name="bullet_group_numbers">번호</string>
+    <string name="template_new_folder">새 폴더</string>
+    <string name="template_folder_rename_title">폴더 이름 바꾸기</string>
+    <string name="template_folder_name_label">폴더 이름</string>
+    <string name="template_folder_name_hint">예: 식물</string>
+    <string name="template_folder_name_counter">%1$d/%2$d</string>
+    <string name="template_folder_name_empty">폴더 이름을 입력해 주세요.</string>
+    <string name="template_folder_name_taken">같은 이름의 폴더가 이미 있어요.</string>
+    <string name="template_folder_name_full">폴더가 최대 개수에 도달했어요. 먼저 하나를 삭제해 주세요.</string>
+    <string name="template_folder_create">만들기</string>
+    <string name="template_folder_rename">이름 바꾸기</string>
+    <string name="template_folder_delete">폴더 삭제</string>
+    <string name="template_folder_delete_title">‘%1$s’ 폴더를 삭제할까요?</string>
+    <string name="template_folder_delete_body">폴더만 삭제돼요. 안에 있던 템플릿과 그것으로 쓴 편지는 그대로 남아요.</string>
+    <string name="template_add_to_folder">폴더에 추가…</string>
+    <string name="template_move_to_folder">폴더로 이동…</string>
+    <string name="template_pick_folder_add">폴더에 추가</string>
+    <string name="template_pick_folder_move">폴더로 이동</string>
+    <string name="template_pick_folder_note">템플릿 하나를 여러 폴더에 넣을 수 있어요. 체크된 폴더를 누르면 빠져요.</string>
+    <string name="template_folder_contains">이 폴더에 있어요</string>
+    <string name="template_remove_from_folder">‘%1$s’에서 빼기</string>
+    <string name="template_folder_empty_user">이 폴더는 비어 있어요. 템플릿을 길게 눌러 ‘폴더에 추가…’를 고르세요.</string>
 </resources>
