@@ -1,0 +1,132 @@
+{
+ "id": "20",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "collect",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "片名",
+    "zh-Hant": "片名",
+    "en": "Film",
+    "ja": "作品名",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "雨夜同伞",
+    "en": "Umbrella in the Rain"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "times",
+   "label": {
+    "zh": "第几次",
+    "zh-Hant": "第幾次",
+    "en": "Viewing",
+    "ja": "何回目",
+    "ko": "몇 번째"
+   },
+   "hint": {
+    "zh": "第二次看",
+    "en": "Second time"
+   }
+  },
+  {
+   "key": "cinema",
+   "label": {
+    "zh": "影院",
+    "zh-Hant": "影院",
+    "en": "Cinema",
+    "ja": "映画館",
+    "ko": "영화관"
+   },
+   "hint": {
+    "zh": "4 号厅 · 7排 8座",
+    "en": "Hall 4 · Row 7, Seat 8"
+   }
+  },
+  {
+   "key": "company",
+   "label": {
+    "zh": "同行",
+    "zh-Hant": "同行",
+    "en": "With",
+    "ja": "一緒に",
+    "ko": "함께"
+   },
+   "hint": {
+    "zh": "一个人",
+    "en": "On my own"
+   }
+  },
+  {
+   "key": "rating",
+   "label": {
+    "zh": "评分",
+    "zh-Hant": "評分",
+    "en": "Rating",
+    "ja": "評価",
+    "ko": "평점"
+   },
+   "hint": {
+    "zh": "★★★★☆",
+    "en": "★★★★☆"
+   }
+  },
+  {
+   "key": "line",
+   "label": {
+    "zh": "台词",
+    "zh-Hant": "台詞",
+    "en": "Line",
+    "ja": "セリフ",
+    "ko": "대사"
+   },
+   "hint": {
+    "zh": "下雨的时候，伞总是不够大。",
+    "en": "An umbrella is never big enough when it rains."
+   }
+  },
+  {
+   "key": "note",
+   "label": {
+    "zh": "笔记",
+    "zh-Hant": "筆記",
+    "en": "Notes",
+    "ja": "メモ",
+    "ko": "메모"
+   },
+   "hint": {
+    "zh": "散场时外面也在下雨，和电影里一模一样。",
+    "en": "It was raining outside too, just like in the film."
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "雨夜同伞",
+   "body": "第几次：第二次看\n影院：4 号厅 · 7排 8座\n同行：一个人\n评分：★★★★☆\n台词：下雨的时候，伞总是不够大。\n散场时外面也在下雨，和电影里一模一样。",
+   "art": [
+    "rain"
+   ],
+   "date": 1797048000000
+  },
+  "en": {
+   "title": "Umbrella in the Rain",
+   "body": "Viewing: Second time\nCinema: Hall 4 · Row 7, Seat 8\nWith: On my own\nRating: ★★★★☆\nLine: An umbrella is never big enough when it rains.\nIt was raining outside too, just like in the film.",
+   "art": [
+    "rain"
+   ],
+   "date": 1797048000000
+  }
+ }
+}

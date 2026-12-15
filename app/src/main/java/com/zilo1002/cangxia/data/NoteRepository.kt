@@ -87,6 +87,7 @@ class NoteRepository(private val db: AppDatabase) {
         createdAt: Long? = null,
         paraStyle: String = "",
         stickers: String = "",
+        templateId: String = "",
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
@@ -102,7 +103,7 @@ class NoteRepository(private val db: AppDatabase) {
                         foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                         envelopeBackgroundPath = envelopeBackgroundPath,
                         envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                        envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers,
+                        envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers, templateId = templateId,
                     ),
                 )
             } else id
@@ -116,7 +117,7 @@ class NoteRepository(private val db: AppDatabase) {
                 fold = fold, foldPaperSize = foldPaperSize, envelopeColorHex = envelopeColorHex,
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
-                envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers,
+                envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers, templateId = templateId,
             )
             if (old != null) {
                 ensureBaseline(old, previousAttachments)

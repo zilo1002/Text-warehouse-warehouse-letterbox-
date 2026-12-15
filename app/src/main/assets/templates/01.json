@@ -1,0 +1,43 @@
+{
+ "id": "01",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "record",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "周末采购",
+    "en": "Weekend shopping"
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "○ ",
+ "sample": {
+  "zh": {
+   "title": "周末采购",
+   "body": "◉ 猫粮 2kg\n◉ 牛奶两瓶\n◉ 鸡蛋一盒\n○ 洗衣液补充装\n○ A5 方格本\n○ 5 号电池\n○ 给妈妈带的橘子",
+   "art": [],
+   "date": 1797652800000
+  },
+  "en": {
+   "title": "Weekend shopping",
+   "body": "◉ Cat food 2 kg\n◉ Two bottles of milk\n◉ A box of eggs\n○ Detergent refill\n○ A5 grid notebook\n○ AA batteries\n○ Oranges for Mum",
+   "art": [],
+   "date": 1797652800000
+  }
+ }
+}

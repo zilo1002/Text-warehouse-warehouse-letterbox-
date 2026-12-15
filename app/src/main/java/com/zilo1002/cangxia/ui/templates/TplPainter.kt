@@ -1,0 +1,354 @@
+package com.zilo1002.cangxia.ui.templates
+
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+
+/**
+ * 2.2.0 模板市集: draws a template the way the template drawings (scripts/art2.py, art3.py) do, in their units.
+ * Every coordinate and size is in dp of the 340 dp wide design; [s] turns dp into pixels. Text positions follow
+ * PIL's anchors: x by l / m / r, y by a (top of the ascender), m (middle) or s (baseline).
+ *
+ * With [canvas] null nothing is drawn: the same code then only measures (how tall the letter is, where
+ * the tappable items are).
+ */
+class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val path = Path()
+    private val rect = RectF()
+
+    /** The page height found by the measuring pass (backgrounds fill it); 600 dp until measured. */
+    var pageH: Float = 600f
+
+    /** Tappable places found while drawing, in dp: (box, index of the checklist item). */
+    val taps = ArrayList<Pair<RectF, Int>>()
+
+    data class Font(val family: TplFonts.Family, val size: Float, val weight: Int = 400)
+
+    fun serif(size: Float, weight: Int = 400) = Font(TplFonts.Family.SERIF, size, weight)
+    fun sans(size: Float, weight: Int = 400) = Font(TplFonts.Family.SANS, size, weight)
+    fun instrument(size: Float) = Font(TplFonts.Family.INSTRUMENT, size)
+    fun inter(size: Float, weight: Int = 400) = Font(TplFonts.Family.INTER, size, weight)
+    fun mono(size: Float, bold: Boolean = false) = Font(TplFonts.Family.MONO, size, if (bold) 700 else 400)
+
+    private fun use(font: Font, color: Int): Paint = textPaint.apply {
+        typeface = TplFonts.get(font.family, font.weight)
+        textSize = font.size * s
+        this.color = color
+        letterSpacing = 0f
+    }
+
+    fun textWidth(str: String, font: Font): Float = use(font, Color.BLACK).measureText(str) / s
+
+    /** Line box height of [font] (ascent + descent) in dp. */
+    fun lineHeight(font: Font): Float { val fm = use(font, Color.BLACK).fontMetrics; return (fm.descent - fm.ascent) / s }
+
+    /** PIL-style text: [anchor] two letters, x (l, m, r) then y (a, m, s, d). Returns the drawn width in dp. */
+    fun text(x: Float, y: Float, str: String, font: Font, color: Int, anchor: String = "la", spacing: Float = 0f): Float {
+        if (str.isEmpty()) return 0f
+        val p = use(font, color)
+        if (spacing != 0f) p.letterSpacing = spacing / font.size
+        val w = p.measureText(str)
+        val fm = p.fontMetrics
+        val px = x * s - when (anchor[0]) { 'm' -> w / 2; 'r' -> w; else -> 0f }
+        val baseline = y * s - when (anchor.getOrElse(1) { 'a' }) {
+            'a' -> fm.ascent
+            'm' -> (fm.ascent + fm.descent) / 2
+            'd' -> fm.descent
+            else -> 0f
+        }
+        canvas?.drawText(str, px, baseline, p)
+        return w / s
+    }
+
+    /** One character per row, top to bottom (竖排), centred on [x]; returns the y after the last character. */
+    fun vtext(x: Float, y: Float, str: String, font: Font, color: Int, lh: Float = 1.15f): Float {
+        var yy = y
+        for (ch in str) { text(x, yy, ch.toString(), font, color, "ma"); yy += font.size * lh }
+        return yy
+    }
+
+    /** PIL's wrap(): breaks between characters, never before closing punctuation; '\n' starts a new line. */
+    fun wrap(str: String, font: Font, maxW: Float): List<String> {
+        val p = use(font, Color.BLACK)
+        val lines = ArrayList<String>()
+        val cur = StringBuilder()
+        for (ch in str) {
+            if (ch == '\n') { lines += cur.toString(); cur.clear(); continue }
+            if (cur.isNotEmpty() && p.measureText(cur.toString() + ch) / s > maxW && ch !in NO_BREAK_BEFORE) {
+                lines += cur.toString(); cur.clear(); cur.append(ch)
+            } else cur.append(ch)
+        }
+        if (cur.isNotEmpty()) lines += cur.toString()
+        return lines
+    }
+
+    /** PIL's para(): wrapped text, line pitch size × [lh]; returns the y below the last line. */
+    fun para(x: Float, y: Float, str: String, font: Font, color: Int, maxW: Float, lh: Float = 1.6f, anchor: Char = 'l'): Float {
+        var yy = y
+        for (line in wrap(str, font, maxW)) {
+            val lx = when (anchor) { 'm' -> x + maxW / 2; 'r' -> x + maxW; else -> x }
+            text(lx, yy, line, font, color, "${anchor}a")
+            yy += font.size * lh
+        }
+        return yy
+    }
+
+    fun line(x0: Float, y0: Float, x1: Float, y1: Float, color: Int, w: Float = 1f) {
+        val c = canvas ?: return
+        paint.reset(); paint.isAntiAlias = true; paint.color = color; paint.strokeWidth = w * s; paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.BUTT
+        c.drawLine(x0 * s, y0 * s, x1 * s, y1 * s, paint)
+    }
+
+    fun hline(x0: Float, x1: Float, y: Float, color: Int, w: Float = 1f) = line(x0, y, x1, y, color, w)
+
+    fun dashed(x0: Float, x1: Float, y: Float, color: Int, dash: Float = 6f, gap: Float = 4f, w: Float = 1f) {
+        var x = x0
+        while (x < x1) { line(x, y, minOf(x + dash, x1), y, color, w); x += dash + gap }
+    }
+
+    fun rect(l: Float, t: Float, r: Float, b: Float, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f, radius: Float = 0f) {
+        val c = canvas ?: return
+        rect.set(l * s, t * s, r * s, b * s)
+        paint.reset(); paint.isAntiAlias = true
+        if (fill != null) { paint.style = Paint.Style.FILL; paint.color = fill; c.drawRoundRect(rect, radius * s, radius * s, paint) }
+        if (stroke != null) {
+            paint.style = Paint.Style.STROKE; paint.color = stroke; paint.strokeWidth = strokeW * s
+            val inset = strokeW * s / 2
+            rect.inset(inset, inset)
+            c.drawRoundRect(rect, max(0f, radius * s - inset), max(0f, radius * s - inset), paint)
+        }
+    }
+
+    fun oval(l: Float, t: Float, r: Float, b: Float, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f) {
+        val c = canvas ?: return
+        rect.set(l * s, t * s, r * s, b * s)
+        paint.reset(); paint.isAntiAlias = true
+        if (fill != null) { paint.style = Paint.Style.FILL; paint.color = fill; c.drawOval(rect, paint) }
+        if (stroke != null) {
+            paint.style = Paint.Style.STROKE; paint.color = stroke; paint.strokeWidth = strokeW * s
+            rect.inset(strokeW * s / 2, strokeW * s / 2); c.drawOval(rect, paint)
+        }
+    }
+
+    fun circle(cx: Float, cy: Float, r: Float, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f) =
+        oval(cx - r, cy - r, cx + r, cy + r, fill, stroke, strokeW)
+
+    fun polygon(points: List<Pair<Float, Float>>, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f) {
+        val c = canvas ?: return
+        path.reset()
+        points.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(x * s, y * s) else path.lineTo(x * s, y * s) }
+        path.close()
+        paint.reset(); paint.isAntiAlias = true
+        if (fill != null) { paint.style = Paint.Style.FILL; paint.color = fill; c.drawPath(path, paint) }
+        if (stroke != null) { paint.style = Paint.Style.STROKE; paint.color = stroke; paint.strokeWidth = strokeW * s; paint.strokeJoin = Paint.Join.MITER; c.drawPath(path, paint) }
+    }
+
+    fun polyline(points: List<Pair<Float, Float>>, color: Int, w: Float, round: Boolean = true) {
+        val c = canvas ?: return
+        path.reset()
+        points.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(x * s, y * s) else path.lineTo(x * s, y * s) }
+        paint.reset(); paint.isAntiAlias = true; paint.style = Paint.Style.STROKE; paint.color = color; paint.strokeWidth = w * s
+        if (round) { paint.strokeJoin = Paint.Join.ROUND; paint.strokeCap = Paint.Cap.ROUND }
+        c.drawPath(path, paint)
+    }
+
+    /** Five-pointed star as in the drawings (outer radius [r], inner 0.45 r). */
+    fun star(cx: Float, cy: Float, r: Float, fill: Int?, stroke: Int? = null, strokeW: Float = 1f) {
+        val pts = (0 until 10).map { j ->
+            val a = -PI / 2 + j * PI / 5; val rr = if (j % 2 == 0) r else r * 0.45f
+            (cx + rr * cos(a)).toFloat() to (cy + rr * sin(a)).toFloat()
+        }
+        polygon(pts, fill, stroke, strokeW)
+    }
+
+    /** Runs [block] with the canvas rotated clockwise by [deg] around (cx, cy) in dp (PIL angles turn the other way). */
+    inline fun rotated(cx: Float, cy: Float, deg: Float, block: () -> Unit) {
+        val c = canvas
+        if (c == null || deg == 0f) { block(); return }
+        c.save(); c.rotate(deg, cx * s, cy * s); block(); c.restore()
+    }
+
+    /** Runs [block] with everything drawn at [alpha] (0–1). */
+    inline fun faded(alpha: Float, block: () -> Unit) {
+        val c = canvas
+        if (c == null || alpha >= 1f) { block(); return }
+        c.saveLayerAlpha(null, (alpha * 255).toInt().coerceIn(0, 255)); block(); c.restore()
+    }
+
+    /** Draws [bmp] cropped to fill the box (PIL's cover()), with the crop centred at (cx, cy) of the picture. */
+    fun cover(bmp: Bitmap?, l: Float, t: Float, w: Float, h: Float, cx: Float = .5f, cy: Float = .5f, radius: Float = 0f, alpha: Int = 255) {
+        val c = canvas ?: return
+        if (bmp == null || bmp.width == 0 || bmp.height == 0) return
+        val sc = max(w * s / bmp.width, h * s / bmp.height)
+        val dx = (bmp.width * sc - w * s) * cx
+        val dy = (bmp.height * sc - h * s) * cy
+        val m = Matrix().apply { setScale(sc, sc); postTranslate(l * s - dx, t * s - dy) }
+        paint.reset(); paint.isAntiAlias = true; paint.isFilterBitmap = true; paint.alpha = alpha
+        paint.shader = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(m) }
+        rect.set(l * s, t * s, (l + w) * s, (t + h) * s)
+        c.drawRoundRect(rect, radius * s, radius * s, paint)
+        paint.shader = null
+    }
+
+    /** [bmp] scaled to [w] wide (PIL's fit_w), top-left at (l, t); returns its height in dp. */
+    fun fitWidth(bmp: Bitmap?, l: Float, t: Float, w: Float): Float {
+        if (bmp == null || bmp.width == 0) return 0f
+        val h = w * bmp.height / bmp.width
+        cover(bmp, l, t, w, h)
+        return h
+    }
+
+    /** Fades the box from [startFrac] of its height to its bottom into [bg] (PIL's fade()). */
+    fun fadeToColor(l: Float, t: Float, w: Float, h: Float, startFrac: Float, bg: Int, endFrac: Float = 1f) {
+        val c = canvas ?: return
+        val y0 = (t + h * startFrac) * s; val y1 = (t + h * endFrac) * s
+        paint.reset()
+        paint.shader = LinearGradient(0f, y0, 0f, y1, bg and 0x00FFFFFF, bg or (0xFF shl 24), Shader.TileMode.CLAMP)
+        c.drawRect(l * s, y0, (l + w) * s, (t + h) * s, paint)
+        paint.shader = null
+    }
+
+    /** A soft drop shadow under a box (blur ≈ [blur] dp, moved down [off] dp). */
+    fun shadow(l: Float, t: Float, r: Float, b: Float, blur: Float = 6f, off: Float = 4f, alpha: Int = 60, radius: Float = 0f) {
+        val c = canvas ?: return
+        val steps = 6
+        paint.reset(); paint.isAntiAlias = true; paint.style = Paint.Style.FILL
+        for (i in steps downTo 1) {
+            val grow = blur * i / steps
+            paint.color = Color.argb((alpha / (steps * 0.9f)).toInt().coerceIn(1, 255), 0, 0, 0)
+            rect.set((l - grow * .5f) * s, (t - grow * .5f + off) * s, (r + grow * .5f) * s, (b + grow * .5f + off) * s)
+            c.drawRoundRect(rect, (radius + grow) * s, (radius + grow) * s, paint)
+        }
+    }
+
+    /** A strip of semi-transparent tape centred at (cx, cy); [deg] is a PIL angle (counter-clockwise). */
+    fun tape(cx: Float, cy: Float, w: Float, h: Float, deg: Float, argb: Int) =
+        rotated(cx, cy, -deg) { rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill = argb) }
+
+    /** art3.ring_stamp: double ring (1.6 dp outside, 0.8 dp inside, 4 dp apart) with 1–2 characters, at 85 %. */
+    fun ringStamp(cx: Float, cy: Float, r: Float, label: String, color: Int, deg: Float = -8f) = faded(.85f) {
+        rotated(cx, cy, -deg) {
+            circle(cx, cy, r, stroke = color, strokeW = 1.6f)
+            circle(cx, cy, r - 4f, stroke = color, strokeW = .8f)
+            text(cx, cy, label, serif(r * .5f, 600), color, "mm")
+        }
+    }
+
+    /** art2.seal: filled rounded square with 1–2 characters (or four in two columns, right column first). */
+    fun seal(cx: Float, cy: Float, size: Float, color: Int, label: String, deg: Float = 0f) = rotated(cx, cy, -deg) {
+        val l = cx - size / 2; val t = cy - size / 2
+        rect(l, t, l + size, t + size, fill = color, radius = 3f)
+        val ink = Color.argb(235, 255, 250, 240)
+        if (label.length <= 2) text(cx, cy, label, sans(size * .42f, 700), ink, "mm")
+        else {
+            val f = sans(size * .36f, 700)
+            label.take(4).forEachIndexed { i, ch ->
+                val x = l + size * (if (i < 2) .72f else .28f); val y = t + size * (if (i % 2 == 0) .29f else .71f)
+                text(x, y, ch.toString(), f, ink, "mm")
+            }
+        }
+    }
+
+    /** tpl.stamp_circle: postmark with two lines of text. */
+    fun postmark(cx: Float, cy: Float, r: Float, color: Int, line1: String, line2: String, f1: Font, f2: Font, deg: Float = -12f) =
+        rotated(cx, cy, -deg) {
+            circle(cx, cy, r, stroke = color, strokeW = 2f)
+            circle(cx, cy, r * .78f, stroke = color, strokeW = 1f)
+            text(cx, cy - r * .18f, line1, f1, color, "mm")
+            text(cx, cy + r * .28f, line2, f2, color, "mm")
+        }
+
+    /** Barcode bars from [seed] between x0 and x1 (bar widths 1–3 dp, gaps from [gaps]). */
+    fun barcode(x0: Float, x1: Float, top: Float, h: Float, color: Int, seed: Int, gaps: IntArray = intArrayOf(2, 3, 4)) {
+        val r = java.util.Random(seed.toLong())
+        val widths = intArrayOf(1, 1, 2, 3)
+        var x = x0
+        while (x < x1) {
+            val w = widths[r.nextInt(widths.size)].toFloat()
+            rect(x, top, x + w, top + h, fill = color)
+            x += w + gaps[r.nextInt(gaps.size)]
+        }
+    }
+
+    /** art3.warm_paper: paper colour, short fibres and fine grain over [h] dp of height. */
+    fun warmPaper(h: Float, bg: Int, fibre: Int, seed: Int) {
+        val c = canvas ?: return
+        c.drawColor(bg)
+        val r = java.util.Random(seed.toLong())
+        val count = (260 * (h / 600f)).toInt()
+        paint.reset(); paint.isAntiAlias = true; paint.color = fibre; paint.strokeWidth = maxOf(1f, s / 3f); paint.style = Paint.Style.STROKE
+        repeat(count) {
+            val x = r.nextFloat() * width; val y = r.nextFloat() * h
+            val l = 4 + r.nextFloat() * 12
+            val a = r.nextFloat() * PI
+            c.drawLine(x * s, y * s, (x + l * cos(a)).toFloat() * s, (y + l * sin(a)).toFloat() * s, paint)
+        }
+        grain(h, 6)
+    }
+
+    /** Draws [block] in its own layer, where [punch] cuts transparent holes (ticket notches). */
+    inline fun layer(block: () -> Unit) {
+        val c = canvas
+        if (c == null) { block(); return }
+        c.saveLayer(null, null); block(); c.restore()
+    }
+
+    fun punch(cx: Float, cy: Float, r: Float) {
+        val c = canvas ?: return
+        paint.reset(); paint.isAntiAlias = true
+        paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        c.drawCircle(cx * s, cy * s, r * s, paint)
+        paint.xfermode = null
+    }
+
+    /** Fine monochrome grain like PIL's grain(img, amt): a repeating noise tile, strength [amt]. */
+    fun grain(h: Float, amt: Int) {
+        val c = canvas ?: return
+        val tile = TplNoise.tile()
+        paint.reset()
+        paint.shader = BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+        paint.alpha = (amt * 9).coerceIn(0, 255)
+        c.drawRect(0f, 0f, width * s, h * s, paint)
+        paint.shader = null
+    }
+
+    companion object {
+        const val NO_BREAK_BEFORE = "，。、；：！？）」』”’,."
+
+        fun hex(h: String, alpha: Int = 255): Int {
+            val v = h.removePrefix("#").toLong(16).toInt()
+            return Color.argb(alpha, (v shr 16) and 255, (v shr 8) and 255, v and 255)
+        }
+        fun argb(r: Int, g: Int, b: Int, a: Int = 255) = Color.argb(a, r, g, b)
+    }
+}
+
+/** One shared grey noise tile (overlay grain). */
+internal object TplNoise {
+    @Volatile private var bmp: Bitmap? = null
+    fun tile(): Bitmap = bmp ?: synchronized(this) {
+        bmp ?: run {
+            val n = 96
+            val r = java.util.Random(7)
+            val px = IntArray(n * n) {
+                val v = (r.nextGaussian() * 40).toInt()
+                if (v >= 0) Color.argb(v.coerceAtMost(255), 255, 255, 255) else Color.argb((-v).coerceAtMost(255), 0, 0, 0)
+            }
+            Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888).also { bmp = it }
+        }
+    }
+}

@@ -58,6 +58,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.SideEffect
@@ -149,12 +150,17 @@ private data class EditorSnapshot(
     val stickers: List<PlacedSticker>,
     val paraStyle: String,
     val textAlign: String,
+    /** 2.2.0 换模板: the template and the look it set, so 上一步 takes a template change back. */
+    val look: TemplateLook = TemplateLook(),
 )
+
+/** 2.2.0: what choosing a template sets on a letter (its body is never touched). */
+internal data class TemplateLook(val templateId: String = "", val backgroundKey: String = "", val fontFamily: String = "", val fontColorHex: String = "")
 
 /** Only the cursor moved: not a step of its own. */
 private fun sameEditorContent(a: EditorSnapshot, b: EditorSnapshot): Boolean =
     a.text == b.text && a.attachments == b.attachments && a.stickers == b.stickers &&
-        a.paraStyle == b.paraStyle && a.textAlign == b.textAlign
+        a.paraStyle == b.paraStyle && a.textAlign == b.textAlign && a.look == b.look
 
 /**
  * Rich editor (milestone 2).
@@ -175,8 +181,13 @@ fun EditorScreen(
     onBack: () -> Unit,
     /** 1.9.1: the letter was emptied and deleted for good on leaving. */
     onDeleted: () -> Unit = onBack,
-    /** 2.0.1: "checklist" starts a new letter as a to-do list (its first line a ○ item). */
+    /** 2.0.1: "checklist" starts a new letter as a to-do list (its first line a ○ item); 2.2.0: a template id ("09") starts a letter from that template. */
     template: String = "",
+    /** 2.2.0 换模板: opens the template market to pick a template for this letter. */
+    onChangeTemplate: (() -> Unit)? = null,
+    /** 2.2.0: the template picked in the market ("none" = back to plain paper), or null. */
+    pickedTemplate: String? = null,
+    onPickedTemplateUsed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -228,6 +239,8 @@ fun EditorScreen(
     var selectedDivider by remember { mutableStateOf<Int?>(null) }
     // 1.6.8: 取消标题 — a letter without a title hides the title field (an empty title is stored as before).
     var showTitle by remember { mutableStateOf(true) }
+    // 2.2.0 模板市集: the template this letter is laid out with ("" = plain letter).
+    var templateId by remember { mutableStateOf("") }
     var fold by remember { mutableStateOf("none") }
     var foldPaperSize by remember { mutableStateOf("a4") }
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
@@ -267,7 +280,7 @@ fun EditorScreen(
     fun editorSignature(): String = listOf(
         title.trim(), bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY,
         envelopePatternKey, mood, tags.joinToString(","), backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign,
-        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, StickerLayer.encode(stickers),
+        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, StickerLayer.encode(stickers), templateId,
         attachments.joinToString("|") { "${it.kind}#${it.path}#${it.extra}#${it.stickerEmoji}#${it.anchorId}#${it.layout.encode()}#${it.scale},${it.rotation},${it.offsetX},${it.offsetY}" },
     ).joinToString("\u0001")
     var baselineSignature by remember { mutableStateOf<String?>(null) }
@@ -294,6 +307,7 @@ fun EditorScreen(
                 textAlign = it.textAlign
                 paraStyle = it.paraStyle
                 stickers = StickerLayer.parse(it.stickers)
+                templateId = it.templateId
                 fold = it.fold
                 foldPaperSize = it.foldPaperSize
                 envelopeColorHex = it.envelopeColorHex
@@ -313,6 +327,21 @@ fun EditorScreen(
         // 2.0.1 清单: a fresh checklist opens on its first ○ item (unchanged, so leaving it blank still discards it).
         val freshChecklist = template == CHECKLIST_TEMPLATE && (noteId == null || noteId <= 0) && draft == null && instanceBody == null
         if (freshChecklist) bodyState = TextFieldValue(CHECKLIST_START, TextRange(CHECKLIST_START.length))
+        // 2.2.0 模板市集: a new letter from a template opens with the template's look and its field lines.
+        val freshTemplate = if ((noteId == null || noteId <= 0) && draft == null && instanceBody == null && template != CHECKLIST_TEMPLATE && template.isNotEmpty()) {
+            withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, template) }
+        } else null
+        if (freshTemplate != null) {
+            templateId = freshTemplate.id
+            backgroundKey = freshTemplate.background
+            fontFamily = freshTemplate.fontFamily
+            fontColorHex = freshTemplate.textColor
+            val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
+            val start = freshTemplate.skeleton(lang)
+            val firstLineEnd = start.indexOf('\n').let { if (it < 0) start.length else it }
+            bodyState = TextFieldValue(start, TextRange(firstLineEnd))
+            com.zilo1002.cangxia.ui.templates.TemplateMarketPrefs.markUsed(context, freshTemplate.id)
+        }
         if (baselineSignature == null) baselineSignature = editorSignature()
         if (draft != null) {
             title = draft.title
@@ -329,6 +358,7 @@ fun EditorScreen(
                 textAlign = rich.optString("textAlign", textAlign)
                 paraStyle = rich.optString("paraStyle", paraStyle)
                 if (rich.has("stickers")) stickers = StickerLayer.parse(rich.optString("stickers"))
+                templateId = rich.optString("templateId", templateId)
                 fold = rich.optString("fold", fold)
                 foldPaperSize = rich.optString("foldPaperSize", foldPaperSize)
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
@@ -360,7 +390,7 @@ fun EditorScreen(
         }
         instanceTitle?.let { title = it }
         instanceBody?.let { body -> bodyState = TextFieldValue(body, TextRange(instanceCursor.coerceIn(0, body.length))) }
-        showTitle = title.isNotBlank() || bodyState.text.isEmpty() || freshChecklist
+        showTitle = title.isNotBlank() || bodyState.text.isEmpty() || freshChecklist || templateId.isNotEmpty()
         loaded = true
     }
     // 1.6.8: lines aligned on their own keep their alignment while lines are added or removed above them.
@@ -398,7 +428,7 @@ fun EditorScreen(
     // Rich local draft auto-save, including metadata and media placement.
     // 1.8.1: copied only when the attachments change, not on every recomposition.
     val attachmentSnapshot = remember { derivedStateOf { attachments.toList() } }.value
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot, stickers) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot, stickers, templateId) {
         if (!loaded || saving) return@LaunchedEffect
         delay(600)
         if (saving) return@LaunchedEffect
@@ -412,6 +442,7 @@ fun EditorScreen(
                 .put("envelopePatternKey", envelopePatternKey)
                 .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
                 .put("stickers", StickerLayer.encode(stickers))
+                .put("templateId", templateId)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -605,6 +636,7 @@ fun EditorScreen(
                     createdAt = if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt,
                     paraStyle = paraStyle,
                     stickers = StickerLayer.encode(stickers),
+                    templateId = templateId,
                 )
                 // Media removed while writing (and not brought back with 上一步) is deleted now.
                 val kept = attachments.map { it.path }.toSet() + envelopeBackgroundPath +
@@ -628,7 +660,10 @@ fun EditorScreen(
     val history = remember { EditHistory<EditorSnapshot>(same = ::sameEditorContent) }
     var canUndo by remember { mutableStateOf(false) }
     var canRedo by remember { mutableStateOf(false) }
-    fun liveSnapshot() = EditorSnapshot(bodyState.text, bodyState.selection, attachments.toList(), stickers, paraStyle, textAlign)
+    fun liveSnapshot() = EditorSnapshot(
+        bodyState.text, bodyState.selection, attachments.toList(), stickers, paraStyle, textAlign,
+        TemplateLook(templateId, backgroundKey, fontFamily, fontColorHex),
+    )
     LaunchedEffect(loaded) {
         if (!loaded) return@LaunchedEffect
         history.reset(liveSnapshot())
@@ -652,6 +687,12 @@ fun EditorScreen(
         stickers = snap.stickers
         paraStyle = snap.paraStyle
         textAlign = snap.textAlign
+        if (snap.look.backgroundKey.isNotEmpty()) {
+            templateId = snap.look.templateId
+            backgroundKey = snap.look.backgroundKey
+            fontFamily = snap.look.fontFamily
+            fontColorHex = snap.look.fontColorHex
+        }
         selectedSticker = null
         selectedMedia = null
         selectedDivider = null
@@ -665,6 +706,36 @@ fun EditorScreen(
         history.redo(liveSnapshot())?.let(::applySnapshot)
         canUndo = history.canUndo
         canRedo = history.canRedo
+    }
+
+    // 2.2.0: a template letter's title field hints what goes there (活动 / 片名 …).
+    val editorTemplate by produceState<com.zilo1002.cangxia.data.templates.LetterTemplate?>(null, templateId) {
+        value = if (templateId.isEmpty()) null else withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, templateId) }
+    }
+    val templateTitleHint = editorTemplate?.field("title")?.let { f ->
+        val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
+        f.hint(lang).ifEmpty { f.label(lang) }
+    }?.takeIf { it.isNotEmpty() }
+
+    // 2.2.0 换模板: only the look changes (template, paper, font, ink); the text and pictures stay exactly as they are.
+    // 上一步 takes it back like any other change.
+    LaunchedEffect(pickedTemplate, loaded) {
+        val picked = pickedTemplate ?: return@LaunchedEffect
+        if (!loaded) return@LaunchedEffect
+        if (picked == com.zilo1002.cangxia.ui.templates.TemplateMarketPrefs.NO_TEMPLATE) {
+            templateId = ""
+        } else {
+            val t = withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, picked) }
+            if (t != null) {
+                templateId = t.id
+                backgroundKey = t.background
+                fontFamily = t.fontFamily
+                fontColorHex = t.textColor
+                showTitle = true
+                com.zilo1002.cangxia.ui.templates.TemplateMarketPrefs.markUsed(context, t.id)
+            }
+        }
+        onPickedTemplateUsed()
     }
 
     /**
@@ -916,6 +987,7 @@ fun EditorScreen(
                     canRedo = canRedo,
                     onUndo = ::undo,
                     onRedo = ::redo,
+                    onChangeTemplate = onChangeTemplate,
                 )
             }
         },
@@ -996,7 +1068,7 @@ fun EditorScreen(
                 onValueChange = { title = it },
                 placeholder = {
                     Text(
-                        text = stringResource(R.string.editor_title_hint),
+                        text = templateTitleHint ?: stringResource(R.string.editor_title_hint),
                         style = MaterialTheme.typography.titleLarge,
                         color = hintColor,
                     )

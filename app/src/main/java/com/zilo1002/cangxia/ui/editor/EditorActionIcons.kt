@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.HorizontalSplit
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -55,6 +56,8 @@ internal object EditorActionIcons {
     val video = Icons.Default.Videocam
     val background = Icons.Default.Palette
     val paper = Icons.Default.Description
+    /** 2.2.0 换模板. */
+    val template = Icons.Default.Dashboard
     val fold = Icons.Default.Star
     val bullet = Icons.Default.FormatListBulleted
     val emoji = Icons.Default.EmojiEmotions

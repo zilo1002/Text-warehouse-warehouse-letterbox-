@@ -111,7 +111,8 @@ fun HomeScreen(
     viewModel: CangxiaViewModel,
     onCreateClick: () -> Unit,
     /** 2.0.1: long-press on + → 普通笔记 / 清单. */
-    onCreateChecklist: () -> Unit = onCreateClick,
+    /** 2.2.0: long-press ➕ → 模板市集. */
+    onOpenTemplateMarket: () -> Unit = onCreateClick,
     onNoteClick: (Note) -> Unit,
     onStackNoteClick: (Note) -> Unit,
     onCalendarClick: () -> Unit,
@@ -428,7 +429,7 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            // 2.0.1: tap = new note; long-press opens 普通笔记 / 清单.
+            // 2.0.1: tap = new note; long-press opens 普通笔记 / 模板市集 (2.2.0; 清单 is now template 01).
             var createMenu by remember { mutableStateOf(false) }
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
             Box {
@@ -464,8 +465,8 @@ fun HomeScreen(
                         onClick = { createMenu = false; onCreateClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.create_checklist)) },
-                        onClick = { createMenu = false; onCreateChecklist() },
+                        text = { Text(stringResource(R.string.template_market_title)) },
+                        onClick = { createMenu = false; onOpenTemplateMarket() },
                     )
                 }
             }

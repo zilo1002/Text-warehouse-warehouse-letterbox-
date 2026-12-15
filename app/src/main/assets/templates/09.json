@@ -1,0 +1,131 @@
+{
+ "id": "09",
+ "version": 1,
+ "minAppVersion": "2.2.0",
+ "category": "travel",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "活动",
+    "zh-Hant": "活動",
+    "en": "Event",
+    "ja": "イベント",
+    "ko": "행사"
+   },
+   "hint": {
+    "zh": "坂本龙一 · 音乐的美术馆",
+    "en": "Ryuichi Sakamoto · A Museum of Music"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "date",
+   "label": {
+    "zh": "日期",
+    "zh-Hant": "日期",
+    "en": "Date",
+    "ja": "日付",
+    "ko": "날짜"
+   },
+   "hint": {
+    "zh": "12月6日 周日",
+    "en": "Sun, Dec 6"
+   }
+  },
+  {
+   "key": "venue",
+   "label": {
+    "zh": "场馆",
+    "zh-Hant": "場館",
+    "en": "Venue",
+    "ja": "会場",
+    "ko": "장소"
+   },
+   "hint": {
+    "zh": "木木美术馆",
+    "en": "M Woods Museum"
+   }
+  },
+  {
+   "key": "time",
+   "label": {
+    "zh": "时间",
+    "zh-Hant": "時間",
+    "en": "Time",
+    "ja": "時間",
+    "ko": "시간"
+   },
+   "hint": {
+    "zh": "14:30",
+    "en": "14:30"
+   }
+  },
+  {
+   "key": "seat",
+   "label": {
+    "zh": "座位",
+    "zh-Hant": "座位",
+    "en": "Seat",
+    "ja": "座席",
+    "ko": "좌석"
+   },
+   "hint": {
+    "zh": "自由入场",
+    "en": "Free seating"
+   }
+  },
+  {
+   "key": "price",
+   "label": {
+    "zh": "票价",
+    "zh-Hant": "票價",
+    "en": "Price",
+    "ja": "料金",
+    "ko": "가격"
+   },
+   "hint": {
+    "zh": "¥ 180.00",
+    "en": "¥ 180.00"
+   }
+  },
+  {
+   "key": "number",
+   "label": {
+    "zh": "票号",
+    "zh-Hant": "票號",
+    "en": "No.",
+    "ja": "番号",
+    "ko": "번호"
+   },
+   "hint": {
+    "zh": "202612060047",
+    "en": "202612060047"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "坂本龙一 · 音乐的美术馆",
+   "body": "日期：12月6日 周日\n场馆：木木美术馆\n时间：14:30\n座位：自由入场\n票价：¥ 180.00\n票号：202612060047",
+   "art": [
+    "hall"
+   ],
+   "date": 1796538600000
+  },
+  "en": {
+   "title": "Ryuichi Sakamoto · A Museum of Music",
+   "body": "Date: Sun, Dec 6\nVenue: M Woods Museum\nTime: 14:30\nSeat: Free seating\nPrice: ¥ 180.00\nNo.: 202612060047",
+   "art": [
+    "hall"
+   ],
+   "date": 1796538600000
+  }
+ }
+}

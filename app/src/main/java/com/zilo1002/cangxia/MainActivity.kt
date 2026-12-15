@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
         com.zilo1002.cangxia.data.UserFontStore.init(applicationContext)
         // Chinese fonts downloaded on first use (1.7.1): index the ones already on this device.
         com.zilo1002.cangxia.data.CloudFonts.init(applicationContext)
+        com.zilo1002.cangxia.ui.templates.TplFonts.init(applicationContext)
         // The unlock state lives in a ViewModel: it survives rotation and fold/unfold (the activity is recreated)
         // without asking for the screen lock again, but never survives process death, so a killed app relocks.
         val lockSession = ViewModelProvider(this)[DiaryLockSession::class.java]
@@ -217,7 +219,7 @@ class MainActivity : ComponentActivity() {
                                     HomeScreen(
                                         viewModel = viewModel,
                                         onCreateClick = { navController.navigate("editor?noteId=-1") },
-                                        onCreateChecklist = { navController.navigate("editor?noteId=-1&template=checklist") },
+                                        onOpenTemplateMarket = { navController.navigate("market") },
                                         onNoteClick = { note -> readingFromStack = false; openNote(note) },
                                         onStackNoteClick = openStackNote,
                                         twoPaneToggleVisible = layout.toggleVisible,
@@ -302,6 +304,42 @@ class MainActivity : ComponentActivity() {
                             LegalScreen(doc = doc, onBack = { navController.popBackStack() })
                         }
                     }
+                    // 2.2.0 模板市集: the market, a template's details, and (pick=true) choosing one in 换模板.
+                    composable(
+                        route = "market?pick={pick}",
+                        arguments = listOf(navArgument("pick") { type = NavType.BoolType; defaultValue = false }),
+                    ) { entry ->
+                        val picking = entry.arguments?.getBoolean("pick") ?: false
+                        SystemBarsFrame {
+                            com.zilo1002.cangxia.ui.templates.TemplateMarketScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpen = { id -> navController.navigate("template/$id?pick=$picking") },
+                                picking = picking,
+                                onPickNone = { returnPickedTemplate(navController, com.zilo1002.cangxia.ui.templates.TemplateMarketPrefs.NO_TEMPLATE) },
+                            )
+                        }
+                    }
+                    composable(
+                        route = "template/{id}?pick={pick}",
+                        arguments = listOf(
+                            navArgument("id") { type = NavType.StringType },
+                            navArgument("pick") { type = NavType.BoolType; defaultValue = false },
+                        ),
+                    ) { entry ->
+                        val id = entry.arguments?.getString("id").orEmpty()
+                        val picking = entry.arguments?.getBoolean("pick") ?: false
+                        SystemBarsFrame {
+                            com.zilo1002.cangxia.ui.templates.TemplateDetailScreen(
+                                id = id,
+                                picking = picking,
+                                onBack = { navController.popBackStack() },
+                                onUse = { chosen ->
+                                    if (picking) returnPickedTemplate(navController, chosen)
+                                    else navController.navigate("editor?noteId=-1&template=$chosen") { popUpTo("home") }
+                                },
+                            )
+                        }
+                    }
                     composable("trash") {
                         SystemBarsFrame {
                             com.zilo1002.cangxia.ui.trash.TrashScreen(
@@ -338,6 +376,7 @@ class MainActivity : ComponentActivity() {
                     ) { backStackEntry ->
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
                         val returnView = backStackEntry.arguments?.getString("returnView") ?: "home"
+                        val pickedTemplate by backStackEntry.savedStateHandle.getStateFlow(PICKED_TEMPLATE, "").collectAsState()
                         EditorScreen(
                             noteId = noteId.takeIf { it > 0 },
                             template = backStackEntry.arguments?.getString("template").orEmpty(),
@@ -355,6 +394,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onBack = { navController.popBackStack() },
+                            // 2.2.0 换模板: pick in the market; the choice comes back through this entry's saved state.
+                            onChangeTemplate = { navController.navigate("market?pick=true") },
+                            pickedTemplate = pickedTemplate.ifEmpty { null },
+                            onPickedTemplateUsed = { backStackEntry.savedStateHandle[PICKED_TEMPLATE] = "" },
                             onDeleted = {
                                 val home = editorSaveReturnDestination(returnView) ?: "home"
                                 if (!navController.popBackStack(home, inclusive = false)) navController.popBackStack()
@@ -441,6 +484,17 @@ class DiaryLockSession : ViewModel() {
         unlocked = !lockEnabled
         promptRequested = lockEnabled
     }
+}
+
+/** 2.2.0 换模板: where the market hands the chosen template back to the editor. */
+private const val PICKED_TEMPLATE = "picked_template"
+private const val EDITOR_ROUTE = "editor?noteId={noteId}&returnView={returnView}&template={template}"
+
+/** Back to the editor that opened the market (picking), carrying the chosen template id. */
+private fun returnPickedTemplate(navController: androidx.navigation.NavHostController, id: String) {
+    if (navController.popBackStack(EDITOR_ROUTE, inclusive = false)) {
+        navController.currentBackStackEntry?.savedStateHandle?.set(PICKED_TEMPLATE, id)
+    } else navController.popBackStack()
 }
 
 /** 1.8.8: the 关于 page route ("about?update={update}"). */

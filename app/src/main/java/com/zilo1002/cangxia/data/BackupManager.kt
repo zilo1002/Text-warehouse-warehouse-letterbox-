@@ -429,6 +429,7 @@ object BackupManager {
         .put("envelopePatternKey", envelopePatternKey)
         .put("paraStyle", paraStyle).put("pinnedAt", pinnedAt)
         .put("stickers", stickers)
+        .put("templateId", templateId)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -444,6 +445,7 @@ object BackupManager {
         envelopePatternKey = optString("envelopePatternKey", "none"),
         paraStyle = optString("paraStyle", ""), pinnedAt = optLong("pinnedAt", 0L).coerceAtLeast(0L),
         stickers = optString("stickers", ""),
+        templateId = optString("templateId", ""),
     )
 }
 

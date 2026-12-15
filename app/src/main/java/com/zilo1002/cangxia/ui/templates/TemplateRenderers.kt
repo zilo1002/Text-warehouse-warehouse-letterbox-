@@ -1,0 +1,85 @@
+package com.zilo1002.cangxia.ui.templates
+
+import android.graphics.Bitmap
+import com.zilo1002.cangxia.data.ChoiceMarks
+import com.zilo1002.cangxia.data.templates.LetterTemplate
+import com.zilo1002.cangxia.data.templates.TemplateDoc
+import com.zilo1002.cangxia.util.tr
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** What one template drawing needs: the letter read through the template, and its pictures. */
+class TplInput(
+    val template: LetterTemplate,
+    val doc: TemplateDoc,
+    val lang: String,
+    /** The n-th picture place: the writer's photo, or the sample's picture in the market. */
+    val photo: (Int) -> Bitmap?,
+    /** A decoration from assets/templates/art (basket, plum branch, …). */
+    val art: (String) -> Bitmap?,
+    /** Draw the template's own paper (false when the writer chose another background for the letter). */
+    val drawBackground: Boolean = true,
+    /** True in the market: empty fields show their example text. */
+    val sample: Boolean = false,
+) {
+    val name: String get() = TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty()
+
+    fun value(key: String): String = doc.value(key)
+
+    /** The field's grey hint (placeholder) for [key] in this language. */
+    fun hint(key: String): String = template.field(key)?.hint(lang).orEmpty()
+
+    fun label(key: String): String = template.field(key)?.label(lang).orEmpty()
+
+    /** Date in the template's short style: 12月19日 / Dec 19 / 12월 19일. */
+    fun shortDate(): String = format(tr(com.zilo1002.cangxia.R.string.template_date_short))
+
+    /** 2026.12.12 */
+    fun dotDate(): String = format("yyyy.MM.dd")
+
+    fun format(pattern: String): String {
+        val locale = when (lang) { "en" -> Locale.ENGLISH; "ja" -> Locale.JAPANESE; "ko" -> Locale.KOREAN; "zh-Hant" -> Locale.TRADITIONAL_CHINESE; else -> Locale.SIMPLIFIED_CHINESE }
+        return DateTimeFormatter.ofPattern(pattern, locale).format(Instant.ofEpochMilli(doc.date).atZone(ZoneId.systemDefault()))
+    }
+
+    /** Checklist items among the text lines: (text, checked or null when the line has no mark). */
+    fun checklist(): List<Pair<String, Boolean?>> = doc.lines.filter { it.isNotBlank() }.map { line ->
+        val t = line.trimStart()
+        val c = t.firstOrNull()
+        when {
+            c != null && (ChoiceMarks.isBox(c) || ChoiceMarks.isRadio(c)) ->
+                t.drop(1).trimStart() to (c == ChoiceMarks.BOX_ON || c == ChoiceMarks.RADIO_ON)
+            else -> t to null
+        }
+    }
+}
+
+/** Draws one template and returns how tall it is in dp (at least the design's 600 dp). */
+fun interface TplRenderer {
+    fun draw(p: TplPainter, d: TplInput): Float
+}
+
+object TemplateRenderers {
+    private val renderers: Map<String, TplRenderer> = mapOf(
+        "01" to TplRenderer(::drawT01),
+        "09" to TplRenderer(::drawT09),
+        "20" to TplRenderer(::drawT20),
+    )
+
+    fun get(id: String): TplRenderer? = renderers[id]
+}
+
+/** Colours of the 2.2.0 visual system (SPEC 第三节). */
+internal object Tv {
+    val PAPER = TplPainter.hex("#F3EDE3")
+    val FIBRE = TplPainter.hex("#E4DACB")
+    val CARD = TplPainter.hex("#FBF8F2")
+    val INK = TplPainter.hex("#2B2622")
+    val SUB = TplPainter.hex("#8A7E72")
+    val RUST = TplPainter.hex("#B5523B")
+    val GREEN = TplPainter.hex("#2F5D4A")
+    val LINE = TplPainter.hex("#D9CFC2")
+    val FRAME = TplPainter.hex("#FCFAF5")
+}

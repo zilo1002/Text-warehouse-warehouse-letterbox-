@@ -35,6 +35,16 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testDebugUnitTest
 
+      # 2.2.0 模板市集: every template drawn with its example, to lay beside its design image.
+      - name: Upload template drawings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: template-shots
+          path: app/build/template-shots
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Build debug APK for CI validation only
         run: ./gradlew :app:assembleDebug
 

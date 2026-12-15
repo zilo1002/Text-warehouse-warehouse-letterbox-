@@ -56,6 +56,9 @@ object CloudFonts {
         _ready.value = d.listFiles()?.filter { it.isFile && it.name.endsWith(".ttf") }?.map { it.name }?.toSet().orEmpty()
     }
 
+    /** Tests: index [context]'s font folder again (files copied in after an earlier test's init). */
+    internal fun reindexForTests(context: Context) { dir = null; init(context) }
+
     fun isReady(spec: Spec): Boolean = spec.file in _ready.value
 
     /** The verified local file, or null when it is not downloaded yet. */

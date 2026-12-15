@@ -75,4 +75,7 @@ data class Note(
     /** 1.8.9 贴纸层: stickers floating over the letter, see [StickerLayer]; "" = none. */
     @ColumnInfo(defaultValue = "''")
     val stickers: String = "",
+    /** 2.2.0 模板市集: the template the letter is laid out with (e.g. "09"); "" = a plain letter. */
+    @ColumnInfo(defaultValue = "''")
+    val templateId: String = "",
 )

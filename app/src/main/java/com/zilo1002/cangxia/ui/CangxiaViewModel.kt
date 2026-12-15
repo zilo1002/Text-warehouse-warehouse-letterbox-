@@ -197,6 +197,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         createdAt: Long? = null,
         paraStyle: String = "",
         stickers: String = "",
+        templateId: String = "",
     ): Long {
         val savedId = repository.saveNoteFull(
             id = id,
@@ -221,6 +222,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             createdAt = createdAt,
             paraStyle = paraStyle,
             stickers = stickers,
+            templateId = templateId,
         )
         refreshDays()
         if (id == null) _homeScrollTop.value += 1

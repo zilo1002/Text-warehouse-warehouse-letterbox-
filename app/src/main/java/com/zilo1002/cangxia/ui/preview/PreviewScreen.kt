@@ -131,6 +131,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.formatDateTime
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -575,6 +577,41 @@ fun PreviewScreen(
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
+                // 2.2.0 模板市集: a template letter is drawn by its template, edge to edge across the page.
+                val letterTemplate by produceState<com.zilo1002.cangxia.data.templates.LetterTemplate?>(null, current.templateId) {
+                    value = if (current.templateId.isEmpty()) null
+                    else withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, current.templateId) }
+                }
+                val shownTemplate = letterTemplate
+                if (shownTemplate != null && com.zilo1002.cangxia.ui.templates.TemplateRenderers.get(shownTemplate.id) != null) {
+                    Box(
+                        Modifier
+                            .layout { measurable, constraints ->
+                                val bleed = 16.dp.roundToPx()
+                                val w = constraints.maxWidth + bleed * 2
+                                val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
+                                layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+                            },
+                    ) {
+                        if (current.backgroundKey != shownTemplate.background) {
+                            if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
+                            PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
+                        }
+                        com.zilo1002.cangxia.ui.templates.TemplateLetter(
+                            template = shownTemplate,
+                            note = current,
+                            attachments = attachments,
+                            onToggleChoice = { at ->
+                                val id = current.id
+                                val snapshot = !tickedSinceOpen
+                                tickedSinceOpen = true
+                                scope.launch { viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved } }
+                            },
+                        )
+                        val placedStickers = remember(current.stickers) { com.zilo1002.cangxia.data.StickerLayer.parse(current.stickers) }
+                        com.zilo1002.cangxia.ui.editor.features.StickerLayerView(placedStickers, Modifier.matchParentSize())
+                    }
+                } else {
                 // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
                 val untitled = current.title.isBlank()
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -751,6 +788,7 @@ fun PreviewScreen(
                         }
                         Spacer(modifier = Modifier.height(8.dp))
                     }
+                }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 Spacer(Modifier.navigationBarsPadding())

@@ -154,6 +154,8 @@ internal fun EditorToolbar(
     canRedo: Boolean = false,
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
+    /** 2.2.0 换模板 (null hides the button). */
+    onChangeTemplate: (() -> Unit)? = null,
 ) {
     // 1.6.5: over an uploaded picture the bar is a translucent scrim (not an opaque slab) and its tint is
     // painted under the gesture / navigation bar too, so the picture still reads as full screen.
@@ -208,6 +210,12 @@ internal fun EditorToolbar(
             // The photo/video picker owns its own launcher, so the
             // button itself is the toolbar item (not a plain icon).
             MediaPickerButton(onPicked = onMediaPicked, tint = tint, labelColor = if (photoPalette != null) photoPalette.muted else CangxiaMuted)
+            if (onChangeTemplate != null) EditorToolButton(
+                icon = EditorActionIcons.template,
+                label = tr(R.string.tool_change_template),
+                onClick = onChangeTemplate,
+                tint = tint,
+            )
             EditorToolButton(
                 icon = EditorActionIcons.background,
                 label = tr(R.string.tool_background),
