@@ -133,9 +133,10 @@ internal fun drawT13(p: TplPainter, d: TplInput): Float {
         p.rect(sx, sy, sx + 48f, sy + 58f, stroke = ROSE, strokeW = 1f)
         p.cover(photo, sx + 4f, sy + 4f, 40f, 50f, .85f, .3f)
         val addrFont = p.sans(8.5f, 300)
-        val addr = p.wrap(d.v("address"), addrFont, fw * .4f - 16f).take(3)
+        // 2.2.2 地址: written on the second and third lines (寄给 sits on the first).
+        val addr = p.wrap(d.v("address"), addrFont, fw * .4f - 16f).take(2)
         for (k in 0 until 3) {
-            addr.getOrNull(k)?.let { p.text(l + fw * .6f, t + 100f + k * 22f - 13f, it, addrFont, INKW) }
+            if (k > 0) addr.getOrNull(k - 1)?.let { p.text(l + fw * .6f, t + 100f + k * 22f - 14f, it, addrFont, INKW) }
             p.line(l + fw * .6f, t + 100f + k * 22f, l + fw - 14f, t + 100f + k * 22f, TplPainter.argb(155, 143, 132, 160), 1f)
         }
         p.text(l + fw * .6f, t + 80f, listOf(d.label("to"), d.v("to")).filter { it.isNotEmpty() }.joinToString(" "), p.sans(9f, 300), INKW)

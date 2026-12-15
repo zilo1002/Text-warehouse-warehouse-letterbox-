@@ -298,7 +298,7 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
     }
     val rowH = rows.map { 45f + (it.second.size - 1) * 19f }
     val rowsEnd = 104f + rowH.sum()
-    val noteFont = p.serif(10.5f)
+    val noteFont = p.serif(12f)
     val notes = (listOf(d.orHint("observe")) + d.mText()).filter { it.isNotBlank() }.flatMap { p.wrap(it.trim(), noteFont, 250f) }
     val logT = rowsEnd + 24f
     val ruleCount = maxOf(3, notes.size)
@@ -319,7 +319,7 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
         p.hline(42f, 298f, y + rowH[i] - 13f, TplPainter.hex("#E2D9C9"), .8f)
         y += rowH[i]
     }
-    p.text(42f, logT, d.label("observe"), p.serif(11.5f, 700), INK)
+    p.text(42f, logT, d.label("observe"), p.serif(14f, 700), INK)
     for (k in 0 until ruleCount) {
         val ly = logT + 34f + k * 27f
         notes.getOrNull(k)?.let { p.text(42f, ly, it, noteFont, INK) }
