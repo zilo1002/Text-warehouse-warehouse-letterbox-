@@ -139,11 +139,11 @@ internal fun drawT02(p: TplPainter, d: TplInput): Float {
     val titleFont = p.serif(23f, 700)
     val titleLines = p.wrap(d.mTitle(), titleFont, W - 50f).ifEmpty { listOf("") }
     val bandT = photoH; val bandB = bandT + 39f + (titleLines.size - 1) * 30f
-    val leadFont = p.serif(13f, 700)
+    val leadFont = p.serif(14f, 700)
     val leadLines = p.wrap(d.orHint("lead"), leadFont, W - 50f)
     val leadY = bandB + 34f
-    val colTop = leadY + leadLines.size * 13f * 1.6f + 14f
-    val bodyFont = p.serif(11.5f)
+    val colTop = leadY + leadLines.size * 14f * 1.6f + 12f
+    val bodyFont = p.serif(12.5f)
     val leftW = 136f; val rightX = 183f; val rightW = W - 25f - rightX
     val text = d.doc.text
     val wrapped = p.wrap(text, bodyFont, minOf(leftW, rightW))
@@ -156,10 +156,10 @@ internal fun drawT02(p: TplPainter, d: TplInput): Float {
     if (photo != null) p.cover(photo, 0f, 0f, W, photoH)
     p.rect(0f, bandT, W, bandB, fill = TplPainter.hex("#151413"))
     titleLines.forEachIndexed { i, s -> p.text(25f, bandT + 19.5f + i * 30f, s, titleFont, TplPainter.hex("#FBF8F2"), "lm") }
-    leadLines.forEachIndexed { i, s -> p.text(25f, leadY + i * 13f * 1.6f, s, leadFont, INK) }
+    leadLines.forEachIndexed { i, s -> p.text(25f, leadY + i * 14f * 1.6f, s, leadFont, INK) }
     if (wrapped.isNotEmpty()) {
-        wrapped.take(perCol).forEachIndexed { i, s -> p.text(25f, colTop + i * pitch, s, bodyFont, TplPainter.hex("#4A4540")) }
-        wrapped.drop(perCol).forEachIndexed { i, s -> p.text(rightX, colTop + i * pitch, s, bodyFont, TplPainter.hex("#4A4540")) }
+        wrapped.take(perCol).forEachIndexed { i, s -> p.text(25f, colTop + i * pitch, s, bodyFont, TplPainter.hex("#3A3530")) }
+        wrapped.drop(perCol).forEachIndexed { i, s -> p.text(rightX, colTop + i * pitch, s, bodyFont, TplPainter.hex("#3A3530")) }
         p.line(171f, colTop - 2f, 171f, colBottom - 6f, TplPainter.hex("#D9D3C8"), .8f)
     }
     val sub = TplPainter.hex("#9B948A")
@@ -290,12 +290,12 @@ internal fun drawT06(p: TplPainter, d: TplInput): Float {
 // ———————————————————————————————————————— 07 档案卡 ————————————————————————————————————————
 
 internal fun drawT07(p: TplPainter, d: TplInput): Float {
-    val valueFont = p.serif(12f)
+    val valueFont = p.serif(13f)
     val rows = listOf("name", "kind", "date", "state", "remark").map { key ->
         val v = if (key == "date") d.value("date").ifEmpty { if (d.sample) d.hint("date") else d.format("yyyy-MM-dd") } else d.orHint(key)
         d.label(key) to p.wrap(v, valueFont, 189f).ifEmpty { listOf("") }
     }
-    val rowH = rows.map { 45f + (it.second.size - 1) * 18f }
+    val rowH = rows.map { 45f + (it.second.size - 1) * 19f }
     val rowsEnd = 104f + rowH.sum()
     val noteFont = p.serif(10.5f)
     val notes = d.mText().flatMap { p.wrap(it, noteFont, 250f) }
@@ -312,8 +312,8 @@ internal fun drawT07(p: TplPainter, d: TplInput): Float {
     p.line(42f, 85f, 298f, 85f, RUST, 1.4f)
     var y = 104f
     rows.forEachIndexed { i, (label, lines) ->
-        p.text(42f, y + 8f, label, p.sans(10.5f, 700), TplPainter.hex("#7C7366"))
-        lines.forEachIndexed { k, s -> p.text(109f, y + 6f + k * 18f, s, valueFont, INK) }
+        p.text(42f, y + 6f, label, p.sans(12f, 700), TplPainter.hex("#7C7366"))
+        lines.forEachIndexed { k, s -> p.text(109f, y + 5f + k * 19f, s, valueFont, INK) }
         p.hline(42f, 298f, y + rowH[i] - 13f, TplPainter.hex("#E2D9C9"), .8f)
         y += rowH[i]
     }
