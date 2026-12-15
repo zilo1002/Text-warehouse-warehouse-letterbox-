@@ -67,5 +67,32 @@ class TemplateShotsTest {
         val bmp = Bitmap.createBitmap(1020, (h * 3f).toInt(), Bitmap.Config.ARGB_8888)
         TemplateRenderers.get(mine.id)!!.draw(TplPainter(Canvas(bmp), 3f).also { it.pageH = h }, input)
         File(out, "user_zh.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        // 2.2.4 图片框: a writer's template with a picture box, its picture chosen; and an empty one (placeholder).
+        val withImage = com.zilo1002.cangxia.data.templates.UserTemplate.buildFields(
+            "ushot2", "\u65C5\u884C\u5361",
+            listOf(
+                com.zilo1002.cangxia.data.templates.FieldDraft("\u5730\u70B9"),
+                com.zilo1002.cangxia.data.templates.FieldDraft("\u5C01\u9762", image = true),
+                com.zilo1002.cangxia.data.templates.FieldDraft("\u5FC3\u60C5"),
+                com.zilo1002.cangxia.data.templates.FieldDraft("\u5C0F\u56FE", image = true),
+            ), null, 0L,
+        )!!.toLetterTemplate()
+        val anchor = "abcdefabcdef"
+        val imageBody = "\u5730\u70B9\uFF1A\u6D77\u8FB9\n\u5C01\u9762\uFF1A" + com.zilo1002.cangxia.data.InlineMediaAnchors.token("photo", anchor) +
+            "\n\u5FC3\u60C5\uFF1A\u5F88\u597D\n\u5C0F\u56FE\uFF1A"
+        val imageDoc = TemplateDoc.parse(withImage, "\u590F\u5929", imageBody, listOf("postcard"), 1797307200000L, anchors = mapOf(anchor to "postcard"))
+        val imageInput = TplInput(withImage, imageDoc, "zh", photo = { i -> imageDoc.photos.getOrNull(i)?.let { TemplateArt.art(context, it) } }, art = { null })
+        val ih = TemplateRenderers.get(withImage.id)!!.draw(TplPainter(null, 1f), imageInput)
+        val ibmp = Bitmap.createBitmap(1020, (ih * 3f).toInt(), Bitmap.Config.ARGB_8888)
+        TemplateRenderers.get(withImage.id)!!.draw(TplPainter(Canvas(ibmp), 3f).also { it.pageH = ih }, imageInput)
+        File(out, "user_image_zh.png").outputStream().use { ibmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // 2.2.4 新建模板 preview: the same template with its example (empty picture boxes show the placeholder).
+        val prevDoc = withImage.sample("zh").let { TemplateDoc.parse(withImage, it.title, it.body, emptyList(), 1797307200000L) }
+        val prevInput = TplInput(withImage, prevDoc, "zh", photo = { null }, art = { null }, sample = true)
+        val ph = TemplateRenderers.get(withImage.id)!!.draw(TplPainter(null, 1f), prevInput)
+        val pbmp = Bitmap.createBitmap(1020, (ph * 3f).toInt(), Bitmap.Config.ARGB_8888)
+        TemplateRenderers.get(withImage.id)!!.draw(TplPainter(Canvas(pbmp), 3f).also { it.pageH = ph }, prevInput)
+        File(out, "user_image_preview_zh.png").outputStream().use { pbmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }

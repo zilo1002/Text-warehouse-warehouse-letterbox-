@@ -36,6 +36,14 @@ internal fun filterHomeNotes(notes: List<Note>, query: String, selectedTag: Stri
         .filter { note -> terms.isEmpty() || noteMatchesSearch(note, terms) }
 }
 
+/** 2.2.4 排序: the home list in the chosen [sort] (pinned letters still first), then the tag filter and keywords. */
+internal fun filterHomeNotes(notes: List<Note>, query: String, selectedTag: String?, sort: HomeSort, locale: java.util.Locale = java.util.Locale.getDefault()): List<Note> {
+    val terms = searchTerms(query)
+    return pinnedFirst(HomeSorting.sort(notes, sort, locale))
+        .filter { note -> selectedTag == null || selectedTag in tagsOf(note) }
+        .filter { note -> terms.isEmpty() || noteMatchesSearch(note, terms) }
+}
+
 /** 1.8.6 置顶: pinned letters first (most recently pinned on top); everything else keeps its order. */
 internal fun pinnedFirst(notes: List<Note>): List<Note> =
     if (notes.none { it.pinnedAt > 0 }) notes else notes.sortedByDescending { it.pinnedAt }

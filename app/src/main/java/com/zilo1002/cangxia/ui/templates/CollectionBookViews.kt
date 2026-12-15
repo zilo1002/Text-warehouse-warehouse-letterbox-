@@ -1,0 +1,327 @@
+package com.zilo1002.cangxia.ui.templates
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.InlineMediaAnchors
+import com.zilo1002.cangxia.data.MediaFiles
+import com.zilo1002.cangxia.data.templates.CollectionBook
+import com.zilo1002.cangxia.data.templates.CollectionEntry
+import com.zilo1002.cangxia.util.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val Paper = Color(0xFFF3EDE3)
+private val Card = Color(0xFFFBF8F2)
+private val Ink = Color(0xFF2B2622)
+private val Sub = Color(0xFF8A7E72)
+private val Rust = Color(0xFFB5523B)
+private val Rule = Color(0xFFD9CFC2)
+private val Dash = Color(0xFFB9AC97)
+
+/**
+ * 2.2.4: one picture picker for templates (收集册 pages and 图片框 fields). Opens the system photo picker; the chosen
+ * picture is copied into the app's media folder like any inserted photo and [onPicked] gets its file name.
+ * Call [TemplateImagePicker.launch] with a tag saying where the picture goes; the tag comes back with the file.
+ */
+class TemplateImagePicker internal constructor(private val start: (String) -> Unit) {
+    fun launch(tag: String) = start(tag)
+}
+
+@Composable
+fun rememberTemplateImagePicker(onPicked: (tag: String, fileName: String) -> Unit): TemplateImagePicker {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingTag by rememberSaveable { mutableStateOf("") }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        val tag = pendingTag
+        if (uri != null && tag.isNotEmpty()) scope.launch {
+            val name = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
+            if (name != null) onPicked(tag, name)
+            else Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
+        }
+    }
+    return remember(launcher) {
+        TemplateImagePicker { tag ->
+            pendingTag = tag
+            launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+}
+
+/** A photo from the app's media folder, decoded off the main thread (null while loading or when it is gone). */
+@Composable
+internal fun rememberMediaBitmap(path: String?, maxPx: Int = 1000): Bitmap? {
+    val context = LocalContext.current
+    val bmp by produceState<Bitmap?>(null, path, maxPx) {
+        value = if (path.isNullOrEmpty()) null else withContext(Dispatchers.IO) { TemplateArt.photo(context, path, maxPx) }
+    }
+    return bmp
+}
+
+/** A dashed, rounded frame (empty picture places, 新建 tiles). */
+internal fun Modifier.dashedFrame(color: Color = Dash, radiusDp: Float = 8f): Modifier = drawBehind {
+    drawRoundRect(
+        color = color,
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radiusDp.dp.toPx()),
+        style = Stroke(width = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+    )
+}
+
+/**
+ * 2.2.4 收集册 while writing: one row per page — the picture on the left (tap to choose or change it), its words on
+ * the right — with move up / down and remove, then 「＋ 添加一页」 (no limit).
+ */
+@Composable
+fun CollectionBookEditor(
+    entries: List<CollectionEntry>,
+    photoOf: (String) -> String?,
+    onChange: (List<CollectionEntry>) -> Unit,
+    onPickImage: (Int) -> Unit,
+    onRemovePage: (Int) -> Unit,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val rows = entries.ifEmpty { listOf(CollectionEntry()) }
+    Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(tr(R.string.collection_editor_note), style = MaterialTheme.typography.bodySmall, color = Sub, modifier = Modifier.padding(bottom = 8.dp))
+        rows.forEachIndexed { i, entry ->
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(Card.copy(alpha = .86f))
+                    .border(1.dp, Rule, RoundedCornerShape(10.dp)).padding(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(Modifier.width(112.dp)) {
+                    Text(tr(R.string.collection_page_n, i + 1), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.padding(bottom = 4.dp))
+                    PictureSlot(path = entry.anchorId?.let(photoOf), label = tr(R.string.collection_pick_image), onClick = { onPickImage(i) },
+                        modifier = Modifier.width(112.dp).aspectRatio(1f))
+                }
+                Spacer(Modifier.width(10.dp))
+                OutlinedTextField(
+                    value = entry.text,
+                    onValueChange = { v -> onChange(rows.toMutableList().also { it[i] = entry.copy(text = v) }) },
+                    placeholder = { Text(tr(R.string.collection_description_hint)) },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
+                    minLines = 5,
+                    modifier = Modifier.weight(1f).padding(top = 18.dp),
+                )
+                Column(Modifier.padding(start = 2.dp, top = 14.dp)) {
+                    IconButton(onClick = { onChange(rows.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }, enabled = i > 0, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = tr(R.string.template_move_up), tint = if (i > 0) Ink else Rule)
+                    }
+                    IconButton(onClick = { onChange(rows.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }, enabled = i < rows.size - 1, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr(R.string.template_move_down), tint = if (i < rows.size - 1) Ink else Rule)
+                    }
+                    IconButton(onClick = { onRemovePage(i) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Filled.Close, contentDescription = tr(R.string.collection_remove_page), tint = Sub)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { onChange(rows + CollectionEntry()) }, modifier = Modifier.padding(top = 4.dp)) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+            Text(tr(R.string.collection_add_page), color = Ink, modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+/** A picture place: the chosen picture, or a dashed frame with a picture icon and [label]. */
+@Composable
+internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val bmp = rememberMediaBitmap(path, 600)
+    Box(
+        modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
+            .then(if (bmp == null) Modifier.background(Color(0xFFEFE7DA)).dashedFrame(radiusDp = 6f) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            Image(bmp.asImageBitmap(), contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(28.dp))
+                Text(label, fontSize = 11.sp, color = Sub, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+/**
+ * 2.2.4 收集册 in the reader: an album. Swipe sideways for the next page; tap the page to turn it over — the front is
+ * the picture, the back its words. 「3 / 8」 under it says where you are.
+ */
+@Composable
+fun CollectionAlbum(body: String, photoOf: (String) -> String?, title: String, modifier: Modifier = Modifier) {
+    val pages = remember(body) { CollectionBook.shown(CollectionBook.parse(body)) }
+    Column(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (title.isNotBlank()) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, color = Ink, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        if (pages.isEmpty()) {
+            Text(tr(R.string.collection_empty), color = Sub, modifier = Modifier.padding(vertical = 40.dp))
+            return@Column
+        }
+        val pager = rememberPagerState(pageCount = { pages.size })
+        val flipped = remember(body) { mutableStateMapOf<Int, Boolean>() }
+        HorizontalPager(
+            state = pager,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 28.dp),
+            pageSpacing = 14.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { index ->
+            AlbumLeaf(
+                entry = pages[index],
+                path = pages[index].anchorId?.let(photoOf),
+                number = index + 1,
+                showBack = flipped[index] == true,
+                onFlip = { flipped[index] = flipped[index] != true },
+            )
+        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("${pager.currentPage + 1} / ${pages.size}", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink)
+        }
+        Text(tr(R.string.collection_album_hint), fontSize = 11.sp, color = Sub, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** One leaf: turns over around its vertical middle; past 90° its back (the words) shows. */
+@Composable
+private fun AlbumLeaf(entry: CollectionEntry, path: String?, number: Int, showBack: Boolean, onFlip: () -> Unit) {
+    val angle by animateFloatAsState(if (showBack) 180f else 0f, animationSpec = tween(520), label = "leaf")
+    val density = LocalDensity.current
+    val flipLabel = tr(if (showBack) R.string.collection_show_front else R.string.collection_show_back)
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(3f / 4f)
+            .graphicsLayer { rotationY = angle; cameraDistance = 14f * density.density }
+            .shadow(6.dp, RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(10.dp))
+            .background(Card)
+            .clickable(onClick = onFlip)
+            .semantics { contentDescription = flipLabel },
+    ) {
+        if (angle <= 90f) {
+            // Front: the picture, framed like a print, with the page number.
+            Box(Modifier.fillMaxSize().padding(14.dp)) {
+                val bmp = rememberMediaBitmap(path, 1400)
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE7DA)), contentAlignment = Alignment.Center) {
+                    if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(40.dp))
+                }
+                Text("%02d".format(number), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.align(Alignment.BottomStart))
+                Text(tr(R.string.collection_tap_to_flip), fontSize = 11.sp, color = Sub, modifier = Modifier.align(Alignment.BottomEnd))
+            }
+        } else {
+            // Back: the words, on lined paper; drawn mirrored back so they read the right way round.
+            Column(
+                Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }.background(Paper).padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text("%02d".format(number), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Rust)
+                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(Rule))
+                val words = InlineMediaAnchors.withoutTokens(entry.text).trim()
+                Text(
+                    words.ifEmpty { tr(R.string.collection_no_words) },
+                    fontFamily = FontFamily.Serif, fontSize = 16.sp, lineHeight = 26.sp,
+                    color = if (words.isEmpty()) Sub else Ink,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 2.2.4 图片框 while writing: one picture place per image box of the template — (field key, label, chosen picture
+ * file or null). A tap chooses or changes the picture; it then shows on the field's line in the letter too.
+ */
+@Composable
+fun TemplateImageFieldsBar(fields: List<Triple<String, String, String?>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Text(tr(R.string.template_image_fields_title), style = MaterialTheme.typography.labelMedium, color = Sub, modifier = Modifier.padding(bottom = 6.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            fields.forEach { (key, label, path) ->
+                Column(Modifier.width(104.dp)) {
+                    PictureSlot(
+                        path = path,
+                        label = tr(if (path == null) R.string.collection_pick_image else R.string.template_image_change),
+                        onClick = { onPick(key) },
+                        modifier = Modifier.width(104.dp).aspectRatio(3f / 2f),
+                    )
+                    Text(label, fontSize = 12.sp, color = Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+}

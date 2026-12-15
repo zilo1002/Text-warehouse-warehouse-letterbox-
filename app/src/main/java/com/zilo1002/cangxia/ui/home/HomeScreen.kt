@@ -167,7 +167,9 @@ fun HomeScreen(
         viewMode = mode
         layoutPreference.remember(mode)
     }
-    var oldestFirst by rememberSaveable { mutableStateOf(false) }
+    // 2.2.4 排序: the order chosen from the 排序 button, kept across launches.
+    val sortPreference = remember(preferences) { HomeSortPreference(preferences) }
+    var homeSort by remember { mutableStateOf(sortPreference.get()) }
     var dateGrouping by rememberSaveable { mutableStateOf("day") }
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
@@ -206,11 +208,11 @@ fun HomeScreen(
     LaunchedEffect(allTags) {
         if (notes.isNotEmpty() && selectedTag != null && HomeTagBar.validSelection(selectedTag, allTags) == null) selectedTag = null
     }
-    val unsearchedNotes = remember(notes, selectedTag, oldestFirst) { filterHomeNotes(notes, "", selectedTag, oldestFirst) }
+    val unsearchedNotes = remember(notes, selectedTag, homeSort) { filterHomeNotes(notes, "", selectedTag, homeSort) }
     var searchedNotes by remember { mutableStateOf<List<Note>?>(null) }
-    LaunchedEffect(notes, debouncedQuery, selectedTag, oldestFirst) {
+    LaunchedEffect(notes, debouncedQuery, selectedTag, homeSort) {
         searchedNotes = if (debouncedQuery.isBlank()) null
-        else withContext(Dispatchers.Default) { filterHomeNotes(notes, debouncedQuery, selectedTag, oldestFirst) }
+        else withContext(Dispatchers.Default) { filterHomeNotes(notes, debouncedQuery, selectedTag, homeSort) }
     }
     val visibleNotes = if (debouncedQuery.isBlank()) unsearchedNotes else searchedNotes ?: unsearchedNotes
     val selectionCandidates = remember(viewMode, visibleNotes, galleryAttachments) {
@@ -417,10 +419,10 @@ fun HomeScreen(
                 onQueryChange = { query = it },
                 onCalendarClick = onCalendarClick,
                 mindMapGrouping = mindMapGrouping,
-                oldestFirst = oldestFirst,
+                homeSort = homeSort,
                 onViewModeChange = { chooseViewMode(it) },
                 onToggleMindMapGrouping = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag" },
-                onToggleSort = { oldestFirst = !oldestFirst },
+                onSortChange = { homeSort = it; sortPreference.set(it) },
                 selectionMode = selectionMode,
                 selectedCount = selectedNoteIds.size,
                 allCandidatesSelected = selectionCandidates.isNotEmpty() && selectionCandidates.all { it.id in selectedNoteIds },
@@ -672,8 +674,11 @@ fun HomeScreen(
                         }
                     }
                     "mindmap" -> {
+                        // 2.2.4: the 排序 choice never touches the mind map — its branches and their letters keep the
+                        // order they always had (newest created first, pinned on top).
+                        val mindMapNotes = pinnedFirst(HomeSorting.sort(visibleNotes, HomeSort.DEFAULT))
                         val groups = linkedMapOf<String, MutableList<Note>>()
-                        visibleNotes.forEach { note ->
+                        mindMapNotes.forEach { note ->
                             val branches = if (mindMapGrouping == "tag") {
                                 tagsOf(note).ifEmpty { listOf(tr(R.string.untagged)) }.map { "#$it" }
                             } else {

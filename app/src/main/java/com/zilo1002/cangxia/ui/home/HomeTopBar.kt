@@ -48,6 +48,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.VerticalSplit
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Check
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
 
 @Composable
@@ -59,10 +61,11 @@ internal fun HomeTopBar(
     onQueryChange: (String) -> Unit,
     onCalendarClick: () -> Unit,
     mindMapGrouping: String,
-    oldestFirst: Boolean,
+    /** 2.2.4 排序: the current order and a new choice from the 排序 popup. */
+    homeSort: HomeSort,
     onViewModeChange: (String) -> Unit,
     onToggleMindMapGrouping: () -> Unit,
-    onToggleSort: () -> Unit,
+    onSortChange: (HomeSort) -> Unit,
     selectionMode: Boolean,
     selectedCount: Int,
     allCandidatesSelected: Boolean,
@@ -104,6 +107,14 @@ internal fun HomeTopBar(
                     tint = CangxiaInk,
                 )
             }
+            // 2.2.4 排序: a small popup with 常规 (标签 / 名称) and 时间 (最后修改时间 / 创建时间).
+            Box {
+                var sortOpen by remember { mutableStateOf(false) }
+                IconButton(onClick = { sortOpen = true }) {
+                    Icon(Icons.Default.SwapVert, contentDescription = tr(R.string.sort_title), tint = CangxiaInk)
+                }
+                HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
+            }
             IconButton(onClick = onCalendarClick) {
                 Icon(
                     Icons.Default.CalendarMonth,
@@ -142,7 +153,6 @@ internal fun HomeTopBar(
                     DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(if (oldestFirst) tr(R.string.sort_oldest) else tr(R.string.sort_newest)) }, onClick = { onToggleSort(); menuExpanded = false })
                 }
             }
         }
@@ -175,6 +185,32 @@ internal fun HomeTopBar(
         }
         if (showBackupReminder && !selectionMode) {
             BackupReminderBanner(onBackup = onReminderBackup, onDismiss = onReminderDismiss)
+        }
+    }
+}
+
+/** 2.2.4 排序: two small headed groups, 常规 and 时间, a tick beside the order in use. */
+@Composable
+internal fun HomeSortMenu(expanded: Boolean, current: HomeSort, onDismiss: () -> Unit, onPick: (HomeSort) -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        listOf(R.string.sort_section_general to false, R.string.sort_section_time to true).forEachIndexed { i, (header, time) ->
+            if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            Text(
+                tr(header),
+                style = MaterialTheme.typography.labelMedium,
+                color = CangxiaMuted,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+            )
+            HomeSort.entries.filter { it.time == time }.forEach { option ->
+                val chosen = option == current
+                DropdownMenuItem(
+                    text = { Text(tr(option.labelRes), color = CangxiaInk) },
+                    trailingIcon = if (chosen) {
+                        { Icon(Icons.Default.Check, contentDescription = tr(R.string.sort_current_cd), tint = com.zilo1002.cangxia.ui.theme.CangxiaAccentDark) }
+                    } else null,
+                    onClick = { onPick(option) },
+                )
+            }
         }
     }
 }

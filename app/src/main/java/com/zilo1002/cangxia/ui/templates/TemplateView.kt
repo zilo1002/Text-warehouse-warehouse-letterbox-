@@ -86,6 +86,10 @@ fun templatePhotoPaths(body: String, attachments: List<Attachment>): List<String
     return (inText + (photos - inText.toSet())).map { it.path }
 }
 
+/** 2.2.4: each photo's media anchor → its file, so image fields and 收集册 pages find their own picture. */
+fun templatePhotoAnchors(attachments: List<Attachment>): Map<String, String> =
+    attachments.filter { it.kind == "photo" }.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a.path } }.toMap()
+
 /** Where the n-th checklist mark (○ ◉ ☐ ☑ at a line start) sits in [body], for ticking it in the reader. */
 fun nthChoiceMarkOffset(body: String, n: Int): Int? {
     var count = 0
@@ -203,8 +207,9 @@ fun TemplateLetter(
 ) {
     val photos = remember(note.body, attachments) { templatePhotoPaths(note.body, attachments) }
     val tags = remember(note.tags) { note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() } }
-    val doc = remember(template, note.title, note.body, photos, note.createdAt, tags, note.mood) {
-        TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood)
+    val anchors = remember(attachments) { templatePhotoAnchors(attachments) }
+    val doc = remember(template, note.title, note.body, photos, note.createdAt, tags, note.mood, anchors) {
+        TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, anchors)
     }
     val input = rememberTemplateInput(template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false, month = month) ?: return
     TemplateCanvas(input, modifier, onTapItem = onToggleChoice?.let { toggle -> { i -> nthChoiceMarkOffset(note.body, i)?.let(toggle) } })

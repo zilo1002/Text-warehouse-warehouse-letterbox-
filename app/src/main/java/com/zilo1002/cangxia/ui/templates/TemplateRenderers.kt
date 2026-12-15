@@ -86,6 +86,7 @@ object TemplateRenderers {
         "23" to TplRenderer(::drawT23),
         "24" to TplRenderer(::drawT24),
         "25" to TplRenderer(::drawT25),
+        "26" to TplRenderer(::drawT26),
     )
 
     private val userRenderer = TplRenderer(::drawUserTemplate)

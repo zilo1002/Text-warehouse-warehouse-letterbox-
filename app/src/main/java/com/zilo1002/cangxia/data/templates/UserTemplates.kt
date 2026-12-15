@@ -21,7 +21,7 @@ data class UserTemplate(
     /** The template as the editor, reader and market use it (the same label in every language). */
     fun toLetterTemplate(): LetterTemplate {
         val langs = listOf("zh", "zh-Hant", "en", "ja", "ko")
-        val fs = fields.map { f -> TemplateField(f.key, langs.associateWith { f.label }) }
+        val fs = fields.map { f -> TemplateField(f.key, langs.associateWith { f.label }, image = f.image) }
         return LetterTemplate(
             id = id, version = 1, minAppVersion = "2.2.2", category = USER_TEMPLATE_CATEGORY,
             background = "warmFiber", fontFamily = "notoSerifSc", textColor = "#2B2622",
@@ -36,7 +36,10 @@ data class UserTemplate(
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("createdAt", createdAt).put("updatedAt", updatedAt)
-        .put("fields", JSONArray().apply { fields.forEach { put(JSONObject().put("key", it.key).put("label", it.label)) } })
+        .put("fields", JSONArray().apply {
+            // 2.2.4: an image box says so with "type": "image"; a text field writes no type (as 2.2.2 / 2.2.3 did).
+            fields.forEach { f -> put(JSONObject().put("key", f.key).put("label", f.label).apply { if (f.image) put("type", FIELD_TYPE_IMAGE) }) }
+        })
 
     companion object {
         const val MAX_NAME = 20
@@ -53,14 +56,21 @@ data class UserTemplate(
          * A template from what the writer typed: labels cleaned, blank and repeated ones dropped. Fields whose
          * label is unchanged keep their key; new ones get the next free "f<n>". Null when nothing is left to save.
          */
-        fun build(id: String, name: String, labels: List<String>, previous: UserTemplate?, now: Long): UserTemplate? {
+        fun build(id: String, name: String, labels: List<String>, previous: UserTemplate?, now: Long): UserTemplate? =
+            buildFields(id, name, labels.map { FieldDraft(it, image = false) }, previous, now)
+
+        /**
+         * 2.2.4: the same with image boxes ([FieldDraft.image]) among the text fields. A label is used once whichever
+         * kind it is; a field keeps its key while its label and kind stay the same.
+         */
+        fun buildFields(id: String, name: String, drafts: List<FieldDraft>, previous: UserTemplate?, now: Long): UserTemplate? {
             val clean = cleanName(name)
             val seen = HashSet<String>()
-            val wanted = labels.map(::cleanLabel).filter { it.isNotEmpty() && seen.add(it.lowercase()) }.take(MAX_FIELDS)
+            val wanted = drafts.map { it.copy(label = cleanLabel(it.label)) }.filter { it.label.isNotEmpty() && seen.add(it.label.lowercase()) }.take(MAX_FIELDS)
             if (clean.isEmpty() || wanted.isEmpty()) return null
-            val oldKeys = previous?.fields.orEmpty().associate { it.label.lowercase() to it.key }
+            val oldKeys = previous?.fields.orEmpty().associate { (it.label.lowercase() to it.image) to it.key }
             var next = (previous?.fields.orEmpty().mapNotNull { it.key.removePrefix("f").toIntOrNull() }.maxOrNull() ?: 0) + 1
-            val fields = wanted.map { label -> UserTemplateField(oldKeys[label.lowercase()] ?: "f${next++}", label) }
+            val fields = wanted.map { d -> UserTemplateField(oldKeys[d.label.lowercase() to d.image] ?: "f${next++}", d.label, d.image) }
             return UserTemplate(id, clean, fields, previous?.createdAt ?: now, now)
         }
 
@@ -72,7 +82,8 @@ data class UserTemplate(
                 val f = arr.optJSONObject(i) ?: return@mapNotNull null
                 val label = cleanLabel(f.optString("label"))
                 val key = f.optString("key").ifEmpty { "f${i + 1}" }
-                if (label.isEmpty()) null else UserTemplateField(key, label)
+                // 2.2.4: no "type" (every template made before) is a text field.
+                if (label.isEmpty()) null else UserTemplateField(key, label, image = f.optString("type") == FIELD_TYPE_IMAGE)
             }
             val name = cleanName(o.optString("name"))
             if (name.isEmpty() || fields.isEmpty()) return null
@@ -81,7 +92,13 @@ data class UserTemplate(
     }
 }
 
-data class UserTemplateField(val key: String, val label: String)
+data class UserTemplateField(val key: String, val label: String, val image: Boolean = false)
+
+/** 2.2.4: one row of the template editor before it is cleaned: a label, and whether it is an image box. */
+data class FieldDraft(val label: String, val image: Boolean = false)
+
+/** 2.2.4 图片框: the "type" an image box is saved with in user_templates.json. */
+const val FIELD_TYPE_IMAGE = "image"
 
 const val USER_TEMPLATE_CATEGORY = "mine"
 

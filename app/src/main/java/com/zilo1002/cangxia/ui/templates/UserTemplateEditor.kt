@@ -43,7 +43,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.data.templates.FieldDraft
 import com.zilo1002.cangxia.data.templates.UserTemplate
+import androidx.compose.material.icons.outlined.Image
 import com.zilo1002.cangxia.data.templates.UserTemplateStore
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
@@ -54,7 +56,7 @@ import com.zilo1002.cangxia.util.tr
 private val EditorBg = androidx.compose.ui.graphics.Color(0xFFF0EEE6)
 
 /** One row of the field list, with a key that stays put while rows move. */
-private data class FieldRow(val rowId: Long, val label: String)
+private data class FieldRow(val rowId: Long, val label: String, val image: Boolean = false)
 
 /** What a field label may hold while typing: no colons or line breaks, at most [UserTemplate.MAX_LABEL] characters. */
 internal fun typedLabel(raw: String): String = raw.replace(Regex("[:：\\r\\n\\t]"), "").take(UserTemplate.MAX_LABEL)
@@ -68,14 +70,14 @@ fun UserTemplateEditorScreen(id: String?, onBack: () -> Unit, onSaved: () -> Uni
     val context = LocalContext.current
     val previous = remember(id) { id?.let { UserTemplateStore.get(context, it) } }
     var name by rememberSaveable { mutableStateOf(previous?.name.orEmpty()) }
-    val initial = remember(id) { previous?.fields?.map { it.label } ?: listOf("", "", "") }
+    val initial = remember(id) { previous?.fields?.map { FieldDraft(it.label, it.image) } ?: List(3) { FieldDraft("") } }
     var nextRow by remember { mutableLongStateOf(initial.size.toLong()) }
-    val rows = remember { mutableStateListOf<FieldRow>().apply { initial.forEachIndexed { k, label -> add(FieldRow(k.toLong(), label)) } } }
-    val draft = UserTemplate.build(id ?: "upreview", name, rows.map { it.label }, previous, System.currentTimeMillis())
+    val rows = remember { mutableStateListOf<FieldRow>().apply { initial.forEachIndexed { k, f -> add(FieldRow(k.toLong(), f.label, f.image)) } } }
+    val draft = UserTemplate.buildFields(id ?: "upreview", name, rows.map { FieldDraft(it.label, it.image) }, previous, System.currentTimeMillis())
     val preview = remember(draft?.name, draft?.fields) { draft?.toLetterTemplate() }
 
     fun save() {
-        val t = UserTemplate.build(id ?: UserTemplateStore.newId(), name, rows.map { it.label }, previous, System.currentTimeMillis()) ?: return
+        val t = UserTemplate.buildFields(id ?: UserTemplateStore.newId(), name, rows.map { FieldDraft(it.label, it.image) }, previous, System.currentTimeMillis()) ?: return
         UserTemplateStore.save(context, t)
         onSaved()
     }
@@ -107,7 +109,11 @@ fun UserTemplateEditorScreen(id: String?, onBack: () -> Unit, onSaved: () -> Uni
                         OutlinedTextField(
                             value = row.label,
                             onValueChange = { v -> rows[i] = row.copy(label = typedLabel(v)) },
-                            placeholder = { Text(tr(R.string.template_editor_field_hint)) },
+                            placeholder = { Text(tr(if (row.image) R.string.template_editor_image_hint else R.string.template_editor_field_hint)) },
+                            // 2.2.4 图片框: an image box is marked with a picture icon.
+                            leadingIcon = if (row.image) {
+                                { Icon(Icons.Outlined.Image, contentDescription = tr(R.string.template_editor_image_box), tint = CangxiaMuted) }
+                            } else null,
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -124,9 +130,16 @@ fun UserTemplateEditorScreen(id: String?, onBack: () -> Unit, onSaved: () -> Uni
                 }
             }
             if (rows.size < UserTemplate.MAX_FIELDS) {
-                TextButton(onClick = { rows.add(FieldRow(nextRow++, "")) }) {
-                    Icon(Icons.Filled.Add, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(18.dp))
-                    Text(tr(R.string.template_editor_add_field), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { rows.add(FieldRow(nextRow++, "")) }) {
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(18.dp))
+                        Text(tr(R.string.template_editor_add_field), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp))
+                    }
+                    // 2.2.4 图片框: a picture place with a label, for templates with pictures and words.
+                    TextButton(onClick = { rows.add(FieldRow(nextRow++, "", image = true)) }) {
+                        Icon(Icons.Outlined.Image, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(18.dp))
+                        Text(tr(R.string.template_editor_add_image), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))

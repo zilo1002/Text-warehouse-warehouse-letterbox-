@@ -1,0 +1,55 @@
+package com.zilo1002.cangxia.data.templates
+
+import com.zilo1002.cangxia.data.InlineMediaAnchors
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 2.2.4 收集册: pages are written into the body and read back exactly; other bodies are read sensibly. */
+class CollectionBookTest {
+    private val a = "a1b2c3d4e5f6"
+    private val b = "0123456789ab"
+
+    @Test
+    fun pagesRoundTrip() {
+        val pages = listOf(
+            CollectionEntry(a, "first ticket\nsecond line"),
+            CollectionEntry(null, "words only"),
+            CollectionEntry(b, ""),
+            CollectionEntry(null, ""),
+            CollectionEntry(a, "trailing newline\n"),
+        )
+        val body = CollectionBook.serialise(pages)
+        assertEquals(pages, CollectionBook.parse(body))
+        assertEquals(body, CollectionBook.serialise(CollectionBook.parse(body)))
+        // The picture is an ordinary media token, so backups and other views find it.
+        assertTrue(body.startsWith(InlineMediaAnchors.token("photo", a) + "\n"))
+        assertTrue(body.contains(CollectionBook.divider))
+    }
+
+    @Test
+    fun emptyAndShown() {
+        assertTrue(CollectionBook.parse("").isEmpty())
+        assertTrue(CollectionBook.parse("  \n").isEmpty())
+        val pages = listOf(CollectionEntry(a, ""), CollectionEntry(null, "  "), CollectionEntry(null, "x"))
+        assertEquals(listOf(CollectionEntry(a, ""), CollectionEntry(null, "x")), CollectionBook.shown(pages))
+    }
+
+    @Test
+    fun aPlainLetterSwitchedToTheCollectionIsReadLeniently() {
+        val photoA = InlineMediaAnchors.token("photo", a)
+        val photoB = InlineMediaAnchors.token("photo", b)
+        val voice = InlineMediaAnchors.token("voice", "ffffffffffff")
+        val body = "Intro words\n${photoA}\nabout A $voice\n${photoB}\nabout B\n〔分割线:solid:000000〕\nlast words"
+        val pages = CollectionBook.parse(body)
+        assertEquals(
+            listOf(CollectionEntry(a, "Intro words\n\nabout A"), CollectionEntry(b, "about B"), CollectionEntry(null, "last words")),
+            pages,
+        )
+    }
+
+    @Test
+    fun theTemplateNumber() {
+        assertEquals("26", COLLECTION_TEMPLATE)
+    }
+}

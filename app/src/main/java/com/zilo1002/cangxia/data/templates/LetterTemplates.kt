@@ -49,6 +49,8 @@ data class TemplateField(
     val hints: Map<String, String> = emptyMap(),
     /** Whether a new letter lists this field (false for fields written as plain text, e.g. 正文). */
     val inSkeleton: Boolean = true,
+    /** 2.2.4 图片框: the field holds a picture (its line is "<label>：" followed by the picture's media token). */
+    val image: Boolean = false,
 ) {
     fun label(lang: String): String = pick(labels, lang)
     fun hint(lang: String): String = pick(hints, lang)
@@ -90,6 +92,12 @@ data class TemplateDoc(
     val date: Long,
     val tags: List<String> = emptyList(),
     val mood: String = "",
+    /** 2.2.4: the body as stored, media tokens and all (收集册 reads its pages from it). */
+    val raw: String = "",
+    /** 2.2.4: where each picture's media anchor sits in [photos]. */
+    val anchorPhotos: Map<String, Int> = emptyMap(),
+    /** 2.2.4 图片框: the picture of each image field, as an index into [photos]. */
+    val fieldPhotos: Map<String, Int> = emptyMap(),
 ) {
     fun value(key: String): String = fields[key].orEmpty()
     val text: String get() = lines.joinToString("\n").trim('\n')
@@ -98,20 +106,37 @@ data class TemplateDoc(
         /** "<label>：<value>" (full- or half-width colon). */
         internal val fieldLine = Regex("^\\s*([^：:\\n]{1,24}?)\\s*[：:]\\s?(.*)$")
 
-        fun parse(template: LetterTemplate, title: String, body: String, photos: List<String>, date: Long, tags: List<String> = emptyList(), mood: String = ""): TemplateDoc {
+        /**
+         * [anchors] maps a picture's media anchor to its file (see templatePhotoPaths); with it, image fields (2.2.4
+         * 图片框) find their picture and [anchorPhotos] says which of [photos] each anchor is.
+         */
+        fun parse(
+            template: LetterTemplate, title: String, body: String, photos: List<String>, date: Long,
+            tags: List<String> = emptyList(), mood: String = "", anchors: Map<String, String> = emptyMap(),
+        ): TemplateDoc {
             val byLabel = HashMap<String, String>()
             for (f in template.fields) for (l in f.labels.values) byLabel[l.trim().lowercase()] = f.key
+            val imageKeys = template.fields.filter { it.image }.mapTo(HashSet()) { it.key }
+            val anchorPhotos = anchors.mapNotNull { (anchor, path) -> photos.indexOf(path).takeIf { it >= 0 }?.let { anchor to it } }.toMap()
             val fields = LinkedHashMap<String, String>()
+            val fieldPhotos = HashMap<String, Int>()
             val lines = ArrayList<String>()
-            for (raw in InlineMediaAnchors.withoutTokens(body).split('\n')) {
+            // Line by line, so an image field's line still knows the picture token it carries.
+            for (rawLine in body.split('\n')) for (raw in InlineMediaAnchors.withoutTokens(rawLine).split('\n')) {
                 val m = fieldLine.find(raw)
                 val key = m?.let { byLabel[it.groupValues[1].trim().lowercase()] }
-                if (key != null && key !in fields) fields[key] = m.groupValues[2].trim()
+                if (key != null && key !in fields) {
+                    fields[key] = m.groupValues[2].trim()
+                    if (key in imageKeys) {
+                        InlineMediaAnchors.parse(rawLine).firstNotNullOfOrNull { seg -> seg.anchorId?.let { anchorPhotos[it] } }
+                            ?.let { fieldPhotos[key] = it }
+                    }
+                }
                 else lines += raw.trimEnd()
             }
             while (lines.isNotEmpty() && lines.first().isBlank()) lines.removeAt(0)
             while (lines.isNotEmpty() && lines.last().isBlank()) lines.removeAt(lines.size - 1)
-            return TemplateDoc(title.trim(), fields, lines, photos, date, tags, mood)
+            return TemplateDoc(title.trim(), fields, lines, photos, date, tags, mood, body, anchorPhotos, fieldPhotos)
         }
     }
 }
@@ -181,3 +206,39 @@ fun emptyFieldHints(template: LetterTemplate, lang: String, text: String): List<
     return out
 }
 
+
+/**
+ * 2.2.4 图片框: which line of [body] is [field]'s ("<label>：…" in any of its languages), or -1 when the letter has
+ * none, and the picture anchor that line carries (null while no picture is chosen).
+ */
+fun imageFieldLine(field: TemplateField, body: String): Pair<Int, String?> {
+    val labels = field.labels.values.mapTo(HashSet()) { it.trim().lowercase() }
+    body.split('\n').forEachIndexed { i, raw ->
+        val label = TemplateDoc.fieldLine.find(InlineMediaAnchors.withoutTokens(raw))?.groupValues?.get(1)?.trim()?.lowercase()
+        if (label != null && label in labels) {
+            val anchor = InlineMediaAnchors.parse(raw).firstNotNullOfOrNull { s ->
+                s.anchorId?.takeIf { a -> s.token == InlineMediaAnchors.token("photo", a) }
+            }
+            return i to anchor
+        }
+    }
+    return -1 to null
+}
+
+/**
+ * 2.2.4 图片框: [body] with [field]'s picture set to the media token of [anchor]. The field's line keeps its words and
+ * loses the picture it had (returned second, so the editor can let that photo go); without such a line one is
+ * added at the end, labelled in [lang].
+ */
+fun withImageField(field: TemplateField, body: String, anchor: String, lang: String): Pair<String, String?> {
+    val token = InlineMediaAnchors.token("photo", anchor)
+    val (at, old) = imageFieldLine(field, body)
+    if (at < 0) {
+        val line = field.label(lang) + colonFor(lang).trimEnd() + token
+        return (if (body.isEmpty()) line else body.trimEnd('\n') + "\n" + line) to null
+    }
+    val lines = body.split('\n').toMutableList()
+    val kept = if (old != null) InlineMediaAnchors.remove(lines[at], old) else lines[at]
+    lines[at] = kept.trimEnd() + token
+    return lines.joinToString("\n") to old
+}

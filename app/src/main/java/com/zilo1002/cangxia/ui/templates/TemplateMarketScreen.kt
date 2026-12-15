@@ -173,7 +173,7 @@ private val MarketBg = androidx.compose.ui.graphics.Color(0xFFF0EEE6)
  * A card opens its details ([TemplateDetailScreen]); a folder opens its own grid; 新建模板 opens the template editor.
  * Long-press: inside a folder → move to the other folder, move up / down, remove from the folder; on a writer's own
  * template → edit or delete it.
- * 2.2.3: the writer's own folders follow on a second shelf row, ending with 新建文件夹. Long-press one → rename, move
+ * 2.2.3: the writer's own folders follow on a second shelf row (2.2.4: 新建文件夹 now shares the 新建模板 tile). Long-press one → rename, move
  * up / down, delete (the grouping only). Every template's menu gains 添加到文件夹… (grid) / 移到文件夹… (folder).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -286,15 +286,16 @@ fun TemplateMarketScreen(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 FolderTile(tr(R.string.template_folder_favorites), favorites.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.FAVORITES }
                                 FolderTile(tr(R.string.template_folder_recent), recent.mapNotNull { byId[it] }, Modifier.weight(1f)) { folder = TemplateFolders.RECENT }
-                                NewTemplateTile(Modifier.weight(1f)) { editing = "new" }
+                                // 2.2.4: 新建模板 and 新建文件夹 share one tile, top and bottom.
+                                NewTemplateFolderTile(Modifier.weight(1f), onNewTemplate = { editing = "new" }, onNewFolder = { naming = "new" })
                             }
-                            // 2.2.3: the writer's folders, three to a row, then 新建文件夹.
-                            val cells: List<String?> = userFolders.map { it.id } + listOf(null)
+                            // 2.2.3: the writer's folders, three to a row.
+                            val cells: List<String?> = userFolders.map { it.id }
                             cells.chunked(3).forEach { row ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { fid ->
                                         if (fid == null) {
-                                            NewTemplateTile(Modifier.weight(1f), label = tr(R.string.template_new_folder), icon = Icons.Outlined.CreateNewFolder) { naming = "new" }
+                                            Spacer(Modifier.weight(1f))
                                         } else {
                                             val f = userFolders.first { it.id == fid }
                                             val at = userFolders.indexOf(f)
@@ -501,31 +502,46 @@ private fun FolderTile(
     }
 }
 
-/** 新建模板 (2.2.3: also 新建文件夹): a dashed empty card with a plus. */
+/**
+ * 2.2.4: 新建模板 (top half) and 新建文件夹 (bottom half) in one dashed tile, a dashed line between; each half is its
+ * own button. It sits where a folder would, so its name line is left blank.
+ */
 @Composable
-private fun NewTemplateTile(
-    modifier: Modifier = Modifier,
-    label: String = tr(R.string.template_new),
-    icon: ImageVector = Icons.Filled.Add,
-    onClick: () -> Unit,
-) {
-    Column(modifier.clickable(onClick = onClick)) {
+private fun NewTemplateFolderTile(modifier: Modifier = Modifier, onNewTemplate: () -> Unit, onNewFolder: () -> Unit) {
+    val dash = androidx.compose.ui.graphics.Color(0xFFB9AC97)
+    Column(modifier) {
         Box(Modifier.fillMaxWidth().aspectRatio(.92f).padding(top = 9.dp)) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val effect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
                 drawRoundRect(
-                    color = androidx.compose.ui.graphics.Color(0xFFB9AC97),
+                    color = dash,
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 1.2.dp.toPx(),
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                    ),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx(), pathEffect = effect),
                 )
+                val y = size.height / 2
+                drawLine(dash, androidx.compose.ui.geometry.Offset(8.dp.toPx(), y), androidx.compose.ui.geometry.Offset(size.width - 8.dp.toPx(), y),
+                    strokeWidth = 1.dp.toPx(), pathEffect = effect)
             }
-            Icon(icon, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.align(Alignment.Center).size(30.dp))
+            Column(Modifier.fillMaxSize()) {
+                NewTileHalf(tr(R.string.template_new), Icons.Filled.Add, Modifier.weight(1f).fillMaxWidth(), onNewTemplate)
+                NewTileHalf(tr(R.string.template_new_folder), Icons.Outlined.CreateNewFolder, Modifier.weight(1f).fillMaxWidth(), onNewFolder)
+            }
         }
-        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        Text(" ", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
         Text(" ", fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun NewTileHalf(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.size(22.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
     }
 }
 

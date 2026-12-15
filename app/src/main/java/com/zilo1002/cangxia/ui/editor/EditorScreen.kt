@@ -565,6 +565,19 @@ fun EditorScreen(
                     failed++
                     continue
                 }
+                // 2.2.4 收集册: every picture picked from the media bar is a new page of its own.
+                if (templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE && !mime.startsWith("video")) {
+                    var anchorId: String
+                    do {
+                        anchorId = UUID.randomUUID().toString().replace("-", "").take(12)
+                    } while (attachments.any { it.anchorId == anchorId })
+                    attachments.add(EditorAttachment(kind = "photo", path = name, anchorId = anchorId))
+                    val pages = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text)
+                        .filter { it.anchorId != null || it.text.isNotEmpty() }
+                    val text = com.zilo1002.cangxia.data.templates.CollectionBook.serialise(pages + com.zilo1002.cangxia.data.templates.CollectionEntry(anchorId))
+                    bodyState = TextFieldValue(text, TextRange(text.length))
+                    continue
+                }
                 insertInlineAttachment(
                     EditorAttachment(
                         kind = if (mime.startsWith("video")) "video" else "photo",
@@ -721,6 +734,61 @@ fun EditorScreen(
         val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
         f.hint(lang).ifEmpty { f.label(lang) }
     }?.takeIf { it.isNotEmpty() }
+
+    // 2.2.4 收集册 / 图片框: pictures chosen for a page or an image field are inserted media like any photo (an
+    // attachment with an anchor, its token in the body), so saving, 上一步, backups and the reader all treat them alike.
+    fun newAnchorId(): String {
+        var anchor: String
+        do {
+            anchor = UUID.randomUUID().toString().replace("-", "").take(12)
+        } while (attachments.any { it.anchorId == anchor })
+        return anchor
+    }
+    fun dropAttachmentByAnchor(anchor: String) {
+        val index = attachments.indexOfFirst { it.anchorId == anchor }
+        if (index < 0) return
+        val item = attachments.removeAt(index)
+        if (item.saved == null && item.path.isNotBlank()) discardedFiles += item.path
+    }
+    fun setCollectionEntries(list: List<com.zilo1002.cangxia.data.templates.CollectionEntry>) {
+        val text = com.zilo1002.cangxia.data.templates.CollectionBook.serialise(list)
+        bodyState = TextFieldValue(text, TextRange(text.length))
+        showBodyError = false
+    }
+    fun collectionRows(): MutableList<com.zilo1002.cangxia.data.templates.CollectionEntry> =
+        com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text)
+            .ifEmpty { listOf(com.zilo1002.cangxia.data.templates.CollectionEntry()) }.toMutableList()
+    fun setCollectionImage(row: Int, path: String) {
+        val list = collectionRows()
+        while (list.size <= row) list += com.zilo1002.cangxia.data.templates.CollectionEntry()
+        list[row].anchorId?.let { dropAttachmentByAnchor(it) }
+        val anchor = newAnchorId()
+        attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
+        list[row] = list[row].copy(anchorId = anchor)
+        setCollectionEntries(list)
+    }
+    fun removeCollectionPage(row: Int) {
+        val list = collectionRows()
+        if (row !in list.indices) return
+        list.removeAt(row).anchorId?.let { dropAttachmentByAnchor(it) }
+        setCollectionEntries(list)
+    }
+    fun setFieldImage(fieldKey: String, path: String) {
+        val field = editorTemplate?.field(fieldKey) ?: return
+        val anchor = newAnchorId()
+        val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
+        val (text, old) = com.zilo1002.cangxia.data.templates.withImageField(field, bodyState.text, anchor, lang)
+        old?.let { dropAttachmentByAnchor(it) }
+        attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
+        bodyState = TextFieldValue(text, TextRange(text.length))
+        showBodyError = false
+    }
+    val templateImagePicker = com.zilo1002.cangxia.ui.templates.rememberTemplateImagePicker { tag, path ->
+        when {
+            tag.startsWith("page:") -> tag.removePrefix("page:").toIntOrNull()?.let { setCollectionImage(it, path) }
+            tag.startsWith("field:") -> setFieldImage(tag.removePrefix("field:"), path)
+        }
+    }
 
     // 2.2.0 换模板: only the look changes (template, paper, font, ink); the text and pictures stay exactly as they are.
     // 上一步 takes it back like any other change.
@@ -1108,6 +1176,19 @@ fun EditorScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 TagEditor(tags = tags, onTagsChange = { tags = it })
             }
+            // 2.2.4 图片框: a writer's template with image boxes offers a picture place for each one.
+            val imageFields = editorTemplate?.fields?.filter { it.image }.orEmpty()
+            if (imageFields.isNotEmpty() && templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
+                val fieldLang = remember { com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0]) }
+                Spacer(modifier = Modifier.height(8.dp))
+                com.zilo1002.cangxia.ui.templates.TemplateImageFieldsBar(
+                    fields = imageFields.map { f ->
+                        val anchor = com.zilo1002.cangxia.data.templates.imageFieldLine(f, bodyState.text).second
+                        Triple(f.key, f.label(fieldLang), anchor?.let { a -> attachments.firstOrNull { it.anchorId == a }?.path })
+                    },
+                    onPick = { key -> templateImagePicker.launch("field:$key") },
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             // 1.8.9: the page grows with the text (it was a fixed 640 dp box scrolling inside the screen's scroll,
             // which kept the cursor handle from reaching the last characters). Stickers are placed on this box.
@@ -1122,7 +1203,18 @@ fun EditorScreen(
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                 }
-                if (!useBlockLayout) {
+                if (templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
+                    // 2.2.4 收集册: pages instead of one text field (the body still holds them, see CollectionBook).
+                    com.zilo1002.cangxia.ui.templates.CollectionBookEditor(
+                        entries = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text),
+                        photoOf = { a -> attachments.firstOrNull { it.anchorId == a }?.path },
+                        onChange = { setCollectionEntries(it) },
+                        onPickImage = { row -> templateImagePicker.launch("page:$row") },
+                        onRemovePage = { row -> removeCollectionPage(row) },
+                        textColor = effectiveTextColor,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                } else if (!useBlockLayout) {
                     TextField(
                         value = bodyState,
                         onValueChange = { onBodyChange(it) },

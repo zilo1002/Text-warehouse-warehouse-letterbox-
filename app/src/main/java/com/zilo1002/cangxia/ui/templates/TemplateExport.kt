@@ -38,7 +38,7 @@ object TemplateExport {
         TplFonts.init(context)
         val photos = templatePhotoPaths(note.body, attachments)
         val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }
-        val doc = TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood)
+        val doc = TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, templatePhotoAnchors(attachments))
         val bitmaps = photos.map { TemplateArt.photo(context, it) }
         val decor = TemplateArt.decorFor(template.id).associateWith { TemplateArt.art(context, it) }
         return TplInput(

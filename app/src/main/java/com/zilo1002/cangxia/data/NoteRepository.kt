@@ -125,6 +125,9 @@ class NoteRepository(private val db: AppDatabase) {
                     previousAttachments.map { listOf(it.kind, it.path, it.extra, it.position) } !=
                     pendingAttachments.map { listOf(it.kind, it.path, it.extra, it.position) }
                 if (changed) addRevision(old, previousAttachments, now)
+                // 2.2.4: 最后修改时间 moves only on a real edit. Saving a letter that was just looked at (opened in the
+                // editor and saved unchanged) keeps its time, so the 最后修改时间 sort never reorders on a view.
+                if (!changed) return@withTransaction noteId
                 noteDao.update(nextNote)
             }
             attachmentDao.deleteByNote(noteId)

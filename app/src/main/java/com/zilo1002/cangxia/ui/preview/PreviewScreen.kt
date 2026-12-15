@@ -605,7 +605,15 @@ fun PreviewScreen(
                             if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
                             PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
                         }
-                        com.zilo1002.cangxia.ui.templates.TemplateLetter(
+                        if (shownTemplate.id == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
+                            // 2.2.4 收集册: an album to flip through (share and PDF still draw the still pages).
+                            val anchors = remember(attachments) { com.zilo1002.cangxia.ui.templates.templatePhotoAnchors(attachments) }
+                            com.zilo1002.cangxia.ui.templates.CollectionAlbum(
+                                body = current.body,
+                                photoOf = { anchors[it] },
+                                title = current.title,
+                            )
+                        } else com.zilo1002.cangxia.ui.templates.TemplateLetter(
                             template = shownTemplate,
                             note = current,
                             attachments = attachments,

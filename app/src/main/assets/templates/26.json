@@ -1,0 +1,53 @@
+{
+ "id": "26",
+ "version": 1,
+ "minAppVersion": "2.2.4",
+ "category": "collect",
+ "look": {
+  "background": "warmFiber",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2B2622"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "收集册",
+    "zh-Hant": "收集冊",
+    "en": "Collection",
+    "ja": "コレクション",
+    "ko": "수집첩"
+   },
+   "hint": {
+    "zh": "我的收集册",
+    "en": "My Collection"
+   },
+   "skeleton": false
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "我的收集册",
+   "body": "第一张电影票，散场后下起了小雨。\n〔分割线:dotted:C9BBA8〕\n雨天的窗边，玻璃上全是水痕。\n〔分割线:dotted:C9BBA8〕\n那本读了一半的书，书签停在第 86 页。\n〔分割线:dotted:C9BBA8〕\n从海边寄回来的明信片，邮戳有点糊。",
+   "art": [
+    "film1",
+    "rain",
+    "read",
+    "postcard"
+   ],
+   "date": 1797393600000
+  },
+  "en": {
+   "title": "My Collection",
+   "body": "My first movie ticket. It started to drizzle after the show.\n〔分割线:dotted:C9BBA8〕\nThe rainy window, streaked with water.\n〔分割线:dotted:C9BBA8〕\nThe book I'm halfway through, bookmark on page 86.\n〔分割线:dotted:C9BBA8〕\nA postcard from the sea, the postmark a little smudged.",
+   "art": [
+    "film1",
+    "rain",
+    "read",
+    "postcard"
+   ],
+   "date": 1797393600000
+  }
+ }
+}

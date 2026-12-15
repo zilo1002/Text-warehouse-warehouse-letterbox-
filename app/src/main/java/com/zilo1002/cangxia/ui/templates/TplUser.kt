@@ -17,10 +17,14 @@ internal fun drawUserTemplate(p: TplPainter, d: TplInput): Float {
     val labelW = (fields.maxOfOrNull { p.textWidth(it.label(d.lang), labelFont) } ?: 0f).coerceIn(48f, 112f)
     val valueX = cardL + 18f + labelW + 14f
     val valueW = cardR - 18f - valueX
+    // 2.2.4 图片框: an image field's row holds a picture frame (3 : 2) instead of a value.
+    val imageH = minOf(valueW * 2f / 3f, 150f)
     val rows = fields.map { f ->
         val labelLines = p.wrap(f.label(d.lang), labelFont, labelW).ifEmpty { listOf("") }
-        val valueLines = p.wrap(d.orHint(f.key), valueFont, valueW).ifEmpty { listOf("") }
-        Triple(labelLines, valueLines, maxOf(40f, 22f + maxOf(labelLines.size * 15f, valueLines.size * 19f)))
+        val valueLines = if (f.image) emptyList<String>() else p.wrap(d.orHint(f.key), valueFont, valueW).ifEmpty { listOf("") }
+        val rowH = if (f.image) maxOf(labelLines.size * 15f + 22f, imageH + 20f)
+            else maxOf(40f, 22f + maxOf(labelLines.size * 15f, valueLines.size * 19f))
+        Triple(labelLines, valueLines, rowH)
     }
     val cardT = 120f
     val rowsEnd = cardT + 14f + rows.sumOf { it.third.toDouble() }.toFloat()
@@ -44,6 +48,12 @@ internal fun drawUserTemplate(p: TplPainter, d: TplInput): Float {
     rows.forEachIndexed { i, (labelLines, valueLines, rowH) ->
         labelLines.forEachIndexed { k, s -> p.text(cardL + 18f, y + 9f + k * 15f, s, labelFont, Tv.SUB) }
         valueLines.forEachIndexed { k, s -> p.text(valueX, y + 7f + k * 19f, s, valueFont, Tv.INK) }
+        val field = fields[i]
+        if (field.image) {
+            val photo = d.doc.fieldPhotos[field.key]?.let { d.photo(it) }
+            if (photo != null) p.cover(photo, valueX, y + 4f, valueW, imageH, radius = 3f)
+            else drawPicturePlaceholder(p, valueX, y + 4f, valueW, imageH)
+        }
         if (i != rows.size - 1 || notes.isNotEmpty()) p.hline(cardL + 18f, cardR - 18f, y + rowH - 6f, Tv.LINE, .8f)
         y += rowH
     }
