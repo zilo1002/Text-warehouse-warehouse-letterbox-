@@ -174,6 +174,8 @@ fun HomeScreen(
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedNoteIds by rememberSaveable(stateSaver = SelectedNoteIdsSaver) { mutableStateOf<Set<Long>>(emptySet()) }
+    // 2.2.6: in multi-select the system back key / gesture leaves selection (clears it, stays on the list); the bar has ✘ at its top left.
+    androidx.activity.compose.BackHandler(enabled = selectionMode) { selectionMode = false; selectedNoteIds = emptySet() }
     // 2.0.9: letters deleted or moved elsewhere drop out of the selection.
     LaunchedEffect(notes) {
         if (notes.isNotEmpty() && selectedNoteIds.isNotEmpty()) {

@@ -92,6 +92,8 @@ fun CalendarScreen(
     val dayNotes by dayNotesFlow.collectAsState(initial = emptyList())
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    // 2.2.6: the system back key / gesture leaves selection first (clears it, stays on the calendar).
+    androidx.activity.compose.BackHandler(enabled = selectionMode) { selectionMode = false; selectedIds = emptySet() }
     var confirmDelete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -123,7 +125,10 @@ fun CalendarScreen(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
+                // 2.2.6: while selecting, the top-left button is ✘ (leave selection, stay on the calendar).
+                if (selectionMode) IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) {
+                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = CangxiaInk)
+                } else IconButton(onClick = onBack) {
                     Icon(
                         Icons.Default.ArrowBack,
                         contentDescription = stringResource(R.string.back),
@@ -141,7 +146,6 @@ fun CalendarScreen(
                         selectedIds = if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) emptySet() else selectAllNotes(dayNotes.map { it.id })
                     }) { Text(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) tr(R.string.deselect_all) else tr(R.string.select_all)) }
                     IconButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }) { Icon(Icons.Default.Delete, tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error) }
-                    IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) { Icon(Icons.Default.Close, tr(R.string.exit_selection)) }
                 }
             }
         },

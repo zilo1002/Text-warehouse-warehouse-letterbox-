@@ -202,6 +202,10 @@ jobs:
               # A release created after this one (e.g. fonts-1) would hide it from the in-app update check.
               call("-X", "DELETE", f"{API}/releases/{rel['id']}?access_token={T}")
               rel = release(V, f"仓匣 {V}", False, notes)
+          # 2.2.6: a follow-up build of the same version replaces the APK (recreate the version release, then attach).
+          if f"cangxia-{V}.apk" in {a.get("name") for a in rel.get("assets", [])}:
+              call("-X", "DELETE", f"{API}/releases/{rel['id']}?access_token={T}")
+              rel = release(V, f"仓匣 {V}", False, notes)
           attach(rel, f"cangxia-{V}.apk")
           print("latest:", call(f"{API}/releases/latest?access_token={T}").get("tag_name"))
           PY
