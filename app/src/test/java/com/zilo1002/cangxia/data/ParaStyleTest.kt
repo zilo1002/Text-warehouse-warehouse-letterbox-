@@ -157,4 +157,17 @@ class ParaStyleTest {
         assertEquals(3, repeated.prefix)
         assertEquals(1, repeated.delta)
     }
+
+    @Test
+    fun verticalLetterSideIsKeptWithTheLetter() {
+        assertEquals(ParaStyle.SIDE_LEFT, ParaStyle.parse("vs=l").verticalSide)
+        assertEquals(ParaStyle.SIDE_RIGHT, ParaStyle.parse("i=1;vs=r").verticalSide)
+        assertEquals(null, ParaStyle.parse("vs=x").verticalSide)
+        assertEquals(null, ParaStyle.parse("i=1").verticalSide)
+        val both = ParaStyle.parse("i=1").copy(verticalSide = ParaStyle.SIDE_LEFT)
+        assertEquals("i=1;vs=l", both.encode())
+        assertEquals(both, ParaStyle.parse(both.encode()))
+        // Older letters (no vs) read and write exactly as before.
+        assertEquals("i=1;lh=1.8", ParaStyle.parse("i=1;lh=1.8").encode())
+    }
 }

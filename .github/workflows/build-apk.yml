@@ -116,7 +116,9 @@ jobs:
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "cangxia-$VERSION.apk" --clobber
           else
-            gh release create "v$VERSION" "cangxia-$VERSION.apk" --title "仓匣 $VERSION" --notes "仓匣 $VERSION" --target "$GITHUB_SHA"
+            # 2.2.5: the notes are this version's short CHANGELOG lines.
+            NOTES="$(python3 tools/release_notes.py "$VERSION" || echo "仓匣 $VERSION")"
+            gh release create "v$VERSION" "cangxia-$VERSION.apk" --title "仓匣 $VERSION" --notes "$NOTES" --target "$GITHUB_SHA"
           fi
 
       # Keep the newest signed APK on branch apk-out so Hark can fetch it with git and mirror it to Gitee.
@@ -153,7 +155,8 @@ jobs:
           if gh release view "v$VERSION" -R "$R" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "cangxia-$VERSION.apk" -R "$R" --clobber
           else
-            gh release create "v$VERSION" "cangxia-$VERSION.apk" -R "$R" --title "仓匣 $VERSION" --notes "仓匣 $VERSION" --latest
+            NOTES="$(python3 tools/release_notes.py "$VERSION" || echo "仓匣 $VERSION")"
+            gh release create "v$VERSION" "cangxia-$VERSION.apk" -R "$R" --title "仓匣 $VERSION" --notes "$NOTES" --latest
           fi
           gh release view -R "$R" --json tagName -q .tagName
 
@@ -176,12 +179,14 @@ jobs:
               try: v = json.loads(out)
               except Exception: v = {}
               return v if isinstance(v, dict) else {}
-          def release(tag, body, prerelease):
+          def release(tag, name, prerelease, body=None):
               r = call(f"{API}/releases/tags/{tag}?access_token={T}")
               if r.get("id"): return r
               return call("-X", "POST", f"{API}/releases", "-F", f"access_token={T}", "-F", f"tag_name={tag}",
-                          "-F", f"name={body}", "-F", f"body={body}", "-F", "target_commitish=master",
+                          "-F", f"name={name}", "-F", f"body={body or name}", "-F", "target_commitish=master",
                           "-F", f"prerelease={'true' if prerelease else 'false'}")
+          # 2.2.5: the version's short CHANGELOG lines as the release text.
+          notes = subprocess.run(["python3", "tools/release_notes.py", V], capture_output=True, text=True).stdout.strip() or f"仓匣 {V}"
           def attach(rel, path):
               names = {a.get("name") for a in rel.get("assets", [])}
               name = os.path.basename(path)
@@ -191,12 +196,12 @@ jobs:
               if r.get("name") != name: raise SystemExit(1)
           fonts = release("fonts-1", "仓匣字体包 fonts-1", True)
           for f in sorted(glob.glob("cloud-fonts/*.ttf")): attach(fonts, f)
-          rel = release(V, f"仓匣 {V}", False)
+          rel = release(V, f"仓匣 {V}", False, notes)
           latest = call(f"{API}/releases/latest?access_token={T}")
           if latest.get("tag_name") != V:
               # A release created after this one (e.g. fonts-1) would hide it from the in-app update check.
               call("-X", "DELETE", f"{API}/releases/{rel['id']}?access_token={T}")
-              rel = release(V, f"仓匣 {V}", False)
+              rel = release(V, f"仓匣 {V}", False, notes)
           attach(rel, f"cangxia-{V}.apk")
           print("latest:", call(f"{API}/releases/latest?access_token={T}").get("tag_name"))
           PY

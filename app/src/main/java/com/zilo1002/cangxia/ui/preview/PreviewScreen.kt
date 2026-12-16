@@ -96,6 +96,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zilo1002.cangxia.R
@@ -120,6 +121,7 @@ import com.zilo1002.cangxia.ui.editor.features.foldPanels
 import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
 import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
+import com.zilo1002.cangxia.ui.editor.features.paperRuling
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
@@ -348,6 +350,15 @@ fun PreviewScreen(
     val lineAlign = remember(current?.textAlign) { com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign) }
     val paraSpec = remember(current?.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(current?.paraStyle) }
     val textAlignment = com.zilo1002.cangxia.ui.editor.features.textAlignOf(lineAlign.base)
+    // 2.2.5 纸张书写习惯: the same line height, spacing, margins and rules as the editor (see PaperWriting).
+    val readerPaper = current?.backgroundKey ?: "paper"
+    val paperWriting = com.zilo1002.cangxia.data.PaperWriting.of(readerPaper)
+    val paperLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm(readerPaper, paraSpec.lineHeightAll)
+    val readerFontSp = current?.fontSizeSp ?: 18f
+    val readerDensity = androidx.compose.ui.platform.LocalDensity.current
+    val paperRuleModifier: Modifier = if (!paperWriting.ruled || hasPhotoBackground(readerPaper, current?.envelopeBackgroundPath.orEmpty())) Modifier else with(readerDensity) {
+        Modifier.paperRuling(readerPaper, (readerFontSp * paperLineEm).sp.toPx(), readerFontSp.sp.toPx(), 0f, 0f)
+    }
     val fontSizeSp = current?.fontSizeSp ?: 18f
 
     if (showDeleteDialog) {
@@ -612,6 +623,7 @@ fun PreviewScreen(
                                 body = current.body,
                                 photoOf = { anchors[it] },
                                 title = current.title,
+                                fontFamily = if (shownTemplate.fontOverride(current.fontFamily) != null) textFontFamily else null,
                             )
                         } else com.zilo1002.cangxia.ui.templates.TemplateLetter(
                             template = shownTemplate,
@@ -698,15 +710,21 @@ fun PreviewScreen(
                 ) {
                     // With an uploaded picture there is no boxed page: the text sits on the full-screen picture.
                     if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
-                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
-                    Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)) {
+                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = true)
+                    Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp).padding(horizontal = paperWriting.sidePaddingDp.dp)) {
                         val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = effectiveTextColor,
                             fontFamily = textFontFamily,
                             fontWeight = textFontWeight,
                             fontSize = fontSizeSp.sp,
                             textAlign = textAlignment,
-                        )
+                        ).let { st ->
+                            var out = st
+                            if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
+                            val ls = paperWriting.letterSpacingEm
+                            if (ls != null && paraSpec.letterSpacingAll == null) out = out.copy(letterSpacing = ls.em)
+                            out
+                        }
                         var matchBase = 0
                         for ((segIndex, segment) in inlineSegments.withIndex()) {
                             val matches = segmentMatches.getOrElse(segIndex) { emptyList() }
@@ -726,6 +744,7 @@ fun PreviewScreen(
                                     align = lineAlign,
                                     para = paraSpec,
                                     style = bodyStyle,
+                                    modifier = paperRuleModifier,
                                     onToggleChoice = { at ->
                                         val id = current.id
                                         val snapshot = !tickedSinceOpen
@@ -833,26 +852,33 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
     // 2.2.0 模板市集: a template letter is shared exactly as the reader draws it.
     com.zilo1002.cangxia.ui.templates.TemplateExport.cardBitmap(context, note, attachments)?.let { return saveShareCard(context, note, it) }
     val margin = 100f
+    // 2.2.5: the card is the letter's own paper, in the letter's font, with ink that reads on it.
+    val paperKey = ExportPaper.paperKey(note)
+    val face = ExportPaper.typeface(context, note)
+    val cardInk = ExportPaper.ink(note)
     val eyebrow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(156, 74, 46); textSize = 26f
+        color = if (ExportPaper.isDark(paperKey)) ExportPaper.subInk(note) else android.graphics.Color.rgb(156, 74, 46); textSize = 26f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(31, 30, 29); textSize = 48f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = cardInk; textSize = 48f
+        typeface = ExportPaper.bold(face)
     }
-    val meta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 26f }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 34f }
+    val meta = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (ExportPaper.isDark(paperKey)) ExportPaper.subInk(note) else android.graphics.Color.rgb(105, 101, 94); textSize = 26f }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardInk; textSize = 34f }
     val blocks = buildShareCardBlocks(note.body, attachments)
     // 2.0.0: the text as the reader draws it (formatting, ☐ / ○), at the phone's proportions so stickers line up.
     val richScale = 880f / RichCanvasText.editorTextWidthDp(context)
     val richAlign = com.zilo1002.cangxia.data.LineAlign.parse(note.textAlign)
     val richPara = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)
-    val richInk = printableInk(note.fontColorHex)
+    val richInk = cardInk
+    val richLineEm = ExportPaper.lineHeightEm(note, richPara)
+    val richSpacing = ExportPaper.letterSpacingEm(note, richPara)
     val richLayouts = blocks.associateWith { block ->
         if (block is ShareCardBlock.Text) RichCanvasText.layout(
             block.value, com.zilo1002.cangxia.data.LineAlign.lineOf(note.body, block.start), block.start,
             richAlign, richPara, 880f, richScale, note.fontSizeSp, richInk, RichCanvasText.alignmentOf(richAlign.base),
+            softPaper = ExportPaper.isDark(paperKey), typeface = face, lineHeightEm = richLineEm, letterSpacingEm = richSpacing,
         ) else null
     }
     val estimatedContent = blocks.sumOf { block ->
@@ -876,8 +902,14 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
     val canvas = android.graphics.Canvas(bitmap)
     canvas.drawColor(android.graphics.Color.rgb(240, 238, 230))
     val card = RectF(52f, 52f, 1028f, height - 52f)
-    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(251, 250, 246) }
+    val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = com.zilo1002.cangxia.ui.paper.PaperArt.baseColor(paperKey) }
     canvas.drawRoundRect(card, 28f, 28f, cardPaint)
+    canvas.save()
+    canvas.clipPath(android.graphics.Path().apply { addRoundRect(card, 28f, 28f, android.graphics.Path.Direction.CW) })
+    canvas.translate(card.left, card.top)
+    com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, paperKey, card.width(), card.height(), richScale, ruling = false)
+    canvas.restore()
+    val cardRuled = com.zilo1002.cangxia.data.PaperWriting.of(paperKey).ruled
     var y = 126f
     canvas.drawText(tr(R.string.card_eyebrow), margin, y, eyebrow)
     y += 58f
@@ -979,6 +1011,8 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
                 for (line in 0 until layout.lineCount) {
                     val lh = RichCanvasText.lineHeight(layout, line)
                     if (y + lh > limit) { cut = true; break }
+                    // 2.2.5: the paper's rule (横线 / 方格 / 田字格) under this very line.
+                    if (cardRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, card.left + 24f, y, card.width() - 48f, lh, note.fontSizeSp * richScale, richScale, margin)
                     RichCanvasText.drawLine(canvas, layout, line, margin, y)
                     y += lh
                 }
@@ -1070,13 +1104,24 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
     var column = 0
     var columnTop = margin
     fun columnLeft() = margin + column * (contentWidth + columnGap)
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 23f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD) }
-    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 11f }
-    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(31, 30, 29); textSize = 15f * options.textScale; typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
-    val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(105, 101, 94); textSize = 12f }
+    // 2.2.5: the letter's paper on every page, its font, and ink that reads on that paper.
+    val paperKey = ExportPaper.paperKey(note)
+    val face = ExportPaper.typeface(context, note)
+    val darkPaper = ExportPaper.isDark(paperKey)
+    val pdfInk = ExportPaper.ink(note)
+    val pdfSub = if (darkPaper) ExportPaper.subInk(note) else android.graphics.Color.rgb(105, 101, 94)
+    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pdfInk; textSize = 23f; typeface = ExportPaper.bold(face) }
+    val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pdfSub; textSize = 11f }
+    val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pdfInk; textSize = 15f * options.textScale; typeface = face ?: Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
+    val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pdfSub; textSize = 12f }
+    val paperDp = contentWidth / RichCanvasText.editorTextWidthDp(context)
+    fun paintPaper(c: android.graphics.Canvas) {
+        if (ExportPaper.printsPaper(note)) com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(c, paperKey, pageWidth.toFloat(), pageHeight.toFloat(), paperDp, fill = true, ruling = false)
+    }
     var pageNumber = 1
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
     var canvas = page.canvas
+    paintPaper(canvas)
     var pageOpen = true
     var y = margin
     // 2.0.0: the text at the phone's proportions (it wraps where it wrapped there, 中/大/小 scale it), so the 贴纸层
@@ -1121,6 +1166,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         pageNumber++
         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
         canvas = page.canvas
+        paintPaper(canvas)
         pageOpen = true
         y = margin
         column = 0
@@ -1155,7 +1201,10 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         val lineHeight = bodyPaint.textSize * 1.65f
         val richAlign = com.zilo1002.cangxia.data.LineAlign.parse(note.textAlign)
         val richPara = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)
-        val richInk = printableInk(note.fontColorHex)
+        val richInk = pdfInk
+        val pdfRuled = com.zilo1002.cangxia.data.PaperWriting.of(paperKey).ruled
+        val pdfLineEm = ExportPaper.lineHeightEm(note, richPara)
+        val pdfSpacing = ExportPaper.letterSpacingEm(note, richPara)
         val baseAlign = when (options.align) {
             PdfAlign.CENTER -> android.text.Layout.Alignment.ALIGN_CENTER
             PdfAlign.RIGHT -> android.text.Layout.Alignment.ALIGN_OPPOSITE
@@ -1177,10 +1226,13 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 text, com.zilo1002.cangxia.data.LineAlign.lineOf(note.body, start), start, richAlign, richPara,
                 contentWidth, richScale * options.textScale, note.fontSizeSp, richInk, baseAlign,
                 justify = options.align == PdfAlign.JUSTIFY || options.align == PdfAlign.DISTRIBUTE,
+                softPaper = darkPaper, typeface = face, lineHeightEm = pdfLineEm, letterSpacingEm = pdfSpacing,
             )
             for (line in 0 until layout.lineCount) {
                 val lh = RichCanvasText.lineHeight(layout, line)
                 if (y + lh > pageHeight - margin) advance()
+                // 2.2.5: the paper's rule under this line (横线 / 方格 / 田字格 follow the text, column by column).
+                if (pdfRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, columnLeft() - 4f, y, contentWidth + 8f, lh, note.fontSizeSp * richScale * options.textScale, paperDp, columnLeft())
                 RichCanvasText.drawLine(canvas, layout, line, columnLeft(), y)
                 y += lh
             }

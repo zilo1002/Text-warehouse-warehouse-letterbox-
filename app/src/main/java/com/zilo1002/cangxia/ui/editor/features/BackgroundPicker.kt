@@ -36,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -92,6 +94,40 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("blueprint", R.string.bg_blueprint, "classic", Color(0xFF243B59)),
     BackgroundOption("starry", R.string.bg_starry, "classic", Color(0xFF26304A)),
     BackgroundOption("floralPaper", R.string.bg_floral_paper, "cute", Color(0xFFF8F1EA)),
+    // 2.2.5: two more rulings and six paper materials (textures drawn by PaperArt).
+    BackgroundOption("narrowLined", R.string.bg_narrow_lined, "simple", Color(0xFFFFFEFA)),
+    BackgroundOption("tianzige", R.string.bg_tianzige, "simple", Color(0xFFFFFDF8)),
+    BackgroundOption("newsprint", R.string.bg_newsprint, "classic", Color(0xFFECE8DD)),
+    BackgroundOption("coldPress", R.string.bg_cold_press, "classic", Color(0xFFF8F5EE)),
+    BackgroundOption("washi", R.string.bg_washi, "classic", Color(0xFFF4EFE4)),
+    BackgroundOption("matte", R.string.bg_matte, "simple", Color(0xFFF3F2EE)),
+    BackgroundOption("xuan", R.string.bg_xuan, "classic", Color(0xFFF3EAD6)),
+    BackgroundOption("parchment", R.string.bg_parchment, "classic", Color(0xFFEBDAB5)),
+)
+
+/** 2.2.5 纸张背景: the picker lists the papers two by two, each pair under its own heading, one group after another. */
+data class PaperGroup(@androidx.annotation.StringRes val titleRes: Int, val first: String, val second: String) {
+    val keys: List<String> get() = listOf(first, second)
+}
+
+val PaperGroups: List<PaperGroup> = listOf(
+    PaperGroup(R.string.paper_group_plain, "paper", "cream"),
+    PaperGroup(R.string.paper_group_lined, "lined", "narrowLined"),
+    PaperGroup(R.string.paper_group_grid, "gridPaper", "tianzige"),
+    PaperGroup(R.string.paper_group_print, "newsprint", "matte"),
+    PaperGroup(R.string.paper_group_art, "coldPress", "watercolor"),
+    PaperGroup(R.string.paper_group_east, "xuan", "washi"),
+    PaperGroup(R.string.paper_group_craft, "kraft", "parchment"),
+    PaperGroup(R.string.paper_group_vintage, "vintagePaper", "marble"),
+    PaperGroup(R.string.paper_group_dots, "dottedPaper", "floralPaper"),
+    PaperGroup(R.string.paper_group_pastel, "sage", "sky"),
+    PaperGroup(R.string.paper_group_rosy, "rose", "pink"),
+    PaperGroup(R.string.paper_group_fresh, "mint", "lavender"),
+    PaperGroup(R.string.paper_group_bright, "lemon", "silver"),
+    PaperGroup(R.string.paper_group_dark, "dark", "green"),
+    PaperGroup(R.string.paper_group_night, "navy", "starry"),
+    PaperGroup(R.string.paper_group_special, "blackgold", "code"),
+    PaperGroup(R.string.paper_group_drafting, "blueprint", "plantBorder"),
 )
 
 /**
@@ -135,23 +171,10 @@ fun BackgroundPickerSheet(
     onPaperSizeSelected: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    var tab by remember { mutableIntStateOf(0) }
-    val tabs = listOf(
-        R.string.m2_bg_all to null as String?,
-        R.string.m2_bg_simple to "simple",
-        R.string.m2_bg_classic to "classic",
-        R.string.m2_bg_cute to "cute",
-    )
-    val shown = BackgroundOptions.filter { (_, _, category, _) ->
-        tabs[tab].second == null || category == tabs[tab].second
-    }
-
-    HalfScreenSheet(onDismissRequest = onDismiss, scroll = false) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 32.dp),
-        ) {
+    val byKey = remember { BackgroundOptions.associateBy { it.key } }
+    // 2.2.5: opens at half the screen and drags up to two thirds; the papers come two by two under a heading.
+    HalfScreenSheet(onDismissRequest = onDismiss, scroll = false, maxFraction = 2f / 3f) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = stringResource(R.string.m2_bg_title),
                 fontSize = 18.sp,
@@ -177,53 +200,16 @@ fun BackgroundPickerSheet(
                     )
                 }
             }
-            TabRow(selectedTabIndex = tab) {
-                tabs.forEachIndexed { index, (labelRes, _) ->
-                    Tab(
-                        selected = tab == index,
-                        onClick = { tab = index },
-                        text = {
-                            Text(
-                                text = stringResource(labelRes),
-                                color = if (tab == index) CangxiaAccentDark else CangxiaMuted,
-                            )
-                        },
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                items(shown, key = { it.key }) { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelected(option.key) }
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(option.background)
-                                .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
-                        ) {
-                            if (option.key == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
-            PaperPatternDecoration(option.key, Modifier.matchParentSize())
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = option.label,
-                            fontSize = 16.sp,
-                            color = CangxiaInk,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (selectedKey == option.key) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = CangxiaAccentDark,
-                            )
+            Spacer(modifier = Modifier.height(4.dp))
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
+                items(PaperGroups, key = { it.first }) { group ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Text(stringResource(group.titleRes), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                            for (key in group.keys) {
+                                val option = byKey[key] ?: continue
+                                PaperTile(option, selected = selectedKey == key, modifier = Modifier.weight(1f)) { onSelected(key) }
+                            }
                         }
                     }
                 }
@@ -232,73 +218,79 @@ fun BackgroundPickerSheet(
     }
 }
 
-/** Low-contrast printable-style texture for paper and envelope previews. */
+/** One paper in the picker: a swatch of the paper itself with its name under it. */
 @Composable
-fun PaperPatternDecoration(key: String, modifier: Modifier = Modifier) {
-    if (key !in PaperPatternKeys) return
-    // 1.8.1: the pattern is worked out once per size and kept in its own layer, so typing or scrolling the
-    // letter above it does not redraw every line and dot.
+private fun PaperTile(option: BackgroundOption, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(option.background)
+                .border(if (selected) 2.dp else 1.dp, if (selected) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(10.dp)),
+        ) {
+            PaperSwatch(option.key, Modifier.matchParentSize())
+            if (option.key == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
+            if (selected) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = CangxiaAccentDark,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = .85f)),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(option.label, fontSize = 14.sp, color = CangxiaInk, maxLines = 1, modifier = Modifier.padding(start = 2.dp))
+    }
+}
+
+/** 2.2.5: the paper as the picker shows it (PaperArt at swatch scale). */
+@Composable
+fun PaperSwatch(key: String, modifier: Modifier = Modifier) {
+    if (!com.zilo1002.cangxia.ui.paper.PaperArt.hasArt(key)) return
     Spacer(
-        modifier = modifier.graphicsLayer { }.drawWithCache {
-            val tone = when (key) {
-                "blueprint", "starry" -> Color.White.copy(alpha = 0.16f)
-                "kraft" -> Color(0xFF805B37).copy(alpha = 0.16f)
-                else -> Color(0xFF65766D).copy(alpha = 0.13f)
-            }
-            val step = 22.dp.toPx()
-            // Lines as (start, end, stroke width) and dots as centres, in drawing order.
-            val lineStarts = ArrayList<Offset>()
-            val lineEnds = ArrayList<Offset>()
-            val lineWidths = ArrayList<Float>()
-            fun line(start: Offset, end: Offset, width: Float) { lineStarts += start; lineEnds += end; lineWidths += width }
-            val dots = ArrayList<Offset>()
-            val dotRadius = when (key) { "starry" -> 1.5.dp.toPx(); "floralPaper" -> 2.dp.toPx(); else -> 1.dp.toPx() }
-            val stems = ArrayList<Pair<Offset, Offset>>()
-            when (key) {
-                "lined" -> {
-                    var y = step
-                    while (y < size.height) { line(Offset(0f, y), Offset(size.width, y), 0.8.dp.toPx()); y += step }
-                }
-                "gridPaper", "blueprint" -> {
-                    var x = 0f
-                    while (x < size.width) { line(Offset(x, 0f), Offset(x, size.height), 0.7.dp.toPx()); x += step }
-                    var y = 0f
-                    while (y < size.height) { line(Offset(0f, y), Offset(size.width, y), 0.7.dp.toPx()); y += step }
-                }
-                "dottedPaper", "starry", "floralPaper", "watercolor", "marble" -> {
-                    var y = step / 2
-                    while (y < size.height) {
-                        var x = step / 2
-                        while (x < size.width) {
-                            dots += Offset(x, y)
-                            if (key == "floralPaper") stems += Offset(x, y) to Offset(x + 4.dp.toPx(), y - 4.dp.toPx())
-                            x += step
-                        }
-                        y += step
-                    }
-                }
-                "kraft" -> {
-                    var y = 0f
-                    while (y < size.height) { line(Offset(0f, y), Offset(size.width, y), 0.5.dp.toPx()); y += step * 1.5f }
-                }
-            }
-            val stemWidth = 1.dp.toPx()
-            onDrawBehind {
-                for (i in lineStarts.indices) drawLine(tone, lineStarts[i], lineEnds[i], lineWidths[i])
-                if (stems.isEmpty()) {
-                    for (dot in dots) drawCircle(tone, dotRadius, dot)
-                } else {
-                    for (i in dots.indices) {
-                        drawCircle(tone, dotRadius, dots[i])
-                        drawLine(tone, stems[i].first, stems[i].second, stemWidth)
-                    }
-                }
+        modifier = modifier.graphicsLayer { }.drawBehind {
+            drawIntoCanvas { c -> com.zilo1002.cangxia.ui.paper.PaperArt.drawSwatch(c.nativeCanvas, key, size.width, size.height, density) }
+        },
+    )
+}
+
+/**
+ * The paper's texture and pattern behind a page. 2.2.5: drawn by PaperArt (the same drawing the share card and PDF
+ * use). With [textRules] the page leaves the rules out: the text draws them under its own lines ([paperRuling]).
+ */
+@Composable
+fun PaperPatternDecoration(key: String, modifier: Modifier = Modifier, textRules: Boolean = false) {
+    if (!com.zilo1002.cangxia.ui.paper.PaperArt.hasArt(key)) return
+    // 1.8.1: kept in its own layer, so typing or scrolling the letter above it does not redraw every fibre and line.
+    Spacer(
+        modifier = modifier.graphicsLayer { }.drawBehind {
+            drawIntoCanvas { c ->
+                com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(c.nativeCanvas, key, size.width, size.height, density, ruling = !textRules)
             }
         },
     )
 }
 
-private val PaperPatternKeys = setOf("lined", "gridPaper", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper")
+/**
+ * 2.2.5 纸张书写习惯: the paper's rules under a text field, one per text line. [lineHeightPx] is the text's line
+ * height, [topPx] / [startPx] where its first line starts (the field's padding).
+ */
+fun Modifier.paperRuling(key: String, lineHeightPx: Float, textPx: Float, topPx: Float, startPx: Float): Modifier {
+    if (!com.zilo1002.cangxia.data.PaperWriting.of(key).ruled || lineHeightPx <= 1f) return this
+    return drawBehind {
+        drawIntoCanvas { c ->
+            com.zilo1002.cangxia.ui.paper.PaperArt.drawRuling(c.nativeCanvas, key, 0f, topPx, size.width, size.height - topPx, lineHeightPx, textPx, density, startPx)
+        }
+    }
+}
 
 /** Decorative botanical border for the dedicated plant-paper template. */
 @Composable

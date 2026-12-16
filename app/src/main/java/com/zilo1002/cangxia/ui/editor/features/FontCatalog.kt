@@ -230,3 +230,36 @@ fun rememberFontFamily(key: String): Pair<FontFamily, FontWeight> {
     }
     return immediate ?: loaded?.takeIf { it.first == key }?.second ?: (FontFamily.Default to FontWeight.Normal)
 }
+
+private val canvasTypefaces = HashMap<String, AndroidTypeface>()
+
+/**
+ * 2.2.5: the android.graphics typeface of a font key, for drawing on a canvas (templates, share card, PDF). Reads
+ * font files, so call it off the main thread. Null for the default font (the caller keeps its own), and for a
+ * downloadable font that is not on the device yet (the download is started).
+ */
+fun androidTypefaceFor(context: android.content.Context, key: String): AndroidTypeface? {
+    if (key.isEmpty() || key == "default") return null
+    bundledFontRes(key)?.let { res -> return runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, res) }.getOrNull() }
+    cloudFontSpec(key)?.let { spec ->
+        val file = CloudFonts.fileFor(spec)
+        if (file == null) { CloudFonts.request(spec); return null }
+        synchronized(canvasTypefaces) { canvasTypefaces[spec.file]?.let { return it } }
+        return runCatching { AndroidTypeface.createFromFile(file) }.getOrNull()?.also { synchronized(canvasTypefaces) { canvasTypefaces[spec.file] = it } }
+    }
+    if (UserFontStore.isUserFontId(key)) return UserFontStore.typefaceFor(key)
+    return when (key) {
+        "sansLight" -> AndroidTypeface.create("sans-serif-light", AndroidTypeface.NORMAL)
+        "sansMedium" -> AndroidTypeface.create("sans-serif-medium", AndroidTypeface.NORMAL)
+        "sansCondensed" -> AndroidTypeface.create("sans-serif-condensed", AndroidTypeface.NORMAL)
+        "sansBlack" -> AndroidTypeface.create("sans-serif-black", AndroidTypeface.NORMAL)
+        "serifMono" -> AndroidTypeface.create("serif-monospace", AndroidTypeface.NORMAL)
+        "casual" -> AndroidTypeface.create("casual", AndroidTypeface.NORMAL)
+        "cursive" -> AndroidTypeface.create("cursive", AndroidTypeface.NORMAL)
+        "bold" -> AndroidTypeface.create(AndroidTypeface.DEFAULT, AndroidTypeface.BOLD)
+        "sans" -> AndroidTypeface.SANS_SERIF
+        "serif" -> AndroidTypeface.SERIF
+        "monospace" -> AndroidTypeface.MONOSPACE
+        else -> null
+    }
+}

@@ -38,4 +38,26 @@ class BackgroundPickerTest {
         assertEquals(Color(0xFFE2E4E6), backgroundColors("silver").first)
         assertEquals(Color(0xFF1F1E1D), backgroundColors("silver").second)
     }
+
+    @Test
+    fun everyPaperIsInExactlyOneGroupOfTwo() {
+        val keys = BackgroundOptions.map { it.key }
+        val grouped = PaperGroups.flatMap { it.keys }
+        assertEquals(keys.toSet(), grouped.toSet())
+        assertEquals(grouped.size, grouped.toSet().size)
+        assertTrue(PaperGroups.all { it.first != it.second })
+        assertEquals(PaperGroups.size, PaperGroups.map { it.titleRes }.toSet().size)
+    }
+
+    @Test
+    fun newPapersAreAddedAndOldIdsKept() {
+        val keys = BackgroundOptions.map { it.key }
+        assertTrue(keys.containsAll(listOf("narrowLined", "tianzige", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment")))
+        assertTrue(keys.containsAll(listOf("paper", "lined", "gridPaper", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper", "plantBorder")))
+        assertEquals(keys.size, keys.toSet().size)
+        for (key in listOf("narrowLined", "tianzige", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment")) {
+            assertEquals(key, Color(0xFF1F1E1D), backgroundColors(key).second)
+            assertTrue(key, com.zilo1002.cangxia.ui.paper.PaperArt.hasArt(key))
+        }
+    }
 }

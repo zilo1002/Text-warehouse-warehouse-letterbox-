@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.editor.features
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,17 +27,28 @@ import androidx.compose.ui.unit.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HalfScreenSheet(onDismissRequest: () -> Unit, scroll: Boolean = true, content: @Composable () -> Unit) {
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
+fun HalfScreenSheet(
+    onDismissRequest: () -> Unit,
+    scroll: Boolean = true,
+    /**
+     * 2.2.5: how tall the sheet may be dragged, as a share of the screen. Above one half the sheet opens at half
+     * the screen and drags up to this height (纸张背景: two thirds); the content then has this full height.
+     */
+    maxFraction: Float = 0.5f,
+    content: @Composable () -> Unit,
+) {
+    val screenDp = LocalConfiguration.current.screenHeightDp
+    val maxHeight = (screenDp * maxFraction.coerceIn(.2f, .95f)).dp
+    val tall = maxFraction > 0.5f
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !tall),
         scrimColor = Color.Black.copy(alpha = .06f),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxHeight)
+                .then(if (tall) Modifier.height(maxHeight) else Modifier.heightIn(max = maxHeight))
                 .nestedScroll(KeepSheetOpen)
                 .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         ) { content() }

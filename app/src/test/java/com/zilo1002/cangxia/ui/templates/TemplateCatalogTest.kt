@@ -17,7 +17,7 @@ class TemplateCatalogTest {
 
     @Test
     fun catalogKeepsTheNumbersAndPutsTheChecklistFirst() {
-        assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "15", "17", "18", "19", "20", "23", "24", "25", "26"), TemplateCatalog.ids)
+        assertEquals(listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "15", "17", "18", "19", "20", "23", "24", "25", "26", "27"), TemplateCatalog.ids)
         assertEquals("01", TemplateCatalog.ids.first())
     }
 

@@ -29,6 +29,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +76,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.zilo1002.cangxia.R
@@ -90,6 +93,7 @@ import com.zilo1002.cangxia.ui.editor.features.DrawingPad
 import com.zilo1002.cangxia.ui.editor.features.FoldPanel
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
+import com.zilo1002.cangxia.ui.editor.features.paperRuling
 import com.zilo1002.cangxia.ui.editor.features.FontPanel
 import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.TagEditor
@@ -997,6 +1001,21 @@ fun EditorScreen(
     val (textFontFamily, textFontWeight) = rememberFontFamily(fontFamily)
     val lineAlign = remember(textAlign) { LineAlign.parse(textAlign) }
     val textAlignment = textAlignOf(lineAlign.base)
+    // 2.2.5 纸张书写习惯: the paper sets the line height (横线 / 方格 / 田字格 pitch), the spacing (田字格 cells) and
+    // the side margins (宣纸 / 和纸); the writer's own 行间距 / 字间距 still win. The rules follow the text lines.
+    val paperWriting = com.zilo1002.cangxia.data.PaperWriting.of(backgroundKey)
+    val paperLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm(backgroundKey, paraSpec.lineHeightAll)
+    val paperStyle: (androidx.compose.ui.text.TextStyle) -> androidx.compose.ui.text.TextStyle = { base ->
+        var st = base
+        if (paperWriting.lineHeightEm != null || paperWriting.ruled) st = st.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
+        val ls = paperWriting.letterSpacingEm
+        if (ls != null && paraSpec.letterSpacingAll == null) st = st.copy(letterSpacing = ls.em)
+        st
+    }
+    val rulingDensity = androidx.compose.ui.platform.LocalDensity.current
+    val paperRuleModifier: Modifier = if (!paperWriting.ruled || hasPhoto) Modifier else with(rulingDensity) {
+        Modifier.paperRuling(backgroundKey, (fontSizeSp * paperLineEm).sp.toPx(), fontSizeSp.sp.toPx(), 16.dp.toPx(), 16.dp.toPx())
+    }
     // 1.8.7 柔光高亮: light text (dark paper) draws highlights and paragraph blocks as a soft glow.
     val softPaper = com.zilo1002.cangxia.ui.editor.features.isSoftPaper(effectiveTextColor)
     // 2.2.0 模板市集: empty field lines show the template's example in grey after the colon.
@@ -1189,6 +1208,28 @@ fun EditorScreen(
                     onPick = { key -> templateImagePicker.launch("field:$key") },
                 )
             }
+            // 2.2.5 竖排信笺 左对齐 / 右对齐: where the vertical columns sit when reading (kept with the letter).
+            if (templateId == com.zilo1002.cangxia.data.templates.VERTICAL_LETTER_TEMPLATE) {
+                val side = paraSpec.verticalSide ?: ParaStyle.SIDE_RIGHT
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr(R.string.vertical_side_title), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp))
+                    for ((value, label) in listOf(ParaStyle.SIDE_LEFT to R.string.vertical_side_left, ParaStyle.SIDE_RIGHT to R.string.vertical_side_right)) {
+                        val on = side == value
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                        Text(
+                            tr(label), fontSize = 13.sp, color = if (on) Color.White else effectiveTextColor,
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .then(Modifier.clip(shape))
+                                .background(if (on) CangxiaAccentDark else Color.Transparent)
+                                .then(Modifier.border(1.dp, if (on) CangxiaAccentDark else CangxiaBorder, shape))
+                                .clickable { paraStyle = paraSpec.copy(verticalSide = value).encode() }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             // 1.8.9: the page grows with the text (it was a fixed 640 dp box scrolling inside the screen's scroll,
             // which kept the cursor handle from reaching the last characters). Stickers are placed on this box.
@@ -1201,7 +1242,7 @@ fun EditorScreen(
                     .background(if (hasPhoto) Color.Transparent else backgroundColors(backgroundKey).first),
             ) {
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
-                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize())
+                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE)
                 }
                 if (templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
                     // 2.2.4 收集册: pages instead of one text field (the body still holds them, see CollectionBook).
@@ -1226,21 +1267,25 @@ fun EditorScreen(
                                 color = hintColor,
                             )
                         },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        textStyle = paperStyle(MaterialTheme.typography.bodyLarge.copy(
                             color = effectiveTextColor,
                             fontFamily = textFontFamily,
                             fontWeight = textFontWeight,
                             fontSize = fontSizeSp.sp,
                             textAlign = textAlignment,
-                        ),
+                        )),
                         colors = fieldColors,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 640.dp).padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 640.dp)
+                            .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
+                            .padding(horizontal = paperWriting.sidePaddingDp.dp)
+                            .then(paperRuleModifier),
                     )
                 } else {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp),
+                            .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
+                            .padding(horizontal = paperWriting.sidePaddingDp.dp),
                     ) {
                         bodySegments.forEachIndexed { segmentIndex, segment ->
                             val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
@@ -1320,14 +1365,14 @@ fun EditorScreen(
                                         placeholder = if (segmentIndex == 0 && shownText.isEmpty()) {
                                             { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge, color = hintColor) }
                                         } else null,
-                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        textStyle = paperStyle(MaterialTheme.typography.bodyLarge.copy(
                                             color = effectiveTextColor,
                                             fontFamily = textFontFamily,
                                             fontWeight = textFontWeight,
                                             fontSize = fontSizeSp.sp,
                                             textAlign = textAlignment,
-                                        ),
-                                        modifier = Modifier.fillMaxWidth(),
+                                        )),
+                                        modifier = Modifier.fillMaxWidth().then(paperRuleModifier),
                                         onToggleChoice = { localAt ->
                                             val at = sourceStart + localAt
                                             com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, at)?.let { ticked ->

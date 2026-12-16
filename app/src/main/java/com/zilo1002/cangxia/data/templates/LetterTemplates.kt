@@ -3,6 +3,10 @@ package com.zilo1002.cangxia.data.templates
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import org.json.JSONObject
 
+/** 2.2.5: 竖排信笺 (title and 左对齐 / 右对齐) and its horizontal counterpart 横排信笺. */
+const val VERTICAL_LETTER_TEMPLATE = "12"
+const val HORIZONTAL_LETTER_TEMPLATE = "27"
+
 /**
  * 2.2.0 模板市集: one built-in letter template, read from assets/templates/<id>.json.
  *
@@ -34,6 +38,12 @@ data class LetterTemplate(
 
     fun sample(lang: String): TemplateSample =
         samples[lang] ?: samples[if (lang.startsWith("zh")) "zh" else "en"] ?: samples["zh"] ?: samples.values.first()
+
+    /**
+     * 2.2.5: the font a letter written with this template is drawn in, when the writer picked one while editing:
+     * the letter's font key, or null when it is the template's own (or the default), so the template keeps its fonts.
+     */
+    fun fontOverride(letterFont: String): String? = letterFont.takeIf { it.isNotBlank() && it != "default" && it != fontFamily }
 
     /** The lines a new letter opens with: every field label (in [lang]) with an empty value. */
     fun skeleton(lang: String): String = startBody.ifEmpty {

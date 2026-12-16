@@ -77,6 +77,10 @@ internal object RichCanvasText {
         baseAlign: Layout.Alignment,
         justify: Boolean = false,
         softPaper: Boolean = false,
+        /** 2.2.5: the letter's font (null = the default), its paper's line height (× text size) and letter spacing (em). */
+        typeface: Typeface? = null,
+        lineHeightEm: Float = DEFAULT_LINE_HEIGHT_EM,
+        letterSpacingEm: Float = 0f,
     ): StaticLayout {
         val textSize = fontSizeSp * scale
         val formatted = formattedTransformed(text, firstLine, segmentStart, align, para, softPaper).text
@@ -107,7 +111,7 @@ internal object RichCanvasText {
             if (st.color.isSpecified && st.color.alpha > 0f) sb.setSpan(ForegroundColorSpan(st.color.toArgb()), a, b, flags)
         }
         // Paragraph layout: alignment, 行间距, 悬挂缩进 per run of lines; every line gets the editor's line height.
-        val defaultLine = (textSize * DEFAULT_LINE_HEIGHT_EM).roundToInt()
+        val defaultLine = (textSize * lineHeightEm).roundToInt()
         sb.setSpan(FixedLineHeight(defaultLine), 0, drawn.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
         for (r in formatted.paragraphStyles) {
             val p = r.item
@@ -150,7 +154,8 @@ internal object RichCanvasText {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = textColor
             this.textSize = textSize
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            this.typeface = typeface ?: Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
+            if (letterSpacingEm != 0f) this.letterSpacing = letterSpacingEm
         }
         val builder = StaticLayout.Builder.obtain(sb, 0, sb.length, paint, width.roundToInt().coerceAtLeast(1))
             .setAlignment(baseAlign)

@@ -25,6 +25,10 @@ class TplInput(
     val sample: Boolean = false,
     /** 25 月度回顾: the month's numbers, read from the letters on this device (null in the market and in tests). */
     val month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
+    /** 2.2.5: the font the writer picked while editing (every text but display lettering is drawn in it); null = the template's. */
+    val fontOverride: android.graphics.Typeface? = null,
+    /** 2.2.5 竖排信笺 左对齐 / 右对齐 (ParaStyle.SIDE_LEFT / SIDE_RIGHT; null = right). */
+    val verticalSide: String? = null,
 ) {
     val name: String get() = template.displayName.ifEmpty { TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty() }
 
@@ -87,12 +91,17 @@ object TemplateRenderers {
         "24" to TplRenderer(::drawT24),
         "25" to TplRenderer(::drawT25),
         "26" to TplRenderer(::drawT26),
+        "27" to TplRenderer(::drawT27),
     )
 
     private val userRenderer = TplRenderer(::drawUserTemplate)
 
     /** The drawing of a built-in template, or the labelled card of a writer's own (2.2.2). */
-    fun get(id: String): TplRenderer? = renderers[id] ?: if (com.zilo1002.cangxia.data.templates.UserTemplateStore.isUserId(id)) userRenderer else null
+    fun get(id: String): TplRenderer? {
+        val inner = renderers[id] ?: (if (com.zilo1002.cangxia.data.templates.UserTemplateStore.isUserId(id)) userRenderer else null) ?: return null
+        // 2.2.5: the writer's font reaches every drawing through the painter.
+        return TplRenderer { p, d -> p.fontOverride = d.fontOverride; inner.draw(p, d) }
+    }
 }
 
 /** Colours of the 2.2.0 visual system (SPEC 第三节). */

@@ -163,6 +163,10 @@ fun rememberTemplateInput(
     artPhotos: Boolean,
     /** 25 月度回顾: the month's numbers. */
     month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
+    /** 2.2.5: the writer's font (null = the template's own). */
+    fontOverride: android.graphics.Typeface? = null,
+    /** 2.2.5 竖排信笺: which side the columns sit on. */
+    verticalSide: String? = null,
 ): TplInput? {
     val context = LocalContext.current
     val lang = templateLanguage(LocalConfiguration.current.locales[0])
@@ -174,12 +178,13 @@ fun rememberTemplateInput(
         }
     }
     val loaded = pictures ?: return null
-    return remember(template, doc, drawBackground, sample, loaded, lang, month) {
+    return remember(template, doc, drawBackground, sample, loaded, lang, month, fontOverride, verticalSide) {
         TplInput(
             template = template, doc = doc, lang = lang,
             photo = { i -> loaded.first.getOrNull(i) },
             art = { name -> loaded.second[name] },
             drawBackground = drawBackground, sample = sample, month = month,
+            fontOverride = fontOverride, verticalSide = verticalSide,
         )
     }
 }
@@ -211,6 +216,17 @@ fun TemplateLetter(
     val doc = remember(template, note.title, note.body, photos, note.createdAt, tags, note.mood, anchors) {
         TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, anchors)
     }
-    val input = rememberTemplateInput(template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false, month = month) ?: return
+    // 2.2.5: the font picked while editing shows here too (read off the main thread; the template's fonts until then).
+    val context = LocalContext.current
+    val fontKey = template.fontOverride(note.fontFamily)
+    val cloudReady by CloudFonts.ready.collectAsState()
+    val face by produceState<android.graphics.Typeface?>(null, fontKey, cloudReady.size) {
+        value = fontKey?.let { key -> withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.editor.features.androidTypefaceFor(context, key) } }
+    }
+    val side = remember(note.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle).verticalSide }
+    val input = rememberTemplateInput(
+        template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false, month = month,
+        fontOverride = face, verticalSide = side,
+    ) ?: return
     TemplateCanvas(input, modifier, onTapItem = onToggleChoice?.let { toggle -> { i -> nthChoiceMarkOffset(note.body, i)?.let(toggle) } })
 }

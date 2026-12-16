@@ -15,6 +15,7 @@ package com.zilo1002.cangxia.data
  *     ls=0.1 / lsl=3:0.2       2.0.0 字间距 (em) for the whole letter / per line
  *     lh=1.8 / lhl=3:2         2.0.0 行间距 (line height, × text size) for the whole letter / per line
  *     h=1 / hgl=3:1            2.0.0 悬挂缩进 for the whole letter / per line
+ *     vs=l / vs=r              2.2.5 竖排信笺: which side of the page the vertical columns sit on (none = right)
  * Anything unreadable is skipped, so a damaged value never crashes and never loses the readable parts.
  */
 data class Highlight(val start: Int, val end: Int, val colorHex: String)
@@ -47,6 +48,8 @@ data class ParaStyle(
     /** 2.0.0 悬挂缩进: the whole letter and per-line overrides. */
     val hangAll: Boolean = false,
     val hangLines: Map<Int, Boolean> = emptyMap(),
+    /** 2.2.5 竖排信笺 左对齐 / 右对齐: [SIDE_LEFT], [SIDE_RIGHT] or null (the template's own right side). */
+    val verticalSide: String? = null,
 ) {
     val isEmpty: Boolean get() = !indentAll && indentLines.isEmpty() && backgrounds.isEmpty() && highlights.isEmpty() &&
         marks.isEmpty() && letterSpacingAll == null && letterSpacingLines.isEmpty() && lineHeightAll == null &&
@@ -86,6 +89,7 @@ data class ParaStyle(
         if (hangAll) parts += "h=1"
         val hangOverrides = hangLines.filter { (line, on) -> line >= 0 && on != hangAll }
         if (hangOverrides.isNotEmpty()) parts += "hgl=" + hangOverrides.toSortedMap().entries.joinToString(",") { "${it.key}:${if (it.value) 1 else 0}" }
+        when (verticalSide) { SIDE_LEFT -> parts += "vs=l"; SIDE_RIGHT -> parts += "vs=r" }
         return parts.joinToString(";")
     }
 
@@ -254,6 +258,7 @@ data class ParaStyle(
             val lhl = HashMap<Int, Float>()
             var hangAll = false
             val hang = HashMap<Int, Boolean>()
+            var side: String? = null
             fun lineNumbers(value: String, into: HashMap<Int, Float>, range: ClosedFloatingPointRange<Float>) = value.split(',').forEach { part ->
                 val line = part.substringBefore(':').trim().toIntOrNull() ?: return@forEach
                 val v = part.substringAfter(':', "").trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: return@forEach
@@ -293,6 +298,7 @@ data class ParaStyle(
                     "lh" -> lhAll = value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(LINE_HEIGHT_RANGE)
                     "lhl" -> lineNumbers(value, lhl, LINE_HEIGHT_RANGE)
                     "h" -> hangAll = value.trim() == "1"
+                    "vs" -> side = when (value.trim()) { "l" -> SIDE_LEFT; "r" -> SIDE_RIGHT; else -> null }
                     "hgl" -> value.split(',').forEach { part ->
                         val line = part.substringBefore(':').trim().toIntOrNull() ?: return@forEach
                         val flag = when (part.substringAfter(':', "").trim()) { "1" -> true; "0" -> false; else -> return@forEach }
@@ -303,9 +309,13 @@ data class ParaStyle(
             val overrides = indent.filter { it.value != indentAll }
             return ParaStyle(
                 indentAll, overrides, bg, mergeHighlights(hl), mergeMarks(mk),
-                lsAll, lsl, lhAll, lhl, hangAll, hang.filter { it.value != hangAll },
+                lsAll, lsl, lhAll, lhl, hangAll, hang.filter { it.value != hangAll }, side,
             )
         }
+
+        /** 2.2.5 竖排信笺: the columns sit on the left / right of the page. */
+        const val SIDE_LEFT = "left"
+        const val SIDE_RIGHT = "right"
 
         /** 字间距 range in em, 行间距 range as a multiple of the text size. */
         val LETTER_SPACING_RANGE = -0.05f..0.5f

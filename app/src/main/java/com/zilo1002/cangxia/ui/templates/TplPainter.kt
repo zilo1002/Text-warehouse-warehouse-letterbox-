@@ -32,6 +32,23 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     /** The page height found by the measuring pass (backgrounds fill it); 600 dp until measured. */
     var pageH: Float = 600f
 
+    /**
+     * 2.2.5: the font the writer picked for the letter. Every text is drawn in it (at the drawing's weight) except
+     * the display lettering (Instrument Serif); null = the template's own fonts.
+     */
+    var fontOverride: android.graphics.Typeface? = null
+        set(value) { if (field !== value) weighted.clear(); field = value }
+    private val weighted = HashMap<Int, android.graphics.Typeface>()
+
+    private fun overrideFace(font: Font): android.graphics.Typeface? {
+        val base = fontOverride ?: return null
+        if (font.family == TplFonts.Family.INSTRUMENT) return null
+        return weighted.getOrPut(font.weight) {
+            if (android.os.Build.VERSION.SDK_INT >= 28) android.graphics.Typeface.create(base, font.weight.coerceIn(1, 1000), false)
+            else android.graphics.Typeface.create(base, if (font.weight >= 600) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+    }
+
     /** Tappable places found while drawing, in dp: (box, index of the checklist item). */
     val taps = ArrayList<Pair<RectF, Int>>()
 
@@ -44,7 +61,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     fun mono(size: Float, bold: Boolean = false) = Font(TplFonts.Family.MONO, size, if (bold) 700 else 400)
 
     private fun use(font: Font, color: Int): Paint = textPaint.apply {
-        typeface = TplFonts.get(font.family, font.weight)
+        typeface = overrideFace(font) ?: TplFonts.get(font.family, font.weight)
         textSize = font.size * s
         this.color = color
         letterSpacing = 0f

@@ -110,6 +110,7 @@ class TemplateFieldsTest {
             "19" to listOf("name", "dept", "fee", "symptom", "advice", "doctor", "clinic", "kind"),
             "20" to listOf("times", "cinema", "company", "rating", "line", "stamp"), "23" to listOf("film", "frame"),
             "24" to listOf("subtitle", "issue", "caption", "masthead", "pages", "footer"), "25" to listOf("month", "photo", "subtitle"), "26" to listOf(),
+            "27" to listOf("sign", "seal"),
         )
         assertEquals(TemplateCatalog.ids.toSet(), expected.keys)
         for ((id, keys) in expected) {
@@ -169,5 +170,27 @@ class TemplateFieldsTest {
         // A template that no longer exists is not listed.
         TemplateMarketPrefs.markUsed(context, "u404")
         assertEquals(listOf("01", "03"), TemplateMarketPrefs.recent(context))
+    }
+
+    @Test
+    fun verticalLetterTitleAndSide() {
+        // Right (the default) fills from the right edge; left keeps the right-to-left run against the left edge.
+        assertEquals(listOf(0, 1, 2), (0 until 3).map { vertical12Slot(it, 3, 9, left = false) })
+        assertEquals(listOf(6, 7, 8), (0 until 3).map { vertical12Slot(it, 3, 9, left = true) })
+        assertEquals((0 until 9).toList(), (0 until 9).map { vertical12Slot(it, 9, 9, left = true) })
+        val t = TemplateCatalog.get(context, "12")!!
+        val titled = TplInput(t, TemplateDoc.parse(t, "\u51AC\u591C", "x", emptyList(), 0L), "zh", photo = { null }, art = { null })
+        assertEquals("\u51AC\u591C", vertical12Title(titled))
+        val fromLine = TplInput(t, TemplateDoc.parse(t, "", "\u6807\u9898\uFF1A\u5BC4\u53CB\nx", emptyList(), 0L), "zh", photo = { null }, art = { null })
+        assertEquals("\u5BC4\u53CB", vertical12Title(fromLine))
+    }
+
+    @Test
+    fun aFontPickedWhileEditingOverridesTheTemplatesOwn() {
+        val t = TemplateCatalog.get(context, "27")!!
+        assertEquals("lxgwWenKai", t.fontOverride("lxgwWenKai"))
+        assertEquals(null, t.fontOverride(t.fontFamily))
+        assertEquals(null, t.fontOverride("default"))
+        assertEquals(null, t.fontOverride(""))
     }
 }

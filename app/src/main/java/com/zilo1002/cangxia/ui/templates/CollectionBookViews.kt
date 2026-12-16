@@ -220,11 +220,16 @@ internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modi
  * the picture, the back its words. 「3 / 8」 under it says where you are.
  */
 @Composable
-fun CollectionAlbum(body: String, photoOf: (String) -> String?, title: String, modifier: Modifier = Modifier) {
+fun CollectionAlbum(
+    body: String, photoOf: (String) -> String?, title: String, modifier: Modifier = Modifier,
+    /** 2.2.5: the font the writer picked for the letter (null = the album's serif). */
+    fontFamily: FontFamily? = null,
+) {
+    val face = fontFamily ?: FontFamily.Serif
     val pages = remember(body) { CollectionBook.shown(CollectionBook.parse(body)) }
     Column(modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (title.isNotBlank()) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Serif, color = Ink, modifier = Modifier.padding(bottom = 10.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge, fontFamily = face, color = Ink, modifier = Modifier.padding(bottom = 10.dp))
         }
         if (pages.isEmpty()) {
             Text(tr(R.string.collection_empty), color = Sub, modifier = Modifier.padding(vertical = 40.dp))
@@ -244,6 +249,7 @@ fun CollectionAlbum(body: String, photoOf: (String) -> String?, title: String, m
                 number = index + 1,
                 showBack = flipped[index] == true,
                 onFlip = { flipped[index] = flipped[index] != true },
+                face = face,
             )
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -255,7 +261,7 @@ fun CollectionAlbum(body: String, photoOf: (String) -> String?, title: String, m
 
 /** One leaf: turns over around its vertical middle; past 90° its back (the words) shows. */
 @Composable
-private fun AlbumLeaf(entry: CollectionEntry, path: String?, number: Int, showBack: Boolean, onFlip: () -> Unit) {
+private fun AlbumLeaf(entry: CollectionEntry, path: String?, number: Int, showBack: Boolean, onFlip: () -> Unit, face: FontFamily = FontFamily.Serif) {
     val angle by animateFloatAsState(if (showBack) 180f else 0f, animationSpec = tween(520), label = "leaf")
     val density = LocalDensity.current
     val flipLabel = tr(if (showBack) R.string.collection_show_front else R.string.collection_show_back)
@@ -290,7 +296,7 @@ private fun AlbumLeaf(entry: CollectionEntry, path: String?, number: Int, showBa
                 val words = InlineMediaAnchors.withoutTokens(entry.text).trim()
                 Text(
                     words.ifEmpty { tr(R.string.collection_no_words) },
-                    fontFamily = FontFamily.Serif, fontSize = 16.sp, lineHeight = 26.sp,
+                    fontFamily = face, fontSize = 16.sp, lineHeight = 26.sp,
                     color = if (words.isEmpty()) Sub else Ink,
                 )
             }

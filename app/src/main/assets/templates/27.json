@@ -1,0 +1,74 @@
+{
+ "id": "27",
+ "version": 1,
+ "minAppVersion": "2.2.5",
+ "category": "letter",
+ "look": {
+  "background": "custom:#F2E8D2",
+  "fontFamily": "notoSerifSc",
+  "textColor": "#2F2A26"
+ },
+ "fields": [
+  {
+   "key": "title",
+   "label": {
+    "zh": "标题",
+    "zh-Hant": "標題",
+    "en": "Title",
+    "ja": "タイトル",
+    "ko": "제목"
+   },
+   "hint": {
+    "zh": "见字如面",
+    "en": "Dear friend"
+   },
+   "skeleton": false
+  },
+  {
+   "key": "sign",
+   "label": {
+    "zh": "署名",
+    "zh-Hant": "署名",
+    "en": "Signed",
+    "ja": "署名",
+    "ko": "서명"
+   },
+   "hint": {
+    "zh": "你的名字",
+    "zh-Hant": "你的名字",
+    "en": "Your name",
+    "ja": "あなたの名前",
+    "ko": "이름"
+   }
+  },
+  {
+   "key": "seal",
+   "label": {
+    "zh": "印章",
+    "zh-Hant": "印章",
+    "en": "Seal",
+    "ja": "落款印",
+    "ko": "낙관"
+   },
+   "hint": {
+    "zh": "仓匣",
+    "en": "仓匣"
+   }
+  }
+ ],
+ "startBody": "",
+ "sample": {
+  "zh": {
+   "title": "见字如面",
+   "body": "署名：阿瑾\n印章：仓匣\n亲爱的你：\n展信佳。\n北方今天落了第一场雪，窗外的槐树一夜之间白了头。\n我把去年你寄来的明信片找出来，夹进了新买的笔记本里。\n炉子上煮着桂圆红枣茶，屋里很暖，就是有点想你。\n等春天来了，我们去江边走走吧。\n天冷，记得添衣。",
+   "art": [],
+   "date": 1797307200000
+  },
+  "en": {
+   "title": "Dear friend",
+   "body": "Signed: Jin\nSeal: 仓匣\nDear you,\nThe first snow fell up north today; the old tree outside turned white overnight.\nI found the postcard you sent last year and tucked it into my new notebook.\nThere is tea on the stove and the room is warm. I just miss you a little.\nWhen spring comes, let's walk by the river.\nIt is cold. Keep warm.",
+   "art": [],
+   "date": 1797307200000
+  }
+ }
+}

@@ -83,11 +83,18 @@ internal fun drawT12(p: TplPainter, d: TplInput): Float {
     val x0 = 34f; val x1 = W - 34f; val gridH = 318f; val cols = 9; val cw = (x1 - x0) / cols
     val f = p.sans(14f, 300); val pitch = 14f * 1.22f
     val perColumn = ((gridH - 10f) / pitch).toInt()
+    // 2.2.5: the letter's title is written first — its own column(s), a little larger — then one empty column.
+    val tf = p.sans(16.5f, 500); val titlePer = ((gridH - 10f) / (16.5f * 1.22f)).toInt()
+    val title = vertical12Title(d)
+    val titleColumns = if (title.isEmpty()) emptyList() else title.chunked(titlePer)
     val body = d.doc.lines.ifEmpty { if (d.sample) d.template.sample(d.lang).body.lines() else emptyList() }
     val dateLine = "\u3000\u3000\u3000" + d.letterDate()
-    val columns = verticalColumns(body, perColumn) + dateLine
+    val columns = titleColumns.map { it to true } + (if (titleColumns.isEmpty()) emptyList() else listOf("" to false)) +
+        (verticalColumns(body, perColumn) + dateLine).map { it to false }
     val blocks = maxOf(1, ceil(columns.size / cols.toFloat()).toInt())
     val h = maxOf(600f, 250f + blocks * (gridH + 24f) + 8f)
+    // 2.2.5 左对齐 / 右对齐: a block that is not full sits against the left or the right edge (still read right to left).
+    val left = d.verticalSide == com.zilo1002.cangxia.data.ParaStyle.SIDE_LEFT
     if (d.drawBackground) p.canvas?.drawColor(paper)
     d.art("plum")?.let { p.cover(it, 0f, 0f, W, 256f, 0f, 0f); p.fadeToColor(0f, 0f, W, 256f, .9f, paper) }
     if (d.drawBackground) p.grain(p.pageH, 5)
@@ -95,12 +102,97 @@ internal fun drawT12(p: TplPainter, d: TplInput): Float {
         val y0 = 250f + b * (gridH + 24f); val y1 = y0 + gridH
         p.rect(x0, y0, x1, y1, stroke = red, strokeW = 1.2f)
         for (k in 1 until cols) p.line(x0 + k * cw, y0, x0 + k * cw, y1, red, 1f)
-        for (i in 0 until cols) {
-            val text = columns.getOrNull(b * cols + i) ?: break
-            p.vtext(x1 - cw * (i + .5f), y0 + 10f, text, f, ink, 1.22f)
+        val inBlock = minOf(cols, columns.size - b * cols)
+        for (i in 0 until inBlock) {
+            val (text, isTitle) = columns[b * cols + i]
+            p.vtext(x1 - cw * (vertical12Slot(i, inBlock, cols, left) + .5f), y0 + 10f, text, if (isTitle) tf else f, ink, 1.22f)
         }
-        if (b == blocks - 1) p.seal(x0 + cw * .5f, y1 - 26f, 30f, TplPainter.argb(178, 52, 40, 230), d.fieldOr("seal", tr(R.string.template_seal_cangxia)))
+        if (b == blocks - 1) {
+            val sealX = if (left && inBlock < cols) x1 - cw * .5f else x0 + cw * .5f
+            p.seal(sealX, y1 - 26f, 30f, TplPainter.argb(178, 52, 40, 230), d.fieldOr("seal", tr(R.string.template_seal_cangxia)))
+        }
     }
+    return h
+}
+
+/** 2.2.5: the 竖排信笺 title — the letter's title, else a 标题 line — on one line. */
+internal fun vertical12Title(d: TplInput): String = d.doc.title.ifEmpty { d.value("title") }.replace('\n', ' ').trim()
+
+/**
+ * 2.2.5: which column slot (0 = the rightmost) the [i]-th of [inBlock] columns of a block of [cols] takes. Right
+ * (the default) fills from the right edge; left puts the same right-to-left run against the left edge.
+ */
+internal fun vertical12Slot(i: Int, inBlock: Int, cols: Int, left: Boolean): Int = if (left) cols - inBlock + i else i
+
+/** 27 横排信笺 (2.2.5): a retro horizontal letter sheet, the counterpart of 竖排信笺 — red-ruled lines, a framed sheet,
+ *  the title on the letterhead, signature, date and seal at the foot. */
+internal fun drawT27(p: TplPainter, d: TplInput): Float {
+    val paper = TplPainter.hex("#F2E8D2"); val fibre = TplPainter.hex("#E2D3B6")
+    val red = TplPainter.argb(190, 160, 58, 44); val redSoft = TplPainter.argb(120, 160, 58, 44)
+    val ink = TplPainter.hex("#2F2A26"); val sub = TplPainter.hex("#8C7763")
+    val frameL = 14f; val frameR = W - 14f
+    val m = 28f; val marginX = m + 20f
+    val textL = marginX + 10f; val textR = W - m - 4f
+    val bodyFont = p.serif(13.5f)
+    val pitch = 30f
+    val cjk = d.lang.startsWith("zh") || d.lang == "ja"
+    val rows = ArrayList<String>()
+    for (raw in d.doc.lines) {
+        val line = raw.trim()
+        if (line.isEmpty()) { rows += ""; continue }
+        // A greeting ends with a colon and starts flush; every other paragraph starts two characters in (Chinese / Japanese).
+        val greeting = line.endsWith("\uFF1A") || line.endsWith(":")
+        val indent = if (cjk && !greeting) "\u3000\u3000" else ""
+        rows += p.wrap(indent + line, bodyFont, textR - textL)
+    }
+    while (rows.isNotEmpty() && rows.last().isEmpty()) rows.removeAt(rows.size - 1)
+    val firstRule = 140f
+    val bodyRows = maxOf(rows.size, 10)
+    val signRow = bodyRows + 1
+    val dateRow = bodyRows + 2
+    val ruleCount = dateRow + 1
+    val lastRule = firstRule + (ruleCount - 1) * pitch
+    val footerY = lastRule + 34f
+    val h = maxOf(600f, footerY + 34f)
+
+    if (d.drawBackground) p.warmPaper(p.pageH, paper, fibre, 27)
+    // The sheet: a double red frame with corner brackets.
+    val frameB = h - 14f
+    p.rect(frameL, 14f, frameR, frameB, stroke = redSoft, strokeW = 1f)
+    p.rect(frameL + 4f, 18f, frameR - 4f, frameB - 4f, stroke = redSoft, strokeW = .5f)
+    for ((cx, cy, sx, sy) in listOf(
+        listOf(frameL + 8f, 22f, 1f, 1f), listOf(frameR - 8f, 22f, -1f, 1f),
+        listOf(frameL + 8f, frameB - 8f, 1f, -1f), listOf(frameR - 8f, frameB - 8f, -1f, -1f),
+    )) {
+        p.line(cx, cy, cx + 12f * sx, cy, red, 1.4f)
+        p.line(cx, cy, cx, cy + 12f * sy, red, 1.4f)
+    }
+    // Letterhead: number and date in typewriter type, the title (or the sheet's name) between two red rules.
+    p.text(m, 34f, "No. " + d.format("MMdd"), p.mono(8.5f), sub)
+    p.text(W - m, 34f, d.dotDate(), p.mono(8.5f), sub, "ra")
+    val title = d.doc.title.ifEmpty { d.value("title") }.trim()
+    if (title.isNotEmpty()) {
+        val tl = p.wrap(title, p.serif(20f, 600), W - 2 * m - 20f).take(2)
+        tl.forEachIndexed { k, s -> p.text(W / 2, 54f + k * 24f - (tl.size - 1) * 12f, s, p.serif(20f, 600), ink, "ma") }
+    } else p.text(W / 2, 58f, d.name, p.serif(17f, 500), red, "ma", spacing = 6f)
+    p.hline(m, W - m, 98f, red, 1.4f)
+    p.hline(m, W - m, 101.5f, red, .6f)
+    // Ruled lines with a red double margin rule on the left.
+    for (k in 0 until ruleCount) p.hline(m, W - m, firstRule + k * pitch, redSoft, .8f)
+    p.line(marginX, 112f, marginX, lastRule + 10f, redSoft, .9f)
+    p.line(marginX + 3f, 112f, marginX + 3f, lastRule + 10f, redSoft, .5f)
+    rows.forEachIndexed { k, s -> p.text(textL, firstRule + k * pitch - 7f, s, bodyFont, ink, "ls") }
+    // Signature and date on the last lines, the seal pressed beside them.
+    val sign = d.orHint("sign")
+    val signY = firstRule + (signRow - 1) * pitch
+    val dateY = firstRule + (dateRow - 1) * pitch
+    val signW = if (sign.isNotEmpty()) p.text(textR, signY - 7f, sign, p.serif(14f, 500), ink, "rs") else 0f
+    p.text(textR, dateY - 7f, d.letterDate(), p.serif(12f), sub, "rs")
+    val sealX = textR - maxOf(signW, 56f) - 26f
+    p.seal(sealX, signY + 6f, 30f, TplPainter.argb(178, 168, 44, 34), d.fieldOr("seal", tr(R.string.template_seal_cangxia)), deg = -6f)
+    // Footer: the stationer's line.
+    p.hline(W / 2 - 60f, W / 2 + 60f, footerY - 8f, redSoft, .6f)
+    p.text(W / 2, footerY, tr(R.string.template_27_footer), p.mono(8f), sub, "ma")
     return h
 }
 

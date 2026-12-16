@@ -41,10 +41,13 @@ object TemplateExport {
         val doc = TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, templatePhotoAnchors(attachments))
         val bitmaps = photos.map { TemplateArt.photo(context, it) }
         val decor = TemplateArt.decorFor(template.id).associateWith { TemplateArt.art(context, it) }
+        // 2.2.5: the writer's font and the 竖排信笺 side, as the reader draws them.
+        val face = template.fontOverride(note.fontFamily)?.let { com.zilo1002.cangxia.ui.editor.features.androidTypefaceFor(context, it) }
         return TplInput(
             template = template, doc = doc, lang = templateLanguage(context.resources.configuration.locales[0]),
             photo = { i -> bitmaps.getOrNull(i) }, art = { decor[it] },
             drawBackground = note.backgroundKey == template.background, sample = false, month = month,
+            fontOverride = face, verticalSide = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle).verticalSide,
         )
     }
 
@@ -59,8 +62,10 @@ object TemplateExport {
         val renderer = TemplateRenderers.get(input.template.id) ?: return
         val s = widthPx / 340f
         if (!input.drawBackground) {
-            val paper = runCatching { backgroundColors(note.backgroundKey).first.toArgb() }.getOrDefault(android.graphics.Color.WHITE)
-            canvas.save(); canvas.clipRect(0f, 0f, widthPx, heightDp * s); canvas.drawColor(paper); canvas.restore()
+            // 2.2.5: the letter's own paper in full — colour, texture, pattern and rules — as the reader shows it.
+            canvas.save(); canvas.clipRect(0f, 0f, widthPx, heightDp * s)
+            com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, note.backgroundKey, widthPx, heightDp * s, s, fill = true)
+            canvas.restore()
         }
         val p = TplPainter(canvas, s).also { it.pageH = heightDp }
         renderer.draw(p, input)
