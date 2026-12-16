@@ -49,6 +49,15 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
 
     private var backgroundDepth = 0
     private var columnDepth = 0
+    private var decorDepth = 0
+
+    /**
+     * 2.2.6: runs [block] as decoration (an illustration fading into the page): drawn with the content, left out of
+     * the page edges, and never keeping a PDF page from breaking under it.
+     */
+    inline fun asDecoration(block: () -> Unit) { beginDecoration(); try { block() } finally { endDecoration() } }
+    fun beginDecoration() { decorDepth++ }
+    fun endDecoration() { decorDepth-- }
 
     /** 2.2.6: runs [block] as page background (e.g. a notebook's printed lines): drawn on every page, never content. */
     inline fun asBackground(block: () -> Unit) { beginBackground(); try { block() } finally { endBackground() } }
@@ -58,6 +67,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     /** Whether a shape over [t]..[b] (dp) is drawn now; small shapes are content (recorded, hidden in chrome). */
     private fun shape(t: Float, b: Float): Boolean {
         if (backgroundDepth > 0) return true
+        if (decorDepth > 0) return !chromeOnly
         val big = (b - t) > keepMax
         if (!big) record?.keep(t, b)
         return !chromeOnly || big
@@ -262,8 +272,8 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     fun cover(bmp: Bitmap?, l: Float, t: Float, w: Float, h: Float, cx: Float = .5f, cy: Float = .5f, radius: Float = 0f, alpha: Int = 255) {
         if (bmp == null || bmp.width == 0 || bmp.height == 0) return
         // 2.2.6: a picture as tall as the page is its background; any other picture is content, kept whole.
-        if (backgroundDepth == 0 && h < pageH * .9f) {
-            record?.keep(t, t + h)
+        if (backgroundDepth == 0 && (decorDepth > 0 || h < pageH * .9f)) {
+            if (decorDepth == 0) record?.keep(t, t + h)
             if (chromeOnly) return
         }
         val c = canvas ?: return

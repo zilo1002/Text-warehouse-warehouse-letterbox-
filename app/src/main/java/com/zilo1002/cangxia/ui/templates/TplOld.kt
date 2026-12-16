@@ -96,7 +96,8 @@ internal fun drawT12(p: TplPainter, d: TplInput): Float {
     // 2.2.5 左对齐 / 右对齐: a block that is not full sits against the left or the right edge (still read right to left).
     val left = d.verticalSide == com.zilo1002.cangxia.data.ParaStyle.SIDE_LEFT
     if (d.drawBackground) p.canvas?.drawColor(paper)
-    d.art("plum")?.let { p.cover(it, 0f, 0f, W, 256f, 0f, 0f); p.fadeToColor(0f, 0f, W, 256f, .9f, paper) }
+    // 2.2.6: the plum branch is decoration — it fades into the grid, so a PDF page may break under it.
+    p.asDecoration { d.art("plum")?.let { p.cover(it, 0f, 0f, W, 256f, 0f, 0f); p.fadeToColor(0f, 0f, W, 256f, .9f, paper) } }
     if (d.drawBackground) p.grain(p.pageH, 5)
     for (b in 0 until blocks) {
         val y0 = 250f + b * (gridH + 24f); val y1 = y0 + gridH

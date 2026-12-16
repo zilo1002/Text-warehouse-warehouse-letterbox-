@@ -192,7 +192,8 @@ class PaperAndExportShotsTest {
         val p1 = renderPlan(short, "27_short")
         assertTrue(p1.pages.size == 1)
         // Long letters: standard pages broken between sentences, each with the frame.
-        val longBody = s27.body + ("\n" + s27.body.lines().drop(1).joinToString("\n")).repeat(4)
+        val prose27 = s27.body.lines().drop(1).filter { !it.contains("\uFF1A") }.joinToString("\n")
+        val longBody = s27.body + ("\n" + prose27).repeat(4)
         val long = Note(id = 21, title = s27.title, body = longBody, backgroundKey = t27.background, templateId = "27", createdAt = s27.date)
         val p2 = renderPlan(long, "27_long")
         assertTrue(p2.pages.size >= 2)
@@ -200,7 +201,9 @@ class PaperAndExportShotsTest {
         assertTrue(p2.pages.last().heightDp <= a4 * TemplatePagination.LONG_PAGE_LIMIT + .5f)
         // 竖排信笺: pages break between whole column blocks.
         val t12 = TemplateCatalog.get(context, "12")!!
-        val body12 = (t12.sample("zh").body + "\n").repeat(4).trimEnd()
+        val sample12 = t12.sample("zh").body
+        val prose12 = sample12.lines().filter { !it.contains("\uFF1A") || it.endsWith("\uFF1A") }.joinToString("\n")
+        val body12 = sample12 + ("\n" + prose12).repeat(3)
         val v = Note(id = 22, title = "\u51AC\u591C\u5BC4\u53CB", body = body12, backgroundKey = t12.background, templateId = "12", createdAt = 1797307200000L)
         renderPlan(v, "12_long")
         // Every built-in template on A4: which kind each one gets (one page / long page / pages).

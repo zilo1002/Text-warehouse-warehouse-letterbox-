@@ -152,4 +152,22 @@ class TemplatePaginationTest {
         assertFalse(TemplatePagination.endsSentence("然后，"))
         assertTrue(TemplatePagination.startsParagraph("\u3000\u3000新的一段"))
     }
+
+    @Test
+    fun aPieceThatDoesNotFitMakesALongPageInsteadOfABlankOne() {
+        // A title, then 竖排 blocks 318 dp tall: page 1 holds the title and the whole first block on a long page.
+        val lines = listOf(TextLine(100f, 120f, "冬夜寄友"))
+        val blocks = (0 until 4).map { b -> floatArrayOf(250f + b * 342f, 568f + b * 342f) }
+        val map = TemplatePagination.breakMap(blocks, lines)
+        val total = 250f + 4 * 342f + 8f
+        val plan = TemplatePagination.plan(total, blocks.last()[1], a4, map)
+        val p1 = plan.pages[0]
+        assertTrue(p1.long && p1.heightDp <= a4 * 1.5f + .01f)
+        val c1 = p1.segments.first { !it.chrome }
+        assertTrue(c1.srcBottom >= 568f)
+        plan.pages.forEach(::assertCovered)
+        for (seg in plan.pages.flatMap { it.segments }.filter { !it.chrome }) for (b in blocks) {
+            assertFalse(seg.srcBottom > b[0] + .01f && seg.srcBottom < b[1] - .01f)
+        }
+    }
 }

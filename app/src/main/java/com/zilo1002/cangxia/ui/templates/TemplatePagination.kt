@@ -11,7 +11,9 @@ package com.zilo1002.cangxia.ui.templates
  *    paragraphs or after a sentence (。！？… or a line that ends a paragraph), between whole 竖排 columns / blocks,
  *    never through a character, a picture, a rule or a box — and each page takes as much as fits. Every page keeps the
  *    template's frame: continuation pages get the drawing's top edge ([band] dp of background and frame) and every
- *    page its bottom edge. The last page may be a long page too (≤ 1.5 pages), so no page ends with a tiny tail.
+ *    page its bottom edge. The last page may be a long page too (≤ 1.5 pages), so no page ends with a tiny tail; a
+ *    page that would stay more than 40 % empty because the next unbreakable piece (a 竖排 block of columns, a picture)
+ *    does not fit becomes a long page holding that piece whole.
  *
  * Sizes are dp of the 340 dp wide drawing; a page's height in dp is pageHeightPt × 340 / pageWidthPt.
  * Only page height and where pages break change: the template's font size, its vertical writing and type area never do.
@@ -28,6 +30,12 @@ object TemplatePagination {
 
     /** A page must take at least this share of its room before an earlier break is used (else rules relax). */
     const val MIN_FILL = .3f
+
+    /**
+     * A standard page filled less than this because the next unbreakable piece does not fit becomes a long page
+     * (≤ [LONG_PAGE_LIMIT]) holding that piece whole, rather than leaving a large blank.
+     */
+    const val LONG_FILL = .6f
 
     /** Characters that end a sentence (a page may break after a line ending with one). */
     private const val SENTENCE_END = "。！？!?.…；;」』”\"）)：:"
@@ -146,13 +154,22 @@ object TemplatePagination {
                 pos = cEnd
                 break
             }
-            val br = map.breakIn(pos, pos + room, room * MIN_FILL) ?: (pos + room)
+            var br = map.breakIn(pos, pos + room, room * MIN_FILL)
+            var h = pageH
+            if (br == null || br - pos < room * LONG_FILL) {
+                // The next unbreakable piece (a 竖排 block, a picture, a long sentence) does not fit and the page would
+                // stay largely empty, or be cut: take it whole on a long page instead (still ≤ 1.5 pages).
+                val longRoom = pageH * LONG_PAGE_LIMIT - top - band
+                val alt = map.breakIn(pos, pos + longRoom, room * MIN_FILL)
+                if (alt != null && alt - pos > room && (br == null || alt > br)) { br = alt; h = top + (alt - pos) + band }
+            }
+            val end = br ?: (pos + room) // nothing breakable at all: cut at the page foot (never happens with text)
             val segs = ArrayList<Segment>()
             if (!first) segs += Segment(0f, band, 0f, chrome = true)
-            segs += Segment(pos, br, top)
-            segs += filler(top + (br - pos), pageH - band, br, totalH, band)
-            pages += Page(pageH, withBottom(segs, pageH))
-            pos = br
+            segs += Segment(pos, end, top)
+            segs += filler(top + (end - pos), h - band, end, totalH, band)
+            pages += Page(h, withBottom(segs, h), long = h > pageH + .5f)
+            pos = end
         }
         return Plan(Kind.PAGED, pages, realH)
     }
