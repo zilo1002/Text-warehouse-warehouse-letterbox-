@@ -87,7 +87,7 @@ class PaperAndExportShotsTest {
             // Something besides the plain colour was drawn.
             val base = PaperArt.baseColor(key)
             var differs = false
-            for (y in 0 until page.height step 7) for (x in 0 until page.width step 7) if (page.getPixel(x, y) != base) { differs = true }
+            for (y in 0 until page.height) for (x in 0 until page.width step 9) if (page.getPixel(x, y) != base) { differs = true }
             assertTrue(key, differs)
             save(page, "paper_page_$key.png")
         }

@@ -185,10 +185,10 @@ object PaperArt {
             "matte" -> {
                 p.style = Paint.Style.FILL
                 repeat(count(w, h, dp, 5f, 6000)) {
-                    p.color = Color.argb(6 + r.nextInt(8), 80, 80, 76)
+                    p.color = Color.argb(10 + r.nextInt(12), 80, 80, 76)
                     c.drawCircle(r.nextFloat() * w, r.nextFloat() * h, .4f * dp, p)
                 }
-                p.shader = LinearGradient(0f, 0f, w, min(h, w * 1.4f), Color.argb(34, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+                p.shader = LinearGradient(0f, 0f, w, min(h, w * 1.4f), Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.MIRROR)
                 c.drawRect(0f, 0f, w, h, p)
                 p.shader = null
             }

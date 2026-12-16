@@ -128,7 +128,7 @@ internal fun vertical12Slot(i: Int, inBlock: Int, cols: Int, left: Boolean): Int
  *  the title on the letterhead, signature, date and seal at the foot. */
 internal fun drawT27(p: TplPainter, d: TplInput): Float {
     val paper = TplPainter.hex("#F2E8D2"); val fibre = TplPainter.hex("#E2D3B6")
-    val red = TplPainter.argb(190, 160, 58, 44); val redSoft = TplPainter.argb(120, 160, 58, 44)
+    val red = TplPainter.argb(166, 58, 44, 200); val redSoft = TplPainter.argb(166, 58, 44, 120)
     val ink = TplPainter.hex("#2F2A26"); val sub = TplPainter.hex("#8C7763")
     val frameL = 14f; val frameR = W - 14f
     val m = 28f; val marginX = m + 20f
@@ -188,8 +188,9 @@ internal fun drawT27(p: TplPainter, d: TplInput): Float {
     val dateY = firstRule + (dateRow - 1) * pitch
     val signW = if (sign.isNotEmpty()) p.text(textR, signY - 7f, sign, p.serif(14f, 500), ink, "rs") else 0f
     p.text(textR, dateY - 7f, d.letterDate(), p.serif(12f), sub, "rs")
-    val sealX = textR - maxOf(signW, 56f) - 26f
-    p.seal(sealX, signY + 6f, 30f, TplPainter.argb(178, 168, 44, 34), d.fieldOr("seal", tr(R.string.template_seal_cangxia)), deg = -6f)
+    // The seal sits on the signature's line, just before the name (a little tilted, like a hand-pressed stamp).
+    val sealX = textR - maxOf(signW, 28f) - 24f
+    p.seal(sealX, signY - 14f, 26f, TplPainter.argb(176, 44, 34, 215), d.fieldOr("seal", tr(R.string.template_seal_cangxia)), deg = -6f)
     // Footer: the stationer's line.
     p.hline(W / 2 - 60f, W / 2 + 60f, footerY - 8f, redSoft, .6f)
     p.text(W / 2, footerY, tr(R.string.template_27_footer), p.mono(8f), sub, "ma")
