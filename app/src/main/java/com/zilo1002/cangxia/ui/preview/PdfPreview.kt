@@ -5,6 +5,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.util.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -59,14 +61,27 @@ internal fun pdfPageCount(file: File): Int = PdfJobs.run {
     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> PdfRenderer(fd).use { it.pageCount } }
 }
 
+/** 2.2.6: every page's size in points (width, height) — pages may differ (a long page among standard ones). */
+internal fun pdfPageSizes(file: File): List<Pair<Int, Int>> = PdfJobs.run {
+    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+        PdfRenderer(fd).use { r -> (0 until r.pageCount).map { i -> r.openPage(i).use { it.width to it.height } } }
+    }
+}
+
+/** 2.2.6: a page is "long" when it is clearly taller than a standard sheet of its width (√2 ≈ A4). */
+internal fun isLongPdfPage(width: Int, height: Int): Boolean = width > 0 && height.toFloat() / width > 1.5f
+
 /** Page [index] of [file] as a picture [widthPx] wide (white paper), or null. */
 internal fun renderPdfPage(file: File, index: Int, widthPx: Int): Bitmap? = PdfJobs.run {
     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
         PdfRenderer(fd).use { renderer ->
             if (index !in 0 until renderer.pageCount) null
             else renderer.openPage(index).use { page ->
-                val h = (widthPx.toFloat() * page.height / page.width).toInt().coerceIn(1, widthPx * 3)
-                val bmp = Bitmap.createBitmap(widthPx, h, Bitmap.Config.ARGB_8888)
+                // 2.2.6: long pages (and 原版输出) keep their proportions; very tall ones are drawn narrower (≤ 4000 px tall).
+                val ratio = page.height.toFloat() / page.width.coerceAtLeast(1)
+                val w = minOf(widthPx, (4000f / ratio).toInt()).coerceAtLeast(60)
+                val h = (w * ratio).toInt().coerceIn(1, 4000)
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.eraseColor(android.graphics.Color.WHITE)
                 page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 bmp
@@ -77,32 +92,60 @@ internal fun renderPdfPage(file: File, index: Int, widthPx: Int): Bitmap? = PdfJ
 
 /**
  * 2.0.1 PDF 预览: every page full size, each drawn only when it scrolls into view (a long letter never holds all its
- * pages in memory at once). 保存 picks where to save it, 返回修改 goes back to the options.
+ * pages in memory at once). 2.2.6: always shown before exporting — 「共 N 页」 at the top, a strip of page thumbnails
+ * (tap one to jump to it), each page labelled with its number and whether it is a long page, then 导出.
  */
 @Composable
 fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
-    val count by produceState<Int?>(null, file) {
-        value = withContext(Dispatchers.IO) { runCatching { pdfPageCount(file) }.getOrDefault(0) }
+    val sizes by produceState<List<Pair<Int, Int>>?>(null, file) {
+        value = withContext(Dispatchers.IO) { runCatching { pdfPageSizes(file) }.getOrDefault(emptyList()) }
     }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFFE9E6DE)).statusBarsPadding().navigationBarsPadding()) {
+            val n = sizes?.size
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.pdf_preview_title), fontSize = 18.sp, color = CangxiaInk, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(tr(R.string.pdf_preview_title), fontSize = 18.sp, color = CangxiaInk)
+                    if (n != null && n > 0) Text(tr(R.string.pdf_preview_count, n), fontSize = 13.sp, color = CangxiaMuted)
+                }
                 TextButton(onClick = onBack) { Text(tr(R.string.pdf_preview_back)) }
-                Button(onClick = onSave) { Text(tr(R.string.save)) }
+                Button(onClick = onSave, enabled = n != null && n > 0) { Text(tr(R.string.pdf_export)) }
             }
-            val n = count
-            if (n == null || n == 0) {
+            val pages = sizes
+            if (pages == null || pages.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (n == null) "…" else tr(R.string.pdf_create_failed), color = CangxiaMuted)
+                    Text(if (pages == null) "…" else tr(R.string.pdf_create_failed), color = CangxiaMuted)
                 }
             } else {
+                // Thumbnails of every page (mixed sizes shown at their own proportions).
+                androidx.compose.foundation.lazy.LazyRow(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().height(96.dp),
+                ) {
+                    items(pages.size) { i ->
+                        val (pw, ph) = pages[i]
+                        val thumb by produceState<Bitmap?>(null, file, i) {
+                            value = withContext(Dispatchers.IO) { runCatching { renderPdfPage(file, i, 160) }.getOrNull() }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { scope.launch { listState.animateScrollToItem(i) } }) {
+                            Box(Modifier.height(76.dp).aspectRatio(pw.toFloat() / ph.coerceAtLeast(1)).shadow(1.dp).background(Color.White)) {
+                                thumb?.let { Image(bitmap = androidx.compose.runtime.remember(it) { it.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
+                            }
+                            Text("${i + 1}", fontSize = 11.sp, color = CangxiaMuted)
+                        }
+                    }
+                }
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                 ) {
-                    items(n) { i ->
+                    items(pages.size) { i ->
+                        val (pw, ph) = pages[i]
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                             val bmp by produceState<Bitmap?>(null, file, i) {
                                 value = withContext(Dispatchers.IO) { runCatching { renderPdfPage(file, i, 900) }.getOrNull() }
@@ -116,12 +159,13 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
                                     modifier = Modifier.fillMaxWidth().shadow(3.dp).background(Color.White),
                                 )
                             } else {
-                                Box(Modifier.fillMaxWidth().aspectRatio(0.707f).background(Color.White), contentAlignment = Alignment.Center) {
+                                Box(Modifier.fillMaxWidth().aspectRatio(pw.toFloat() / ph.coerceAtLeast(1)).background(Color.White), contentAlignment = Alignment.Center) {
                                     Text("…", color = CangxiaMuted)
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text("${i + 1} / $n", fontSize = 12.sp, color = CangxiaMuted)
+                            val label = tr(R.string.pdf_page_n_of, i + 1, pages.size) + if (isLongPdfPage(pw, ph)) " · " + tr(R.string.pdf_page_long) else ""
+                            Text(label, fontSize = 12.sp, color = CangxiaMuted)
                         }
                     }
                 }

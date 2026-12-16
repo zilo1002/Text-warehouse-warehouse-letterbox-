@@ -20,10 +20,13 @@ internal data class FieldHintTransformation(
     val template: LetterTemplate,
     val lang: String,
     val color: Color,
+    /** 2.2.6: this block's first / last line shares its line with a picture or divider (so it is not empty). */
+    val continuesBefore: Boolean = false,
+    val continuesAfter: Boolean = false,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val base = inner.filter(text)
-        val hints = emptyFieldHints(template, lang, text.text)
+        val hints = emptyFieldHints(template, lang, text.text, continuesBefore, continuesAfter)
         if (hints.isEmpty()) return base
         val baseText = base.text
         // Where each example goes in the inner text, and how long it is.

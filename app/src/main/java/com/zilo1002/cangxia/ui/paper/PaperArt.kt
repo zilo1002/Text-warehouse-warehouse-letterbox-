@@ -11,6 +11,7 @@ import android.graphics.Shader
 import androidx.compose.ui.graphics.toArgb
 import com.zilo1002.cangxia.data.PaperRule
 import com.zilo1002.cangxia.data.PaperWriting
+import com.zilo1002.cangxia.data.RuleStyle
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -26,7 +27,8 @@ import kotlin.math.sin
  */
 object PaperArt {
     /** Papers with a printed pattern that does not follow the text (dots, sprigs, blueprint grid, …). */
-    private val PATTERNS = setOf("dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper")
+    // 2.2.6: 牛皮纸's lines and 点阵纸's dots are rules now (they follow the text, see PaperWriting), not a fixed print.
+    private val PATTERNS = setOf("watercolor", "marble", "blueprint", "starry", "floralPaper")
 
     /** 2.2.5 paper materials, drawn as textures. */
     val MATERIALS = setOf("newsprint", "coldPress", "washi", "matte", "xuan", "parchment")
@@ -46,6 +48,7 @@ object PaperArt {
         c: Canvas, key: String, w: Float, h: Float, dp: Float,
         fill: Boolean = false, ruling: Boolean = true,
         textPx: Float = PaperWriting.DEFAULT_TEXT_SP * dp, rulingTop: Float = 16f * dp, rulingLeft: Float = 16f * dp,
+        style: RuleStyle = RuleStyle.DEFAULT,
     ) {
         if (w <= 0f || h <= 0f) return
         if (fill) c.drawColor(baseColor(key))
@@ -55,7 +58,7 @@ object PaperArt {
             val writing = PaperWriting.of(key)
             if (writing.ruled) {
                 val lh = textPx * (writing.lineHeightEm ?: PaperWriting.DEFAULT_LINE_HEIGHT_EM)
-                drawRuling(c, key, 0f, rulingTop, w, h - rulingTop, lh, textPx, dp, rulingLeft)
+                drawRuling(c, key, 0f, rulingTop, w, h - rulingTop, lh, textPx, dp, rulingLeft, style)
             }
         }
     }
@@ -64,57 +67,71 @@ object PaperArt {
     fun ruleColor(key: String): Int = when (key) {
         "tianzige" -> Color.argb(150, 196, 92, 78)
         "gridPaper" -> Color.argb(70, 101, 118, 109)
+        "kraft" -> Color.argb(70, 0x80, 0x5B, 0x37)
+        "dottedPaper" -> Color.argb(90, 0x65, 0x76, 0x6D)
         else -> Color.argb(120, 128, 160, 190)
     }
+
+    /** 2.2.6: the rule ink with the writer's colour (if any). */
+    fun ruleColor(key: String, style: RuleStyle): Int = style.color ?: ruleColor(key)
 
     /**
      * The rules of [key] for text lines [lineH] tall starting at [top], across [left]..[left]+[width], down [height]
      * pixels. Lines sit just under each text line; 方格 / 田字格 cells are [lineH] square starting at [textLeft] (the
      * text's left edge, so each character lands in a cell).
      */
-    fun drawRuling(c: Canvas, key: String, left: Float, top: Float, width: Float, height: Float, lineH: Float, textPx: Float, dp: Float, textLeft: Float = left) {
+    fun drawRuling(
+        c: Canvas, key: String, left: Float, top: Float, width: Float, height: Float, lineH: Float, textPx: Float, dp: Float,
+        textLeft: Float = left, style: RuleStyle = RuleStyle.DEFAULT,
+    ) {
         val rule = PaperWriting.of(key).rule
         if (rule == PaperRule.NONE || lineH <= 1f || height <= 0f) return
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = ruleColor(key) }
+        val ws = style.widthScale
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; color = ruleColor(key, style) }
         val rows = ((height / lineH) + .001f).toInt().coerceIn(0, 4000)
+        if (rows == 0) return
+        val bottom = top + rows * lineH
         when (rule) {
             PaperRule.LINES -> {
-                p.strokeWidth = .8f * dp
-                val under = ((lineH - 1.2f * textPx) / 2f).coerceAtLeast(0f) * .7f
-                for (y in PaperWriting.ruleOffsets(top, rows * lineH, lineH)) c.drawLine(left + 4f * dp, y - under, left + width - 4f * dp, y - under, p)
+                // 2.2.6: the line sits right under the glyphs of its row (text is centred in its row), see lineRuleY.
+                p.strokeWidth = (if (key == "kraft") .6f else .8f) * dp * ws
+                val off = PaperWriting.lineRuleY(lineH, textPx)
+                for (k in 0 until rows) { val y = top + k * lineH + off; c.drawLine(left + 4f * dp, y, left + width - 4f * dp, y, p) }
             }
             PaperRule.GRID -> {
-                p.strokeWidth = .7f * dp
-                if (rows == 0) return
-                val bottom = top + rows * lineH
+                p.strokeWidth = .7f * dp * ws
                 for (k in 0..rows) c.drawLine(left, top + k * lineH, left + width, top + k * lineH, p)
-                var x = textLeft
-                while (x > left) x -= lineH
-                while (x <= left + width) { if (x >= left) c.drawLine(x, top, x, bottom, p); x += lineH }
+                for (x in PaperWriting.cellColumns(left, left + width, textLeft, lineH)) c.drawLine(x, top, x, bottom, p)
             }
             PaperRule.TIANZIGE -> {
-                if (rows == 0) return
                 val n = PaperWriting.cellsAcross(left + width - textLeft - 2f * dp, lineH)
                 val x0 = textLeft; val x1 = textLeft + n * lineH
-                val bottom = top + rows * lineH
-                p.strokeWidth = .9f * dp
+                p.strokeWidth = .9f * dp * ws
                 for (k in 0..rows) c.drawLine(x0, top + k * lineH, x1, top + k * lineH, p)
                 for (j in 0..n) c.drawLine(x0 + j * lineH, top, x0 + j * lineH, bottom, p)
                 val dash = Paint(p).apply {
-                    strokeWidth = .6f * dp
-                    alpha = 90
+                    strokeWidth = .6f * dp * ws
+                    alpha = (p.alpha * .6f).toInt().coerceIn(30, 255)
                     pathEffect = DashPathEffect(floatArrayOf(2.5f * dp, 2.5f * dp), 0f)
                 }
                 for (k in 0 until rows) { val y = top + (k + .5f) * lineH; c.drawLine(x0, y, x1, y, dash) }
                 for (j in 0 until n) { val x = x0 + (j + .5f) * lineH; c.drawLine(x, top, x, bottom, dash) }
+            }
+            PaperRule.DOTS -> {
+                p.style = Paint.Style.FILL
+                val r = 1.1f * dp * ws
+                val cols = PaperWriting.cellColumns(left, left + width, textLeft, lineH)
+                for (k in 0..rows) { val y = top + k * lineH; for (x in cols) c.drawCircle(x, y, r, p) }
             }
             PaperRule.NONE -> Unit
         }
     }
 
     /** One text line's rule (share card / PDF draw the text line by line): the line [top]..[top]+[lineH]. */
-    fun drawRuleRow(c: Canvas, key: String, left: Float, top: Float, width: Float, lineH: Float, textPx: Float, dp: Float, textLeft: Float = left) =
-        drawRuling(c, key, left, top, width, lineH, lineH, textPx, dp, textLeft)
+    fun drawRuleRow(
+        c: Canvas, key: String, left: Float, top: Float, width: Float, lineH: Float, textPx: Float, dp: Float,
+        textLeft: Float = left, style: RuleStyle = RuleStyle.DEFAULT,
+    ) = drawRuling(c, key, left, top, width, lineH, lineH, textPx, dp, textLeft, style)
 
     // ---------------------------------------------------------------- textures
 
@@ -274,7 +291,7 @@ object PaperArt {
     }
 
     /** A paper swatch for the picker: the whole look at preview scale (rules for a smaller text so a few show). */
-    fun drawSwatch(c: Canvas, key: String, w: Float, h: Float, dp: Float) {
+    fun drawSwatch(c: Canvas, key: String, w: Float, h: Float, dp: Float, style: RuleStyle = RuleStyle.DEFAULT) {
         c.drawColor(baseColor(key))
         texture(c, key, w, h, dp)
         pattern(c, key, w, h, dp)
@@ -282,7 +299,7 @@ object PaperArt {
         if (writing.ruled) {
             val text = 11f * dp
             val lh = text * (writing.lineHeightEm ?: PaperWriting.DEFAULT_LINE_HEIGHT_EM)
-            drawRuling(c, key, 0f, 6f * dp, w, max(0f, h - 6f * dp), lh, text, dp, 6f * dp)
+            drawRuling(c, key, 0f, 6f * dp, w, max(0f, h - 6f * dp), lh, text, dp, 6f * dp, style)
         }
     }
 }

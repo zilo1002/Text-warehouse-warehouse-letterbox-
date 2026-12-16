@@ -33,6 +33,37 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     var pageH: Float = 600f
 
     /**
+     * 2.2.6 PDF 分页: with a record set, every text line, picture and small shape notes where it sits (in dp), so the
+     * PDF can break pages only between them (see TemplatePagination).
+     */
+    var record: TplLayoutRecord? = null
+
+    /**
+     * 2.2.6 PDF 分页: draw only the template's background and frame (paper, textures, page-tall frames and cards) —
+     * no text, pictures, seals or small decorations. Continuation pages take their top / bottom edge from it.
+     */
+    var chromeOnly: Boolean = false
+
+    /** 2.2.6: a shape taller than this (dp) is the page's frame / card, not content (it may run across pages). */
+    var keepMax: Float = 360f
+
+    private var backgroundDepth = 0
+    private var columnDepth = 0
+
+    /** 2.2.6: runs [block] as page background (e.g. a notebook's printed lines): drawn on every page, never content. */
+    inline fun asBackground(block: () -> Unit) { beginBackground(); try { block() } finally { endBackground() } }
+    fun beginBackground() { backgroundDepth++ }
+    fun endBackground() { backgroundDepth-- }
+
+    /** Whether a shape over [t]..[b] (dp) is drawn now; small shapes are content (recorded, hidden in chrome). */
+    private fun shape(t: Float, b: Float): Boolean {
+        if (backgroundDepth > 0) return true
+        val big = (b - t) > keepMax
+        if (!big) record?.keep(t, b)
+        return !chromeOnly || big
+    }
+
+    /**
      * 2.2.5: the font the writer picked for the letter. Every text is drawn in it (at the drawing's weight) except
      * the display lettering (Instrument Serif); null = the template's own fonts.
      */
@@ -86,14 +117,20 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
             'd' -> fm.descent
             else -> 0f
         }
-        canvas?.drawText(str, px, baseline, p)
+        if (backgroundDepth == 0) record?.line((baseline + fm.ascent) / s, (baseline + fm.descent) / s, str, columnDepth > 0)
+        if (!chromeOnly || backgroundDepth > 0) canvas?.drawText(str, px, baseline, p)
         return w / s
     }
 
     /** One character per row, top to bottom (竖排), centred on [x]; returns the y after the last character. */
     fun vtext(x: Float, y: Float, str: String, font: Font, color: Int, lh: Float = 1.15f): Float {
         var yy = y
-        for (ch in str) { text(x, yy, ch.toString(), font, color, "ma"); yy += font.size * lh }
+        columnDepth++
+        try {
+            for (ch in str) { text(x, yy, ch.toString(), font, color, "ma"); yy += font.size * lh }
+        } finally { columnDepth-- }
+        // 2.2.6: a 竖排 column is one unit — a page may break before or after it, never through it.
+        if (str.isNotEmpty() && backgroundDepth == 0) record?.keep(y, yy)
         return yy
     }
 
@@ -133,6 +170,8 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     fun line(x0: Float, y0: Float, x1: Float, y1: Float, color: Int, w: Float = 1f) {
+        // A rule is kept whole (a page never breaks on it): its band is a little taller than the stroke.
+        if (!shape(minOf(y0, y1) - w / 2 - 1f, maxOf(y0, y1) + w / 2 + 1f)) return
         val c = canvas ?: return
         paint.reset(); paint.isAntiAlias = true; paint.color = color; paint.strokeWidth = w * s; paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.BUTT
@@ -147,6 +186,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     fun rect(l: Float, t: Float, r: Float, b: Float, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f, radius: Float = 0f) {
+        if (!shape(t - strokeW, b + strokeW)) return
         val c = canvas ?: return
         rect.set(l * s, t * s, r * s, b * s)
         paint.reset(); paint.isAntiAlias = true
@@ -160,6 +200,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     fun oval(l: Float, t: Float, r: Float, b: Float, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f) {
+        if (!shape(t - strokeW, b + strokeW)) return
         val c = canvas ?: return
         rect.set(l * s, t * s, r * s, b * s)
         paint.reset(); paint.isAntiAlias = true
@@ -174,6 +215,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         oval(cx - r, cy - r, cx + r, cy + r, fill, stroke, strokeW)
 
     fun polygon(points: List<Pair<Float, Float>>, fill: Int? = null, stroke: Int? = null, strokeW: Float = 1f) {
+        if (points.isNotEmpty() && !shape(points.minOf { it.second } - strokeW, points.maxOf { it.second } + strokeW)) return
         val c = canvas ?: return
         path.reset()
         points.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(x * s, y * s) else path.lineTo(x * s, y * s) }
@@ -184,6 +226,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     fun polyline(points: List<Pair<Float, Float>>, color: Int, w: Float, round: Boolean = true) {
+        if (points.isNotEmpty() && !shape(points.minOf { it.second } - w, points.maxOf { it.second } + w)) return
         val c = canvas ?: return
         path.reset()
         points.forEachIndexed { i, (x, y) -> if (i == 0) path.moveTo(x * s, y * s) else path.lineTo(x * s, y * s) }
@@ -217,8 +260,13 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
 
     /** Draws [bmp] cropped to fill the box (PIL's cover()), with the crop centred at (cx, cy) of the picture. */
     fun cover(bmp: Bitmap?, l: Float, t: Float, w: Float, h: Float, cx: Float = .5f, cy: Float = .5f, radius: Float = 0f, alpha: Int = 255) {
-        val c = canvas ?: return
         if (bmp == null || bmp.width == 0 || bmp.height == 0) return
+        // 2.2.6: a picture as tall as the page is its background; any other picture is content, kept whole.
+        if (backgroundDepth == 0 && h < pageH * .9f) {
+            record?.keep(t, t + h)
+            if (chromeOnly) return
+        }
+        val c = canvas ?: return
         val sc = max(w * s / bmp.width, h * s / bmp.height)
         val dx = (bmp.width * sc - w * s) * cx
         val dy = (bmp.height * sc - h * s) * cy
@@ -250,6 +298,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
 
     /** A soft drop shadow under a box (blur ≈ [blur] dp, moved down [off] dp). */
     fun shadow(l: Float, t: Float, r: Float, b: Float, blur: Float = 6f, off: Float = 4f, alpha: Int = 60, radius: Float = 0f) {
+        if (!shape(t - blur, b + blur + off)) return
         val c = canvas ?: return
         val steps = 6
         paint.reset(); paint.isAntiAlias = true; paint.style = Paint.Style.FILL
@@ -334,6 +383,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     fun punch(cx: Float, cy: Float, r: Float) {
+        if (!shape(cy - r, cy + r)) return
         val c = canvas ?: return
         paint.reset(); paint.isAntiAlias = true
         paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
@@ -343,6 +393,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
 
     /** Cuts a 10 dp wide notch from an edge at [edgeY], [depth] dp deep (negative points up): receipt zigzags. */
     fun punchTriangle(x: Float, edgeY: Float, depth: Float) {
+        if (!shape(minOf(edgeY, edgeY + depth) - 1f, maxOf(edgeY, edgeY + depth) + 1f)) return
         val c = canvas ?: return
         path.reset()
         path.moveTo(x * s, (edgeY - depth.coerceAtLeast(0f) * 0f - (if (depth > 0) 1f else -1f)) * s)
@@ -394,4 +445,24 @@ internal object TplNoise {
             Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888).also { bmp = it }
         }
     }
+}
+
+/**
+ * 2.2.6 PDF 分页: what one measuring pass of a template found — where each text line, picture and small shape sits
+ * (dp, top to bottom of the 340 dp wide drawing). TemplatePagination turns it into the places a page may break.
+ */
+class TplLayoutRecord {
+    /** Spans (top, bottom) a page must not cut: pictures, 竖排 columns, rules, seals, boxes. */
+    val keeps = ArrayList<FloatArray>()
+    /** Text lines in drawing order. */
+    val lines = ArrayList<TemplatePagination.TextLine>()
+
+    fun keep(top: Float, bottom: Float) { if (bottom > top) keeps += floatArrayOf(top, bottom) }
+
+    fun line(top: Float, bottom: Float, text: String, inColumn: Boolean) {
+        if (bottom > top) lines += TemplatePagination.TextLine(top, bottom, text, inColumn)
+    }
+
+    /** The lowest content (dp). */
+    val contentBottom: Float get() = maxOf(keeps.maxOfOrNull { it[1] } ?: 0f, lines.maxOfOrNull { it.bottom } ?: 0f)
 }

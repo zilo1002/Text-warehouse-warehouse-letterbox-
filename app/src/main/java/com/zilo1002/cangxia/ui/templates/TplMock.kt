@@ -53,7 +53,7 @@ internal fun progressLine(line: String): Pair<String, Int>? {
 // ———————————————————————————————————————— paper effects (code-drawn) ————————————————————————————————————————
 
 /** A notebook lying on a desk: desk paper, a lighter ruled sheet with a soft spine shadow and margin rule. */
-internal fun TplPainter.notebookPaper(h: Float, seed: Int, desk: Int, sheet: Int, rule: Int) {
+internal fun TplPainter.notebookPaper(h: Float, seed: Int, desk: Int, sheet: Int, rule: Int) = asBackground {
     warmPaper(h, desk, TplPainter.hex("#D9CCB6"), seed)
     shadow(12f, 10f, W - 8f, h - 8f, 8f, 3f, 40)
     rect(12f, 10f, W - 8f, h - 8f, fill = sheet, radius = 3f)
@@ -101,7 +101,7 @@ internal fun TplPainter.oldNewspaper(l: Float, t: Float, w: Float, h: Float, see
 }
 
 /** A faint newspaper texture across the page (08's background). */
-private fun TplPainter.newsprintTexture(h: Float, seed: Int) {
+private fun TplPainter.newsprintTexture(h: Float, seed: Int) = asBackground {
     val r = java.util.Random(seed.toLong())
     val faint = TplPainter.argb(40, 36, 30, 14)
     var y = 10f

@@ -48,5 +48,9 @@ internal object ExportPaper {
     fun lineHeightEm(note: Note, para: com.zilo1002.cangxia.data.ParaStyle): Float = PaperWriting.lineHeightEm(paperKey(note), para.lineHeightAll)
 
     fun letterSpacingEm(note: Note, para: com.zilo1002.cangxia.data.ParaStyle): Float =
-        if (para.letterSpacingAll != null) 0f else PaperWriting.of(paperKey(note)).letterSpacingEm ?: 0f
+        if (para.letterSpacingAll != null) 0f else PaperWriting.letterSpacingEm(paperKey(note), null, para.lineHeightAll)
+
+    /** 2.2.6 版面适配纸: the letter's own line colour / thickness. */
+    fun ruleStyle(note: Note): com.zilo1002.cangxia.data.RuleStyle =
+        com.zilo1002.cangxia.data.RuleStyle.of(com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle))
 }

@@ -61,6 +61,22 @@ enum class PdfPaper(val label: Int, val widthPt: Int, val heightPt: Int) {
     A4(R.string.pdf_paper_a4, 595, 842),
     A5(R.string.pdf_paper_a5, 420, 595),
     LETTER(R.string.pdf_paper_letter, 612, 792),
+    // 2.2.6: the letter's own paper sizes, and 原版输出 (as wide as the editor, one page as long as the letter).
+    A3(R.string.pdf_paper_a3, 842, 1191),
+    LEGAL(R.string.pdf_paper_legal, 612, 1008),
+    ORIGINAL(R.string.paper_size_original, 0, 0);
+
+    companion object {
+        /** 2.2.6: the PDF paper for the size chosen in the letter's paper picker (Note.foldPaperSize). */
+        fun fromFoldSize(key: String?): PdfPaper = when (key) {
+            "a3" -> A3
+            "a5" -> A5
+            "letter" -> LETTER
+            "legal" -> LEGAL
+            com.zilo1002.cangxia.ui.editor.features.ORIGINAL_PAPER_SIZE -> ORIGINAL
+            else -> A4
+        }
+    }
 }
 
 data class PdfOptions(
@@ -130,6 +146,8 @@ fun PdfOptionsDialog(
     preview: (suspend (PdfOptions) -> PdfThumb?)? = null,
     /** 2.0.1: tapping the first page opens every page full size. */
     onOpenPreview: (PdfOptions) -> Unit = {},
+    /** 2.2.6: a template letter is drawn as its template (columns, alignment, size and date do not apply). */
+    templateLetter: Boolean = false,
 ) {
     var options by remember { mutableStateOf(initial) }
     // One tap on 保存 at a time (writing the PDF takes a moment).
@@ -178,13 +196,15 @@ fun PdfOptionsDialog(
                     }
                     Spacer(Modifier.height(12.dp))
                 }
-                ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }
-                ChoiceRow(tr(R.string.pdf_align), PdfAlign.entries, options.align, { tr(it.label) }) { options = options.copy(align = it) }
+                if (!templateLetter) ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }
+                if (!templateLetter) ChoiceRow(tr(R.string.pdf_align), PdfAlign.entries, options.align, { tr(it.label) }) { options = options.copy(align = it) }
                 ChoiceRow(tr(R.string.pdf_paper), PdfPaper.entries, options.paper, { tr(it.label) }) { options = options.copy(paper = it) }
-                ChoiceRow(tr(R.string.pdf_text_size), listOf(.85f, 1f, 1.2f), options.textScale, {
+                // 2.2.6: how a template letter is paged (one page / one long page / pages broken between paragraphs).
+                if (templateLetter) Text(tr(R.string.pdf_template_paging_hint), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(bottom = 10.dp))
+                if (!templateLetter) ChoiceRow(tr(R.string.pdf_text_size), listOf(.85f, 1f, 1.2f), options.textScale, {
                     tr(if (it < 1f) R.string.pdf_size_small else if (it > 1f) R.string.pdf_size_large else R.string.pdf_size_medium)
                 }) { options = options.copy(textScale = it) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!templateLetter) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(R.string.pdf_show_date), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.weight(1f))
                     Switch(checked = options.showDate, onCheckedChange = { options = options.copy(showDate = it) })
                 }
@@ -193,11 +213,12 @@ fun PdfOptionsDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(tr(R.string.m2_cancel), color = CangxiaAccentDark) }
                 Spacer(Modifier.padding(4.dp))
+                // 2.2.6: the next step is always the preview (every page and 共 N 页), exported from there.
                 Button(
                     onClick = { if (!saving) { saving = true; onSave(options) } },
                     enabled = !saving,
                     colors = ButtonDefaults.buttonColors(containerColor = CangxiaAccent, contentColor = CangxiaInk),
-                ) { Text(tr(R.string.save)) }
+                ) { Text(tr(R.string.pdf_preview_next)) }
             }
         }
     }

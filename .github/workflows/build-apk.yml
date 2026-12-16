@@ -42,7 +42,7 @@ jobs:
         continue-on-error: true
         run: |
           [ -d app/build/template-shots ] || exit 0
-          OUT="$RUNNER_TEMP/template-shots" && mkdir -p "$OUT" && cp app/build/template-shots/*.png "$OUT/"
+          OUT="$RUNNER_TEMP/template-shots" && mkdir -p "$OUT" && cp app/build/template-shots/*.png "$OUT/" && (cp app/build/template-shots/*.txt "$OUT/" 2>/dev/null || true)
           cd "$OUT" && git init -q -b template-shots
           git config user.name ci && git config user.email ci@users.noreply.github.com
           git add . && git commit -qm "template shots $GITHUB_SHA"

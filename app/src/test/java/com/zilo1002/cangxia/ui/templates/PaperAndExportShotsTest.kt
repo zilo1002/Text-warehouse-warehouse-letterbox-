@@ -153,4 +153,87 @@ class PaperAndExportShotsTest {
         assertTrue(input12.verticalSide == ParaStyle.SIDE_LEFT)
         save(TemplateExport.bitmap(context, input12, note12, 1080), "share_12_left.png")
     }
+
+    /** 2.2.6: a template letter's PDF pages as planned (drawn to bitmaps, the same drawing the PDF pages get). */
+    private fun renderPlan(note: Note, name: String, paper: com.zilo1002.cangxia.ui.preview.PdfPaper = com.zilo1002.cangxia.ui.preview.PdfPaper.A4): TemplatePagination.Plan {
+        val input = TemplateExport.prepare(context, note, emptyList())!!
+        val (plan, hDp) = TemplateExport.plan(context, input, note, paper)
+        val widthPx = 600f
+        val s = widthPx / 340f
+        val keepMax = TemplatePagination.keepMaxFor(TemplatePagination.pageHeightDp(paper.widthPt, paper.heightPt))
+        val pages = plan.pages.map { pg ->
+            val bmp = Bitmap.createBitmap(widthPx.toInt(), (pg.heightDp * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(android.graphics.Color.WHITE)
+            TemplateExport.drawPage(context, Canvas(bmp), input, note, pg, widthPx, hDp, keepMax)
+            bmp
+        }
+        pages.forEachIndexed { i, b -> save(b, "pdf_${name}_p${i + 1}.png") }
+        // All pages side by side, as the preview lists them.
+        val gap = 24
+        val sheet = Bitmap.createBitmap(pages.sumOf { it.width } + gap * (pages.size + 1), pages.maxOf { it.height } + 2 * gap, Bitmap.Config.ARGB_8888)
+        val c = Canvas(sheet)
+        c.drawColor(android.graphics.Color.rgb(233, 230, 222))
+        var x = gap.toFloat()
+        for (b in pages) { c.drawBitmap(b, x, gap.toFloat(), null); x += b.width + gap }
+        save(sheet, "pdf_${name}_sheet.png")
+        File(out, "pdf_${name}.txt").writeText("${plan.kind} pages=${plan.pages.size} heights=${plan.pages.map { it.heightDp.toInt() }}\n")
+        return plan
+    }
+
+    @Test
+    fun templatePdfPagesFollowTheContent() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
+        installFonts()
+        val a4 = TemplatePagination.pageHeightDp(595, 842)
+        val t27 = TemplateCatalog.get(context, "27")!!
+        val s27 = t27.sample("zh")
+        // A little taller than one page: one long page, frame / signature / seal whole.
+        val short = Note(id = 20, title = s27.title, body = s27.body, backgroundKey = t27.background, templateId = "27", createdAt = s27.date)
+        val p1 = renderPlan(short, "27_short")
+        assertTrue(p1.pages.size == 1)
+        // Long letters: standard pages broken between sentences, each with the frame.
+        val longBody = s27.body + ("\n" + s27.body.lines().drop(1).joinToString("\n")).repeat(4)
+        val long = Note(id = 21, title = s27.title, body = longBody, backgroundKey = t27.background, templateId = "27", createdAt = s27.date)
+        val p2 = renderPlan(long, "27_long")
+        assertTrue(p2.pages.size >= 2)
+        p2.pages.dropLast(1).forEach { assertTrue(Math.abs(it.heightDp - a4) < .5f) }
+        assertTrue(p2.pages.last().heightDp <= a4 * TemplatePagination.LONG_PAGE_LIMIT + .5f)
+        // 竖排信笺: pages break between whole column blocks.
+        val t12 = TemplateCatalog.get(context, "12")!!
+        val body12 = (t12.sample("zh").body + "\n").repeat(4).trimEnd()
+        val v = Note(id = 22, title = "\u51AC\u591C\u5BC4\u53CB", body = body12, backgroundKey = t12.background, templateId = "12", createdAt = 1797307200000L)
+        renderPlan(v, "12_long")
+        // Every built-in template on A4: which kind each one gets (one page / long page / pages).
+        val kinds = StringBuilder()
+        var single: Note? = null
+        for (id in listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "15", "17", "18", "19", "20", "23", "24", "26", "27")) {
+            val t = TemplateCatalog.get(context, id) ?: continue
+            val smp = t.sample("zh")
+            val n = Note(id = 30, title = smp.title, body = smp.body, backgroundKey = t.background, templateId = id, createdAt = smp.date)
+            val input = TemplateExport.prepare(context, n, emptyList()) ?: continue
+            val plan = TemplateExport.plan(context, input, n, com.zilo1002.cangxia.ui.preview.PdfPaper.A4).first
+            kinds.append("$id ${plan.kind} ${plan.pages.size}\n")
+            if (plan.kind == TemplatePagination.Kind.SINGLE && single == null) single = n
+            assertTrue(id, plan.pages.isNotEmpty())
+        }
+        File(out, "pdf_kinds.txt").writeText(kinds.toString())
+        single?.let { renderPlan(it, "single") }
+        // A short 竖排信笺 on Legal paper (taller page) to show one standard page when everything fits.
+        val shortV = Note(id = 23, title = "\u51AC\u591C", body = "\u5C55\u4FE1\u4F73\u3002", backgroundKey = t12.background, templateId = "12", createdAt = 1797307200000L)
+        renderPlan(shortV, "12_short_legal", com.zilo1002.cangxia.ui.preview.PdfPaper.LEGAL)
+    }
+
+    @Test
+    fun layoutPapersAlignTheTextInShareCards() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
+        installFonts()
+        val body = "\u4EB2\u7231\u7684\u4F60\uFF1A\n\u5C55\u4FE1\u4F73\u3002\u5317\u65B9\u4ECA\u5929\u843D\u4E86\u7B2C\u4E00\u573A\u96EA\uFF0C\u7A97\u5916\u7684\u69D0\u6811\u4E00\u591C\u4E4B\u95F4\u767D\u4E86\u5934\u3002\nWinter is here, and the first snow fell today."
+        for ((key, style) in listOf("lined" to "", "gridPaper" to "", "tianzige" to "", "kraft" to "", "dottedPaper" to "", "narrowLined" to "rc=C4574E;rw=1.8", "gridPaper" to "rc=5B8DB8;rw=2")) {
+            val note = Note(id = 40, title = "\u51AC\u591C", body = body, backgroundKey = key, fontFamily = "lxgwWenKai", paraStyle = style, createdAt = 1797307200000L)
+            val file = com.zilo1002.cangxia.ui.preview.renderNoteCardImage(context, note, emptyList())
+            val bmp = BitmapFactory.decodeFile(file.path)
+            assertNotNull(key, bmp)
+            save(bmp, "align_${key}${if (style.isEmpty()) "" else "_styled"}.png")
+        }
+    }
 }

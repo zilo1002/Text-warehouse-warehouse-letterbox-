@@ -465,7 +465,7 @@
     <string name="palette_warm">あたたかな白</string>
     <string name="paper_long">ロング</string>
     <string name="paper_long_desc">縦長の比率</string>
-    <string name="paper_size_hint">閲覧時の用紙サイズ</string>
+    <string name="paper_size_hint">用紙サイズ（閲覧と PDF）</string>
     <string name="paper_square">正方形</string>
     <string name="paper_square_desc">正方形の比率</string>
     <string name="pdf_attachment_n">添付 %1$d · </string>
@@ -1047,4 +1047,23 @@
     <string name="vertical_side_title">文字の位置</string>
     <string name="vertical_side_left">左寄せ</string>
     <string name="vertical_side_right">右寄せ</string>
+    <!-- 2.2.6 -->
+    <string name="pdf_paper_a3">A3</string>
+    <string name="pdf_paper_legal">Legal</string>
+    <string name="paper_size_original">オリジナル出力</string>
+    <string name="paper_size_original_desc">エディタと同じ・再レイアウトなし</string>
+    <string name="paper_size_used_for">閲覧画面と PDF 書き出しに使います</string>
+    <string name="pdf_preview_next">プレビュー</string>
+    <string name="pdf_template_paging_hint">テンプレートの手紙：収まれば 1 ページ、少し長ければ（1.5 ページまで）1 枚の長いページ、それ以上は段落や文の区切りで改ページし、各ページに枠を描きます。</string>
+    <string name="pdf_preview_count">全 %1$d ページ</string>
+    <string name="pdf_export">書き出す</string>
+    <string name="pdf_page_n_of">%1$d / %2$d ページ</string>
+    <string name="pdf_page_long">長いページ</string>
+    <string name="paper_group_layout">罫線・方眼の用紙</string>
+    <string name="paper_group_layout_desc">文字が罫線や升目にそろいます。線の色と太さを変えられます</string>
+    <string name="paper_group_pattern">模様</string>
+    <string name="paper_section_texture">風合いのある紙</string>
+    <string name="rule_color">線の色</string>
+    <string name="rule_width">線の太さ</string>
+    <string name="rule_reset">線を元に戻す</string>
 </resources>

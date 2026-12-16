@@ -58,11 +58,13 @@ data class FoldPaperSizeOption(val key: String, private val fixedLabel: String, 
     val label: String get() = when (key) {
         "square" -> tr(R.string.paper_square)
         "long" -> tr(R.string.paper_long)
+        ORIGINAL_PAPER_SIZE -> tr(R.string.paper_size_original)
         else -> fixedLabel
     }
     val dimensions: String get() = when (key) {
         "square" -> tr(R.string.paper_square_desc)
         "long" -> tr(R.string.paper_long_desc)
+        ORIGINAL_PAPER_SIZE -> tr(R.string.paper_size_original_desc)
         else -> fixedDimensions
     }
 }
@@ -76,7 +78,23 @@ val FoldPaperSizes = listOf(
     FoldPaperSizeOption("legal", "Legal", "216 × 356 mm"),
     FoldPaperSizeOption("square", "", ""),
     FoldPaperSizeOption("long", "", ""),
+    // 2.2.6 原版输出: the PDF exactly as the editor shows it (editor width, one continuous page, no reflow).
+    FoldPaperSizeOption(ORIGINAL_PAPER_SIZE, "", ""),
 )
+
+/** 2.2.6: the 原版输出 paper size key (kept in Note.foldPaperSize like the others; older versions read it as A4). */
+const val ORIGINAL_PAPER_SIZE = "original"
+
+/** 2.2.6: height ÷ width of each paper size (the picker draws the page at these proportions). */
+fun paperSizeRatio(size: String): Float = when (size) {
+    "a3", "a4", "a5" -> 297f / 210f
+    "letter" -> 279f / 216f
+    "legal" -> 356f / 216f
+    "square" -> 1f
+    "long" -> 2f
+    ORIGINAL_PAPER_SIZE -> 1.9f
+    else -> 297f / 210f
+}
 
 fun foldPaperHeightDp(size: String): Dp = when (size) {
     "a3" -> 440.dp
@@ -92,6 +110,7 @@ fun foldPaperWidthFraction(size: String): Float = when (size) {
     "a5" -> 0.62f
     "letter", "legal" -> 0.78f
     "square" -> 0.78f
+    ORIGINAL_PAPER_SIZE -> 1f
     else -> 0.74f
 }
 

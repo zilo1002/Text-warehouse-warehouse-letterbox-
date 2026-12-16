@@ -16,6 +16,7 @@ package com.zilo1002.cangxia.data
  *     lh=1.8 / lhl=3:2         2.0.0 行间距 (line height, × text size) for the whole letter / per line
  *     h=1 / hgl=3:1            2.0.0 悬挂缩进 for the whole letter / per line
  *     vs=l / vs=r              2.2.5 竖排信笺: which side of the page the vertical columns sit on (none = right)
+ *     rc=4A7FB0 / rw=1.5       2.2.6 版面适配纸: the ruling's colour (RRGGBB) and thickness (× the paper's own); none = the paper's
  * Anything unreadable is skipped, so a damaged value never crashes and never loses the readable parts.
  */
 data class Highlight(val start: Int, val end: Int, val colorHex: String)
@@ -50,6 +51,10 @@ data class ParaStyle(
     val hangLines: Map<Int, Boolean> = emptyMap(),
     /** 2.2.5 竖排信笺 左对齐 / 右对齐: [SIDE_LEFT], [SIDE_RIGHT] or null (the template's own right side). */
     val verticalSide: String? = null,
+    /** 2.2.6 版面适配纸: the colour of the paper's lines / grid (RRGGBB) or null for the paper's own. */
+    val ruleColor: String? = null,
+    /** 2.2.6 版面适配纸: line thickness as a multiple of the paper's own (null = 1). */
+    val ruleWidth: Float? = null,
 ) {
     val isEmpty: Boolean get() = !indentAll && indentLines.isEmpty() && backgrounds.isEmpty() && highlights.isEmpty() &&
         marks.isEmpty() && letterSpacingAll == null && letterSpacingLines.isEmpty() && lineHeightAll == null &&
@@ -90,6 +95,8 @@ data class ParaStyle(
         val hangOverrides = hangLines.filter { (line, on) -> line >= 0 && on != hangAll }
         if (hangOverrides.isNotEmpty()) parts += "hgl=" + hangOverrides.toSortedMap().entries.joinToString(",") { "${it.key}:${if (it.value) 1 else 0}" }
         when (verticalSide) { SIDE_LEFT -> parts += "vs=l"; SIDE_RIGHT -> parts += "vs=r" }
+        normalizeHex(ruleColor.orEmpty())?.let { parts += "rc=$it" }
+        ruleWidth?.takeIf { it.isFinite() }?.let { parts += "rw=" + num(it.coerceIn(RULE_WIDTH_RANGE)) }
         return parts.joinToString(";")
     }
 
@@ -259,6 +266,8 @@ data class ParaStyle(
             var hangAll = false
             val hang = HashMap<Int, Boolean>()
             var side: String? = null
+            var ruleColor: String? = null
+            var ruleWidth: Float? = null
             fun lineNumbers(value: String, into: HashMap<Int, Float>, range: ClosedFloatingPointRange<Float>) = value.split(',').forEach { part ->
                 val line = part.substringBefore(':').trim().toIntOrNull() ?: return@forEach
                 val v = part.substringAfter(':', "").trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: return@forEach
@@ -299,6 +308,8 @@ data class ParaStyle(
                     "lhl" -> lineNumbers(value, lhl, LINE_HEIGHT_RANGE)
                     "h" -> hangAll = value.trim() == "1"
                     "vs" -> side = when (value.trim()) { "l" -> SIDE_LEFT; "r" -> SIDE_RIGHT; else -> null }
+                    "rc" -> ruleColor = normalizeHex(value)
+                    "rw" -> ruleWidth = value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(RULE_WIDTH_RANGE)
                     "hgl" -> value.split(',').forEach { part ->
                         val line = part.substringBefore(':').trim().toIntOrNull() ?: return@forEach
                         val flag = when (part.substringAfter(':', "").trim()) { "1" -> true; "0" -> false; else -> return@forEach }
@@ -309,7 +320,7 @@ data class ParaStyle(
             val overrides = indent.filter { it.value != indentAll }
             return ParaStyle(
                 indentAll, overrides, bg, mergeHighlights(hl), mergeMarks(mk),
-                lsAll, lsl, lhAll, lhl, hangAll, hang.filter { it.value != hangAll }, side,
+                lsAll, lsl, lhAll, lhl, hangAll, hang.filter { it.value != hangAll }, side, ruleColor, ruleWidth,
             )
         }
 
@@ -320,6 +331,9 @@ data class ParaStyle(
         /** 字间距 range in em, 行间距 range as a multiple of the text size. */
         val LETTER_SPACING_RANGE = -0.05f..0.5f
         val LINE_HEIGHT_RANGE = 1f..3f
+
+        /** 2.2.6 版面适配纸: line thickness range (× the paper's own). */
+        val RULE_WIDTH_RANGE = .5f..3f
 
         private fun num(v: Float): String {
             val r = Math.round(v * 100f) / 100f

@@ -105,21 +105,34 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("parchment", R.string.bg_parchment, "classic", Color(0xFFEBDAB5)),
 )
 
-/** 2.2.5 纸张背景: the picker lists the papers two by two, each pair under its own heading, one group after another. */
-data class PaperGroup(@androidx.annotation.StringRes val titleRes: Int, val first: String, val second: String) {
-    val keys: List<String> get() = listOf(first, second)
+/**
+ * 2.2.5 纸张背景: the picker lists the papers under headings. 2.2.6: the papers whose lines / grid the text lines up
+ * with (版面适配纸) come first in their own fixed group; the texture and colour papers follow two by two.
+ */
+data class PaperGroup(
+    @androidx.annotation.StringRes val titleRes: Int,
+    val keys: List<String>,
+    /** 2.2.6: the 版面适配纸 group (ruled / grid papers with adjustable line colour and thickness). */
+    val layoutPapers: Boolean = false,
+) {
+    constructor(@androidx.annotation.StringRes titleRes: Int, first: String, second: String) : this(titleRes, listOf(first, second))
 }
 
+/** 2.2.6 版面适配纸: 横线, 窄横线, 方格, 田字格, 点阵 and 牛皮横线 — the text lines up with their rules. */
+val LayoutPaperGroup = PaperGroup(
+    R.string.paper_group_layout,
+    listOf("lined", "narrowLined", "gridPaper", "tianzige", "dottedPaper", "kraft"),
+    layoutPapers = true,
+)
+
 val PaperGroups: List<PaperGroup> = listOf(
+    LayoutPaperGroup,
     PaperGroup(R.string.paper_group_plain, "paper", "cream"),
-    PaperGroup(R.string.paper_group_lined, "lined", "narrowLined"),
-    PaperGroup(R.string.paper_group_grid, "gridPaper", "tianzige"),
     PaperGroup(R.string.paper_group_print, "newsprint", "matte"),
     PaperGroup(R.string.paper_group_art, "coldPress", "watercolor"),
     PaperGroup(R.string.paper_group_east, "xuan", "washi"),
-    PaperGroup(R.string.paper_group_craft, "kraft", "parchment"),
-    PaperGroup(R.string.paper_group_vintage, "vintagePaper", "marble"),
-    PaperGroup(R.string.paper_group_dots, "dottedPaper", "floralPaper"),
+    PaperGroup(R.string.paper_group_craft, "parchment", "vintagePaper"),
+    PaperGroup(R.string.paper_group_pattern, "marble", "floralPaper"),
     PaperGroup(R.string.paper_group_pastel, "sage", "sky"),
     PaperGroup(R.string.paper_group_rosy, "rose", "pink"),
     PaperGroup(R.string.paper_group_fresh, "mint", "lavender"),
@@ -170,6 +183,10 @@ fun BackgroundPickerSheet(
     onSelected: (key: String) -> Unit,
     onPaperSizeSelected: (String) -> Unit = {},
     onDismiss: () -> Unit,
+    /** 2.2.6 版面适配纸: the letter's line colour (RRGGBB, null = the paper's) and thickness (× the paper's, null = 1). */
+    ruleColor: String? = null,
+    ruleWidth: Float? = null,
+    onRuleStyleChange: (color: String?, width: Float?) -> Unit = { _, _ -> },
 ) {
     val byKey = remember { BackgroundOptions.associateBy { it.key } }
     // 2.2.5: opens at half the screen and drags up to two thirds; the papers come two by two under a heading.
@@ -200,10 +217,18 @@ fun BackgroundPickerSheet(
                     )
                 }
             }
+            // 2.2.6: the chosen size as a page outline (its real proportions) with the paper inside.
+            PaperSizePreview(selectedPaperSize, selectedKey, RuleStyleOf(ruleColor, ruleWidth))
             Spacer(modifier = Modifier.height(4.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
-                items(PaperGroups, key = { it.first }) { group ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                items(PaperGroups, key = { it.keys.first() }) { group ->
+                    if (group.layoutPapers) {
+                        LayoutPaperSection(group, byKey, selectedKey, ruleColor, ruleWidth, onSelected, onRuleStyleChange)
+                        Text(
+                            tr(R.string.paper_section_texture), fontSize = 15.sp, color = CangxiaInk,
+                            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp),
+                        )
+                    } else Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(stringResource(group.titleRes), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
                         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                             for (key in group.keys) {
@@ -218,9 +243,122 @@ fun BackgroundPickerSheet(
     }
 }
 
+private fun RuleStyleOf(color: String?, width: Float?) = com.zilo1002.cangxia.data.RuleStyle.of(color, width)
+
+/**
+ * 2.2.6 版面适配纸: its own framed group at the top — the six ruled / grid papers two by two and, while one of them is
+ * the letter's paper, the line colour chips and the thickness slider (saved with the letter, used everywhere).
+ */
+@Composable
+private fun LayoutPaperSection(
+    group: PaperGroup,
+    byKey: Map<String, BackgroundOption>,
+    selectedKey: String,
+    ruleColor: String?,
+    ruleWidth: Float?,
+    onSelected: (String) -> Unit,
+    onRuleStyleChange: (String?, Float?) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, CangxiaAccentDark.copy(alpha = .35f), RoundedCornerShape(14.dp))
+            .background(CangxiaAccentDark.copy(alpha = .05f))
+            .padding(10.dp),
+    ) {
+        Text(stringResource(group.titleRes), fontSize = 15.sp, color = CangxiaInk, modifier = Modifier.padding(start = 4.dp))
+        Text(tr(R.string.paper_group_layout_desc), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp))
+        group.keys.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                for (key in pair) {
+                    val option = byKey[key] ?: continue
+                    PaperTile(option, selected = selectedKey == key, modifier = Modifier.weight(1f), style = RuleStyleOf(ruleColor, ruleWidth)) { onSelected(key) }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (selectedKey in group.keys) {
+            Text(tr(R.string.rule_color), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (hex in com.zilo1002.cangxia.data.RuleStyle.CHOICES) {
+                    val on = (hex == null && ruleColor == null) || (hex != null && hex.equals(ruleColor, ignoreCase = true))
+                    val swatch = hex?.let { Color(0xFF000000L or it.toLong(16)) } ?: Color(com.zilo1002.cangxia.ui.paper.PaperArt.ruleColor(selectedKey)).copy(alpha = 1f)
+                    Box(
+                        Modifier.size(30.dp).clip(RoundedCornerShape(15.dp))
+                            .border(if (on) 2.dp else 1.dp, if (on) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(15.dp))
+                            .clickable { onRuleStyleChange(hex, ruleWidth) }
+                            .padding(5.dp).clip(RoundedCornerShape(10.dp)).background(swatch),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (hex == null) Text("A", fontSize = 11.sp, color = Color.White)
+                    }
+                }
+            }
+            val width = ruleWidth ?: 1f
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) {
+                Text(tr(R.string.rule_width), fontSize = 13.sp, color = CangxiaMuted)
+                Spacer(Modifier.width(8.dp))
+                androidx.compose.material3.Slider(
+                    value = width,
+                    onValueChange = { v -> onRuleStyleChange(ruleColor, (Math.round(v * 10f) / 10f).takeIf { it != 1f }) },
+                    valueRange = com.zilo1002.cangxia.data.ParaStyle.RULE_WIDTH_RANGE,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(String.format(java.util.Locale.ROOT, "%.1f×", width), fontSize = 13.sp, color = CangxiaInk, modifier = Modifier.width(40.dp))
+            }
+            if (ruleColor != null || ruleWidth != null) {
+                Text(
+                    tr(R.string.rule_reset), fontSize = 13.sp, color = CangxiaAccentDark,
+                    modifier = Modifier.padding(start = 4.dp, top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { onRuleStyleChange(null, null) }.padding(6.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 2.2.6: the chosen paper size as a small page at its true proportions with the letter's paper inside, its name and
+ * size, and for 原版输出 a page as wide as the editor that keeps going (no reflow, no page breaks).
+ */
+@Composable
+private fun PaperSizePreview(sizeKey: String, paperKey: String, style: com.zilo1002.cangxia.data.RuleStyle) {
+    val option = FoldPaperSizes.firstOrNull { it.key == sizeKey } ?: FoldPaperSizes.first { it.key == "a4" }
+    val ratio = paperSizeRatio(sizeKey)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        val h = 74.dp
+        Box(
+            Modifier.height(h).width(h / ratio)
+                .border(1.dp, CangxiaAccentDark.copy(alpha = .6f), RoundedCornerShape(3.dp))
+                .padding(1.dp).clip(RoundedCornerShape(2.dp))
+                .background(BackgroundOptions.firstOrNull { it.key == paperKey }?.background ?: Color(0xFFFBFAF6)),
+        ) {
+            Spacer(Modifier.matchParentSize().drawBehind {
+                drawIntoCanvas { c -> com.zilo1002.cangxia.ui.paper.PaperArt.drawSwatch(c.nativeCanvas, paperKey, size.width, size.height, density * .7f, style) }
+                if (sizeKey == ORIGINAL_PAPER_SIZE) {
+                    // A page that keeps going: a soft fade at the foot.
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .85f)), startY = size.height * .6f, endY = size.height))
+                }
+            })
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(option.label, fontSize = 15.sp, color = CangxiaInk)
+            Text(option.dimensions, fontSize = 12.sp, color = CangxiaMuted)
+            Text(tr(R.string.paper_size_used_for), fontSize = 12.sp, color = CangxiaMuted)
+        }
+    }
+}
+
 /** One paper in the picker: a swatch of the paper itself with its name under it. */
 @Composable
-private fun PaperTile(option: BackgroundOption, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PaperTile(
+    option: BackgroundOption, selected: Boolean, modifier: Modifier = Modifier,
+    style: com.zilo1002.cangxia.data.RuleStyle = com.zilo1002.cangxia.data.RuleStyle.DEFAULT, onClick: () -> Unit,
+) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -235,7 +373,7 @@ private fun PaperTile(option: BackgroundOption, selected: Boolean, modifier: Mod
                 .background(option.background)
                 .border(if (selected) 2.dp else 1.dp, if (selected) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(10.dp)),
         ) {
-            PaperSwatch(option.key, Modifier.matchParentSize())
+            PaperSwatch(option.key, Modifier.matchParentSize(), style)
             if (option.key == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
             if (selected) {
                 Icon(
@@ -253,11 +391,11 @@ private fun PaperTile(option: BackgroundOption, selected: Boolean, modifier: Mod
 
 /** 2.2.5: the paper as the picker shows it (PaperArt at swatch scale). */
 @Composable
-fun PaperSwatch(key: String, modifier: Modifier = Modifier) {
+fun PaperSwatch(key: String, modifier: Modifier = Modifier, style: com.zilo1002.cangxia.data.RuleStyle = com.zilo1002.cangxia.data.RuleStyle.DEFAULT) {
     if (!com.zilo1002.cangxia.ui.paper.PaperArt.hasArt(key)) return
     Spacer(
         modifier = modifier.graphicsLayer { }.drawBehind {
-            drawIntoCanvas { c -> com.zilo1002.cangxia.ui.paper.PaperArt.drawSwatch(c.nativeCanvas, key, size.width, size.height, density) }
+            drawIntoCanvas { c -> com.zilo1002.cangxia.ui.paper.PaperArt.drawSwatch(c.nativeCanvas, key, size.width, size.height, density, style) }
         },
     )
 }

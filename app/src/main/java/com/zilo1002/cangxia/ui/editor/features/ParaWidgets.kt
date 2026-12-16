@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.ui.paper.drawTextRuling
+import com.zilo1002.cangxia.ui.paper.snapToPaperRows
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -120,6 +122,8 @@ fun ParaText(
     onCurrentMatchTop: ((Float) -> Unit)? = null,
     /** 2.0.0: a tap on a ☐ / ○ ticks it; called with the mark's offset in the whole body. */
     onToggleChoice: ((Int) -> Unit)? = null,
+    /** 2.2.6 版面适配纸: the paper's rules under each laid-out line; the block takes whole rows. */
+    ruling: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = null,
 ) {
     val soft = isSoftPaper(style.color)
     val formatted = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedTransformed(rawText, firstLine, segmentStart, align, para, soft) }
@@ -163,6 +167,7 @@ fun ParaText(
         style = style,
         onTextLayout = { layout = it },
         modifier = modifier
+            .then(if (ruling == null) Modifier else Modifier.drawBehind { drawTextRuling(ruling, layout) }.snapToPaperRows(ruling.lineHPx))
             .fillMaxWidth()
             .then(if (onCurrentMatchTop != null) Modifier.onGloballyPositioned { coords = it } else Modifier)
             .then(if (backgrounds.isEmpty()) Modifier else Modifier.drawBehind { paintParagraphs(painter, layout, rawText, firstLine, backgrounds, soft, formatted.offsetMapping) })
@@ -278,6 +283,11 @@ fun ParaTextField(
     placeholder: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     onToggleChoice: ((Int) -> Unit)? = null,
+    /**
+     * 2.2.6 版面适配纸: the paper's rules drawn under each laid-out line (any 行间距 or wrap lines up), no top / bottom
+     * padding (the text sits on the page's grid) and the field rounded up to whole rows.
+     */
+    ruling: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = null,
 ) {
     val painter = remember { ParagraphBackgroundPainter() }
     val toggle = androidx.compose.runtime.rememberUpdatedState(onToggleChoice)
@@ -293,7 +303,10 @@ fun ParaTextField(
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.defaultMinSize(minHeight = 56.dp),
+        modifier = (if (ruling == null) modifier else modifier
+            .drawBehind { drawTextRuling(ruling, layoutHolder.value) }
+            .snapToPaperRows(ruling.lineHPx))
+            .defaultMinSize(minHeight = 56.dp),
         textStyle = textStyle,
         visualTransformation = visualTransformation,
         onTextLayout = { layoutHolder.value = it },
@@ -310,7 +323,7 @@ fun ParaTextField(
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                             val l = layoutHolder.value ?: return@awaitEachGesture
-                            val at = choiceMarkAt(l, down.position - Offset(inset, inset), touch) ?: return@awaitEachGesture
+                            val at = choiceMarkAt(l, down.position - Offset(inset, if (ruling == null) inset else 0f), touch) ?: return@awaitEachGesture
                             down.consume()
                             val up = waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial) ?: return@awaitEachGesture
                             up.consume()
@@ -318,7 +331,7 @@ fun ParaTextField(
                             toggle.value?.invoke(original)
                         }
                     })
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp, vertical = if (ruling == null) 16.dp else 0.dp)
                     .drawBehind { paintParagraphs(painter, layoutHolder.value, value.text, firstLine, backgrounds, soft, mapping) }
                     .drawWithContent { drawContent(); if (hasChoices) paintChoiceMarks(layoutHolder.value, textStyle.color) },
             ) {

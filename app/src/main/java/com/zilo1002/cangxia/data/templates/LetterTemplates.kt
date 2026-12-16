@@ -197,7 +197,13 @@ object LetterTemplateJson {
  * 2.2.0 editor: where each grey example goes in [text] — just after a field line that has a label and a colon but no
  * value yet — as (offset at the end of that line, example in [lang]). Fields without an example are skipped.
  */
-fun emptyFieldHints(template: LetterTemplate, lang: String, text: String): List<Pair<Int, String>> {
+fun emptyFieldHints(
+    template: LetterTemplate, lang: String, text: String,
+    /** 2.2.6: the first line of [text] continues a line that already holds a picture / divider before it. */
+    continuesBefore: Boolean = false,
+    /** 2.2.6: the last line of [text] goes on into a picture / divider (the editor's block before a media token). */
+    continuesAfter: Boolean = false,
+): List<Pair<Int, String>> {
     val byLabel = HashMap<String, TemplateField>()
     for (f in template.fields) for (l in f.labels.values) byLabel[l.trim().lowercase()] = f
     val out = ArrayList<Pair<Int, String>>()
@@ -205,9 +211,13 @@ fun emptyFieldHints(template: LetterTemplate, lang: String, text: String): List<
     var start = 0
     while (start <= text.length) {
         val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
-        val m = TemplateDoc.fieldLine.find(text.substring(start, end))
+        val line = text.substring(start, end)
+        // 2.2.6: a line holding a picture / other media is not empty, whatever text it has: no grey example on it.
+        val hasMedia = (start == 0 && continuesBefore) || (end == text.length && continuesAfter) ||
+            com.zilo1002.cangxia.data.PlaceholderRules.hasObject(line)
+        val m = TemplateDoc.fieldLine.find(line)
         val field = m?.let { byLabel[it.groupValues[1].trim().lowercase()] }
-        if (m != null && field != null && seen.add(field.key) && m.groupValues[2].isBlank()) {
+        if (m != null && field != null && seen.add(field.key) && m.groupValues[2].isBlank() && !hasMedia) {
             val hint = field.hint(lang)
             if (hint.isNotEmpty()) out += end to hint
         }

@@ -465,7 +465,7 @@
     <string name="palette_warm">橙光白</string>
     <string name="paper_long">长页</string>
     <string name="paper_long_desc">加长比例</string>
-    <string name="paper_size_hint">打开阅读时的纸张大小</string>
+    <string name="paper_size_hint">纸张尺寸（阅读与导出 PDF）</string>
     <string name="paper_square">方形</string>
     <string name="paper_square_desc">正方比例</string>
     <string name="pdf_attachment_n">附件 %1$d · </string>
@@ -1047,4 +1047,23 @@
     <string name="vertical_side_title">文字位置</string>
     <string name="vertical_side_left">左对齐</string>
     <string name="vertical_side_right">右对齐</string>
+    <!-- 2.2.6 -->
+    <string name="pdf_paper_a3">A3</string>
+    <string name="pdf_paper_legal">Legal</string>
+    <string name="paper_size_original">原版输出</string>
+    <string name="paper_size_original_desc">与编辑器一致，不重新排版</string>
+    <string name="paper_size_used_for">阅读页面与导出 PDF 都用这个尺寸</string>
+    <string name="pdf_preview_next">预览</string>
+    <string name="pdf_template_paging_hint">模板信：放得下就一页；略长（不超过 1.5 页）就输出一张长页；更长则在段落或句子之间分页，每页都带模板边框。</string>
+    <string name="pdf_preview_count">共 %1$d 页</string>
+    <string name="pdf_export">导出</string>
+    <string name="pdf_page_n_of">第 %1$d 页 / 共 %2$d 页</string>
+    <string name="pdf_page_long">长页</string>
+    <string name="paper_group_layout">版面适配纸</string>
+    <string name="paper_group_layout_desc">文字自动对齐线格；可调线条颜色与粗细</string>
+    <string name="paper_group_pattern">纹样</string>
+    <string name="paper_section_texture">质感纸</string>
+    <string name="rule_color">线条颜色</string>
+    <string name="rule_width">线条粗细</string>
+    <string name="rule_reset">恢复默认线条</string>
 </resources>

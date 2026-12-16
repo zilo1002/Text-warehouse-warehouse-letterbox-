@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -122,6 +123,7 @@ import com.zilo1002.cangxia.ui.editor.features.foldPaperHeightDp
 import com.zilo1002.cangxia.ui.editor.features.foldPaperWidthFraction
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.paperRuling
+import com.zilo1002.cangxia.ui.paper.paperRowsBlock
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
@@ -194,6 +196,7 @@ fun PreviewScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     // 1.9.0: 导出 PDF first asks for the layout (columns, alignment, paper, text size), then where to save.
     var pdfOptions by remember { mutableStateOf(PdfOptions()) }
+    var pdfPaperPicked by remember { mutableStateOf(false) }
     var showPdfOptions by remember { mutableStateOf(false) }
     // 2.0.1 导出 PDF: the options sheet shows the first page live; 保存 writes the PDF to the cache and asks where
     // to put it. Tapping the page opens every page full size (with its own 保存).
@@ -255,6 +258,7 @@ fun PreviewScreen(
             preview = pdfThumb,
             onDismiss = { showPdfOptions = false },
             onOpenPreview = { chosen ->
+                if (chosen.paper != pdfOptions.paper) pdfPaperPicked = true
                 pdfOptions = chosen
                 note?.let { saved ->
                     scope.launch {
@@ -263,16 +267,16 @@ fun PreviewScreen(
                 }
             },
             onSave = { chosen ->
+                // 2.2.6: 下一步 always shows the preview (every page, 共 N 页) first; 导出 is there.
+                if (chosen.paper != pdfOptions.paper) pdfPaperPicked = true
                 pdfOptions = chosen
                 note?.let { saved ->
                     scope.launch {
-                        val file = writePdfToCache(saved, chosen, "export") ?: return@launch
-                        showPdfOptions = false
-                        pdfReadyFile = file
-                        pdfLauncher.launch(pdfFileName(saved))
+                        writePdfToCache(saved, chosen, "preview")?.let { showPdfOptions = false; pdfPreviewFile = it }
                     }
                 }
             },
+            templateLetter = note?.templateId?.isNotEmpty() == true,
         )
     }
     pdfPreviewFile?.let { file ->
@@ -356,9 +360,17 @@ fun PreviewScreen(
     val paperLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm(readerPaper, paraSpec.lineHeightAll)
     val readerFontSp = current?.fontSizeSp ?: 18f
     val readerDensity = androidx.compose.ui.platform.LocalDensity.current
-    val paperRuleModifier: Modifier = if (!paperWriting.ruled || hasPhotoBackground(readerPaper, current?.envelopeBackgroundPath.orEmpty())) Modifier else with(readerDensity) {
-        Modifier.paperRuling(readerPaper, (readerFontSp * paperLineEm).sp.toPx(), readerFontSp.sp.toPx(), 0f, 0f)
-    }
+    // 2.2.6 版面适配纸: the rules follow the laid-out lines (whole-pixel rows, the letter's line colour / thickness).
+    val readerRuling: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? =
+        if (!paperWriting.ruled || hasPhotoBackground(readerPaper, current?.envelopeBackgroundPath.orEmpty())) null else with(readerDensity) {
+            com.zilo1002.cangxia.ui.paper.PaperRulingSpec(
+                key = readerPaper,
+                lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(readerFontSp.sp.toPx(), paperLineEm),
+                textPx = readerFontSp.sp.toPx(),
+                style = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
+                textLeftPx = 0f,
+            )
+        }
     val fontSizeSp = current?.fontSizeSp ?: 18f
 
     if (showDeleteDialog) {
@@ -540,7 +552,11 @@ fun PreviewScreen(
                         })
                         DropdownMenuItem(text = { Text(tr(R.string.save_as_pdf)) }, onClick = {
                             menuExpanded = false
-                            if (note != null) showPdfOptions = true
+                            if (note != null) {
+                                // 2.2.6: the PDF starts on the letter's own paper size (A4 / A5 / Letter / … / 原版输出).
+                                if (!pdfPaperPicked) pdfOptions = pdfOptions.copy(paper = PdfPaper.fromFoldSize(note?.foldPaperSize))
+                                showPdfOptions = true
+                            }
                         })
                         DropdownMenuItem(text = { Text(tr(R.string.delete_this_letter)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
@@ -711,7 +727,10 @@ fun PreviewScreen(
                     // With an uploaded picture there is no boxed page: the text sits on the full-screen picture.
                     if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = true)
-                    Column(modifier = Modifier.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp).padding(horizontal = paperWriting.sidePaddingDp.dp)) {
+                    // 2.2.6 版面适配纸: below the last line the page goes on ruled, on the same grid as the text.
+                    var readerRulesBelow by remember { mutableStateOf(0f) }
+                    if (readerRuling != null) com.zilo1002.cangxia.ui.paper.PaperRowsBelow(readerRuling, readerRulesBelow, Modifier.matchParentSize())
+                    Column(modifier = Modifier.onSizeChanged { readerRulesBelow = it.height.toFloat() }.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp).padding(horizontal = paperWriting.sidePaddingDp.dp)) {
                         val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
                             color = effectiveTextColor,
                             fontFamily = textFontFamily,
@@ -720,9 +739,14 @@ fun PreviewScreen(
                             textAlign = textAlignment,
                         ).let { st ->
                             var out = st
-                            if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
-                            val ls = paperWriting.letterSpacingEm
-                            if (ls != null && paraSpec.letterSpacingAll == null) out = out.copy(letterSpacing = ls.em)
+                            if (readerRuling != null) out = out.copy(
+                                lineHeight = with(readerDensity) { (readerRuling.lineHPx - .01f).toSp() },
+                                lineHeightStyle = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.LINE_STYLE,
+                            ) else if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
+                            if (paraSpec.letterSpacingAll == null) {
+                                val ls = com.zilo1002.cangxia.data.PaperWriting.letterSpacingEm(readerPaper, null, paraSpec.lineHeightAll)
+                                if (ls != 0f) out = out.copy(letterSpacing = ls.em)
+                            }
                             out
                         }
                         var matchBase = 0
@@ -732,8 +756,8 @@ fun PreviewScreen(
                             matchBase += matches.size
                             val divider = segment.divider
                             if (divider != null) {
-                                // 1.8.6 分割线.
-                                com.zilo1002.cangxia.ui.editor.features.DividerLine(divider)
+                                // 1.8.6 分割线 (2.2.6: whole rows on 版面适配纸).
+                                com.zilo1002.cangxia.ui.editor.features.DividerLine(divider, Modifier.paperRowsBlock(readerRuling))
                             } else if (segment.anchorId == null) {
                                 val text = segment.text.orEmpty()
                                 // 1.6.8 per-line alignment; 1.8.6 首行缩进 / 段落背景 / 字体高亮.
@@ -744,7 +768,7 @@ fun PreviewScreen(
                                     align = lineAlign,
                                     para = paraSpec,
                                     style = bodyStyle,
-                                    modifier = paperRuleModifier,
+                                    ruling = readerRuling,
                                     onToggleChoice = { at ->
                                         val id = current.id
                                         val snapshot = !tickedSinceOpen
@@ -761,7 +785,7 @@ fun PreviewScreen(
                                         scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
                                     },
                                 )
-                            } else {
+                            } else Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
                                 val attachment = inlineAttachments[segment.anchorId]
                                 if (attachment == null) {
                                     Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
@@ -1012,7 +1036,7 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
                     val lh = RichCanvasText.lineHeight(layout, line)
                     if (y + lh > limit) { cut = true; break }
                     // 2.2.5: the paper's rule (横线 / 方格 / 田字格) under this very line.
-                    if (cardRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, card.left + 24f, y, card.width() - 48f, lh, note.fontSizeSp * richScale, richScale, margin)
+                    if (cardRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, card.left + 24f, y, card.width() - 48f, lh, note.fontSizeSp * richScale, richScale, margin, ExportPaper.ruleStyle(note))
                     RichCanvasText.drawLine(canvas, layout, line, margin, y)
                     y += lh
                 }
@@ -1028,6 +1052,9 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
                     break
                 }
                 drawMedia(block.attachment)
+                // 2.2.6 版面适配纸: the text after a picture resumes on the paper's row grid.
+                if (cardRuled) y = stickerBodyTop + com.zilo1002.cangxia.data.PaperWriting.snapToRows(y - stickerBodyTop,
+                    note.fontSizeSp * richScale * ExportPaper.lineHeightEm(note, com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)))
             }
             is ShareCardBlock.MissingMedia -> {
                 if (SHARE_CARD_MISSING_MEDIA_HEIGHT + (if (overflowExpected) SHARE_CARD_ELLIPSIS_RESERVE else 0f) > available) {
@@ -1091,13 +1118,27 @@ private fun shareNoteCardImage(context: Context, file: File) {
 }
 
 private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions()) {
-    // 2.2.0 模板市集: a template letter is printed exactly as the reader draws it (paper size from the options).
-    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper.widthPt, options.paper.heightPt)) return
+    // 2.2.0 模板市集: a template letter is printed as the reader draws it; 2.2.6: paged by its content (TemplatePagination).
+    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper)) return
+    if (options.paper == PdfPaper.ORIGINAL) {
+        // 2.2.6 原版输出: exactly as the editor shows it — its page width, its 16 dp margins, its wrapping, one page
+        // as long as the letter (measured first, then written).
+        val width = RichCanvasText.editorPageWidthDp(context).toInt()
+        val single = options.copy(columns = 1)
+        val used = drawNotePdf(context, null, note, attachments, single, width, 14000, 16f)
+        drawNotePdf(context, destination, note, attachments, single, width, kotlin.math.ceil(used + 16f).toInt().coerceIn(120, 14000), 16f)
+        return
+    }
+    drawNotePdf(context, destination, note, attachments, options, options.paper.widthPt, options.paper.heightPt, if (options.columns >= 3) 36f else 48f)
+}
+
+/** Draws a plain letter's PDF on pages [pageWidth] × [pageHeight] pt; writes it to [destination] (null: only measure). Returns the y reached. */
+private fun drawNotePdf(
+    context: Context, destination: Uri?, note: Note, attachments: List<Attachment>, options: PdfOptions,
+    pageWidth: Int, pageHeight: Int, margin: Float,
+): Float {
     val pdf = PdfDocument()
     // 1.9.0 导出 PDF 选项: paper, columns (一栏 to 四栏), alignment, text size, date line.
-    val pageWidth = options.paper.widthPt
-    val pageHeight = options.paper.heightPt
-    val margin = if (options.columns >= 3) 36f else 48f
     val pageContentWidth = pageWidth - margin * 2
     val columnGap = 18f
     val contentWidth = (pageContentWidth - columnGap * (options.columns - 1)) / options.columns
@@ -1210,6 +1251,12 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
             PdfAlign.RIGHT -> android.text.Layout.Alignment.ALIGN_OPPOSITE
             else -> RichCanvasText.alignmentOf(richAlign.base).takeIf { options.align == PdfAlign.LEFT } ?: android.text.Layout.Alignment.ALIGN_NORMAL
         }
+        /** 2.2.6 版面适配纸: after a picture / divider the next line starts on the column's row grid. */
+        fun snapToRows() {
+            if (!pdfRuled) return
+            val row = note.fontSizeSp * richScale * options.textScale * pdfLineEm
+            y = columnTop + com.zilo1002.cangxia.data.PaperWriting.snapToRows(y - columnTop, row)
+        }
         fun drawTextChunk(text: String, start: Int = -1) {
             if (start < 0) {
                 for (paragraph in text.split('\n')) {
@@ -1232,7 +1279,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 val lh = RichCanvasText.lineHeight(layout, line)
                 if (y + lh > pageHeight - margin) advance()
                 // 2.2.5: the paper's rule under this line (横线 / 方格 / 田字格 follow the text, column by column).
-                if (pdfRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, columnLeft() - 4f, y, contentWidth + 8f, lh, note.fontSizeSp * richScale * options.textScale, paperDp, columnLeft())
+                if (pdfRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, columnLeft() - 4f, y, contentWidth + 8f, lh, note.fontSizeSp * richScale * options.textScale, paperDp, columnLeft(), ExportPaper.ruleStyle(note))
                 RichCanvasText.drawLine(canvas, layout, line, columnLeft(), y)
                 y += lh
             }
@@ -1317,6 +1364,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 }
                 canvas.drawLine(columnLeft(), y + 12f, columnLeft() + contentWidth, y + 12f, dp)
                 y += 24f
+                snapToRows()
             } else if (segment.anchorId == null) {
                 drawTextChunk(segment.text.orEmpty(), segment.start)
             } else {
@@ -1325,6 +1373,7 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
                 else {
                     drawMedia(attachment)
                     rendered += attachment.id
+                    snapToRows()
                 }
             }
         }
@@ -1343,8 +1392,11 @@ private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachm
         drawStickersOnPage(last = true)
         pdf.finishPage(page)
         pageOpen = false
-        context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
-            ?: error(tr(R.string.pdf_create_failed))
+        if (destination != null) {
+            context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
+                ?: error(tr(R.string.pdf_create_failed))
+        }
+        return y
     } finally {
         if (pageOpen) pdf.finishPage(page)
         pdf.close()

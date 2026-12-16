@@ -94,6 +94,7 @@ import com.zilo1002.cangxia.ui.editor.features.FoldPanel
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
 import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.paperRuling
+import com.zilo1002.cangxia.ui.paper.paperRowsBlock
 import com.zilo1002.cangxia.ui.editor.features.FontPanel
 import com.zilo1002.cangxia.ui.editor.features.MoodPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.TagEditor
@@ -125,6 +126,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.zilo1002.cangxia.data.EditHistory
@@ -955,7 +957,9 @@ fun EditorScreen(
     // 2.0.3: once the block layout is used it stays for this editing session, so removing the last ☐ / ○ (or
     // background) does not swap the text field out from under the keyboard mid-edit.
     var blockLayoutSticky by remember { mutableStateOf(false) }
-    val needsBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text)
+    // 2.2.6 版面适配纸: ruled / grid papers always lay the body out in blocks, so the rules follow the real text lines.
+    val needsBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text) ||
+        (com.zilo1002.cangxia.data.PaperWriting.of(backgroundKey).ruled && !hasPhotoBackground(backgroundKey, envelopeBackgroundPath))
     if (needsBlockLayout && !blockLayoutSticky) SideEffect { blockLayoutSticky = true }
     val useBlockLayout = needsBlockLayout || blockLayoutSticky
 
@@ -1005,14 +1009,34 @@ fun EditorScreen(
     // the side margins (宣纸 / 和纸); the writer's own 行间距 / 字间距 still win. The rules follow the text lines.
     val paperWriting = com.zilo1002.cangxia.data.PaperWriting.of(backgroundKey)
     val paperLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm(backgroundKey, paraSpec.lineHeightAll)
+    val rulingDensity = androidx.compose.ui.platform.LocalDensity.current
+    // 2.2.6 版面适配纸: rules drawn from the text's own lines, whole-pixel rows, the writer's line colour / thickness.
+    val rulingSpec: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = if (!paperWriting.ruled || hasPhoto) null else with(rulingDensity) {
+        com.zilo1002.cangxia.ui.paper.PaperRulingSpec(
+            key = backgroundKey,
+            lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(fontSizeSp.sp.toPx(), paperLineEm),
+            textPx = fontSizeSp.sp.toPx(),
+            style = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
+            textLeftPx = 16.dp.toPx(),
+        )
+    }
+    var rulesBelowPx by remember { mutableStateOf(0f) }
     val paperStyle: (androidx.compose.ui.text.TextStyle) -> androidx.compose.ui.text.TextStyle = { base ->
         var st = base
-        if (paperWriting.lineHeightEm != null || paperWriting.ruled) st = st.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
-        val ls = paperWriting.letterSpacingEm
-        if (ls != null && paraSpec.letterSpacingAll == null) st = st.copy(letterSpacing = ls.em)
+        if (rulingSpec != null) {
+            // Exactly one whole-pixel row per line, glyphs centred in it, first / last line untrimmed.
+            st = st.copy(
+                lineHeight = with(rulingDensity) { (rulingSpec.lineHPx - .01f).toSp() },
+                lineHeightStyle = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.LINE_STYLE,
+            )
+        } else if (paperWriting.lineHeightEm != null || paperWriting.ruled) st = st.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
+        if (paraSpec.letterSpacingAll == null) {
+            // 2.2.6: on 方格 / 田字格 the spacing keeps one character per cell whatever 行间距 is.
+            val ls = com.zilo1002.cangxia.data.PaperWriting.letterSpacingEm(backgroundKey, null, paraSpec.lineHeightAll)
+            if (ls != 0f) st = st.copy(letterSpacing = ls.em)
+        }
         st
     }
-    val rulingDensity = androidx.compose.ui.platform.LocalDensity.current
     val paperRuleModifier: Modifier = if (!paperWriting.ruled || hasPhoto) Modifier else with(rulingDensity) {
         Modifier.paperRuling(backgroundKey, (fontSizeSp * paperLineEm).sp.toPx(), fontSizeSp.sp.toPx(), 16.dp.toPx(), 16.dp.toPx())
     }
@@ -1021,8 +1045,12 @@ fun EditorScreen(
     // 2.2.0 模板市集: empty field lines show the template's example in grey after the colon.
     val fieldHintTemplate = editorTemplate
     val fieldHintLang = remember { com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0]) }
-    fun withFieldHints(t: androidx.compose.ui.text.input.VisualTransformation): androidx.compose.ui.text.input.VisualTransformation =
-        if (fieldHintTemplate == null) t else FieldHintTransformation(t, fieldHintTemplate, fieldHintLang, hintColor)
+    fun withFieldHints(
+        t: androidx.compose.ui.text.input.VisualTransformation,
+        continuesBefore: Boolean = false,
+        continuesAfter: Boolean = false,
+    ): androidx.compose.ui.text.input.VisualTransformation =
+        if (fieldHintTemplate == null) t else FieldHintTransformation(t, fieldHintTemplate, fieldHintLang, hintColor, continuesBefore, continuesAfter)
     val singleFieldTransformation = remember(lineAlign, paraSpec, softPaper, fieldHintTemplate, hintColor) {
         withFieldHints(formattedTransformation(0, 0, lineAlign, paraSpec, softPaper))
     }
@@ -1244,6 +1272,10 @@ fun EditorScreen(
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE)
                 }
+                // 2.2.6 版面适配纸: below the last block the page goes on ruled, on the same grid as the text.
+                if (rulingSpec != null && templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
+                    com.zilo1002.cangxia.ui.paper.PaperRowsBelow(rulingSpec, rulesBelowPx, Modifier.matchParentSize())
+                }
                 if (templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
                     // 2.2.4 收集册: pages instead of one text field (the body still holds them, see CollectionBook).
                     com.zilo1002.cangxia.ui.templates.CollectionBookEditor(
@@ -1284,20 +1316,24 @@ fun EditorScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onSizeChanged { rulesBelowPx = it.height.toFloat() }
                             .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
-                            .padding(horizontal = paperWriting.sidePaddingDp.dp),
+                            .padding(horizontal = paperWriting.sidePaddingDp.dp)
+                            // 2.2.6: on 版面适配纸 the blocks carry no top / bottom padding (they sit on the grid), so the
+                            // page keeps its 16 dp top margin here.
+                            .padding(top = if (rulingSpec != null) 16.dp else 0.dp),
                     ) {
                         bodySegments.forEachIndexed { segmentIndex, segment ->
                             val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
                             val divider = segment.divider
-                            if (divider != null) {
+                            if (divider != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                 EditorDividerBlock(
                                     divider = divider,
                                     selected = selectedDivider == segment.start,
                                     onSelect = { selectedDivider = if (selectedDivider == segment.start) null else segment.start },
                                     onDelete = { removeDivider(segment.start, segment.endExclusive) },
                                 )
-                            } else if (inlineItem != null) {
+                            } else if (inlineItem != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                 val attachmentIndex = attachments.indexOfFirst { it.anchorId == inlineItem.anchorId }
                                 EditorAttachmentBlock(
                                     item = inlineItem,
@@ -1342,7 +1378,13 @@ fun EditorScreen(
                                             selection = TextRange(localStart, localEnd),
                                             composition = localComposition(bodyState.composition, sourceStart, sourceEnd),
                                         ),
-                                        visualTransformation = withFieldHints(formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper)),
+                                        // 2.2.6: a block that shares its first / last line with a picture or divider has no
+                                        // empty field there, so no grey example is shown on it.
+                                        visualTransformation = withFieldHints(
+                                            formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper),
+                                            continuesBefore = sourceStart > 0 && bodyState.text[sourceStart - 1] != '\n',
+                                            continuesAfter = sourceEnd < bodyState.text.length && bodyState.text[sourceEnd] != '\n',
+                                        ),
                                         firstLine = segmentLines[segmentIndex],
                                         backgrounds = paraSpec.backgrounds,
                                         onValueChange = { localValue ->
@@ -1362,7 +1404,8 @@ fun EditorScreen(
                                             // A continued bullet adds text inside this block too.
                                             tracker.end += bodyState.text.length - updated.length
                                         },
-                                        placeholder = if (segmentIndex == 0 && shownText.isEmpty()) {
+                                        // 2.2.6: 「写点什么…」 only while line 1 is truly empty — a picture put on line 1 fills it.
+                                        placeholder = if (segmentIndex == 0 && shownText.isEmpty() && com.zilo1002.cangxia.data.PlaceholderRules.showsBodyHint(bodyState.text)) {
                                             { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge, color = hintColor) }
                                         } else null,
                                         textStyle = paperStyle(MaterialTheme.typography.bodyLarge.copy(
@@ -1372,7 +1415,8 @@ fun EditorScreen(
                                             fontSize = fontSizeSp.sp,
                                             textAlign = textAlignment,
                                         )),
-                                        modifier = Modifier.fillMaxWidth().then(paperRuleModifier),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        ruling = rulingSpec,
                                         onToggleChoice = { localAt ->
                                             val at = sourceStart + localAt
                                             com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, at)?.let { ticked ->
@@ -1538,6 +1582,9 @@ fun EditorScreen(
             onSelected = { backgroundKey = it },
             onPaperSizeSelected = { foldPaperSize = it },
             onDismiss = { sheet = null },
+            ruleColor = paraSpec.ruleColor,
+            ruleWidth = paraSpec.ruleWidth,
+            onRuleStyleChange = { color, width -> paraStyle = paraSpec.copy(ruleColor = color, ruleWidth = width).encode() },
         )
         "noteBackground" -> NoteBackgroundPickerSheet(
             colorHex = runCatching { android.graphics.Color.parseColor(backgroundKey.removePrefix("custom:")) }.fold(

@@ -83,14 +83,14 @@ internal fun drawT12(p: TplPainter, d: TplInput): Float {
     val x0 = 34f; val x1 = W - 34f; val gridH = 318f; val cols = 9; val cw = (x1 - x0) / cols
     val f = p.sans(14f, 300); val pitch = 14f * 1.22f
     val perColumn = ((gridH - 10f) / pitch).toInt()
-    // 2.2.5: the letter's title is written first — its own column(s), a little larger — then one empty column.
+    // 2.2.5: the letter's title is written first — its own column(s), a little larger. 2.2.6: the body follows in the
+    // very next column (the empty column 2.2.5 left after the title is gone).
     val tf = p.sans(16.5f, 500); val titlePer = ((gridH - 10f) / (16.5f * 1.22f)).toInt()
     val title = vertical12Title(d)
     val titleColumns = if (title.isEmpty()) emptyList() else title.chunked(titlePer)
     val body = d.doc.lines.ifEmpty { if (d.sample) d.template.sample(d.lang).body.lines() else emptyList() }
     val dateLine = "\u3000\u3000\u3000" + d.letterDate()
-    val columns = titleColumns.map { it to true } + (if (titleColumns.isEmpty()) emptyList() else listOf("" to false)) +
-        (verticalColumns(body, perColumn) + dateLine).map { it to false }
+    val columns = vertical12Columns(titleColumns, verticalColumns(body, perColumn) + dateLine)
     val blocks = maxOf(1, ceil(columns.size / cols.toFloat()).toInt())
     val h = maxOf(600f, 250f + blocks * (gridH + 24f) + 8f)
     // 2.2.5 左对齐 / 右对齐: a block that is not full sits against the left or the right edge (still read right to left).
@@ -113,6 +113,15 @@ internal fun drawT12(p: TplPainter, d: TplInput): Float {
         }
     }
     return h
+}
+
+/**
+ * 2.2.6: the 竖排信笺 columns in reading order — the title column(s) (true), then straight away the body (false). With
+ * a title, blank lines at the very start of the body are skipped too, so no empty column ever sits between them.
+ */
+internal fun vertical12Columns(titleColumns: List<String>, bodyColumns: List<String>): List<Pair<String, Boolean>> {
+    val body = if (titleColumns.isEmpty()) bodyColumns else bodyColumns.dropWhile { it.isBlank() }
+    return titleColumns.map { it to true } + body.map { it to false }
 }
 
 /** 2.2.5: the 竖排信笺 title — the letter's title, else a 标题 line — on one line. */

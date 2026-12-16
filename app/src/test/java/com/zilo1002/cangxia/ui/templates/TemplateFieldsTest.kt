@@ -193,4 +193,27 @@ class TemplateFieldsTest {
         assertEquals(null, t.fontOverride("default"))
         assertEquals(null, t.fontOverride(""))
     }
+
+    @Test
+    fun theVerticalBodyFollowsTheTitleWithNoEmptyColumn() {
+        // 2.2.6: title column(s), then the body straight away — no blank column, also when the body starts blank.
+        val cols = vertical12Columns(listOf("冬夜"), listOf("", "", "展信佳。", "日期"))
+        assertEquals(listOf("冬夜" to true, "展信佳。" to false, "日期" to false), cols)
+        assertEquals(listOf("a" to false, "" to false, "b" to false), vertical12Columns(emptyList(), listOf("a", "", "b")))
+    }
+
+    @Test
+    fun aFieldLineWithAPictureShowsNoGreyExample() {
+        val t = LetterTemplateJson.parse(
+            """{"id":"98","category":"record","fields":[{"key":"pic","label":{"zh":"照片"},"hint":{"zh":"选一张图"}},
+               {"key":"date","label":{"zh":"日期"},"hint":{"zh":"12月6日"}}],"sample":{"zh":{"title":"T","body":"日期：1日"}}}""",
+        )
+        val token = com.zilo1002.cangxia.data.InlineMediaAnchors.token("photo", "0123456789ab")
+        // Empty field lines show their example ...
+        assertEquals(2, emptyFieldHints(t, "zh", "照片：\n日期：").size)
+        // ... but not a line that holds a picture, whether in the text or right after this block.
+        assertEquals(listOf("12月6日"), emptyFieldHints(t, "zh", "照片：$token\n日期：").map { it.second })
+        assertEquals(listOf("12月6日"), emptyFieldHints(t, "zh", "日期：\n照片：", continuesAfter = true).map { it.second })
+        assertEquals(listOf("选一张图"), emptyFieldHints(t, "zh", "日期：\n照片：", continuesBefore = true).map { it.second })
+    }
 }

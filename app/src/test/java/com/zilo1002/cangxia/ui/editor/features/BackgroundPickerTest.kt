@@ -40,13 +40,36 @@ class BackgroundPickerTest {
     }
 
     @Test
-    fun everyPaperIsInExactlyOneGroupOfTwo() {
+    fun everyPaperIsInExactlyOneGroup() {
         val keys = BackgroundOptions.map { it.key }
         val grouped = PaperGroups.flatMap { it.keys }
         assertEquals(keys.toSet(), grouped.toSet())
         assertEquals(grouped.size, grouped.toSet().size)
-        assertTrue(PaperGroups.all { it.first != it.second })
         assertEquals(PaperGroups.size, PaperGroups.map { it.titleRes }.toSet().size)
+        // Texture / colour papers come two by two.
+        assertTrue(PaperGroups.filter { !it.layoutPapers }.all { it.keys.size == 2 && it.keys[0] != it.keys[1] })
+    }
+
+    @Test
+    fun layoutPapersHaveTheirOwnFixedGroupFirst() {
+        // 2.2.6 版面适配纸: the ruled / grid papers, and only they, in one group at the top.
+        assertTrue(PaperGroups.first().layoutPapers)
+        assertEquals(1, PaperGroups.count { it.layoutPapers })
+        val ruled = BackgroundOptions.map { it.key }.filter { com.zilo1002.cangxia.data.PaperWriting.of(it).ruled }.toSet()
+        assertEquals(ruled, LayoutPaperGroup.keys.toSet())
+        assertTrue(LayoutPaperGroup.keys.containsAll(listOf("lined", "narrowLined", "gridPaper", "tianzige", "kraft")))
+    }
+
+    @Test
+    fun paperSizesIncludeOriginalAndShowTheirProportions() {
+        assertTrue(FoldPaperSizes.any { it.key == ORIGINAL_PAPER_SIZE })
+        assertEquals(297f / 210f, paperSizeRatio("a4"), 1e-4f)
+        assertEquals(1f, paperSizeRatio("square"), 0f)
+        assertTrue(paperSizeRatio("legal") > paperSizeRatio("letter"))
+        assertEquals(1f, foldPaperWidthFraction(ORIGINAL_PAPER_SIZE), 0f)
+        assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize(ORIGINAL_PAPER_SIZE))
+        assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.A5, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize("a5"))
+        assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.A4, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize("square"))
     }
 
     @Test

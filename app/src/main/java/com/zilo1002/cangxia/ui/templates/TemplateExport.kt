@@ -56,19 +56,25 @@ object TemplateExport {
 
     /**
      * Draws the whole letter onto [canvas] at [widthPx] wide, top-left at the canvas origin: the letter's own paper
-     * when it is not the template's, the template, then the stickers.
+     * when it is not the template's, the template, then the stickers. 2.2.6: with [chrome] only the background and
+     * the frame (shapes taller than [keepMax] dp) are drawn — the edges and gaps of PDF pages.
      */
-    fun draw(context: Context, canvas: Canvas, input: TplInput, note: Note, widthPx: Float, heightDp: Float) {
+    fun draw(
+        context: Context, canvas: Canvas, input: TplInput, note: Note, widthPx: Float, heightDp: Float,
+        chrome: Boolean = false, keepMax: Float = 360f,
+    ) {
         val renderer = TemplateRenderers.get(input.template.id) ?: return
         val s = widthPx / 340f
         if (!input.drawBackground) {
             // 2.2.5: the letter's own paper in full — colour, texture, pattern and rules — as the reader shows it.
             canvas.save(); canvas.clipRect(0f, 0f, widthPx, heightDp * s)
-            com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, note.backgroundKey, widthPx, heightDp * s, s, fill = true)
+            com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, note.backgroundKey, widthPx, heightDp * s, s, fill = true,
+                style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
             canvas.restore()
         }
-        val p = TplPainter(canvas, s).also { it.pageH = heightDp }
+        val p = TplPainter(canvas, s).also { it.pageH = heightDp; it.chromeOnly = chrome; it.keepMax = keepMax }
         renderer.draw(p, input)
+        if (chrome) return
         val placed = StickerLayer.parse(note.stickers)
         if (placed.isNotEmpty()) {
             // The reader lays the stickers over the template across the page (its width plus the 16 dp bleed each side).
@@ -105,26 +111,62 @@ object TemplateExport {
     fun cardBitmap(context: Context, note: Note, attachments: List<Attachment>): Bitmap? =
         prepare(context, note, attachments)?.let { bitmap(context, it, note, 1080) }
 
-    /**
-     * Writes a template letter as PDF: the drawing across the full page width, continued page after page.
-     * Returns false (and writes nothing) for a plain letter.
-     */
-    fun writePdf(context: Context, destination: android.net.Uri, note: Note, attachments: List<Attachment>, pageWidth: Int, pageHeight: Int): Boolean {
-        val input = prepare(context, note, attachments) ?: return false
+    /** 2.2.6: the pages of [input] on [paper] (see TemplatePagination), and the drawing's height in dp. */
+    fun plan(context: Context, input: TplInput, note: Note, paper: com.zilo1002.cangxia.ui.preview.PdfPaper): Pair<TemplatePagination.Plan, Float> {
+        val renderer = TemplateRenderers.get(input.template.id) ?: return TemplatePagination.Plan(TemplatePagination.Kind.SINGLE, emptyList(), 0f) to 0f
         val hDp = heightDp(input)
-        val s = pageWidth / 340f
-        val totalPt = hDp * s
-        val pages = kotlin.math.ceil(totalPt / pageHeight).toInt().coerceIn(1, 60)
+        if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) {
+            return TemplatePagination.plan(hDp, hDp, 0f, TemplatePagination.BreakMap(emptyList(), emptyList()), original = true) to hDp
+        }
+        val pageH = TemplatePagination.pageHeightDp(paper.widthPt, paper.heightPt)
+        val keepMax = TemplatePagination.keepMaxFor(pageH)
+        // Measure again with the real page height known, noting where every line, picture and box sits.
+        val record = TplLayoutRecord()
+        renderer.draw(TplPainter(null, 1f).also { it.pageH = hDp; it.record = record; it.keepMax = keepMax }, input)
+        // Stickers lie over the drawing: a page never cuts one either.
+        val placed = StickerLayer.parse(note.stickers)
+        if (placed.isNotEmpty()) {
+            val bodyWidthDp = RichCanvasText.editorPageWidthDp(context) + 32f
+            for ((_, box) in StickerCanvas.boxes(placed, 340f, bodyWidthDp)) record.keep(box.top, box.bottom)
+        }
+        val map = TemplatePagination.breakMap(record.keeps, record.lines)
+        return TemplatePagination.plan(hDp, record.contentBottom, pageH, map) to hDp
+    }
+
+    /** 2.2.6: one planned page drawn onto [canvas] ([widthPx] wide): each strip of the drawing where the plan puts it. */
+    fun drawPage(context: Context, canvas: Canvas, input: TplInput, note: Note, page: TemplatePagination.Page, widthPx: Float, totalDp: Float, keepMax: Float) {
+        val s = widthPx / 340f
+        page.segments.forEachIndexed { i, seg ->
+            if (seg.height <= 0f) return@forEachIndexed
+            canvas.save()
+            // A hair of overlap with the next strip, so no seam shows between them.
+            val extra = if (i < page.segments.lastIndex) 1f else 0f
+            canvas.clipRect(0f, seg.dstTop * s, widthPx, (seg.dstTop + seg.height) * s + extra)
+            canvas.translate(0f, (seg.dstTop - seg.srcTop) * s)
+            draw(context, canvas, input, note, widthPx, totalDp, chrome = seg.chrome, keepMax = keepMax)
+            canvas.restore()
+        }
+    }
+
+    /**
+     * Writes a template letter as PDF, paginated by its content (2.2.6, see TemplatePagination): one standard page,
+     * one long page, or standard pages broken between paragraphs / sentences / columns, each with the template's
+     * frame. 原版输出 writes the whole drawing on one page as wide as the reader. Returns false (and writes nothing)
+     * for a plain letter.
+     */
+    fun writePdf(context: Context, destination: android.net.Uri, note: Note, attachments: List<Attachment>, paper: com.zilo1002.cangxia.ui.preview.PdfPaper): Boolean {
+        val input = prepare(context, note, attachments) ?: return false
+        val (plan, hDp) = plan(context, input, note, paper)
+        val widthPt = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) (RichCanvasText.editorPageWidthDp(context) + 32f).toInt() else paper.widthPt
+        val s = widthPt / 340f
+        val keepMax = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) 360f
+            else TemplatePagination.keepMaxFor(TemplatePagination.pageHeightDp(paper.widthPt, paper.heightPt))
         val pdf = android.graphics.pdf.PdfDocument()
         try {
-            for (i in 0 until pages) {
-                val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(pageWidth, pageHeight, i + 1).create())
-                val c = page.canvas
-                c.save()
-                c.clipRect(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat())
-                c.translate(0f, -i * pageHeight.toFloat())
-                draw(context, c, input, note, pageWidth.toFloat(), hDp)
-                c.restore()
+            plan.pages.forEachIndexed { i, pg ->
+                val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
+                val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
+                drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax)
                 pdf.finishPage(page)
             }
             context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }

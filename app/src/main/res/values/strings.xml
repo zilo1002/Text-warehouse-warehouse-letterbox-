@@ -465,7 +465,7 @@
     <string name="palette_warm">Warm white</string>
     <string name="paper_long">Long</string>
     <string name="paper_long_desc">Extra-long proportions</string>
-    <string name="paper_size_hint">Paper size when reading</string>
+    <string name="paper_size_hint">Paper size (reading and PDF)</string>
     <string name="paper_square">Square</string>
     <string name="paper_square_desc">Square proportions</string>
     <string name="pdf_attachment_n">Attachment %1$d · </string>
@@ -1053,4 +1053,23 @@
     <string name="vertical_side_title">Columns</string>
     <string name="vertical_side_left">Align left</string>
     <string name="vertical_side_right">Align right</string>
+    <!-- 2.2.6 -->
+    <string name="pdf_paper_a3">A3</string>
+    <string name="pdf_paper_legal">Legal</string>
+    <string name="paper_size_original">Original</string>
+    <string name="paper_size_original_desc">As in the editor, no reflow</string>
+    <string name="paper_size_used_for">Used for reading and PDF export</string>
+    <string name="pdf_preview_next">Preview</string>
+    <string name="pdf_template_paging_hint">Template letters: one page if it fits, one long page if slightly longer (up to 1.5 pages), otherwise pages broken between paragraphs, each with the template frame.</string>
+    <string name="pdf_preview_count">%1$d pages in total</string>
+    <string name="pdf_export">Export</string>
+    <string name="pdf_page_n_of">Page %1$d of %2$d</string>
+    <string name="pdf_page_long">long page</string>
+    <string name="paper_group_layout">Layout papers</string>
+    <string name="paper_group_layout_desc">Text lines up with the lines and grid; line colour and thickness can be changed</string>
+    <string name="paper_group_pattern">Patterns</string>
+    <string name="paper_section_texture">Textured papers</string>
+    <string name="rule_color">Line colour</string>
+    <string name="rule_width">Thickness</string>
+    <string name="rule_reset">Reset lines</string>
 </resources>
