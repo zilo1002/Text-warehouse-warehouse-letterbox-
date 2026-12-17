@@ -15,14 +15,15 @@ import com.zilo1002.cangxia.util.tr
 private const val W = 340f
 
 /** One page as drawn: its picture (null when none was chosen) and its words. */
-internal data class CollectionPage(val photo: Bitmap?, val text: String)
+internal data class CollectionPage(val photo: Bitmap?, val text: String, val photos: List<Bitmap> = listOfNotNull(photo))
 
 /** The pages of [d]: the letter's pages with their photos, or in the market the sample text with the sample pictures. */
 internal fun collectionPages(d: TplInput): List<CollectionPage> {
     val entries = CollectionBook.shown(CollectionBook.parse(d.doc.raw))
     return entries.mapIndexed { k, e ->
-        val photo = if (d.sample) d.photo(k) else e.anchorId?.let { d.doc.anchorPhotos[it] }?.let { d.photo(it) }
-        CollectionPage(photo, InlineMediaAnchors.withoutTokens(e.text).trim())
+        // 2.2.7: every picture of the page (up to 9), drawn as a grid in the same place.
+        val photos = if (d.sample) listOfNotNull(d.photo(k)) else e.anchors.mapNotNull { a -> d.doc.anchorPhotos[a]?.let { d.photo(it) } }
+        CollectionPage(photos.firstOrNull(), InlineMediaAnchors.withoutTokens(e.text).trim(), photos)
     }
 }
 
@@ -58,7 +59,14 @@ internal fun drawT26(p: TplPainter, d: TplInput): Float {
         // The picture, framed like a print; an empty frame until one is chosen.
         val px = cardL + 12f; val py = y + 12f
         p.rect(px - 3f, py - 3f, px + photoS + 3f, py + photoS + 3f, fill = Tv.FRAME, stroke = Tv.LINE, strokeW = .8f, radius = 3f)
-        if (pg.photo != null) p.cover(pg.photo, px, py, photoS, photoS, radius = 2f)
+        if (pg.photos.size > 1) {
+            val (cols, rows) = CollectionBook.gridOf(pg.photos.size)
+            val g = 2f
+            val cw = (photoS - g * (cols - 1)) / cols; val chh = (photoS - g * (rows - 1)) / rows
+            pg.photos.forEachIndexed { k, bmp ->
+                p.cover(bmp, px + (k % cols) * (cw + g), py + (k / cols) * (chh + g), cw, chh, radius = 1f)
+            }
+        } else if (pg.photo != null) p.cover(pg.photo, px, py, photoS, photoS, radius = 2f)
         else drawPicturePlaceholder(p, px, py, photoS, photoS)
         p.text(textX, y + 14f, "%02d".format(i + 1), numFont, Tv.RUST)
         p.hline(textX, cardR - 14f, y + 30f, Tv.LINE, .7f)

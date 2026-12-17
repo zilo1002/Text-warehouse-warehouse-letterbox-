@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -93,8 +94,11 @@ private val Dash = Color(0xFFB9AC97)
  * picture is copied into the app's media folder like any inserted photo and [onPicked] gets its file name.
  * Call [TemplateImagePicker.launch] with a tag saying where the picture goes; the tag comes back with the file.
  */
-class TemplateImagePicker internal constructor(private val start: (String) -> Unit) {
+class TemplateImagePicker internal constructor(private val start: (String) -> Unit, private val startMany: (String, Int) -> Unit = { t, _ -> start(t) }) {
     fun launch(tag: String) = start(tag)
+
+    /** 2.2.7: up to [max] pictures at once (收集册 pages); [onPicked] gets each in order. */
+    fun launchMany(tag: String, max: Int) = if (max <= 1) start(tag) else startMany(tag, max)
 }
 
 @Composable
@@ -110,11 +114,28 @@ fun rememberTemplateImagePicker(onPicked: (tag: String, fileName: String) -> Uni
             else Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
         }
     }
-    return remember(launcher) {
-        TemplateImagePicker { tag ->
+    var pendingMax by rememberSaveable { mutableStateOf(com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS) }
+    val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS)) { uris: List<Uri> ->
+        val tag = pendingTag
+        if (uris.isNotEmpty() && tag.isNotEmpty()) scope.launch {
+            if (uris.size > pendingMax) Toast.makeText(context, tr(R.string.collection_max_images, com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS), Toast.LENGTH_SHORT).show()
+            var failed = false
+            for (uri in uris.take(pendingMax)) {
+                val name = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
+                if (name != null) onPicked(tag, name) else failed = true
+            }
+            if (failed) Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
+        }
+    }
+    return remember(launcher, many) {
+        TemplateImagePicker({ tag ->
             pendingTag = tag
             launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-        }
+        }, { tag, max ->
+            pendingTag = tag
+            pendingMax = max
+            many.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        })
     }
 }
 
@@ -150,6 +171,8 @@ fun CollectionBookEditor(
     onRemovePage: (Int) -> Unit,
     textColor: Color,
     modifier: Modifier = Modifier,
+    /** 2.2.7: removes every picture of a page. */
+    onClearImages: (Int) -> Unit = {},
 ) {
     val rows = entries.ifEmpty { listOf(CollectionEntry()) }
     Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -163,8 +186,15 @@ fun CollectionBookEditor(
             ) {
                 Column(Modifier.width(112.dp)) {
                     Text(tr(R.string.collection_page_n, i + 1), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.padding(bottom = 4.dp))
-                    PictureSlot(path = entry.anchorId?.let(photoOf), label = tr(R.string.collection_pick_image), onClick = { onPickImage(i) },
+                    val paths = entry.anchors.map(photoOf)
+                    if (paths.size <= 1) PictureSlot(path = paths.firstOrNull(), label = tr(R.string.collection_pick_image), onClick = { onPickImage(i) },
                         modifier = Modifier.width(112.dp).aspectRatio(1f))
+                    else PhotoGrid(paths, Modifier.width(112.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)), maxPx = 300) { onPickImage(i) }
+                    // 2.2.7: tap adds pictures (up to 9); this clears them.
+                    if (paths.isNotEmpty()) Text(
+                        tr(R.string.collection_clear_images), fontSize = 11.sp, color = Sub,
+                        modifier = Modifier.clickable { onClearImages(i) }.padding(top = 4.dp),
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 OutlinedTextField(
@@ -191,6 +221,28 @@ fun CollectionBookEditor(
         TextButton(onClick = { onChange(rows + CollectionEntry()) }, modifier = Modifier.padding(top = 4.dp)) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
             Text(tr(R.string.collection_add_page), color = Ink, modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+/**
+ * 2.2.7: a page's pictures as a grid filling the picture place (1, 2 side by side, 3 in a row, 2×2, up to 3×3; see
+ * [CollectionBook.gridOf]); the place keeps its size. [onTap] gets the tapped picture's index.
+ */
+@Composable
+internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxPx: Int = 700, onTap: (Int) -> Unit) {
+    val (cols, rows) = CollectionBook.gridOf(paths.size)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (r in 0 until rows) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (c in 0 until cols) {
+                val k = r * cols + c
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFEFE7DA)).then(if (k < paths.size) Modifier.clickable { onTap(k) } else Modifier)) {
+                    if (k < paths.size) {
+                        val bmp = rememberMediaBitmap(paths[k], maxPx)
+                        if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
         }
     }
 }
@@ -236,6 +288,11 @@ fun CollectionAlbum(
             return@Column
         }
         val pager = rememberPagerState(pageCount = { pages.size })
+        // 2.2.7: a tapped picture opens full screen, swipeable among its page's pictures.
+        var viewing by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
+        viewing?.let { (files, start) ->
+            if (files.isNotEmpty()) com.zilo1002.cangxia.ui.editor.features.FullscreenPhotoPager(files, start.coerceIn(0, files.size - 1)) { viewing = null }
+        }
         val flipped = remember(body) { mutableStateMapOf<Int, Boolean>() }
         HorizontalPager(
             state = pager,
@@ -245,7 +302,8 @@ fun CollectionAlbum(
         ) { index ->
             AlbumLeaf(
                 entry = pages[index],
-                path = pages[index].anchorId?.let(photoOf),
+                paths = pages[index].anchors.map(photoOf),
+                onOpenPhoto = { k -> viewing = pages[index].anchors.mapNotNull(photoOf) to k },
                 number = index + 1,
                 showBack = flipped[index] == true,
                 onFlip = { flipped[index] = flipped[index] != true },
@@ -261,7 +319,7 @@ fun CollectionAlbum(
 
 /** One leaf: turns over around its vertical middle; past 90° its back (the words) shows. */
 @Composable
-private fun AlbumLeaf(entry: CollectionEntry, path: String?, number: Int, showBack: Boolean, onFlip: () -> Unit, face: FontFamily = FontFamily.Serif) {
+private fun AlbumLeaf(entry: CollectionEntry, paths: List<String?>, onOpenPhoto: (Int) -> Unit, number: Int, showBack: Boolean, onFlip: () -> Unit, face: FontFamily = FontFamily.Serif) {
     val angle by animateFloatAsState(if (showBack) 180f else 0f, animationSpec = tween(520), label = "leaf")
     val density = LocalDensity.current
     val flipLabel = tr(if (showBack) R.string.collection_show_front else R.string.collection_show_back)
@@ -277,9 +335,8 @@ private fun AlbumLeaf(entry: CollectionEntry, path: String?, number: Int, showBa
         if (angle <= 90f) {
             // Front: the picture, framed like a print, with the page number.
             Box(Modifier.fillMaxSize().padding(14.dp)) {
-                val bmp = rememberMediaBitmap(path, 1400)
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE7DA)), contentAlignment = Alignment.Center) {
-                    if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    if (paths.isNotEmpty()) PhotoGrid(paths, Modifier.fillMaxSize(), maxPx = if (paths.size == 1) 1400 else 700, onTap = onOpenPhoto)
                     else Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(40.dp))
                 }
                 Text("%02d".format(number), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.align(Alignment.BottomStart))

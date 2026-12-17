@@ -6,8 +6,17 @@ import com.zilo1002.cangxia.data.InlineMediaAnchors
 /** 2.2.4 收集册: the built-in template number. */
 const val COLLECTION_TEMPLATE = "26"
 
-/** One page of a 收集册: a picture (its media anchor, null while none is chosen) and the words on its back. */
-data class CollectionEntry(val anchorId: String? = null, val text: String = "")
+/**
+ * One page of a 收集册: a picture (its media anchor, null while none is chosen) and the words on its back.
+ * 2.2.7: up to [CollectionBook.MAX_PHOTOS] pictures — [anchorId] is the first, [more] the rest.
+ */
+data class CollectionEntry(val anchorId: String? = null, val text: String = "", val more: List<String> = emptyList()) {
+    /** Every picture of the page, in order. */
+    val anchors: List<String> get() = listOfNotNull(anchorId) + more
+
+    fun withAnchors(list: List<String>): CollectionEntry =
+        copy(anchorId = list.firstOrNull(), more = list.drop(1).take(CollectionBook.MAX_PHOTOS - 1))
+}
 
 /**
  * 2.2.4 收集册: the pages live in the letter's ordinary body, so backups, history, search and other templates keep
@@ -23,6 +32,15 @@ data class CollectionEntry(val anchorId: String? = null, val text: String = "")
  * Pictures are app media like any inserted photo (attachments with an anchor), so they are in backups too.
  */
 object CollectionBook {
+    /** 2.2.7: pictures one page holds at most. */
+    const val MAX_PHOTOS = 9
+
+    /** 2.2.7: the grid [n] pictures are laid out in (columns, rows): 1, 2 side by side, 3 in a row, 4 = 2×2, up to 9 = 3×3. */
+    fun gridOf(n: Int): Pair<Int, Int> {
+        val c = when { n <= 1 -> 1; n == 2 || n == 4 -> 2; else -> 3 }
+        return c to ((n.coerceIn(1, MAX_PHOTOS) + c - 1) / c)
+    }
+
     /** The divider between two pages, a line of its own. */
     val divider: String = DividerToken("dotted", "C9BBA8").token()
     private val separator: String = "\n" + divider + "\n"
@@ -38,22 +56,28 @@ object CollectionBook {
 
     /** The body for [entries]: the inverse of [parse]. */
     fun serialise(entries: List<CollectionEntry>): String =
-        entries.joinToString(separator) { e -> (e.anchorId?.let { InlineMediaAnchors.token("photo", it) + "\n" } ?: "") + e.text }
+        entries.joinToString(separator) { e -> e.anchors.joinToString("") { InlineMediaAnchors.token("photo", it) + "\n" } + e.text }
 
     /** Pages worth showing in the album: a picture or some words. */
     fun shown(entries: List<CollectionEntry>): List<CollectionEntry> = entries.filter { it.anchorId != null || it.text.isNotBlank() }
 
-    /** A page as [serialise] writes it: an optional picture token at the very start, then the description. */
+    /** A page as [serialise] writes it: picture tokens at the very start (each on its own line), then the description. */
     private fun exactPage(part: String): CollectionEntry {
-        val segs = InlineMediaAnchors.parse(part)
-        val first = segs.getOrNull(1)
-        if (first != null && segs[0].text == "") {
-            val anchor = first.anchorId
-            if (anchor != null && first.token == InlineMediaAnchors.token("photo", anchor)) {
-                return CollectionEntry(anchor, part.substring(first.endExclusive).removePrefix("\n"))
-            }
+        val anchors = ArrayList<String>()
+        var rest = part
+        while (anchors.size < MAX_PHOTOS) {
+            val segs = InlineMediaAnchors.parse(rest)
+            val first = segs.getOrNull(1) ?: break
+            if (segs[0].text != "") break
+            val anchor = first.anchorId ?: break
+            if (first.token != InlineMediaAnchors.token("photo", anchor)) break
+            val after = rest.substring(first.endExclusive)
+            // Only the first picture may end the page (its line break is optional when nothing follows).
+            if (anchors.isNotEmpty() && !after.startsWith("\n")) break
+            anchors += anchor
+            rest = after.removePrefix("\n")
         }
-        return CollectionEntry(null, part)
+        return CollectionEntry(null, rest).withAnchors(anchors)
     }
 
     /**

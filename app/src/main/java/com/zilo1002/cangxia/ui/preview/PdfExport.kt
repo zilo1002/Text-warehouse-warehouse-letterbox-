@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,9 +74,12 @@ enum class PdfPaper(val label: Int, val widthPt: Int, val heightPt: Int) {
             "a5" -> A5
             "letter" -> LETTER
             "legal" -> LEGAL
-            com.zilo1002.cangxia.ui.editor.features.ORIGINAL_PAPER_SIZE -> ORIGINAL
+            // 2.2.7: 原版输出 is no longer offered for PDF; letters on that size export on the default paper.
             else -> A4
         }
+
+        /** 2.2.7: the papers the PDF options offer (原版输出 removed). */
+        val choices: List<PdfPaper> get() = entries.filter { it != ORIGINAL }
     }
 }
 
@@ -148,11 +152,10 @@ fun PdfOptionsDialog(
     onOpenPreview: (PdfOptions) -> Unit = {},
     /** 2.2.6: a template letter is drawn as its template (columns, alignment, size and date do not apply). */
     templateLetter: Boolean = false,
+    /** 2.2.7: the PDF for 下一步 is being written — show progress, ignore further taps. */
+    preparing: Boolean = false,
 ) {
-    var options by remember { mutableStateOf(initial) }
-    // One tap on 保存 at a time (writing the PDF takes a moment).
-    var saving by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(saving) { if (saving) { kotlinx.coroutines.delay(2000); saving = false } }
+    var options by remember { mutableStateOf(initial.let { if (it.paper == PdfPaper.ORIGINAL) it.copy(paper = PdfPaper.A4) else it }) }
     val thumb by androidx.compose.runtime.produceState<PdfThumb?>(null, options, preview) {
         if (preview != null) {
             kotlinx.coroutines.delay(250)
@@ -179,7 +182,7 @@ fun PdfOptionsDialog(
                         if (shown != null) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.fillMaxWidth().clickable { onOpenPreview(options) }.padding(8.dp),
+                                modifier = Modifier.fillMaxWidth().clickable(enabled = !preparing) { onOpenPreview(options) }.padding(8.dp),
                             ) {
                                 androidx.compose.foundation.Image(
                                     bitmap = remember(shown) { shown.bitmap.asImageBitmap() },
@@ -198,7 +201,7 @@ fun PdfOptionsDialog(
                 }
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_align), PdfAlign.entries, options.align, { tr(it.label) }) { options = options.copy(align = it) }
-                ChoiceRow(tr(R.string.pdf_paper), PdfPaper.entries, options.paper, { tr(it.label) }) { options = options.copy(paper = it) }
+                ChoiceRow(tr(R.string.pdf_paper), PdfPaper.choices, options.paper, { tr(it.label) }) { options = options.copy(paper = it) }
                 // 2.2.6: how a template letter is paged (one page / one long page / pages broken between paragraphs).
                 if (templateLetter) Text(tr(R.string.pdf_template_paging_hint), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(bottom = 10.dp))
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_text_size), listOf(.85f, 1f, 1.2f), options.textScale, {
@@ -215,10 +218,15 @@ fun PdfOptionsDialog(
                 Spacer(Modifier.padding(4.dp))
                 // 2.2.6: the next step is always the preview (every page and 共 N 页), exported from there.
                 Button(
-                    onClick = { if (!saving) { saving = true; onSave(options) } },
-                    enabled = !saving,
+                    onClick = { if (!preparing) onSave(options) },
+                    enabled = !preparing,
                     colors = ButtonDefaults.buttonColors(containerColor = CangxiaAccent, contentColor = CangxiaInk),
-                ) { Text(tr(R.string.pdf_preview_next)) }
+                ) {
+                    if (preparing) {
+                        androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 8.dp).height(16.dp).width(16.dp), strokeWidth = 2.dp, color = CangxiaInk)
+                        Text(tr(R.string.pdf_preparing))
+                    } else Text(tr(R.string.pdf_preview_next))
+                }
             }
         }
     }

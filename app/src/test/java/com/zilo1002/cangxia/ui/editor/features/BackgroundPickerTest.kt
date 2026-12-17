@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.editor.features
 
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,7 +68,9 @@ class BackgroundPickerTest {
         assertEquals(1f, paperSizeRatio("square"), 0f)
         assertTrue(paperSizeRatio("legal") > paperSizeRatio("letter"))
         assertEquals(1f, foldPaperWidthFraction(ORIGINAL_PAPER_SIZE), 0f)
-        assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize(ORIGINAL_PAPER_SIZE))
+        // 2.2.7: 原版输出 is no longer a PDF paper; letters on it export on the default A4.
+        assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.A4, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize(ORIGINAL_PAPER_SIZE))
+        assertFalse(com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL in com.zilo1002.cangxia.ui.preview.PdfPaper.choices)
         assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.A5, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize("a5"))
         assertEquals(com.zilo1002.cangxia.ui.preview.PdfPaper.A4, com.zilo1002.cangxia.ui.preview.PdfPaper.fromFoldSize("square"))
     }

@@ -209,7 +209,7 @@ internal fun NoteCard(
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(tr(R.string.created_at, formatDateTime(note.createdAt)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f))
+                Text(tr(R.string.created_at, formatDateTime(note.createdAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
             }
             if (style.echoIcon) EchoMark(palette.accent, Modifier.padding(end = 6.dp))

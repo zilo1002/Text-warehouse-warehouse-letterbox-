@@ -25,6 +25,7 @@ object BackupManager {
         val resolver = context.contentResolver
         val output = resolver.openOutputStream(destination, "w")
             ?: error(tr(R.string.error_cannot_write_selected))
+        val tableData = TableFieldStore.get(context)
         output.use { raw ->
             ZipOutputStream(raw).use { zip ->
                 // 1.8.0: letters in the trash are not exported.
@@ -106,8 +107,11 @@ object BackupManager {
                         revisionArray.put(JSONObject().put("savedAt", revision.savedAt).put("title", revision.title)
                             .put("body", revision.body).put("snapshotJson", revision.snapshotJson))
                     }
+                    // 2.2.7 表格字段: the letter's own field values. Older versions ignore the key.
+                    val tableRow = tableData.values[note.id].orEmpty()
                     manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments)
-                        .put("envelopeBackgroundFileEntry", backgroundEntry).put("revisions", revisionArray))
+                        .put("envelopeBackgroundFileEntry", backgroundEntry).put("revisions", revisionArray)
+                        .apply { if (tableRow.isNotEmpty()) put("tableValues", TableFields.rowToJson(tableRow)) })
                 }
                 // 1.6.1: imported fonts that a note (or one of its versions) uses travel with the backup,
                 // under their original id. Older versions ignore the extra "fonts/" entries and key.
@@ -127,6 +131,8 @@ object BackupManager {
                 manifest.put("userTemplates", com.zilo1002.cangxia.data.templates.UserTemplateStore.toJsonArray(context))
                 // 2.2.3: the writer's own folders on the market shelf (names, order, which templates). Older versions ignore it.
                 manifest.put("templateFolders", com.zilo1002.cangxia.data.templates.UserFolderStore.toJsonArray(context))
+                // 2.2.7: the 表格 view's columns (built-in names / visibility, the writer's own fields). Older versions ignore it.
+                manifest.put("tableFields", TableFields.fieldsToJson(tableData.fields))
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -154,6 +160,7 @@ object BackupManager {
         val notes = manifest.getJSONArray("notes")
         val existing = db.noteDao().getAllOnce().map { it.id }.toHashSet()
         val importedIds = mutableSetOf<Long>()
+        val restoredTableRows = HashMap<Long, Map<String, String>>()
         var skipped = 0
         var replaced = 0
         val tempDir = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
@@ -232,6 +239,7 @@ object BackupManager {
                     }
                     if (insertedId <= 0) continue
                     importedIds.add(originalId)
+                    item.optJSONObject("tableValues")?.let { restoredTableRows[insertedId] = TableFields.rowFromJson(it) }
                     val attachments = item.optJSONArray("attachments") ?: JSONArray()
                     for (j in 0 until attachments.length()) {
                         val a = attachments.getJSONObject(j)
@@ -292,6 +300,8 @@ object BackupManager {
             runCatching { com.zilo1002.cangxia.data.templates.UserTemplateStore.mergeFromBackup(context, manifest.optJSONArray("userTemplates")) }
             // 2.2.3: folders merge by id, the newer copy wins.
             runCatching { com.zilo1002.cangxia.data.templates.UserFolderStore.mergeFromBackup(context, manifest.optJSONArray("templateFolders")) }
+            // 2.2.7: table fields merge (local copies win), then the restored letters' values (best effort).
+            runCatching { TableFieldStore.mergeFromBackup(context, manifest.optJSONArray("tableFields"), restoredTableRows) }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.

@@ -104,7 +104,7 @@ import com.zilo1002.cangxia.util.tr
 private fun rememberHighlight(): SpanStyle = remember { SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold) }
 
 @Composable
-private fun highlightedTitle(note: Note, searchTerms: List<String>): AnnotatedString {
+internal fun highlightedTitle(note: Note, searchTerms: List<String>): AnnotatedString {
     val style = rememberHighlight()
     return remember(note.title, searchTerms) { highlightSearchMatches(note.title.trim(), searchTerms, style) }
 }
@@ -182,7 +182,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
             .padding(start = 12.dp, end = 12.dp, top = 34.dp, bottom = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 4.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
@@ -320,7 +320,7 @@ private fun WaterfallCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall, color = mutedColor, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = mutedColor, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (note.pinnedAt > 0) PinnedMark(mutedColor, Modifier.padding(end = 4.dp))
                     val mood = moodEmoji(note.mood)
                     if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
@@ -425,7 +425,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             .padding(horizontal = 24.dp, vertical = 22.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 6.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 22.sp)
@@ -453,131 +453,6 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             Text(tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-}
-
-// ───────────────────────────── 表格 Table ─────────────────────────────
-
-private val DateColumnWidth = 116.dp
-private val MoodColumnWidth = 52.dp
-private val LengthColumnWidth = 60.dp
-private val TagsColumnWidth = 104.dp
-private val MinTitleWidth = 150.dp
-private const val TABLE_THUMB_PX = 96
-
-/**
- * 表格: dense rows 标题 / 日期 / 心情 / 字数. Tapping a header sorts by it (again: reverses). Until a header is
- * tapped the rows keep the home order (the ⋮ 最新优先 / 最早优先 choice). On a narrow screen the table keeps its
- * minimum width and scrolls sideways.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun LetterTable(
-    notes: List<Note>,
-    selectedIds: Set<Long>,
-    searchTerms: List<String>,
-    onClick: (Note) -> Unit,
-    onLongClick: (Note) -> Unit,
-    modifier: Modifier = Modifier,
-    /** 2.2.3: a 标签 column after 心情, only once the writer has tagged a letter. */
-    showTags: Boolean = false,
-) {
-    var sortColumn by rememberSaveable { mutableStateOf<LetterTableColumn?>(null) }
-    var ascending by rememberSaveable { mutableStateOf(false) }
-    val lengths = remember(notes) { notes.associate { it.id to noteLength(it) } }
-    val rows = remember(notes, sortColumn, ascending, lengths) {
-        sortColumn?.let { sortLetterRows(notes, it, ascending, lengthOf = { n -> lengths[n.id] ?: noteLength(n) }) } ?: notes
-    }
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val tagsWidth = if (showTags) TagsColumnWidth else 0.dp
-        val fixed = DateColumnWidth + MoodColumnWidth + tagsWidth + LengthColumnWidth + 24.dp
-        val tableWidth = maxOf(maxWidth, fixed + MinTitleWidth)
-        val titleWidth = tableWidth - fixed
-        val hScroll = rememberScrollState()
-        Box(Modifier.fillMaxSize().horizontalScroll(hScroll)) {
-            LazyColumn(Modifier.width(tableWidth).fillMaxHeight()) {
-                stickyHeader(key = "table-header") {
-                    Row(
-                        Modifier.width(tableWidth).background(CangxiaPaper).padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        HeaderCell(tr(R.string.table_col_title), LetterTableColumn.TITLE, sortColumn, ascending, Modifier.width(titleWidth)) { tapped ->
-                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
-                        }
-                        HeaderCell(tr(R.string.table_col_date), LetterTableColumn.DATE, sortColumn, ascending, Modifier.width(DateColumnWidth)) { tapped ->
-                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
-                        }
-                        HeaderCell(tr(R.string.table_col_mood), LetterTableColumn.MOOD, sortColumn, ascending, Modifier.width(MoodColumnWidth)) { tapped ->
-                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
-                        }
-                        if (showTags) Text(
-                            tr(R.string.table_col_tags), Modifier.width(TagsColumnWidth).padding(end = 8.dp),
-                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = CangxiaMuted, maxLines = 1,
-                        )
-                        HeaderCell(tr(R.string.table_col_length), LetterTableColumn.LENGTH, sortColumn, ascending, Modifier.width(LengthColumnWidth)) { tapped ->
-                            nextTableSort(sortColumn, ascending, tapped).let { (c, a) -> sortColumn = c; ascending = a }
-                        }
-                    }
-                    HorizontalDivider(Modifier.width(tableWidth), color = CangxiaBorder)
-                }
-                items(rows, key = { it.id }) { note ->
-                    val selected = note.id in selectedIds
-                    Row(
-                        Modifier
-                            .width(tableWidth)
-                            .background(if (selected) CangxiaAccent.copy(alpha = .18f) else Color.Transparent)
-                            .combinedClickable(onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, role = Role.Button)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val thumb = if (hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) rememberPhotoBackdrop(note.envelopeBackgroundPath, TABLE_THUMB_PX) else null
-                        if (thumb != null) {
-                            // 表格 keeps its dense rows: the uploaded background is only a small square before the title.
-                            Box(Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).photoBackground(thumb, Color.Transparent, note.envelopeCropX, note.envelopeCropY))
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        Text(highlightedTitle(note, searchTerms), Modifier.width(if (thumb != null) titleWidth - 26.dp else titleWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(formatDate(note.createdAt), Modifier.width(DateColumnWidth), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
-                        Text(moodEmoji(note.mood).ifEmpty { "—" }, Modifier.width(MoodColumnWidth), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
-                        // Letters without a tag leave the cell blank.
-                        if (showTags) Text(HomeTagBar.tableCell(note), Modifier.width(TagsColumnWidth).padding(end = 8.dp),
-                            style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text((lengths[note.id] ?: 0).toString(), Modifier.width(LengthColumnWidth), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
-                    }
-                    HorizontalDivider(Modifier.width(tableWidth), color = CangxiaBorder.copy(alpha = .6f), thickness = .5.dp)
-                }
-                item(key = "table-bottom") { Spacer(Modifier.height(88.dp)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeaderCell(
-    label: String,
-    column: LetterTableColumn,
-    sortColumn: LetterTableColumn?,
-    ascending: Boolean,
-    modifier: Modifier,
-    onSort: (LetterTableColumn) -> Unit,
-) {
-    val active = sortColumn == column
-    val arrow = if (!active) "" else if (ascending) " ▲" else " ▼"
-    val description = when {
-        !active -> tr(R.string.table_sort_by, label)
-        ascending -> tr(R.string.table_sorted_ascending, label)
-        else -> tr(R.string.table_sorted_descending, label)
-    }
-    Text(
-        text = label + arrow,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-        color = if (active) CangxiaInk else CangxiaMuted,
-        maxLines = 1,
-        modifier = modifier
-            .clickable(role = Role.Button) { onSort(column) }
-            .semantics { contentDescription = description; heading() }
-            .padding(vertical = 12.dp),
-    )
 }
 
 // ───────────────────────────── 动态 Feed ─────────────────────────────
@@ -653,6 +528,8 @@ private fun FeedItem(
                 if (edited) {
                     Text(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = muted.copy(alpha = .8f), maxLines = 1)
                 }
+                // 2.2.7 字数 in the date row (no extra height).
+                Text(" · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = muted.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (note.pinnedAt > 0) PinnedMark(muted.copy(alpha = .8f), Modifier.padding(start = 6.dp, bottom = 2.dp))
             }
             Spacer(Modifier.height(6.dp))

@@ -764,19 +764,27 @@ fun EditorScreen(
     fun collectionRows(): MutableList<com.zilo1002.cangxia.data.templates.CollectionEntry> =
         com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text)
             .ifEmpty { listOf(com.zilo1002.cangxia.data.templates.CollectionEntry()) }.toMutableList()
+    // 2.2.7: a picked picture joins the page's pictures (at most CollectionBook.MAX_PHOTOS).
     fun setCollectionImage(row: Int, path: String) {
         val list = collectionRows()
         while (list.size <= row) list += com.zilo1002.cangxia.data.templates.CollectionEntry()
-        list[row].anchorId?.let { dropAttachmentByAnchor(it) }
+        if (list[row].anchors.size >= com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS) return
         val anchor = newAnchorId()
         attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
-        list[row] = list[row].copy(anchorId = anchor)
+        list[row] = list[row].withAnchors(list[row].anchors + anchor)
+        setCollectionEntries(list)
+    }
+    fun clearCollectionImages(row: Int) {
+        val list = collectionRows()
+        if (row !in list.indices) return
+        list[row].anchors.forEach { dropAttachmentByAnchor(it) }
+        list[row] = list[row].withAnchors(emptyList())
         setCollectionEntries(list)
     }
     fun removeCollectionPage(row: Int) {
         val list = collectionRows()
         if (row !in list.indices) return
-        list.removeAt(row).anchorId?.let { dropAttachmentByAnchor(it) }
+        list.removeAt(row).anchors.forEach { dropAttachmentByAnchor(it) }
         setCollectionEntries(list)
     }
     fun setFieldImage(fieldKey: String, path: String) {
@@ -1282,7 +1290,13 @@ fun EditorScreen(
                         entries = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text),
                         photoOf = { a -> attachments.firstOrNull { it.anchorId == a }?.path },
                         onChange = { setCollectionEntries(it) },
-                        onPickImage = { row -> templateImagePicker.launch("page:$row") },
+                        onPickImage = { row ->
+                            val have = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text).getOrNull(row)?.anchors?.size ?: 0
+                            val room = com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS - have
+                            if (room <= 0) Toast.makeText(context, context.getString(R.string.collection_max_images, com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS), Toast.LENGTH_SHORT).show()
+                            else templateImagePicker.launchMany("page:$row", room)
+                        },
+                        onClearImages = { row -> clearCollectionImages(row) },
                         onRemovePage = { row -> removeCollectionPage(row) },
                         textColor = effectiveTextColor,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -1480,6 +1494,20 @@ fun EditorScreen(
             }
             // Room under the last line, so the cursor handle can be dragged to the very end.
             Spacer(modifier = Modifier.height(120.dp))
+        }
+        // 2.2.7 字数: live, small and muted at the bottom left of the page, above the toolbar / keyboard.
+        val wordCount by remember { androidx.compose.runtime.derivedStateOf { com.zilo1002.cangxia.data.WordCount.ofBody(bodyState.text) } }
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomStart) {
+            Text(
+                text = stringResource(R.string.word_count, wordCount),
+                style = MaterialTheme.typography.labelSmall,
+                color = hintColor,
+                modifier = Modifier
+                    .padding(start = 12.dp, bottom = 6.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .background(if (hasPhoto) Color.Transparent else pageBackground.copy(alpha = .85f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
         }
         }
     }

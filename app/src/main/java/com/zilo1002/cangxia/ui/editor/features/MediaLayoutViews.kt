@@ -7,6 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -290,6 +294,70 @@ fun FullscreenPhotoViewer(fileName: String, onDismiss: () -> Unit) {
             } else {
                 Text(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White)
             }
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
+                Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
+            }
+        }
+    }
+}
+
+/**
+ * 2.2.7: the full-screen viewer for several pictures (a 收集册 page): swipe sideways between them, pinch to zoom
+ * (1–5×; while zoomed, one finger pans instead of swiping), double tap to reset, ✕ or back to close.
+ */
+@Composable
+fun FullscreenPhotoPager(fileNames: List<String>, startIndex: Int, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = startIndex, pageCount = { fileNames.size })
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
+                val name = fileNames[page]
+                var bitmap by remember(name) { mutableStateOf<Bitmap?>(null) }
+                var missing by remember(name) { mutableStateOf(false) }
+                LaunchedEffect(name) {
+                    bitmap = withContext(Dispatchers.IO) {
+                        val file = MediaFiles.file(context, name)
+                        if (!file.isFile) { missing = true; return@withContext null }
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(file.absolutePath, bounds)
+                        var sample = 1
+                        while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+                        BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+                    }
+                }
+                var scale by remember(name) { mutableFloatStateOf(1f) }
+                var offset by remember(name) { mutableStateOf(Offset.Zero) }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    val image = bitmap
+                    if (image != null) Image(
+                        bitmap = image.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                            .pointerInput(name) {
+                                // Zoom with two fingers, pan only while zoomed; a one-finger swipe at 1× goes to the pager.
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        if (event.changes.size > 1 || scale > 1f) {
+                                            val zoom = event.calculateZoom()
+                                            val pan = event.calculatePan()
+                                            scale = (scale * zoom).coerceIn(1f, 5f)
+                                            offset = if (scale == 1f) Offset.Zero else offset + pan
+                                            event.changes.forEach { if (it.position != it.previousPosition) it.consume() }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                }
+                            }
+                            .pointerInput(name) { detectTapGestures(onDoubleTap = { scale = if (scale > 1f) 1f else 2.5f; offset = Offset.Zero }) }
+                            .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+                    ) else Text(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White)
+                }
+            }
+            if (fileNames.size > 1) Text(
+                "${pager.currentPage + 1} / ${fileNames.size}", color = Color.White,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+            )
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
             }

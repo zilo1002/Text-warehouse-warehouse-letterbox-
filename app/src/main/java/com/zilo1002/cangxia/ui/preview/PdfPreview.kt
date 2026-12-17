@@ -74,19 +74,92 @@ internal fun isLongPdfPage(width: Int, height: Int): Boolean = width > 0 && heig
 /** Page [index] of [file] as a picture [widthPx] wide (white paper), or null. */
 internal fun renderPdfPage(file: File, index: Int, widthPx: Int): Bitmap? = PdfJobs.run {
     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-        PdfRenderer(fd).use { renderer ->
-            if (index !in 0 until renderer.pageCount) null
-            else renderer.openPage(index).use { page ->
-                // 2.2.6: long pages (and 原版输出) keep their proportions; very tall ones are drawn narrower (≤ 4000 px tall).
-                val ratio = page.height.toFloat() / page.width.coerceAtLeast(1)
-                val w = minOf(widthPx, (4000f / ratio).toInt()).coerceAtLeast(60)
-                val h = (w * ratio).toInt().coerceIn(1, 4000)
-                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                bmp.eraseColor(android.graphics.Color.WHITE)
-                page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                bmp
-            }
+        PdfRenderer(fd).use { renderer -> renderPageOf(renderer, index, widthPx) }
+    }
+}
+
+private fun renderPageOf(renderer: PdfRenderer, index: Int, widthPx: Int): Bitmap? =
+    if (index !in 0 until renderer.pageCount) null
+    else renderer.openPage(index).use { page ->
+        // 2.2.6: long pages keep their proportions; very tall ones are drawn narrower (≤ 4000 px tall).
+        val ratio = page.height.toFloat() / page.width.coerceAtLeast(1)
+        val w = minOf(widthPx, (4000f / ratio).toInt()).coerceAtLeast(60)
+        val h = (w * ratio).toInt().coerceIn(1, 4000)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(android.graphics.Color.WHITE)
+        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        bmp
+    }
+
+/**
+ * 2.2.7: what a PDF in the cache was written from — the letter (with its attachments) and the options. 下一步 reuses
+ * the options sheet's live-page PDF when it was written from exactly what is being exported.
+ */
+internal data class PdfWriteKey(val content: Any?, val options: PdfOptions)
+
+internal fun canReusePdf(written: PdfWriteKey?, wanted: PdfWriteKey, fileExists: Boolean): Boolean =
+    fileExists && written != null && written == wanted
+
+/** 2.2.7: the size of a page's thumbnail scaled from its full picture (keeps the proportions). */
+internal fun pdfThumbSize(width: Int, height: Int, thumbWidth: Int): Pair<Int, Int> {
+    if (width <= 0 || height <= 0) return thumbWidth to thumbWidth
+    val w = minOf(thumbWidth, width)
+    return w to (height.toLong() * w / width).toInt().coerceAtLeast(1)
+}
+
+/**
+ * 2.2.7: one PdfRenderer for the whole preview (opened on first use, closed by [close]), every call serialized through
+ * [PdfJobs]. Each page is drawn once at [pageWidth]; its thumbnail is scaled down from that picture. Both caches are
+ * bounded by bytes, so a long letter never holds every page at once.
+ */
+internal class PdfPageSource(private val file: File, private val pageWidth: Int = 900, private val thumbWidth: Int = 160) {
+    private var fd: ParcelFileDescriptor? = null
+    private var renderer: PdfRenderer? = null
+    private var closed = false
+    private val budget = (Runtime.getRuntime().maxMemory() / 8).coerceIn(8L shl 20, 64L shl 20).toInt()
+    private val pages = object : android.util.LruCache<Int, Bitmap>(budget) {
+        override fun sizeOf(key: Int, value: Bitmap) = value.byteCount
+    }
+    private val thumbs = object : android.util.LruCache<Int, Bitmap>(6 shl 20) {
+        override fun sizeOf(key: Int, value: Bitmap) = value.byteCount
+    }
+
+    private fun open(): PdfRenderer? {
+        if (closed) return null
+        renderer?.let { return it }
+        val f = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        fd = f
+        return PdfRenderer(f).also { renderer = it }
+    }
+
+    fun sizes(): List<Pair<Int, Int>> = PdfJobs.run {
+        val r = open() ?: return@run emptyList()
+        (0 until r.pageCount).map { i -> r.openPage(i).use { it.width to it.height } }
+    }
+
+    fun page(index: Int): Bitmap? = PdfJobs.run { pageLocked(index) }
+
+    private fun pageLocked(index: Int): Bitmap? {
+        pages.get(index)?.let { return it }
+        val r = open() ?: return null
+        return renderPageOf(r, index, pageWidth)?.also { pages.put(index, it) }
+    }
+
+    fun thumb(index: Int): Bitmap? = PdfJobs.run {
+        thumbs.get(index) ?: pageLocked(index)?.let { full ->
+            val (w, h) = pdfThumbSize(full.width, full.height, thumbWidth)
+            Bitmap.createScaledBitmap(full, w, h, true).also { thumbs.put(index, it) }
         }
+    }
+
+    fun close() = PdfJobs.run {
+        closed = true
+        runCatching { renderer?.close() }
+        runCatching { fd?.close() }
+        renderer = null
+        fd = null
+        pages.evictAll()
+        thumbs.evictAll()
     }
 }
 
@@ -97,8 +170,13 @@ internal fun renderPdfPage(file: File, index: Int, widthPx: Int): Bitmap? = PdfJ
  */
 @Composable
 fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
-    val sizes by produceState<List<Pair<Int, Int>>?>(null, file) {
-        value = withContext(Dispatchers.IO) { runCatching { pdfPageSizes(file) }.getOrDefault(emptyList()) }
+    // 2.2.7: one renderer for the dialog's lifetime; each page drawn once, thumbnails scaled from it.
+    val source = androidx.compose.runtime.remember(file) { PdfPageSource(file) }
+    androidx.compose.runtime.DisposableEffect(source) {
+        onDispose { Thread { runCatching { source.close() } }.start() }
+    }
+    val sizes by produceState<List<Pair<Int, Int>>?>(null, source) {
+        value = withContext(Dispatchers.IO) { runCatching { source.sizes() }.getOrDefault(emptyList()) }
     }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -127,8 +205,8 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
                 ) {
                     items(pages.size) { i ->
                         val (pw, ph) = pages[i]
-                        val thumb by produceState<Bitmap?>(null, file, i) {
-                            value = withContext(Dispatchers.IO) { runCatching { renderPdfPage(file, i, 160) }.getOrNull() }
+                        val thumb by produceState<Bitmap?>(null, source, i) {
+                            value = withContext(Dispatchers.IO) { runCatching { source.thumb(i) }.getOrNull() }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { scope.launch { listState.animateScrollToItem(i) } }) {
                             Box(Modifier.height(76.dp).aspectRatio(pw.toFloat() / ph.coerceAtLeast(1)).shadow(1.dp).background(Color.White)) {
@@ -147,8 +225,8 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
                     items(pages.size) { i ->
                         val (pw, ph) = pages[i]
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            val bmp by produceState<Bitmap?>(null, file, i) {
-                                value = withContext(Dispatchers.IO) { runCatching { renderPdfPage(file, i, 900) }.getOrNull() }
+                            val bmp by produceState<Bitmap?>(null, source, i) {
+                                value = withContext(Dispatchers.IO) { runCatching { source.page(i) }.getOrNull() }
                             }
                             val page = bmp
                             if (page != null) {

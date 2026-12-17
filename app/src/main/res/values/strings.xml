@@ -546,7 +546,7 @@
     <string name="sys_audio_start_failed">System audio recording couldn\'t start; some apps don\'t allow being recorded.</string>
     <string name="sys_audio_start_failed_short">System audio recording couldn\'t start</string>
     <string name="table_col_date">Date</string>
-    <string name="table_col_length">Words</string>
+    <string name="table_col_length">Chars</string>
     <string name="table_col_mood">Mood</string>
     <string name="table_col_title">Title</string>
     <string name="table_sort_by">Sort by %1$s</string>
@@ -1072,4 +1072,38 @@
     <string name="rule_color">Line colour</string>
     <string name="rule_width">Thickness</string>
     <string name="rule_reset">Reset lines</string>
+    <!-- 2.2.7 -->
+    <string name="word_count">%1$d chars</string>
+    <string name="pdf_preparing">Preparing…</string>
+    <string name="copy_all_text">Copy all text</string>
+    <string name="copied">Copied</string>
+    <string name="table_col_updated">Modified</string>
+    <string name="table_add_field">Add field</string>
+    <string name="table_new_field">New field</string>
+    <string name="table_edit_field">Edit field</string>
+    <string name="table_field_name">Field name</string>
+    <string name="table_field_type">Field type</string>
+    <string name="table_type_text">Text</string>
+    <string name="table_type_number">Number</string>
+    <string name="table_type_date">Date</string>
+    <string name="table_type_select">Single select</string>
+    <string name="table_type_multi">Multi-select</string>
+    <string name="table_type_checkbox">Checkbox</string>
+    <string name="table_type_rating">Rating</string>
+    <string name="table_field_options">Options</string>
+    <string name="table_add_option">Add option</string>
+    <string name="table_option_n">Option %1$d</string>
+    <string name="table_option_color">Option colour</string>
+    <string name="table_remove_option">Remove option</string>
+    <string name="table_no_options">No options yet. Add some in Edit field.</string>
+    <string name="table_move_left">Move left</string>
+    <string name="table_move_right">Move right</string>
+    <string name="table_hide_field">Remove from table</string>
+    <string name="table_delete_field">Delete field</string>
+    <string name="table_delete_field_confirm">Delete the field “%1$s”? What every letter has in it is deleted too.</string>
+    <string name="table_removed_fields">Removed fields</string>
+    <string name="table_clear_value">Clear</string>
+    <string name="table_builtin_name_hint">Leave empty for the default name</string>
+    <string name="collection_clear_images">Clear pictures</string>
+    <string name="collection_max_images">A page holds up to %1$d pictures</string>
 </resources>

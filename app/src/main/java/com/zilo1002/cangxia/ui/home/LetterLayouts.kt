@@ -104,8 +104,12 @@ internal fun letterLength(text: String): Int {
     return count
 }
 
-/** 字数 of a letter: its title and body text; inline media anchors are not text. */
-internal fun noteLength(note: Note): Int = letterLength(note.title) + letterLength(searchableBody(note.body))
+/** 字数 of a letter — 2.2.7: one rule everywhere, see [com.zilo1002.cangxia.data.WordCount]. */
+internal fun noteLength(note: Note): Int = com.zilo1002.cangxia.data.WordCount.of(note)
+
+/** 2.2.7: a card's 字数, recounted only when the body changes. */
+@androidx.compose.runtime.Composable
+internal fun rememberWordCount(note: Note): Int = androidx.compose.runtime.remember(note.body) { noteLength(note) }
 
 /** Body preview that keeps the letter's line breaks (poems read line by line) but drops blank runs. */
 internal fun previewBody(body: String, maxChars: Int = 400): String =

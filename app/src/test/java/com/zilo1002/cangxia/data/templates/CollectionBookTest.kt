@@ -28,6 +28,32 @@ class CollectionBookTest {
     }
 
     @Test
+    fun severalPicturesOnAPage() {
+        val c = "fedcba987654"
+        val pages = listOf(CollectionEntry(a, "two", listOf(b)), CollectionEntry(null, "x"), CollectionEntry(c, "", listOf(a, b)))
+        val body = CollectionBook.serialise(pages)
+        assertEquals(pages, CollectionBook.parse(body))
+        assertEquals(listOf(a, b), CollectionBook.parse(body).first().anchors)
+        assertTrue(body.startsWith(InlineMediaAnchors.token("photo", a) + "\n" + InlineMediaAnchors.token("photo", b) + "\n" + "two"))
+        // Single-picture pages are written exactly as before (old letters and backups read the same).
+        assertEquals(InlineMediaAnchors.token("photo", a) + "\nhi", CollectionBook.serialise(listOf(CollectionEntry(a, "hi"))))
+        val many = (1..12).map { "%012x".format(it) }
+        assertEquals(CollectionBook.MAX_PHOTOS, CollectionEntry().withAnchors(many).anchors.size)
+    }
+
+    @Test
+    fun photoGrid() {
+        assertEquals(1 to 1, CollectionBook.gridOf(1))
+        assertEquals(2 to 1, CollectionBook.gridOf(2))
+        assertEquals(3 to 1, CollectionBook.gridOf(3))
+        assertEquals(2 to 2, CollectionBook.gridOf(4))
+        assertEquals(3 to 2, CollectionBook.gridOf(5))
+        assertEquals(3 to 2, CollectionBook.gridOf(6))
+        assertEquals(3 to 3, CollectionBook.gridOf(7))
+        assertEquals(3 to 3, CollectionBook.gridOf(9))
+    }
+
+    @Test
     fun emptyAndShown() {
         assertTrue(CollectionBook.parse("").isEmpty())
         assertTrue(CollectionBook.parse("  \n").isEmpty())

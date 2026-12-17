@@ -220,13 +220,28 @@ fun PreviewScreen(
         val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
         return tr(R.string.pdf_file_name, stem)
     }
+    // 2.2.7: what the live-page PDF was last written from (set inside the PDF lock once the file is complete), and
+    // a generation that makes queued live-page jobs skip once 下一步 needs a different PDF.
+    val pdfThumbWritten = remember { java.util.concurrent.atomic.AtomicReference<PdfWriteKey?>(null) }
+    val pdfThumbGeneration = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+    var pdfPreparing by remember { mutableStateOf(false) }
     /** Writes the PDF for [chosen] to a cache file (one PDF job at a time), or null with a toast. */
     suspend fun writePdfToCache(saved: Note, chosen: PdfOptions, name: String): File? {
         val forPdf = attachments.toList()
+        val wanted = PdfWriteKey(saved to forPdf, chosen)
         return runCatching {
             withContext(Dispatchers.IO) {
                 val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                PdfJobs.run { writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen) }
+                val thumbFile = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf")
+                // 2.2.7: the live page already wrote this exact PDF — copy it instead of writing it again.
+                val reused = PdfJobs.run {
+                    canReusePdf(pdfThumbWritten.get(), wanted, thumbFile.isFile && thumbFile.length() > 0) &&
+                        runCatching { thumbFile.copyTo(file, overwrite = true); true }.getOrDefault(false)
+                }
+                if (!reused) {
+                    pdfThumbGeneration.incrementAndGet()
+                    PdfJobs.run { writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen) }
+                }
                 file
             }
         }.onFailure {
@@ -238,11 +253,15 @@ fun PreviewScreen(
     val pdfThumb: (suspend (PdfOptions) -> PdfThumb?)? = remember(pdfThumbNote, pdfThumbAttachments) {
         pdfThumbNote?.let { saved ->
             val render: suspend (PdfOptions) -> PdfThumb? = { chosen ->
+                val gen = pdfThumbGeneration.get()
                 withContext(Dispatchers.IO) {
                     runCatching {
                         val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
                         PdfJobs.run {
+                            if (gen != pdfThumbGeneration.get()) return@run null
+                            pdfThumbWritten.set(null)
                             writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen)
+                            pdfThumbWritten.set(PdfWriteKey(saved to pdfThumbAttachments, chosen))
                             val pages = pdfPageCount(file)
                             renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
                         }
@@ -252,31 +271,30 @@ fun PreviewScreen(
             render
         }
     }
+    fun openPdfPreview(chosen: PdfOptions) {
+        if (pdfPreparing) return
+        if (chosen.paper != pdfOptions.paper) pdfPaperPicked = true
+        pdfOptions = chosen
+        val saved = note ?: return
+        pdfPreparing = true
+        scope.launch {
+            try {
+                writePdfToCache(saved, chosen, "preview")?.let { showPdfOptions = false; pdfPreviewFile = it }
+            } finally {
+                pdfPreparing = false
+            }
+        }
+    }
     if (showPdfOptions) {
         PdfOptionsDialog(
             initial = pdfOptions,
             preview = pdfThumb,
             onDismiss = { showPdfOptions = false },
-            onOpenPreview = { chosen ->
-                if (chosen.paper != pdfOptions.paper) pdfPaperPicked = true
-                pdfOptions = chosen
-                note?.let { saved ->
-                    scope.launch {
-                        writePdfToCache(saved, chosen, "preview")?.let { showPdfOptions = false; pdfPreviewFile = it }
-                    }
-                }
-            },
-            onSave = { chosen ->
-                // 2.2.6: 下一步 always shows the preview (every page, 共 N 页) first; 导出 is there.
-                if (chosen.paper != pdfOptions.paper) pdfPaperPicked = true
-                pdfOptions = chosen
-                note?.let { saved ->
-                    scope.launch {
-                        writePdfToCache(saved, chosen, "preview")?.let { showPdfOptions = false; pdfPreviewFile = it }
-                    }
-                }
-            },
+            onOpenPreview = { chosen -> openPdfPreview(chosen) },
+            // 2.2.6: 下一步 always shows the preview (every page, 共 N 页) first; 导出 is there.
+            onSave = { chosen -> openPdfPreview(chosen) },
             templateLetter = note?.templateId?.isNotEmpty() == true,
+            preparing = pdfPreparing,
         )
     }
     pdfPreviewFile?.let { file ->
@@ -558,6 +576,15 @@ fun PreviewScreen(
                                 showPdfOptions = true
                             }
                         })
+                        // 2.2.7 复制全文: title + body as plain text (media / dividers left out; template fields stay "label：value" lines).
+                        DropdownMenuItem(text = { Text(tr(R.string.copy_all_text)) }, onClick = {
+                            menuExpanded = false
+                            note?.let { saved ->
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText(tr(R.string.copy_all_text), readerPlainText(saved)))
+                                Toast.makeText(context, tr(R.string.copied), Toast.LENGTH_SHORT).show()
+                            }
+                        })
                         DropdownMenuItem(text = { Text(tr(R.string.delete_this_letter)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
                 }
@@ -641,7 +668,7 @@ fun PreviewScreen(
                                 title = current.title,
                                 fontFamily = if (shownTemplate.fontOverride(current.fontFamily) != null) textFontFamily else null,
                             )
-                        } else com.zilo1002.cangxia.ui.templates.TemplateLetter(
+                        } else androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.templates.TemplateLetter(
                             template = shownTemplate,
                             note = current,
                             attachments = attachments,
@@ -652,17 +679,19 @@ fun PreviewScreen(
                                 tickedSinceOpen = true
                                 scope.launch { viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved } }
                             },
-                        )
+                        ) }
                         val placedStickers = remember(current.stickers) { com.zilo1002.cangxia.data.StickerLayer.parse(current.stickers) }
                         com.zilo1002.cangxia.ui.editor.features.StickerLayerView(placedStickers, Modifier.matchParentSize())
                     }
                 } else {
                 // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
                 val untitled = current.title.isBlank()
+                // 2.2.7 字数 after the creation time.
+                val readerWordCount = remember(current.body) { com.zilo1002.cangxia.data.WordCount.of(current) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
                     if (untitled) Column(Modifier.weight(1f)) {
-                        Text(tr(R.string.created_at, formatDateTime(current.createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                        Text(tr(R.string.created_at, formatDateTime(current.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
                         Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
                     } else Text(
                         text = current.title,
@@ -686,7 +715,7 @@ fun PreviewScreen(
                 }
                 if (!untitled) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(tr(R.string.created_at, formatDateTime(current.createdAt)), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                    Text(tr(R.string.created_at, formatDateTime(current.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
                     Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
                 }
                 val tags = tagsOf(current)
@@ -761,7 +790,8 @@ fun PreviewScreen(
                             } else if (segment.anchorId == null) {
                                 val text = segment.text.orEmpty()
                                 // 1.6.8 per-line alignment; 1.8.6 首行缩进 / 段落背景 / 字体高亮.
-                                if (text.isNotEmpty()) com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                // 2.2.7: long-press selects text (system handles + 复制).
+                                if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.editor.features.ParaText(
                                     rawText = text,
                                     firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start),
                                     segmentStart = segment.start,
@@ -784,7 +814,7 @@ fun PreviewScreen(
                                         val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
                                         scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
                                     },
-                                )
+                                ) }
                             } else Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
                                 val attachment = inlineAttachments[segment.anchorId]
                                 if (attachment == null) {
@@ -1115,6 +1145,12 @@ private fun shareNoteCardImage(context: Context, file: File) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(share, tr(R.string.share_this_letter)))
+}
+
+/** 2.2.7 复制全文: the title, a blank line, then the body without media / divider tokens. */
+internal fun readerPlainText(note: Note): String {
+    val body = InlineMediaAnchors.withoutTokens(note.body).lines().joinToString("\n") { it.trimEnd() }.trim('\n')
+    return listOf(note.title.trim(), body).filter { it.isNotEmpty() }.joinToString("\n\n")
 }
 
 private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions()) {

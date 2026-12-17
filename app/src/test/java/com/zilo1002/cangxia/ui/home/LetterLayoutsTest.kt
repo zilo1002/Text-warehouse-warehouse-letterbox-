@@ -68,7 +68,7 @@ class LetterLayoutsTest {
         assertEquals(5, letterLength("こんにちは"))
         assertEquals(2, letterLength("안녕"))
         assertEquals(0, letterLength("  \n…😊 "))
-        assertEquals(8, noteLength(Note(title = "月下独酌", body = "花间 一壶")))
+        assertEquals(4, noteLength(Note(title = "月下独酌", body = "花间 一壶")))
     }
 
     @Test
