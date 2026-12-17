@@ -40,8 +40,11 @@ object NumberedLists {
             }
             if (candidates.isNotEmpty()) {
                 // "i." can be Roman 1 or the letter after h.: the list already running (next number) wins.
-                val pick = candidates.firstOrNull { (s, n, _) -> (count[s.symbol] ?: 0) + 1 == n }
-                    ?: candidates.firstOrNull { (s, _, _) -> (count[s.symbol] ?: 0) > 0 }
+                // A list already running beats starting a new one ("e." then "i." stays a, b — not Roman i).
+                val running = { s: NumberedBullet -> (count[s.symbol] ?: 0) > 0 }
+                val pick = candidates.firstOrNull { (s, n, _) -> running(s) && (count[s.symbol] ?: 0) + 1 == n }
+                    ?: candidates.firstOrNull { (s, _, _) -> running(s) }
+                    ?: candidates.firstOrNull { (s, n, _) -> (count[s.symbol] ?: 0) + 1 == n }
                     ?: candidates.minBy { it.second }
                 val (style, _, len) = pick
                 val n = (count[style.symbol] ?: 0) + 1
@@ -97,7 +100,9 @@ object NumberedLists {
         val perStyle = found.groupBy { it.style }
         val chars = body.toCharArray()
         for ((_, list) in perStyle) {
-            if (list.size >= 2 || list.single().n == 1) for (o in list) chars[o.at] = TAG
+            // Only the run 1, 2, 3… of a style is a list; "2026. " or a lone "7. " is typed text and stays as it is.
+            var next = 1
+            for (o in list) if (o.n == next) { chars[o.at] = TAG; next++ }
         }
         return String(chars)
     }

@@ -86,9 +86,10 @@ class PaperAndExportShotsTest {
             PaperArt.drawPage(Canvas(page), key, page.width.toFloat(), page.height.toFloat(), 2f, fill = true)
             // Something besides the plain colour was drawn.
             val base = PaperArt.baseColor(key)
-            var differs = false
-            for (y in 0 until page.height) for (x in 0 until page.width step 9) if (page.getPixel(x, y) != base) { differs = true }
-            assertTrue(key, differs)
+            // Every pixel: 点阵's dots are small and fall between any fixed sampling step.
+            val px = IntArray(page.width * page.height)
+            page.getPixels(px, 0, page.width, 0, 0, page.width, page.height)
+            assertTrue(key, px.any { it != base })
             save(page, "paper_page_$key.png")
         }
     }
