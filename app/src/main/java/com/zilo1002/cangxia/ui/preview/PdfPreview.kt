@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -224,7 +226,8 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
                 ) {
                     items(pages.size) { i ->
                         val (pw, ph) = pages[i]
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        // 2.3.0: on tablets / landscape a page is shown at most 560 dp wide, centred, not stretched across.
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 560.dp)) {
                             val bmp by produceState<Bitmap?>(null, source, i) {
                                 value = withContext(Dispatchers.IO) { runCatching { source.page(i) }.getOrNull() }
                             }

@@ -191,8 +191,10 @@ internal fun NoteCard(
     val titleText = remember(note.title, searchTerms) {
         highlightSearchMatches(note.title.trim(), searchTerms, highlightStyle)
     }
-    val bodyText = remember(note.body, searchTerms) {
-        if (searchTerms.isEmpty()) AnnotatedString(previewBody(note.body))
+    // 2.3.0 倒数纪念日: the live countdown leads the preview (same line budget, so the card is no taller).
+    val countdown = com.zilo1002.cangxia.ui.templates.rememberCountdownLine(note)
+    val bodyText = remember(note.body, searchTerms, countdown) {
+        if (searchTerms.isEmpty()) AnnotatedString(listOfNotNull(countdown, previewBody(note.body)).joinToString("\n"))
         else highlightSearchMatches(searchSnippet(searchableBody(note.body), searchTerms), searchTerms, highlightStyle)
     }
     Box(

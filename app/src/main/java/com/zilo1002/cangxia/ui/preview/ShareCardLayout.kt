@@ -35,3 +35,24 @@ internal fun shareCardMediaHeight(kind: String): Float =
     } else {
         SHARE_CARD_VOICE_MEDIA_HEIGHT
     }
+
+/** 2.3.0: room under the last line of a share card (the old content bottom was the card's height − 112). */
+internal const val SHARE_CARD_BOTTOM_PX = 124f
+
+/** 2.3.0: the tallest share picture written; a longer letter is drawn whole, scaled down (narrower) to this height. */
+internal const val SHARE_CARD_MAX_HEIGHT_PX = 12000
+
+/**
+ * 2.3.0: the bitmap size for a share picture whose drawing is [width] × [height] px: unchanged up to
+ * [SHARE_CARD_MAX_HEIGHT_PX], else scaled down evenly so the whole drawing still fits (never cropped).
+ */
+internal fun shareImageSize(width: Float, height: Float, maxHeight: Int = SHARE_CARD_MAX_HEIGHT_PX): Pair<Int, Int> {
+    val f = if (height <= maxHeight) 1f else maxHeight / height
+    return kotlin.math.ceil(width * f).toInt().coerceAtLeast(1) to kotlin.math.ceil(height * f).toInt().coerceIn(1, maxHeight)
+}
+
+/** 2.3.0: what the last plain share card did (read by tests). */
+internal object ShareCardDebug {
+    @Volatile var logicalHeight: Int = 0
+    @Volatile var truncated: Boolean = false
+}

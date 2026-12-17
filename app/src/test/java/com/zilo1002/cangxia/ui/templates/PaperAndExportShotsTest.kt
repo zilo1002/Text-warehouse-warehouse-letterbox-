@@ -210,7 +210,7 @@ class PaperAndExportShotsTest {
         // Every built-in template on A4: which kind each one gets (one page / long page / pages).
         val kinds = StringBuilder()
         var single: Note? = null
-        for (id in listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "15", "17", "18", "19", "20", "23", "24", "26", "27")) {
+        for (id in listOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "15", "17", "18", "19", "20", "23", "24", "26", "27", "28")) {
             val t = TemplateCatalog.get(context, id) ?: continue
             val smp = t.sample("zh")
             val n = Note(id = 30, title = smp.title, body = smp.body, backgroundKey = t.background, templateId = id, createdAt = smp.date)

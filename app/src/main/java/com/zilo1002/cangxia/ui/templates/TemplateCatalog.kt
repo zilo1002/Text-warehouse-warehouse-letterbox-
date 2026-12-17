@@ -7,7 +7,7 @@ import com.zilo1002.cangxia.data.templates.LetterTemplateJson
 import com.zilo1002.cangxia.data.templates.UserTemplateStore
 
 /**
- * 2.2.0 模板市集: the built-in templates (21 in 2.2.0, 26 收集册 added in 2.2.4, 27 横排信笺 in 2.2.5) (numbers kept from the original 25; 14, 16, 21 and 22 were dropped).
+ * 2.2.0 模板市集: the built-in templates (21 in 2.2.0, 26 收集册 added in 2.2.4, 27 横排信笺 in 2.2.5, 28 倒数纪念日 in 2.3.0) (numbers kept from the original 25; 14, 16, 21 and 22 were dropped).
  * 01 清单 always lists first. Each one's look and fields come from assets/templates/<id>.json, its name,
  * one-line description and category name from the string resources, and its drawing from [TemplateRenderers].
  */
@@ -40,6 +40,8 @@ object TemplateCatalog {
         Entry("26", R.string.template_name_26, R.string.template_desc_26),
         // 2.2.5 横排信笺: the horizontal counterpart of 竖排信笺, in a retro layout.
         Entry("27", R.string.template_name_27, R.string.template_desc_27),
+        // 2.3.0 倒数纪念日: a live countdown with real reminders (and an optional system-calendar entry).
+        Entry("28", R.string.template_name_28, R.string.template_desc_28),
     )
 
     val ids: List<String> = entries.map { it.id }

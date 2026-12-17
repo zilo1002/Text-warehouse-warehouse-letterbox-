@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -91,7 +92,7 @@ fun UserTemplateEditorScreen(id: String?, onBack: () -> Unit, onSaved: () -> Uni
                 Text(tr(R.string.save), color = if (draft != null) CangxiaAccentDark else CangxiaMuted, fontWeight = FontWeight.Medium)
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = 20.dp)) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.replace(Regex("[\\r\\n\\t]"), "").take(UserTemplate.MAX_NAME) },

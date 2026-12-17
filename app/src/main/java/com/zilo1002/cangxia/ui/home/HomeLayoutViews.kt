@@ -113,8 +113,10 @@ internal fun highlightedTitle(note: Note, searchTerms: List<String>): AnnotatedS
 @Composable
 private fun highlightedPreview(note: Note, searchTerms: List<String>): AnnotatedString {
     val style = rememberHighlight()
-    return remember(note.body, searchTerms) {
-        if (searchTerms.isEmpty()) AnnotatedString(previewBody(note.body))
+    // 2.3.0 倒数纪念日: the live countdown leads the preview (same line budget, so the card is no taller).
+    val countdown = com.zilo1002.cangxia.ui.templates.rememberCountdownLine(note)
+    return remember(note.body, searchTerms, countdown) {
+        if (searchTerms.isEmpty()) AnnotatedString(listOfNotNull(countdown, previewBody(note.body)).joinToString("\n"))
         else highlightSearchMatches(searchSnippet(searchableBody(note.body), searchTerms), searchTerms, style)
     }
 }

@@ -94,6 +94,8 @@ object TemplateRenderers {
         "25" to TplRenderer(::drawT25),
         "26" to TplRenderer(::drawT26),
         "27" to TplRenderer(::drawT27),
+        // 2.3.0 倒数纪念日.
+        "28" to TplRenderer(::drawT28),
     )
 
     private val userRenderer = TplRenderer(::drawUserTemplate)

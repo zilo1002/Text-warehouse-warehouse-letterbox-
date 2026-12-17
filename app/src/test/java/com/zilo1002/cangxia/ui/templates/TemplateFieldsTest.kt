@@ -110,7 +110,7 @@ class TemplateFieldsTest {
             "19" to listOf("name", "dept", "fee", "symptom", "advice", "doctor", "clinic", "kind"),
             "20" to listOf("times", "cinema", "company", "rating", "line", "stamp"), "23" to listOf("film", "frame"),
             "24" to listOf("subtitle", "issue", "caption", "masthead", "pages", "footer"), "25" to listOf("month", "photo", "subtitle"), "26" to listOf(),
-            "27" to listOf("sign", "seal"),
+            "27" to listOf("sign", "seal"), "28" to listOf("target", "repeat", "remind", "calendar"),
         )
         assertEquals(TemplateCatalog.ids.toSet(), expected.keys)
         for ((id, keys) in expected) {

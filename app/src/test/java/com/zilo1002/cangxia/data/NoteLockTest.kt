@@ -51,11 +51,29 @@ class NoteLockTest {
         assertFalse(NoteLock.isOpen(note))
         NoteLock.markOpen(9)
         assertTrue(NoteLock.isOpen(note))
-        NoteLock.onAppStopped(1_000L)
-        NoteLock.onAppStarted(2_000L)
+        NoteLock.forgetAll()
+    }
+
+    @Test
+    fun aLetterLocksAgainOnceItsLastScreenCloses() {
+        val note = Note(id = 11, title = "T", body = "secret", lockHash = NoteLock.hash(pattern))
+        val now: (Runnable) -> Unit = { it.run() }
+        NoteLock.forgetAll()
+        // Reader opens and is unlocked, then the editor of the same letter opens before the reader closes.
+        NoteLock.hold(11); NoteLock.markOpen(11)
+        NoteLock.hold(11); NoteLock.release(11, now)
         assertTrue(NoteLock.isOpen(note))
-        NoteLock.onAppStopped(1_000L)
-        NoteLock.onAppStarted(1_000L + NoteLock.RELOCK_AFTER_MS + 1)
+        // The editor closes too: the letter is shut, the next open asks again.
+        NoteLock.release(11, now)
+        assertFalse(NoteLock.isOpen(note))
+        // A hand-over: the closing screen's lock waits; the next screen takes the letter before it runs.
+        NoteLock.hold(11); NoteLock.markOpen(11)
+        var pending: Runnable? = null
+        NoteLock.release(11) { pending = it }
+        NoteLock.hold(11)
+        pending!!.run()
+        assertTrue(NoteLock.isOpen(note))
+        NoteLock.release(11, now)
         assertFalse(NoteLock.isOpen(note))
     }
 }

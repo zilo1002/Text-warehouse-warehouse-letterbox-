@@ -32,6 +32,8 @@ internal fun HomeDrawerContent(
     onSecurity: () -> Unit,
     onTags: () -> Unit,
     onBackup: () -> Unit,
+    /** 2.3.0 使用手册. */
+    onManual: () -> Unit = {},
     onTrash: () -> Unit = {},
     /** 2.2.9 清理缓存. */
     onClearCache: () -> Unit = {},
@@ -52,6 +54,7 @@ internal fun HomeDrawerContent(
         NavigationDrawerItem(label = { Text(tr(R.string.settings_diary_lock)) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.tags_manage)) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.trash_title)) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.manual_title)) }, selected = false, onClick = onManual, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.backup_title)) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.clear_cache)) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.drawer_share)) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))

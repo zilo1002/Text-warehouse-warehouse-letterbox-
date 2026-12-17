@@ -206,6 +206,12 @@ fun EditorScreen(
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
     // 2.2.9 笔记连线密码: the lock of a letter not yet opened with its pattern in this run ("" = open).
     var lockGateHash by remember { mutableStateOf("") }
+    // 2.3.0: an unlocked letter stays open while its editor is showing (see NoteLock.hold).
+    androidx.compose.runtime.DisposableEffect(noteId) {
+        val id = noteId ?: -1L
+        com.zilo1002.cangxia.data.NoteLock.hold(id)
+        onDispose { com.zilo1002.cangxia.data.NoteLock.release(id) }
+    }
     var lockGateTitle by remember { mutableStateOf("") }
     // 1.5.7: no envelope is chosen when writing. The stored style is kept untouched for old notes;
     // the stack view derives every envelope from the note's own paper colour instead.
@@ -1234,8 +1240,9 @@ fun EditorScreen(
                     timeInputError = false
                     showCreatedTimeDialog = true
                 }) {
+                    // 2.3.0: in the 12-hour clock when 主题 → 时间显示 says so (the edit box keeps HH:mm).
                     Text(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
+                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternFor(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
                 }
                 if (draftSaved) {
                     Text(
@@ -1328,6 +1335,19 @@ fun EditorScreen(
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
+                }
+            }
+            // 2.3.0 倒数纪念日: the moment, repeat, reminder and 同步日历 (each writes its field line in the body).
+            if (templateId == com.zilo1002.cangxia.data.templates.COUNTDOWN_TEMPLATE) {
+                val cdTemplate = editorTemplate
+                if (cdTemplate != null) {
+                    val cdLang = remember { com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0]) }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    com.zilo1002.cangxia.ui.templates.CountdownEditorBar(
+                        template = cdTemplate, body = bodyState.text, lang = cdLang,
+                        textColor = effectiveTextColor, hintColor = hintColor,
+                        onBody = { text -> bodyState = TextFieldValue(text, TextRange(text.length)) },
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))

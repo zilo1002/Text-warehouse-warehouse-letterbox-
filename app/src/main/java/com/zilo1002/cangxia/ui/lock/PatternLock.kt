@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.lock
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,9 +71,11 @@ fun PatternPad(modifier: Modifier = Modifier, error: Boolean = false, onDone: (L
         dots.lastOrNull()?.let { last -> patternDotBetween(last, d)?.let { mid -> if (mid !in dots) dots += mid } }
         dots += d
     }
+    // 2.3.0: in landscape (or a short split-screen window) the pad also fits the height.
+    val maxPad = minOf(300, (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).toInt().coerceAtLeast(160))
     Canvas(
         modifier
-            .widthIn(max = 300.dp)
+            .widthIn(max = maxPad.dp)
             .fillMaxWidth()
             .aspectRatio(1f)
             .pointerInput(Unit) {
@@ -100,8 +103,10 @@ fun PatternPad(modifier: Modifier = Modifier, error: Boolean = false, onDone: (L
 @Composable
 fun NoteUnlockGate(title: String, lockHash: String, onUnlocked: () -> Unit, onCancel: () -> Unit) {
     var error by remember { mutableStateOf(false) }
+    // 2.3.0: centred, and scrollable when the window is short (landscape phone, split screen).
+    Box(Modifier.fillMaxSize().background(CangxiaBackground), contentAlignment = Alignment.Center) {
     Column(
-        Modifier.fillMaxSize().background(CangxiaBackground).padding(24.dp),
+        Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -116,6 +121,7 @@ fun NoteUnlockGate(title: String, lockHash: String, onUnlocked: () -> Unit, onCa
         }
         Spacer(Modifier.height(16.dp))
         TextButton(onClick = onCancel) { Text(tr(R.string.cancel)) }
+    }
     }
 }
 

@@ -112,13 +112,27 @@ object TemplateExport {
 
     /** The letter as one picture [widthPx] wide (share card). */
     fun bitmap(context: Context, input: TplInput, note: Note, widthPx: Int = 1080): Bitmap {
-        val hDp = heightDp(input)
-        val s = widthPx / 340f
-        val bmp = Bitmap.createBitmap(widthPx, (hDp * s).toInt().coerceIn(1, 12000), Bitmap.Config.ARGB_8888)
+        val hDp = shareHeightDp(context, input, note)
+        // 2.3.0: the whole drawing, always. A drawing taller than 12000 px used to be cut at that height; now it is
+        // drawn narrower instead (everything scales with the width), so the picture holds every line.
+        val (w, h) = com.zilo1002.cangxia.ui.preview.shareImageSize(widthPx.toFloat(), hDp * widthPx / 340f)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(android.graphics.Color.WHITE)
-        draw(context, canvas, input, note, widthPx.toFloat(), hDp)
+        draw(context, canvas, input, note, w.toFloat(), hDp)
         return bmp
+    }
+
+    /** 2.3.0: the share picture's height in dp: the drawing, or lower when a sticker sits below its end. */
+    fun shareHeightDp(context: Context, input: TplInput, note: Note): Float {
+        var hDp = heightDp(input)
+        val placed = StickerLayer.parse(note.stickers)
+        if (placed.isNotEmpty()) {
+            val bodyWidthDp = RichCanvasText.editorPageWidthDp(context) + 32f
+            StickerCanvas.boxes(placed, 340f, bodyWidthDp).maxOfOrNull { (_, box) -> box.centerY() + kotlin.math.hypot(box.width(), box.height()) / 2f }
+                ?.let { hDp = maxOf(hDp, it + 8f) }
+        }
+        return hDp
     }
 
     /** Everything needed to draw [note] with its template, or null for a plain letter. Reads the month for 月度回顾. */

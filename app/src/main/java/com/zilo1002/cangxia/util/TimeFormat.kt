@@ -5,6 +5,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 private val zone: ZoneId get() = ZoneId.systemDefault()
 
@@ -51,13 +53,59 @@ fun datePattern(style: DateStyle, locale: Locale): String = when (locale.languag
 fun formatterFor(style: DateStyle, locale: Locale = Locale.getDefault()): DateTimeFormatter =
     DateTimeFormatter.ofPattern(datePattern(style, locale), locale)
 
-/** e.g. "2026年11月25日" / "Nov 25, 2026" */
-fun formatDate(millis: Long, locale: Locale = Locale.getDefault()): String =
-    millisToLocalDate(millis).format(formatterFor(DateStyle.DATE, locale))
+/**
+ * 2.3.0 时间显示: how note dates and times are written (主题 settings). [NoteDateStyle.AUTO] is the language's own
+ * shape (above); the others are fixed: 2000.10.10 / 2000年10月10日 / 2000/10/10. [hour12] writes 上午 11:20 / 11:20 AM.
+ */
+enum class NoteDateStyle(val key: String, val pattern: String?) {
+    AUTO("auto", null), DOT("dot", "yyyy.MM.dd"), CJK("cjk", "yyyy年M月d日"), SLASH("slash", "yyyy/MM/dd");
+    companion object { fun of(key: String?): NoteDateStyle = entries.firstOrNull { it.key == key } ?: AUTO }
+}
 
-/** e.g. "2026年11月25日 02:05" / "Nov 25, 2026 02:05" */
-fun formatDateTime(millis: Long, locale: Locale = Locale.getDefault()): String =
-    Instant.ofEpochMilli(millis).atZone(zone).format(formatterFor(DateStyle.DATE_TIME, locale))
+object NoteTimeFormat {
+    const val PREFS = "cangxia_preferences"
+    const val KEY_STYLE = "note_date_style"
+    const val KEY_12H = "note_time_12h"
+    var style by androidx.compose.runtime.mutableStateOf(NoteDateStyle.AUTO)
+    var hour12 by androidx.compose.runtime.mutableStateOf(false)
+
+    fun load(context: android.content.Context) {
+        val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        style = NoteDateStyle.of(prefs.getString(KEY_STYLE, null))
+        hour12 = prefs.getBoolean(KEY_12H, false)
+    }
+
+    fun set(context: android.content.Context, newStyle: NoteDateStyle = style, newHour12: Boolean = hour12) {
+        style = newStyle; hour12 = newHour12
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putString(KEY_STYLE, newStyle.key).putBoolean(KEY_12H, newHour12).apply()
+    }
+
+    /** The date pattern for [style] in [locale]. */
+    fun datePatternFor(style: NoteDateStyle, locale: Locale): String = style.pattern ?: datePattern(DateStyle.DATE, locale)
+
+    /** The time pattern: 24-hour "HH:mm", or 12-hour with the language's 上午 / 下午 (AM / PM). */
+    fun timePatternFor(hour12: Boolean, locale: Locale): String = when {
+        !hour12 -> "HH:mm"
+        locale.language in setOf("zh", "ja", "ko") -> "a h:mm"
+        else -> "h:mm a"
+    }
+
+    fun date(millis: Long, locale: Locale, style: NoteDateStyle = this.style): String =
+        millisToLocalDate(millis).format(DateTimeFormatter.ofPattern(datePatternFor(style, locale), locale))
+
+    fun dateTime(millis: Long, locale: Locale, style: NoteDateStyle = this.style, hour12: Boolean = this.hour12): String {
+        val pattern = if (style == NoteDateStyle.AUTO && !hour12) datePattern(DateStyle.DATE_TIME, locale)
+            else datePatternFor(style, locale) + " " + timePatternFor(hour12, locale)
+        return Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+}
+
+/** e.g. "2026年11月25日" / "Nov 25, 2026" (2.3.0: or the 时间显示 style chosen in 主题). */
+fun formatDate(millis: Long, locale: Locale = Locale.getDefault()): String = NoteTimeFormat.date(millis, locale)
+
+/** e.g. "2026年11月25日 02:05" / "Nov 25, 2026 02:05" (2.3.0: or the 时间显示 style and 12-hour clock chosen in 主题). */
+fun formatDateTime(millis: Long, locale: Locale = Locale.getDefault()): String = NoteTimeFormat.dateTime(millis, locale)
 
 /** e.g. "2026年11月" / "November 2026" */
 fun formatYearMonth(year: Int, month: Int, locale: Locale = Locale.getDefault()): String =

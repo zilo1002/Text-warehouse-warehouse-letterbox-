@@ -124,6 +124,8 @@ fun HomeScreen(
     twoPaneEnabled: Boolean = false,
     onTwoPaneChange: (Boolean) -> Unit = {},
     onAboutClick: () -> Unit = {},
+    /** 2.3.0 使用手册. */
+    onManualClick: () -> Unit = {},
     onTrashClick: () -> Unit = {},
     onUpdateBannerOpen: () -> Unit = {},
 ) {
@@ -423,6 +425,7 @@ fun HomeScreen(
                 onSecurity = { settingsSection = "security"; settingsOpen = true; scope.launch { drawerState.close() } },
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
+                onManual = { onManualClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
                 onTrash = { scope.launch { drawerState.close(); onTrashClick() } },
                 onClearCache = {
                     scope.launch { drawerState.close() }

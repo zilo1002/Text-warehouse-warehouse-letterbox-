@@ -198,7 +198,7 @@ fun PreviewScreen(
     // 1.9.0: 导出 PDF first asks for the layout (columns, alignment, paper, text size), then where to save.
     var pdfOptions by remember { mutableStateOf(PdfOptions()) }
     var pdfPaperPicked by remember { mutableStateOf(false) }
-    var showPdfOptions by remember { mutableStateOf(false) }
+    var showPdfOptions by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // 2.0.1 导出 PDF: the options sheet shows the first page live; 保存 writes the PDF to the cache and asks where
     // to put it. Tapping the page opens every page full size (with its own 保存).
     var pdfReadyFile by remember { mutableStateOf<File?>(null) }
@@ -310,15 +310,15 @@ fun PreviewScreen(
             },
         )
     }
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // 1.9.4 搜索本篇: query, the current match (global index over the body) and where the scroll viewport sits.
-    var searchOpen by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var searchIndex by remember { mutableStateOf(0) }
     val readerScroll = rememberScrollState()
     var viewportTop by remember { mutableStateOf(0f) }
     var viewportHeight by remember { mutableStateOf(0) }
-    var showHistoryDialog by remember { mutableStateOf(false) }
+    var showHistoryDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var revisions by remember { mutableStateOf<List<NoteRevision>>(emptyList()) }
     var selectedRevision by remember { mutableStateOf<NoteRevision?>(null) }
 
@@ -477,7 +477,12 @@ fun PreviewScreen(
     val searchMatchCount = segmentMatches.sumOf { it.size }
     val scrollScope = rememberCoroutineScope()
     BackHandler(enabled = searchOpen) { searchOpen = false; searchQuery = ""; searchIndex = 0 }
-    // 2.2.9 笔记连线密码: a locked letter opens only with its own pattern (until a minute away from the app).
+    // 2.2.9 笔记密码: a locked letter opens only with its own pattern. 2.3.0: it stays open only while a screen of this
+    // letter is showing; leaving it locks it again.
+    DisposableEffect(noteId) {
+        com.zilo1002.cangxia.data.NoteLock.hold(noteId)
+        onDispose { com.zilo1002.cangxia.data.NoteLock.release(noteId) }
+    }
     if (current != null && !com.zilo1002.cangxia.data.NoteLock.isOpen(current)) {
         com.zilo1002.cangxia.ui.lock.NoteUnlockGate(
             title = current.title,
@@ -487,7 +492,7 @@ fun PreviewScreen(
         )
         return
     }
-    var lockDialog by remember { mutableStateOf<com.zilo1002.cangxia.ui.lock.PatternMode?>(null) }
+    var lockDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<com.zilo1002.cangxia.ui.lock.PatternMode?>(null) }
     lockDialog?.let { mode ->
         com.zilo1002.cangxia.ui.lock.PatternLockDialog(
             mode = mode,
@@ -505,6 +510,7 @@ fun PreviewScreen(
             onDismiss = { lockDialog = null },
         )
     }
+    var exportChooser by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // 2.2.9 Word: the same letter as a .docx (title, paragraphs, template fields, pictures), saved or shared.
     var docxReadyFile by remember { mutableStateOf<File?>(null) }
     val docxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DocxExport.MIME)) { uri ->
@@ -530,6 +536,18 @@ fun PreviewScreen(
                 }
                 .onFailure { Toast.makeText(context, tr(R.string.docx_failed), Toast.LENGTH_LONG).show() }
         }
+    }
+    if (exportChooser) {
+        ExportChooserDialog(
+            onPdf = {
+                exportChooser = false
+                // 2.2.6: the PDF starts on the letter's own paper size (A4 / A5 / Letter / …).
+                if (!pdfPaperPicked) pdfOptions = pdfOptions.copy(paper = PdfPaper.fromFoldSize(note?.foldPaperSize))
+                showPdfOptions = true
+            },
+            onWord = { share -> exportChooser = false; exportDocx(share) },
+            onDismiss = { exportChooser = false },
+        )
     }
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
@@ -628,16 +646,8 @@ fun PreviewScreen(
                                 }
                             }
                         })
-                        DropdownMenuItem(text = { Text(tr(R.string.save_as_pdf)) }, onClick = {
-                            menuExpanded = false
-                            if (note != null) {
-                                // 2.2.6: the PDF starts on the letter's own paper size (A4 / A5 / Letter / … / 原版输出).
-                                if (!pdfPaperPicked) pdfOptions = pdfOptions.copy(paper = PdfPaper.fromFoldSize(note?.foldPaperSize))
-                                showPdfOptions = true
-                            }
-                        })
-                        DropdownMenuItem(text = { Text(tr(R.string.save_as_docx)) }, onClick = { menuExpanded = false; exportDocx(share = false) })
-                        DropdownMenuItem(text = { Text(tr(R.string.share_docx)) }, onClick = { menuExpanded = false; exportDocx(share = true) })
+                        // 2.3.0: one 「导出」 entry; PDF / Word (save or share) are chosen in the next step.
+                        DropdownMenuItem(text = { Text(tr(R.string.export_menu)) }, onClick = { menuExpanded = false; if (note != null) exportChooser = true })
                         // 2.2.9 笔记连线密码: set / change / remove this letter's own pattern.
                         if (note?.lockHash.isNullOrEmpty()) {
                             DropdownMenuItem(text = { Text(tr(R.string.note_lock_set)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.SET })
@@ -1021,9 +1031,20 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
     val stickersBottom = StickerCanvas.boxes(cardStickers, 880f + stickerPad * 2, RichCanvasText.editorPageWidthDp(context))
         .maxOfOrNull { (_, box) -> rotatedHalfExtent(box) + box.centerY() } ?: 0f
     val stickerHeight = if (cardStickers.isEmpty()) 0f else bodyTopEstimate - stickerPad + stickersBottom + 140f
-    val height = maxOf(490f + estimatedContent + (if (tags.isNotEmpty()) 70f else 0f), stickerHeight).toInt().coerceIn(1440, 6000)
-    val bitmap = Bitmap.createBitmap(1080, height, Bitmap.Config.ARGB_8888)
+    // 2.3.0: the card is exactly as tall as the whole letter (header, every line, every picture, the rows a ruled paper
+    // adds after a picture, the tags). Before, a fixed 490 px header guess (short by a second title line) and a 6000 px
+    // cap cut long letters off. A very long letter is drawn whole and scaled down to fit [SHARE_CARD_MAX_HEIGHT_PX].
+    val cardRowPx = note.fontSizeSp * richScale * richLineEm
+    val mediaCount = blocks.count { it !is ShareCardBlock.Text }
+    val ruledSlack = if (com.zilo1002.cangxia.data.PaperWriting.of(paperKey).ruled) mediaCount * cardRowPx else 0f
+    val tagsHeight = if (tags.isNotEmpty()) meta.textSize + 24f else 0f
+    val fullHeight = bodyTopEstimate + estimatedContent + ruledSlack + tagsHeight + SHARE_CARD_BOTTOM_PX
+    val height = kotlin.math.ceil(maxOf(fullHeight, stickerHeight, 1440f)).toInt()
+    val (bitmapW, bitmapH) = shareImageSize(1080f, height.toFloat())
+    val bitmap = Bitmap.createBitmap(bitmapW, bitmapH, Bitmap.Config.ARGB_8888)
     val canvas = android.graphics.Canvas(bitmap)
+    canvas.scale(bitmapW / 1080f, bitmapH / height.toFloat())
+    ShareCardDebug.logicalHeight = height
     canvas.drawColor(android.graphics.Color.rgb(240, 238, 230))
     val card = RectF(52f, 52f, 1028f, height - 52f)
     val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = com.zilo1002.cangxia.ui.paper.PaperArt.baseColor(paperKey) }
@@ -1169,6 +1190,7 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
             }
         }
     }
+    ShareCardDebug.truncated = truncated
     if (truncated) {
         canvas.drawText("…", margin, y + bodyPaint.textSize, meta)
     } else if (tags.isNotEmpty() && y + 36f <= contentBottom) {
@@ -1626,4 +1648,31 @@ private fun ReaderSearchBar(
             Icon(Icons.Default.Close, contentDescription = tr(R.string.search_close), tint = color)
         }
     }
+}
+
+/** 2.3.0 「导出」: PDF (its options sheet and preview follow) or Word, saved to a file or shared. */
+@Composable
+private fun ExportChooserDialog(onPdf: () -> Unit, onWord: (share: Boolean) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.export_menu)) },
+        text = {
+            Column {
+                Text(tr(R.string.export_choose_hint), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
+                Spacer(Modifier.height(8.dp))
+                for ((label, action) in listOf<Pair<Int, () -> Unit>>(
+                    R.string.export_pdf to onPdf,
+                    R.string.save_as_docx to { onWord(false) },
+                    R.string.share_docx to { onWord(true) },
+                )) {
+                    Text(
+                        tr(label), style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 14.dp, horizontal = 4.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+    )
 }

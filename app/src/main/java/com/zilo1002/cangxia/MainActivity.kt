@@ -19,6 +19,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
@@ -98,6 +102,8 @@ class MainActivity : ComponentActivity() {
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
         // Imported fonts (「我的字体」): read the small local index so notes using them render.
         com.zilo1002.cangxia.data.UserFontStore.init(applicationContext)
+        // 2.3.0 时间显示: the date / time shape chosen in 主题.
+        com.zilo1002.cangxia.util.NoteTimeFormat.load(applicationContext)
         // Chinese fonts downloaded on first use (1.7.1): index the ones already on this device.
         com.zilo1002.cangxia.data.CloudFonts.init(applicationContext)
         com.zilo1002.cangxia.ui.templates.TplFonts.init(applicationContext)
@@ -107,6 +113,18 @@ class MainActivity : ComponentActivity() {
         lockSession.initOnce(preferences.getBoolean("diary_lock_enabled", false))
         val twoPanePreference = TwoPanePreference(preferences)
         setContent {
+            // 2.3.0 倒数纪念日: the minute clock of live countdowns, and the reminders / calendar entries kept in step with
+            // the letters (every save, delete, restore and backup import changes the list; it also runs once at start).
+            com.zilo1002.cangxia.ui.templates.TplClock.Ticker()
+            LaunchedEffect(Unit) {
+                com.zilo1002.cangxia.data.AppDatabase.get(applicationContext).noteDao().observeAll()
+                    .map { list -> list.filter { it.templateId == com.zilo1002.cangxia.data.templates.COUNTDOWN_TEMPLATE }.map { Triple(it.id, it.title, it.body) } }
+                    .distinctUntilChanged()
+                    .collectLatest {
+                        kotlinx.coroutines.delay(800)
+                        withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.zilo1002.cangxia.data.CountdownReminders.rescheduleAll(applicationContext) } }
+                    }
+            }
             var diaryLockEnabled by remember { mutableStateOf(preferences.getBoolean("diary_lock_enabled", false)) }
             var unlocked by lockSession::unlocked
             var promptRequested by lockSession::promptRequested
@@ -137,15 +155,6 @@ class MainActivity : ComponentActivity() {
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-            }
-            // 2.2.9 笔记连线密码: letters opened with their own pattern lock again after a minute away from the app.
-            DisposableEffect(lifecycleOwner) {
-                val noteLockObserver = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) com.zilo1002.cangxia.data.NoteLock.onAppStopped(SystemClock.elapsedRealtime())
-                    if (event == Lifecycle.Event.ON_START) com.zilo1002.cangxia.data.NoteLock.onAppStarted(SystemClock.elapsedRealtime())
-                }
-                lifecycleOwner.lifecycle.addObserver(noteLockObserver)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(noteLockObserver) }
             }
             LaunchedEffect(diaryLockEnabled) { applyDiarySecureFlag(diaryLockEnabled) }
             LaunchedEffect(promptRequested, diaryLockEnabled) {
@@ -242,6 +251,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onCalendarClick = { navController.navigate("calendar") },
                                         onAboutClick = { navController.navigate("about") },
+                                        onManualClick = { navController.navigate("manual") },
                                         onTrashClick = { navController.navigate("trash") },
                                         onUpdateBannerOpen = { navController.navigate("about?update=true") },
                                         onPaletteChange = { key ->
@@ -349,6 +359,11 @@ class MainActivity : ComponentActivity() {
                                     else navController.navigate("editor?noteId=-1&template=$chosen") { popUpTo("home") }
                                 },
                             )
+                        }
+                    }
+                    composable("manual") {
+                        SystemBarsFrame {
+                            com.zilo1002.cangxia.ui.manual.ManualScreen(onBack = { navController.popBackStack() })
                         }
                     }
                     composable("trash") {

@@ -13,6 +13,7 @@ import java.security.SecureRandom
  * with the same pattern. The app-wide 日记锁 is separate and unchanged.
  *
  * While a locked letter is shut, lists and cards show its title and a lock instead of its text ([masked]).
+ * 2.3.0: every open of a locked letter asks for its pattern (see [hold] / [release]).
  */
 object NoteLock {
     const val MIN_DOTS = 4
@@ -46,26 +47,37 @@ object NoteLock {
     fun isLocked(note: Note): Boolean = note.lockHash.isNotEmpty()
 
     /**
-     * Letters opened with their pattern in this run of the app. Snapshot state, so an open reader shuts again when
-     * they are forgotten (after a minute away from the app, [RELOCK_AFTER_MS]); a killed app forgets them too.
+     * Letters opened with their pattern, while one of their screens is open. Snapshot state, so an open reader shuts
+     * again when it is forgotten. 2.3.0: no grace time any more — a letter stays open only while a screen of that very
+     * letter is showing (reader → editor → a picker / share sheet and back count as one visit, since those screens stay
+     * composed); once the last of them closes the letter locks again and the next open asks for the pattern.
      */
     private var unlocked by androidx.compose.runtime.mutableStateOf(emptySet<Long>())
-    const val RELOCK_AFTER_MS = 60_000L
-    private var stoppedAt: Long? = null
+    private val holds = HashMap<Long, Int>()
+
+    /** How long a letter with no screen left waits before locking: only the hand-over between two of its screens. */
+    const val HANDOVER_MS = 1_500L
 
     fun isOpen(note: Note): Boolean = !isLocked(note) || note.id in unlocked
     fun markOpen(id: Long) { unlocked = unlocked + id }
     fun forget(id: Long) { unlocked = unlocked - id }
-    fun forgetAll() { unlocked = emptySet() }
+    fun forgetAll() { unlocked = emptySet(); synchronized(holds) { holds.clear() } }
 
-    /** The app left the screen (a picker or share sheet over it counts too, hence the grace time). */
-    fun onAppStopped(now: Long) { stoppedAt = now }
+    /** A screen of letter [id] opened (reader, editor). Pair with [release] when it closes. */
+    fun hold(id: Long) { if (id > 0) synchronized(holds) { holds[id] = (holds[id] ?: 0) + 1 } }
 
-    /** The app is back: forget the opened letters when it was away longer than [RELOCK_AFTER_MS]. */
-    fun onAppStarted(now: Long) {
-        val at = stoppedAt
-        stoppedAt = null
-        if (at != null && now - at > RELOCK_AFTER_MS) forgetAll()
+    /**
+     * A screen of letter [id] closed. When none is left the letter locks; [later] runs that after [HANDOVER_MS] so the
+     * next screen of the same letter (opened just after this one closes) can take it over. Tests pass an immediate runner.
+     */
+    fun release(id: Long, later: (Runnable) -> Unit = { r -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(r, HANDOVER_MS) }) {
+        if (id <= 0) return
+        val left = synchronized(holds) {
+            val n = ((holds[id] ?: 0) - 1).coerceAtLeast(0)
+            if (n == 0) holds.remove(id) else holds[id] = n
+            n
+        }
+        if (left == 0) later(Runnable { if (synchronized(holds) { (holds[id] ?: 0) == 0 }) forget(id) })
     }
 
     /**

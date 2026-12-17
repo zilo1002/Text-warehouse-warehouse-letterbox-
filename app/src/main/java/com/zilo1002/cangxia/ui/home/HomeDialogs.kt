@@ -170,6 +170,30 @@ internal fun SettingsDialog(
                             Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
                         }
                     }
+                    // 2.3.0 时间显示: how note dates and times are written everywhere (cards, reader, table, calendar, feed).
+                    Spacer(Modifier.height(16.dp))
+                    Text(tr(R.string.time_format_title), style = MaterialTheme.typography.titleSmall)
+                    val timeContext = androidx.compose.ui.platform.LocalContext.current
+                    val sampleMillis = androidx.compose.runtime.remember {
+                        java.time.LocalDateTime.of(2000, 10, 10, 11, 20).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    }
+                    val timeLocale = java.util.Locale.getDefault()
+                    val tf = com.zilo1002.cangxia.util.NoteTimeFormat
+                    com.zilo1002.cangxia.util.NoteDateStyle.entries.forEach { st ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { tf.set(timeContext, newStyle = st) }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = tf.style == st, onClick = { tf.set(timeContext, newStyle = st) })
+                            val example = tf.dateTime(sampleMillis, timeLocale, st, tf.hour12)
+                            Text(if (st == com.zilo1002.cangxia.util.NoteDateStyle.AUTO) tr(R.string.time_format_auto, example) else example,
+                                modifier = Modifier.padding(start = 6.dp))
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.time_format_12h), modifier = Modifier.weight(1f))
+                        Switch(checked = tf.hour12, onCheckedChange = { tf.set(timeContext, newHour12 = it) })
+                    }
                     // 1.6.3 「署名」: the name the 动态 view shows. Stored only on this device.
                     Spacer(Modifier.height(16.dp))
                     Text(tr(R.string.signature_title), style = MaterialTheme.typography.titleSmall)

@@ -10,6 +10,14 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 1.6.9: only for 检查更新 in 关于仓匣 (Gitee latest release). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 2.3.0 倒数纪念日: reminders on time (exact alarms), shown as notifications, set again after a reboot;
+         the optional 同步日历 writes one event per countdown into the device's own calendar. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <application
         android:allowBackup="false"
@@ -39,6 +47,22 @@
         <receiver
             android:name=".UpdateInstallResultReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".data.CountdownAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".data.CountdownRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".MainActivity"

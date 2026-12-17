@@ -274,7 +274,8 @@ fun TemplateMarketScreen(
                 else -> TemplateCatalog.ids.filter { all[it]?.category == category }
             }
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                // 2.3.0: more columns on tablets / landscape (each thumbnail ≈ 200 dp), never fewer than 2.
+                columns = GridCells.Fixed((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 200).coerceAtLeast(2)),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -409,7 +410,7 @@ private fun FolderGrid(
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
+        columns = GridCells.Fixed((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 130).coerceAtLeast(3)),
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
