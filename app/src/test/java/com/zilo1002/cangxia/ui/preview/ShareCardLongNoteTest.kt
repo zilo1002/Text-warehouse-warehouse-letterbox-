@@ -38,7 +38,9 @@ class ShareCardLongNoteTest {
             assertTrue(bmp.height <= SHARE_CARD_MAX_HEIGHT_PX)
             // Same proportions as the drawing: nothing cropped off the bottom.
             val ratio = bmp.height.toFloat() / bmp.width
-            assertEquals(ShareCardDebug.logicalHeight / 1080f, ratio, 0.02f)
+            // (the scaled width is rounded to whole pixels, so allow 2 %)
+            val expected = ShareCardDebug.logicalHeight / 1080f
+            assertEquals(expected, ratio, expected * 0.02f)
         }
     }
 
@@ -58,6 +60,6 @@ class ShareCardLongNoteTest {
         val hDp = ex.shareHeightDp(context, input, note)
         assertTrue("template drawing $hDp dp", hDp * 1080f / 340f > SHARE_CARD_MAX_HEIGHT_PX)
         val bmp = ex.cardBitmap(context, note, emptyList())!!
-        assertEquals(hDp / 340f, bmp.height.toFloat() / bmp.width, 0.03f)
+        assertEquals(hDp / 340f, bmp.height.toFloat() / bmp.width, hDp / 340f * 0.02f)
     }
 }
