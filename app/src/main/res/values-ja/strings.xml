@@ -1052,7 +1052,6 @@
     <string name="pdf_paper_legal">Legal</string>
     <string name="paper_size_original">オリジナル出力</string>
     <string name="paper_size_original_desc">エディタと同じ・再レイアウトなし</string>
-    <string name="paper_size_used_for">閲覧画面と PDF 書き出しに使います</string>
     <string name="pdf_preview_next">プレビュー</string>
     <string name="pdf_template_paging_hint">テンプレートの手紙：収まれば 1 ページ、少し長ければ（1.5 ページまで）1 枚の長いページ、それ以上は段落や文の区切りで改ページし、各ページに枠を描きます。</string>
     <string name="pdf_preview_count">全 %1$d ページ</string>

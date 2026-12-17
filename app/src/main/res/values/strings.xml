@@ -1058,7 +1058,6 @@
     <string name="pdf_paper_legal">Legal</string>
     <string name="paper_size_original">Original</string>
     <string name="paper_size_original_desc">As in the editor, no reflow</string>
-    <string name="paper_size_used_for">Used for reading and PDF export</string>
     <string name="pdf_preview_next">Preview</string>
     <string name="pdf_template_paging_hint">Template letters: one page if it fits, one long page if slightly longer (up to 1.5 pages), otherwise pages broken between paragraphs, each with the template frame.</string>
     <string name="pdf_preview_count">%1$d pages in total</string>

@@ -1052,7 +1052,6 @@
     <string name="pdf_paper_legal">Legal</string>
     <string name="paper_size_original">原版輸出</string>
     <string name="paper_size_original_desc">與編輯器一致，不重新排版</string>
-    <string name="paper_size_used_for">閲讀頁面與匯出 PDF 都用這個尺寸</string>
     <string name="pdf_preview_next">預覽</string>
     <string name="pdf_template_paging_hint">範本信：放得下就一頁；略長（不超過 1.5 頁）就輸出一張長頁；更長則在段落或句子之間分頁，每頁都帶範本邊框。</string>
     <string name="pdf_preview_count">共 %1$d 頁</string>

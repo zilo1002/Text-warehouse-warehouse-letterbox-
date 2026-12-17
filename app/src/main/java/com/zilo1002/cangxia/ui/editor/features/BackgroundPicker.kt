@@ -217,8 +217,6 @@ fun BackgroundPickerSheet(
                     )
                 }
             }
-            // 2.2.6: the chosen size as a page outline (its real proportions) with the paper inside.
-            PaperSizePreview(selectedPaperSize, selectedKey, RuleStyleOf(ruleColor, ruleWidth))
             Spacer(modifier = Modifier.height(4.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)) {
                 items(PaperGroups, key = { it.keys.first() }) { group ->
@@ -316,39 +314,6 @@ private fun LayoutPaperSection(
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { onRuleStyleChange(null, null) }.padding(6.dp),
                 )
             }
-        }
-    }
-}
-
-/**
- * 2.2.6: the chosen paper size as a small page at its true proportions with the letter's paper inside, its name and
- * size, and for 原版输出 a page as wide as the editor that keeps going (no reflow, no page breaks).
- */
-@Composable
-private fun PaperSizePreview(sizeKey: String, paperKey: String, style: com.zilo1002.cangxia.data.RuleStyle) {
-    val option = FoldPaperSizes.firstOrNull { it.key == sizeKey } ?: FoldPaperSizes.first { it.key == "a4" }
-    val ratio = paperSizeRatio(sizeKey)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        val h = 74.dp
-        Box(
-            Modifier.height(h).width(h / ratio)
-                .border(1.dp, CangxiaAccentDark.copy(alpha = .6f), RoundedCornerShape(3.dp))
-                .padding(1.dp).clip(RoundedCornerShape(2.dp))
-                .background(BackgroundOptions.firstOrNull { it.key == paperKey }?.background ?: Color(0xFFFBFAF6)),
-        ) {
-            Spacer(Modifier.matchParentSize().drawBehind {
-                drawIntoCanvas { c -> com.zilo1002.cangxia.ui.paper.PaperArt.drawSwatch(c.nativeCanvas, paperKey, size.width, size.height, density * .7f, style) }
-                if (sizeKey == ORIGINAL_PAPER_SIZE) {
-                    // A page that keeps going: a soft fade at the foot.
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .85f)), startY = size.height * .6f, endY = size.height))
-                }
-            })
-        }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(option.label, fontSize = 15.sp, color = CangxiaInk)
-            Text(option.dimensions, fontSize = 12.sp, color = CangxiaMuted)
-            Text(tr(R.string.paper_size_used_for), fontSize = 12.sp, color = CangxiaMuted)
         }
     }
 }
