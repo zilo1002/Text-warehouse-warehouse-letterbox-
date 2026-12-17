@@ -81,7 +81,7 @@ class PaperAndExportShotsTest {
             }
         }
         save(sheet, "papers_sheet.png")
-        for (key in listOf("narrowLined", "tianzige", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment", "lined", "gridPaper")) {
+        for (key in listOf("narrowLined", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment", "lined", "dottedPaper")) {
             val page = Bitmap.createBitmap((360 * 2), (560 * 2), Bitmap.Config.ARGB_8888)
             PaperArt.drawPage(Canvas(page), key, page.width.toFloat(), page.height.toFloat(), 2f, fill = true)
             // Something besides the plain colour was drawn.
@@ -129,7 +129,7 @@ class PaperAndExportShotsTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
         installFonts()
         val body = "\u4EB2\u7231\u7684\u4F60\uFF1A\n\u5C55\u4FE1\u4F73\u3002\u5317\u65B9\u4ECA\u5929\u843D\u4E86\u7B2C\u4E00\u573A\u96EA\uFF0C\u7A97\u5916\u7684\u69D0\u6811\u4E00\u591C\u4E4B\u95F4\u767D\u4E86\u5934\u3002\n\u7B49\u6625\u5929\u6765\u4E86\uFF0C\u6211\u4EEC\u53BB\u6C5F\u8FB9\u8D70\u8D70\u5427\u3002"
-        for ((key, font) in listOf("tianzige" to "lxgwWenKai", "lined" to "lxgwWenKai", "narrowLined" to "default", "newsprint" to "default", "washi" to "lxgwWenKai", "navy" to "default")) {
+        for ((key, font) in listOf("dottedPaper" to "lxgwWenKai", "lined" to "lxgwWenKai", "narrowLined" to "default", "newsprint" to "default", "washi" to "lxgwWenKai", "navy" to "default")) {
             val note = Note(id = 7, title = "\u51AC\u591C", body = body, backgroundKey = key, fontFamily = font, createdAt = 1797307200000L)
             val file = com.zilo1002.cangxia.ui.preview.renderNoteCardImage(context, note, emptyList())
             val bmp = BitmapFactory.decodeFile(file.path)
@@ -139,7 +139,7 @@ class PaperAndExportShotsTest {
         // A template letter in the writer's font on its own paper, and one on another paper (横排信笺 on 宣纸).
         val t27 = TemplateCatalog.get(context, "27")!!
         val s = t27.sample("zh")
-        for ((key, name) in listOf(t27.background to "share_27_own.png", "xuan" to "share_27_xuan.png", "tianzige" to "share_27_tianzige.png")) {
+        for ((key, name) in listOf(t27.background to "share_27_own.png", "xuan" to "share_27_xuan.png", "kraft" to "share_27_kraft.png")) {
             val note = Note(id = 8, title = s.title, body = s.body, backgroundKey = key, fontFamily = "lxgwWenKai", templateId = "27", createdAt = s.date)
             val input = TemplateExport.prepare(context, note, emptyList())!!
             assertNotNull(input.fontOverride)
@@ -231,7 +231,7 @@ class PaperAndExportShotsTest {
         org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
         installFonts()
         val body = "\u4EB2\u7231\u7684\u4F60\uFF1A\n\u5C55\u4FE1\u4F73\u3002\u5317\u65B9\u4ECA\u5929\u843D\u4E86\u7B2C\u4E00\u573A\u96EA\uFF0C\u7A97\u5916\u7684\u69D0\u6811\u4E00\u591C\u4E4B\u95F4\u767D\u4E86\u5934\u3002\nWinter is here, and the first snow fell today."
-        for ((key, style) in listOf("lined" to "", "gridPaper" to "", "tianzige" to "", "kraft" to "", "dottedPaper" to "", "narrowLined" to "rc=C4574E;rw=1.8", "gridPaper" to "rc=5B8DB8;rw=2")) {
+        for ((key, style) in listOf("lined" to "", "kraft" to "", "dottedPaper" to "", "narrowLined" to "rc=C4574E;rw=1.8", "lined" to "rc=5B8DB8;rw=2")) {
             val note = Note(id = 40, title = "\u51AC\u591C", body = body, backgroundKey = key, fontFamily = "lxgwWenKai", paraStyle = style, createdAt = 1797307200000L)
             val file = com.zilo1002.cangxia.ui.preview.renderNoteCardImage(context, note, emptyList())
             val bmp = BitmapFactory.decodeFile(file.path)

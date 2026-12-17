@@ -1,0 +1,169 @@
+package com.zilo1002.cangxia.ui.home
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.UserThemeConfig
+import com.zilo1002.cangxia.ui.theme.themeBackdrop
+import com.zilo1002.cangxia.ui.theme.themePicture
+import com.zilo1002.cangxia.util.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * 2.2.9 自定义主题: pick a base theme, a background picture and its transparency, and the button colours (one
+ * colour → the whole group), with a live preview at the top. 保存 makes it the current theme ("user").
+ */
+@Composable
+fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var cfg by remember { mutableStateOf(UserTheme.config ?: UserThemeConfig(base = CangxiaPalettes.current.key.takeIf { k -> CangxiaPalettes.options.any { it.key == k } } ?: "warm")) }
+    var picture by remember { mutableStateOf<ImageBitmap?>(UserTheme.image) }
+    LaunchedEffect(cfg.image) {
+        picture = if (cfg.image.isEmpty()) null else withContext(Dispatchers.IO) { UserTheme.decode(File(UserTheme.dir(context), cfg.image)) }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val name = withContext(Dispatchers.IO) { UserTheme.importImage(context, uri) }
+            if (name != null) cfg = cfg.copy(image = name)
+        }
+    }
+    val palette = UserTheme.palette(cfg, hasImage = picture != null)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding(),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
+                Text(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                TextButton(onClick = { UserTheme.save(context, cfg); onSaved() }) { Text(tr(R.string.save)) }
+            }
+            // Live preview: the home backdrop, the picture, a letter card, a chip and the + button in the chosen colours.
+            Box(
+                Modifier.padding(16.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp))
+                    .themeBackdrop(palette).themePicture(picture, cfg.transparency)
+                    .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(tr(R.string.drawer_title), color = palette.ink, fontSize = 18.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontSize = 12.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(palette.accent).padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(palette.paper).padding(12.dp)) {
+                        Text(tr(R.string.user_theme_sample_title), color = palette.ink, fontSize = 15.sp)
+                        Text(tr(R.string.user_theme_sample_body), color = palette.muted, fontSize = 12.sp)
+                    }
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(14.dp).size(48.dp).clip(CircleShape).background(palette.accent),
+                    contentAlignment = Alignment.Center,
+                ) { Text("+", color = palette.card.onAccent ?: palette.ink, fontSize = 24.sp) }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+                Text(tr(R.string.user_theme_base), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CangxiaPalettes.options.forEach { p ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { cfg = cfg.copy(base = p.key) }) {
+                            Box(Modifier.border(if (cfg.base == p.key) 2.dp else 0.dp, palette.accent, RoundedCornerShape(9.dp)).padding(2.dp)) { PaletteSwatch(p) }
+                            Text(tr(p.nameRes), fontSize = 11.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(tr(R.string.user_theme_picture), style = MaterialTheme.typography.titleSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                        Text(tr(if (cfg.image.isEmpty()) R.string.user_theme_upload else R.string.user_theme_replace))
+                    }
+                    if (cfg.image.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(image = "") }) { Text(tr(R.string.user_theme_remove_picture)) }
+                }
+                if (cfg.image.isNotEmpty()) {
+                    Text(tr(R.string.user_theme_transparency, (cfg.transparency * 100).toInt()), fontSize = 13.sp)
+                    Slider(value = cfg.transparency, onValueChange = { cfg = cfg.copy(transparency = it) }, valueRange = 0f..1f)
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(tr(R.string.user_theme_buttons), style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.user_theme_buttons_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    UserTheme.PRESETS.forEach { c ->
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(Color(c))
+                                .border(if (cfg.accent == c) 3.dp else 0.dp, palette.ink, CircleShape)
+                                .clickable { cfg = cfg.copy(accent = c) },
+                        )
+                    }
+                }
+                // Any colour: hue and lightness.
+                val hsl = remember(cfg.accent) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(cfg.accent, it) } }
+                Text(tr(R.string.user_theme_hue), fontSize = 13.sp)
+                Slider(value = hsl[0], valueRange = 0f..360f, onValueChange = { h ->
+                    cfg = cfg.copy(accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, hsl[1].coerceAtLeast(.35f), hsl[2])))
+                })
+                Text(tr(R.string.user_theme_lightness), fontSize = 13.sp)
+                Slider(value = hsl[2], valueRange = .2f..0.75f, onValueChange = { l ->
+                    cfg = cfg.copy(accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1], l)))
+                })
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val set = UserTheme.buttonSet(Color(cfg.accent), CangxiaPalettes.options.firstOrNull { it.key == cfg.base } ?: CangxiaPalettes.options.first())
+                    listOf(set.accent, set.accentDark, set.accentSoft).forEach { Box(Modifier.size(width = 40.dp, height = 22.dp).clip(RoundedCornerShape(6.dp)).background(it)) }
+                    Text("#%06X".format(Color(cfg.accent).toArgb() and 0xFFFFFF), fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}

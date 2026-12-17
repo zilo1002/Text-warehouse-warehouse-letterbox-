@@ -89,7 +89,9 @@ fun CalendarScreen(
     val daysWithNotes by viewModel.daysWithNotes.collectAsState()
     // 1.8.1: one query per picked day (not a new one on every recomposition).
     val dayNotesFlow = remember(selectedDate) { viewModel.notesOnDay(selectedDate) }
-    val dayNotes by dayNotesFlow.collectAsState(initial = emptyList())
+    val dayNotesRaw by dayNotesFlow.collectAsState(initial = emptyList())
+    // 2.2.9 笔记连线密码: a locked letter shows its title and a lock, never its text.
+    val dayNotes = remember(dayNotesRaw) { dayNotesRaw.map { com.zilo1002.cangxia.data.NoteLock.masked(it, tr(R.string.note_locked_preview)) } }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     // 2.2.6: the system back key / gesture leaves selection first (clears it, stays on the calendar).

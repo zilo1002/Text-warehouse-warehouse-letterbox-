@@ -101,10 +101,13 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     fun inter(size: Float, weight: Int = 400) = Font(TplFonts.Family.INTER, size, weight)
     fun mono(size: Float, bold: Boolean = false) = Font(TplFonts.Family.MONO, size, if (bold) 700 else 400)
 
+    /** 2.2.9: on a dark background of the writer's own, dark text is drawn in a light ink ([lightened]). */
+    var lightInk: Boolean = false
+
     private fun use(font: Font, color: Int): Paint = textPaint.apply {
         typeface = overrideFace(font) ?: TplFonts.get(font.family, font.weight)
         textSize = font.size * s
-        this.color = color
+        this.color = if (lightInk) lightened(color) else color
         letterSpacing = 0f
     }
 
@@ -273,7 +276,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         if (bmp == null || bmp.width == 0 || bmp.height == 0) return
         // 2.2.6: a picture as tall as the page is its background; any other picture is content, kept whole.
         if (backgroundDepth == 0 && (decorDepth > 0 || h < pageH * .9f)) {
-            if (decorDepth == 0) record?.keep(t, t + h)
+            if (decorDepth == 0) { record?.keep(t, t + h); record?.picture(t, t + h) }
             if (chromeOnly) return
         }
         val c = canvas ?: return
@@ -438,6 +441,14 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
             return Color.argb(alpha, (v shr 16) and 255, (v shr 8) and 255, v and 255)
         }
         fun argb(r: Int, g: Int, b: Int, a: Int = 255) = Color.argb(a, r, g, b)
+
+        /** 2.2.9: a dark text colour turned light for a dark background (its hue kept faintly); light colours stay. */
+        fun lightened(color: Int): Int {
+            val r = Color.red(color); val g = Color.green(color); val b = Color.blue(color)
+            if ((0.299 * r + 0.587 * g + 0.114 * b) / 255.0 >= .55) return color
+            fun mix(c: Int, to: Int) = (c * .15f + to * .85f).toInt().coerceIn(0, 255)
+            return Color.argb(Color.alpha(color), mix(r, 0xFB), mix(g, 0xFA), mix(b, 0xF6))
+        }
     }
 }
 
@@ -468,6 +479,10 @@ class TplLayoutRecord {
     val lines = ArrayList<TemplatePagination.TextLine>()
 
     fun keep(top: Float, bottom: Float) { if (bottom > top) keeps += floatArrayOf(top, bottom) }
+
+    /** 2.2.9: the pictures (top, bottom): small ones two to a page, a large one alone (TemplatePagination.pictureBreak). */
+    val pictures = ArrayList<FloatArray>()
+    fun picture(top: Float, bottom: Float) { if (bottom > top) pictures += floatArrayOf(top, bottom) }
 
     fun line(top: Float, bottom: Float, text: String, inColumn: Boolean) {
         if (bottom > top) lines += TemplatePagination.TextLine(top, bottom, text, inColumn)

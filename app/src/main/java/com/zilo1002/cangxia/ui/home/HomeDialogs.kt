@@ -138,6 +138,8 @@ internal fun SettingsDialog(
     onPaletteChange: (String) -> Unit,
     signature: String = "",
     onSignatureChange: (String) -> Unit = {},
+    /** 2.2.9 自定义主题: opens the editor. */
+    onCustomTheme: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val selectedPalette = CangxiaPalettes.current.key
@@ -149,6 +151,15 @@ internal fun SettingsDialog(
                 "appearance" -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                     Text(tr(R.string.appearance_hint))
                     Spacer(Modifier.height(8.dp))
+                    // 2.2.9 自定义主题: the writer's own theme first (choose it, or open its editor).
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val user = CangxiaPalettes.userPalette
+                        RadioButton(selected = selectedPalette == com.zilo1002.cangxia.ui.theme.UserTheme.KEY, enabled = user != null,
+                            onClick = { onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) })
+                        if (user != null) PaletteSwatch(user)
+                        Text(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f))
+                        androidx.compose.material3.TextButton(onClick = onCustomTheme) { Text(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit)) }
+                    }
                     CangxiaPalettes.options.forEach { palette ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),

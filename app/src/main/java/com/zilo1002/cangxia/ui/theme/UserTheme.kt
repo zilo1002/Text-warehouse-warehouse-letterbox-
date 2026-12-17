@@ -1,0 +1,135 @@
+package com.zilo1002.cangxia.ui.theme
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.zilo1002.cangxia.R
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * 2.2.9 自定义主题 (theme id "user"): a built-in theme as the base (paper, ink, pattern), a group of button colours
+ * worked out from one colour (accent, its dark and soft tones, the text on it), and an optional background picture
+ * with its transparency. Kept on this device (preferences "user_theme" + files/user_theme/); built-in ids unchanged.
+ */
+data class UserThemeConfig(
+    val base: String = "warm",
+    /** The button colour (ARGB) the group is built from. */
+    val accent: Int = 0xFFD97757.toInt(),
+    /** File name of the background picture in files/user_theme ("" = none). */
+    val image: String = "",
+    /** 透明度 of the picture, 0 (solid) – 1 (invisible). */
+    val transparency: Float = .4f,
+) {
+    fun encode(): String = JSONObject().put("base", base).put("accent", accent).put("image", image).put("transparency", transparency.toDouble()).toString()
+
+    companion object {
+        fun parse(raw: String?): UserThemeConfig? = runCatching {
+            if (raw.isNullOrBlank()) return null
+            val o = JSONObject(raw)
+            UserThemeConfig(
+                base = o.optString("base", "warm"),
+                accent = o.optInt("accent", 0xFFD97757.toInt()),
+                image = o.optString("image", ""),
+                transparency = o.optDouble("transparency", .4).toFloat().coerceIn(0f, 1f),
+            )
+        }.getOrNull()
+    }
+}
+
+/** The group of button colours made from one colour. */
+data class ButtonColorSet(val accent: Color, val accentDark: Color, val accentSoft: Color, val onAccent: Color)
+
+object UserTheme {
+    const val KEY = "user"
+    private const val PREF = "user_theme"
+    private const val DIR = "user_theme"
+
+    /** Ready-made button colours (赤陶, 海蓝, 松绿, 葡萄紫, 樱粉, 琥珀, 石墨, 薄荷). */
+    val PRESETS: List<Int> = listOf(0xFFD97757, 0xFF3E6FA8, 0xFF3F7D5C, 0xFF7B5EA7, 0xFFE0909F, 0xFFD9A13D, 0xFF4A4F57, 0xFF3FA38F).map { it.toInt() }
+
+    var config by mutableStateOf<UserThemeConfig?>(null)
+        private set
+    var image by mutableStateOf<ImageBitmap?>(null)
+        private set
+
+    fun buttonSet(accent: Color, base: CangxiaPaletteOption): ButtonColorSet {
+        fun mix(a: Color, b: Color, t: Float) = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)
+        val dark = if (base.isDark) accent else mix(accent, Color.Black, .35f)
+        val soft = mix(base.paper, accent, if (base.isDark) .32f else .28f)
+        val on = if (contrastRatio(Color.White, accent) >= contrastRatio(Color(0xFF1F1E1D), accent)) Color.White else Color(0xFF1F1E1D)
+        return ButtonColorSet(accent, dark, soft, on)
+    }
+
+    /** The theme for [cfg] (the picture replaces the base theme's pattern). */
+    fun palette(cfg: UserThemeConfig, hasImage: Boolean = cfg.image.isNotEmpty()): CangxiaPaletteOption {
+        val base = CangxiaPalettes.options.firstOrNull { it.key == cfg.base } ?: CangxiaPalettes.options.first()
+        val set = buttonSet(Color(cfg.accent), base)
+        return base.copy(
+            key = KEY, nameRes = R.string.palette_user,
+            accent = set.accent, accentDark = set.accentDark, accentSoft = set.accentSoft,
+            pattern = if (hasImage) ThemePattern.NONE else base.pattern,
+            card = base.card.copy(onAccent = set.onAccent, stripe = base.card.stripe.map { set.accent }),
+        )
+    }
+
+    fun load(context: Context) {
+        val cfg = UserThemeConfig.parse(context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).getString(PREF, null))
+        config = cfg
+        CangxiaPalettes.userPalette = cfg?.let { palette(it) }
+        image = null
+        if (cfg != null && cfg.image.isNotEmpty()) Thread { image = decode(File(dir(context), cfg.image)) }.start()
+    }
+
+    fun save(context: Context, cfg: UserThemeConfig) {
+        context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit().putString(PREF, cfg.encode()).apply()
+        // Pictures no longer used are removed.
+        dir(context).listFiles().orEmpty().filter { it.name != cfg.image }.forEach { it.delete() }
+        load(context)
+    }
+
+    fun dir(context: Context): File = File(context.filesDir, DIR).apply { mkdirs() }
+
+    /** Copies a picked picture into files/user_theme; returns its file name or null. */
+    fun importImage(context: Context, uri: Uri): String? = runCatching {
+        val name = "bg_" + System.currentTimeMillis() + ".img"
+        context.contentResolver.openInputStream(uri)?.use { input -> File(dir(context), name).outputStream().use { input.copyTo(it) } } ?: return null
+        name
+    }.getOrNull()
+
+    fun decode(file: File): ImageBitmap? = runCatching {
+        if (!file.isFile) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    }.getOrNull()
+}
+
+/** Draws [image] cropped to fill, at opacity 1 − [transparency], over what the modifier before it painted. */
+fun Modifier.themePicture(image: ImageBitmap?, transparency: Float): Modifier = if (image == null) this else drawBehind {
+    val w = size.width; val h = size.height
+    if (w <= 0f || h <= 0f) return@drawBehind
+    val scale = maxOf(w / image.width, h / image.height)
+    val sw = (w / scale).toInt().coerceIn(1, image.width)
+    val sh = (h / scale).toInt().coerceIn(1, image.height)
+    drawImage(
+        image, srcOffset = IntOffset((image.width - sw) / 2, (image.height - sh) / 2), srcSize = IntSize(sw, sh),
+        dstSize = IntSize(w.toInt(), h.toInt()), alpha = (1f - transparency).coerceIn(0f, 1f),
+    )
+}
+
+/** The current theme's picture (only for 自定义主题). */
+fun Modifier.userThemePicture(): Modifier =
+    if (CangxiaPalettes.current.key != UserTheme.KEY) this else themePicture(UserTheme.image, UserTheme.config?.transparency ?: 1f)

@@ -160,8 +160,11 @@ object CangxiaPalettes {
     private var selected by mutableStateOf(options.first())
     val current: CangxiaPaletteOption get() = selected
 
+    /** 2.2.9 自定义主题 ("user"), or null while none was made. */
+    var userPalette by mutableStateOf<CangxiaPaletteOption?>(null)
+
     fun select(key: String) {
-        selected = options.firstOrNull { it.key == key } ?: options.first()
+        selected = if (key == UserTheme.KEY) userPalette ?: options.first() else options.firstOrNull { it.key == key } ?: options.first()
     }
 }
 
@@ -194,3 +197,11 @@ fun contrastRatio(a: Color, b: Color): Double {
     val lb = lum(b)
     return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
 }
+
+/**
+ * 2.2.9 深色背景自动浅色字: the colour text is drawn in on [background] — [chosen] while it reads (contrast ≥ 3:1),
+ * else whichever of [light] / [dark] stands out more. So a dark colour or a dark picture turns the text light.
+ */
+fun readableInk(chosen: Color, background: Color, light: Color = Color(0xFFFBFAF6), dark: Color = Color(0xFF1F1E1D)): Color =
+    if (contrastRatio(chosen.copy(alpha = 1f), background.copy(alpha = 1f)) >= 3.0) chosen
+    else if (contrastRatio(light, background.copy(alpha = 1f)) >= contrastRatio(dark, background.copy(alpha = 1f))) light else dark

@@ -134,6 +134,7 @@ internal fun EditorAttachmentBlock(
                 }
             },
             fullScreenContent = { PhotoBlock(fileName = item.path, onDelete = null, fullScreen = true) },
+            fullScreenFile = item.path,
             onDelete = onDelete,
             initialScale = item.scale,
             initialRotation = item.rotation,

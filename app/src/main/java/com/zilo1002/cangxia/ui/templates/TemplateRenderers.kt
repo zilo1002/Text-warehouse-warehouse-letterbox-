@@ -29,6 +29,8 @@ class TplInput(
     val fontOverride: android.graphics.Typeface? = null,
     /** 2.2.5 竖排信笺 左对齐 / 右对齐 (ParaStyle.SIDE_LEFT / SIDE_RIGHT; null = right). */
     val verticalSide: String? = null,
+    /** 2.2.9: the letter sits on a dark colour / picture of its own: dark text is drawn light. */
+    val lightInk: Boolean = false,
 ) {
     val name: String get() = template.displayName.ifEmpty { TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty() }
 

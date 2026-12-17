@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.ui.editor.followCursor
+
 import com.zilo1002.cangxia.ui.paper.drawTextRuling
 import com.zilo1002.cangxia.ui.paper.snapToPaperRows
 import androidx.compose.foundation.Canvas
@@ -306,7 +308,9 @@ fun ParaTextField(
         modifier = (if (ruling == null) modifier else modifier
             .drawBehind { drawTextRuling(ruling, layoutHolder.value) }
             .snapToPaperRows(ruling.lineHPx))
-            .defaultMinSize(minHeight = 56.dp),
+            .defaultMinSize(minHeight = 56.dp)
+            // 2.2.9: typing / deleting keeps the cursor's line in view.
+            .followCursor(value, textStyle, visualTransformation, 16.dp, if (ruling == null) 16.dp else 0.dp) { layoutHolder.value },
         textStyle = textStyle,
         visualTransformation = visualTransformation,
         onTextLayout = { layoutHolder.value = it },

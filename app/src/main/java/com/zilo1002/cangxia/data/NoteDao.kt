@@ -21,6 +21,10 @@ interface NoteDao {
     @Query("UPDATE notes SET pinnedAt = :pinnedAt WHERE id = :id")
     suspend fun setPinnedAt(id: Long, pinnedAt: Long): Int
 
+    /** 2.2.9 笔记连线密码: set / change / remove a letter's own lock ("" = none); not an edit (updatedAt kept). */
+    @Query("UPDATE notes SET lockHash = :hash WHERE id = :id")
+    suspend fun setLockHash(id: Long, hash: String): Int
+
     /** 2.0.0: ticking a ☐ / ○ in the reader swaps one character of the body. */
     @Query("UPDATE notes SET body = :body WHERE id = :id")
     suspend fun setBody(id: Long, body: String): Int

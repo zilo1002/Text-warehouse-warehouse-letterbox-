@@ -91,6 +91,8 @@ class MainActivity : ComponentActivity() {
         // UI text follows this activity's configuration; a system-language change recreates the activity.
         com.zilo1002.cangxia.util.L10n.attach(this)
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        // 2.2.9 自定义主题: read first, so "user" can be selected.
+        com.zilo1002.cangxia.ui.theme.UserTheme.load(applicationContext)
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
         // Secure the window before the first frame so a locked diary never shows in recents.
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
@@ -135,6 +137,15 @@ class MainActivity : ComponentActivity() {
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            // 2.2.9 笔记连线密码: letters opened with their own pattern lock again after a minute away from the app.
+            DisposableEffect(lifecycleOwner) {
+                val noteLockObserver = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) com.zilo1002.cangxia.data.NoteLock.onAppStopped(SystemClock.elapsedRealtime())
+                    if (event == Lifecycle.Event.ON_START) com.zilo1002.cangxia.data.NoteLock.onAppStarted(SystemClock.elapsedRealtime())
+                }
+                lifecycleOwner.lifecycle.addObserver(noteLockObserver)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(noteLockObserver) }
             }
             LaunchedEffect(diaryLockEnabled) { applyDiarySecureFlag(diaryLockEnabled) }
             LaunchedEffect(promptRequested, diaryLockEnabled) {
@@ -442,6 +453,12 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+            // 2.2.9 开屏动画: over everything at a cold start when it is on (a tap skips it).
+            var splashShowing by rememberSaveable { mutableStateOf(savedInstanceState == null && com.zilo1002.cangxia.ui.splash.SplashStore.shouldShow(this@MainActivity)) }
+            if (splashShowing) {
+                val splashConfig = remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
+                CangxiaTheme { com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig) { splashShowing = false } }
             }
         }
     }

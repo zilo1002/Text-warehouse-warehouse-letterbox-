@@ -58,7 +58,7 @@ class BackgroundPickerTest {
         assertEquals(1, PaperGroups.count { it.layoutPapers })
         val ruled = BackgroundOptions.map { it.key }.filter { com.zilo1002.cangxia.data.PaperWriting.of(it).ruled }.toSet()
         assertEquals(ruled, LayoutPaperGroup.keys.toSet())
-        assertTrue(LayoutPaperGroup.keys.containsAll(listOf("lined", "narrowLined", "gridPaper", "tianzige", "kraft")))
+        assertTrue(LayoutPaperGroup.keys.containsAll(listOf("lined", "narrowLined", "dottedPaper", "kraft")))
     }
 
     @Test
@@ -78,10 +78,12 @@ class BackgroundPickerTest {
     @Test
     fun newPapersAreAddedAndOldIdsKept() {
         val keys = BackgroundOptions.map { it.key }
-        assertTrue(keys.containsAll(listOf("narrowLined", "tianzige", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment")))
-        assertTrue(keys.containsAll(listOf("paper", "lined", "gridPaper", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper", "plantBorder")))
+        assertTrue(keys.containsAll(listOf("narrowLined", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment")))
+        assertTrue(keys.containsAll(listOf("paper", "lined", "dottedPaper", "kraft", "watercolor", "marble", "blueprint", "starry", "floralPaper", "plantBorder")))
+        // 2.2.9: 方格纸 and 田字格纸 were removed.
+        assertFalse(keys.contains("gridPaper") || keys.contains("tianzige"))
         assertEquals(keys.size, keys.toSet().size)
-        for (key in listOf("narrowLined", "tianzige", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment")) {
+        for (key in listOf("narrowLined", "newsprint", "coldPress", "washi", "matte", "xuan", "parchment")) {
             assertEquals(key, Color(0xFF1F1E1D), backgroundColors(key).second)
             assertTrue(key, com.zilo1002.cangxia.ui.paper.PaperArt.hasArt(key))
         }

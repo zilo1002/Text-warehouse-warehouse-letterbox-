@@ -86,7 +86,6 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("lavender", R.string.bg_lavender, "cute", Color(0xFFF0EAF7)),
     BackgroundOption("lemon", R.string.bg_lemon, "cute", Color(0xFFFBF6DF)),
     BackgroundOption("lined", R.string.bg_lined, "simple", Color(0xFFFFFEFA)),
-    BackgroundOption("gridPaper", R.string.bg_grid_paper, "simple", Color(0xFFF7FAFC)),
     BackgroundOption("dottedPaper", R.string.bg_dotted_paper, "simple", Color(0xFFFFFEFA)),
     BackgroundOption("kraft", R.string.bg_kraft, "classic", Color(0xFFE6D0AD)),
     BackgroundOption("watercolor", R.string.bg_watercolor, "classic", Color(0xFFF4EDE3)),
@@ -96,7 +95,6 @@ val BackgroundOptions: List<BackgroundOption> = listOf(
     BackgroundOption("floralPaper", R.string.bg_floral_paper, "cute", Color(0xFFF8F1EA)),
     // 2.2.5: two more rulings and six paper materials (textures drawn by PaperArt).
     BackgroundOption("narrowLined", R.string.bg_narrow_lined, "simple", Color(0xFFFFFEFA)),
-    BackgroundOption("tianzige", R.string.bg_tianzige, "simple", Color(0xFFFFFDF8)),
     BackgroundOption("newsprint", R.string.bg_newsprint, "classic", Color(0xFFECE8DD)),
     BackgroundOption("coldPress", R.string.bg_cold_press, "classic", Color(0xFFF8F5EE)),
     BackgroundOption("washi", R.string.bg_washi, "classic", Color(0xFFF4EFE4)),
@@ -118,10 +116,10 @@ data class PaperGroup(
     constructor(@androidx.annotation.StringRes titleRes: Int, first: String, second: String) : this(titleRes, listOf(first, second))
 }
 
-/** 2.2.6 版面适配纸: 横线, 窄横线, 方格, 田字格, 点阵 and 牛皮横线 — the text lines up with their rules. */
+/** 2.2.6 版面适配纸: 横线, 窄横线, 点阵 and 牛皮横线 — the text lines up with their rules (2.2.9: 方格 / 田字格 removed). */
 val LayoutPaperGroup = PaperGroup(
     R.string.paper_group_layout,
-    listOf("lined", "narrowLined", "gridPaper", "tianzige", "dottedPaper", "kraft"),
+    listOf("lined", "narrowLined", "dottedPaper", "kraft"),
     layoutPapers = true,
 )
 
@@ -155,7 +153,7 @@ fun backgroundColors(key: String): Pair<Color, Color> {
         require(hex.length == 6)
         Color(0xFF000000L or hex.toLong(16))
     }.getOrNull() }
-    val option = BackgroundOptions.firstOrNull { it.key == key }
+    val option = BackgroundOptions.firstOrNull { it.key == com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) }
     val background = customColor ?: option?.background ?: Color(0xFFFBFAF6)
     val text = when {
         customColor != null -> {

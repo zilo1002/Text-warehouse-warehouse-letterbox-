@@ -170,4 +170,43 @@ class TemplatePaginationTest {
             assertFalse(seg.srcBottom > b[0] + .01f && seg.srcBottom < b[1] - .01f)
         }
     }
+
+    // ———— 2.2.9: whole blocks and pictures only; small pictures two to a page, a large one alone ————
+
+    private fun textLines(from: Float, to: Float) = generateSequence(from) { it + 30f }.takeWhile { it + 20f <= to }
+        .map { TextLine(it, it + 20f, "\u4E00\u53E5\u3002") }.toList()
+
+    private fun contentPieces(plan: TemplatePagination.Plan) = plan.pages.map { p -> p.segments.filter { !it.chrome } }
+
+    @Test
+    fun aThirdSmallPictureStartsTheNextPage() {
+        val pics = listOf(floatArrayOf(20f, 120f), floatArrayOf(140f, 240f), floatArrayOf(260f, 360f))
+        val map = TemplatePagination.breakMap(pics, textLines(380f, 1400f))
+        val plan = TemplatePagination.plan(1500f, 1400f, a4, map, pictures = pics)
+        assertEquals(Kind.PAGED, plan.kind)
+        assertEquals(260f, contentPieces(plan)[0].single().srcBottom, .5f)
+        plan.pages.forEach { assertCovered(it) }
+    }
+
+    @Test
+    fun aLargePictureGetsAPageOfItsOwn() {
+        val pic = floatArrayOf(100f, 400f)
+        val map = TemplatePagination.breakMap(listOf(pic), textLines(10f, 95f) + textLines(410f, 1400f))
+        val plan = TemplatePagination.plan(1500f, 1400f, a4, map, pictures = listOf(pic))
+        val pieces = contentPieces(plan)
+        assertEquals(100f, pieces[0].single().srcBottom, .5f)
+        assertEquals(100f, pieces[1].single().srcTop, .5f)
+        assertEquals(400f, pieces[1].single().srcBottom, .5f)
+    }
+
+    @Test
+    fun noPictureIsEverCutEvenWhenTallerThanAPage() {
+        val pic = floatArrayOf(60f, 900f)
+        val map = TemplatePagination.breakMap(listOf(pic), textLines(0f, 55f) + textLines(910f, 1700f))
+        val plan = TemplatePagination.plan(1800f, 1700f, a4, map, pictures = listOf(pic))
+        val all = contentPieces(plan).flatten()
+        assertTrue(all.any { it.srcTop <= 60.5f && it.srcBottom >= 899.5f })
+        assertTrue(all.none { it.srcBottom > 60.5f && it.srcBottom < 899.5f })
+        plan.pages.forEach { assertCovered(it) }
+    }
 }

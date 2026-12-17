@@ -4,6 +4,7 @@ import com.zilo1002.cangxia.data.CHINESE_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.CIRCLED_IDEOGRAPH_BULLET
 import com.zilo1002.cangxia.data.FINANCIAL_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.ORDINAL_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.PAREN_CHINESE_BULLET
 import com.zilo1002.cangxia.data.STEMS_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.NumberedBullets
 
@@ -67,6 +68,8 @@ val BulletStyles: List<BulletStyle> = listOf(
     BulletStyle(STEMS_NUMBERED_BULLET, R.string.bullet_numbers),
     BulletStyle(FINANCIAL_NUMBERED_BULLET, R.string.bullet_numbers),
     BulletStyle(ORDINAL_NUMBERED_BULLET, R.string.bullet_numbers),
+    // 2.2.9: （一）（二）（三）.
+    BulletStyle(PAREN_CHINESE_BULLET, R.string.bullet_numbers),
     BulletStyle("★", R.string.bullet_star),
     BulletStyle("🌲", R.string.bullet_tree),
     BulletStyle("☁", R.string.bullet_cloud),
@@ -118,7 +121,8 @@ fun nextBulletForLine(line: String, previous: String? = null): String? {
     if (numbered.isNotEmpty()) {
         val continuing = previous?.let { p -> numbered.filter { (style, n, _) -> style.read(p)?.first == n - 1 } }.orEmpty()
         val (style, number, length) = continuing.firstOrNull() ?: numbered.minBy { it.second }
-        return if (bare.length <= length) "" else style.format(number + 1) + " "
+        // 2.2.9 自动编号: the new item is app-made (no-break space after it); the editor numbers it by its place.
+        return if (bare.length <= length) "" else style.format(number + 1) + com.zilo1002.cangxia.data.NumberedLists.TAG
     }
     for (style in BulletStyles) {
         if (style.symbol !in numberedBySymbol && trimmed.startsWith(style.symbol)) {
@@ -126,6 +130,13 @@ fun nextBulletForLine(line: String, previous: String? = null): String? {
         }
     }
     return null
+}
+
+/** 2.2.9: the picker's text size for a style: long numbered markers (第一、 / （一）) smaller so they fit a cell whole. */
+fun bulletPreviewSizeSp(symbol: String): Int = when {
+    !isNumberedBullet(symbol) -> 28
+    bulletPreview(symbol).length >= 3 -> 15
+    else -> 22
 }
 
 /** The picker's two groups: symbols, then numbering styles. */
@@ -177,10 +188,13 @@ fun BulletPickerSheet(
                                 .padding(vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            // 2.2.9: three-character markers (第一、 / （一）) shrink instead of wrapping (only 「第」 showed).
+                            val preview = bulletPreview(style.symbol)
                             Text(
-                                text = bulletPreview(style.symbol),
+                                text = preview,
                                 maxLines = 1,
-                                fontSize = if (isNumberedBullet(style.symbol)) 22.sp else 28.sp,
+                                softWrap = false,
+                                fontSize = bulletPreviewSizeSp(style.symbol).sp,
                                 textAlign = TextAlign.Center,
                             )
                             if (shouldShowBulletStyleLabel(style.symbol)) {

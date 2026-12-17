@@ -146,6 +146,7 @@ fun TemplateCanvas(input: TplInput, modifier: Modifier = Modifier, onTapItem: ((
             drawIntoCanvas { c ->
                 val p = TplPainter(c.nativeCanvas, s)
                 p.pageH = heightDp
+                p.lightInk = input.lightInk
                 renderer.draw(p, input)
             }
         }
@@ -167,6 +168,8 @@ fun rememberTemplateInput(
     fontOverride: android.graphics.Typeface? = null,
     /** 2.2.5 竖排信笺: which side the columns sit on. */
     verticalSide: String? = null,
+    /** 2.2.9: dark text drawn light on the writer's dark background. */
+    lightInk: Boolean = false,
 ): TplInput? {
     val context = LocalContext.current
     val lang = templateLanguage(LocalConfiguration.current.locales[0])
@@ -178,13 +181,13 @@ fun rememberTemplateInput(
         }
     }
     val loaded = pictures ?: return null
-    return remember(template, doc, drawBackground, sample, loaded, lang, month, fontOverride, verticalSide) {
+    return remember(template, doc, drawBackground, sample, loaded, lang, month, fontOverride, verticalSide, lightInk) {
         TplInput(
             template = template, doc = doc, lang = lang,
             photo = { i -> loaded.first.getOrNull(i) },
             art = { name -> loaded.second[name] },
             drawBackground = drawBackground, sample = sample, month = month,
-            fontOverride = fontOverride, verticalSide = verticalSide,
+            fontOverride = fontOverride, verticalSide = verticalSide, lightInk = lightInk,
         )
     }
 }
@@ -209,6 +212,8 @@ fun TemplateLetter(
     onToggleChoice: ((Int) -> Unit)? = null,
     /** 25 月度回顾: the month's numbers, read from the letters on this device. */
     month: com.zilo1002.cangxia.data.templates.MonthStats? = null,
+    /** 2.2.9: the letter's own background is dark (the reader's text turned light): draw dark text light. */
+    lightInk: Boolean = false,
 ) {
     val photos = remember(note.body, attachments) { templatePhotoPaths(note.body, attachments) }
     val tags = remember(note.tags) { note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() } }
@@ -226,7 +231,7 @@ fun TemplateLetter(
     val side = remember(note.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle).verticalSide }
     val input = rememberTemplateInput(
         template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false, month = month,
-        fontOverride = face, verticalSide = side,
+        fontOverride = face, verticalSide = side, lightInk = lightInk && note.backgroundKey != template.background,
     ) ?: return
     TemplateCanvas(input, modifier, onTapItem = onToggleChoice?.let { toggle -> { i -> nthChoiceMarkOffset(note.body, i)?.let(toggle) } })
 }

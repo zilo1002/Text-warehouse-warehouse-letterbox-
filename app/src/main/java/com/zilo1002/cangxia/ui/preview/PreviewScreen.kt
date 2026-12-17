@@ -141,6 +141,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.ui.graphics.luminance
 
 /** Parses "#RRGGBB" / "#AARRGGBB" (or the same without "#"); [fallback] on bad input. */
 private fun parseHexColor(hex: String, fallback: Color): Color {
@@ -355,7 +356,7 @@ fun PreviewScreen(
     // Same rule as the editor: on a dark background the default ink is
     // unreadable, so fall back to the background's light text colour
     // unless the user picked a font colour.
-    val effectiveTextColor =
+    val chosenTextColor =
         if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
             backgroundTextColor != CangxiaInk
         ) {
@@ -363,6 +364,11 @@ fun PreviewScreen(
         } else {
             fontColor
         }
+    // 2.2.9: whatever colour was chosen, on a dark paper / picture the text turns light (and dark on a light one).
+    val effectiveTextColor = com.zilo1002.cangxia.ui.theme.readableInk(
+        chosenTextColor,
+        if (photoColors != null) (if (photoColors.lightText) Color.Black else Color.White) else pageBackground,
+    )
     val hintColor = if (backgroundTextColor != CangxiaInk) {
         backgroundTextColor.copy(alpha = 0.6f)
     } else {
@@ -471,6 +477,60 @@ fun PreviewScreen(
     val searchMatchCount = segmentMatches.sumOf { it.size }
     val scrollScope = rememberCoroutineScope()
     BackHandler(enabled = searchOpen) { searchOpen = false; searchQuery = ""; searchIndex = 0 }
+    // 2.2.9 笔记连线密码: a locked letter opens only with its own pattern (until a minute away from the app).
+    if (current != null && !com.zilo1002.cangxia.data.NoteLock.isOpen(current)) {
+        com.zilo1002.cangxia.ui.lock.NoteUnlockGate(
+            title = current.title,
+            lockHash = current.lockHash,
+            onUnlocked = { com.zilo1002.cangxia.data.NoteLock.markOpen(current.id) },
+            onCancel = onBack,
+        )
+        return
+    }
+    var lockDialog by remember { mutableStateOf<com.zilo1002.cangxia.ui.lock.PatternMode?>(null) }
+    lockDialog?.let { mode ->
+        com.zilo1002.cangxia.ui.lock.PatternLockDialog(
+            mode = mode,
+            currentHash = current?.lockHash.orEmpty(),
+            onResult = { hash ->
+                lockDialog = null
+                scope.launch {
+                    if (viewModel.setLockHash(noteId, hash)) {
+                        if (hash.isNotEmpty()) com.zilo1002.cangxia.data.NoteLock.markOpen(noteId)
+                        note = viewModel.loadNoteWithAttachments(noteId).first ?: note
+                        Toast.makeText(context, tr(if (hash.isEmpty()) R.string.note_lock_removed else R.string.note_lock_saved), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onDismiss = { lockDialog = null },
+        )
+    }
+    // 2.2.9 Word: the same letter as a .docx (title, paragraphs, template fields, pictures), saved or shared.
+    var docxReadyFile by remember { mutableStateOf<File?>(null) }
+    val docxLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(DocxExport.MIME)) { uri ->
+        val ready = docxReadyFile
+        docxReadyFile = null
+        if (uri != null && ready != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out -> ready.inputStream().use { it.copyTo(out) } } ?: error(tr(R.string.docx_failed))
+                }
+            }.onSuccess { Toast.makeText(context, tr(R.string.docx_saved), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.docx_failed), Toast.LENGTH_LONG).show() }
+        }
+    }
+    fun exportDocx(share: Boolean) {
+        val saved = note ?: return
+        val forDoc = attachments.toList()
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { DocxExport.writeToCache(context, saved, forDoc) } }
+                .onSuccess { file ->
+                    if (share) DocxExport.share(context, file)
+                    else { docxReadyFile = file; docxLauncher.launch(file.name) }
+                }
+                .onFailure { Toast.makeText(context, tr(R.string.docx_failed), Toast.LENGTH_LONG).show() }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, current?.envelopeCropX ?: .5f, current?.envelopeCropY ?: .5f, fallback = pageBackground)
@@ -576,6 +636,15 @@ fun PreviewScreen(
                                 showPdfOptions = true
                             }
                         })
+                        DropdownMenuItem(text = { Text(tr(R.string.save_as_docx)) }, onClick = { menuExpanded = false; exportDocx(share = false) })
+                        DropdownMenuItem(text = { Text(tr(R.string.share_docx)) }, onClick = { menuExpanded = false; exportDocx(share = true) })
+                        // 2.2.9 笔记连线密码: set / change / remove this letter's own pattern.
+                        if (note?.lockHash.isNullOrEmpty()) {
+                            DropdownMenuItem(text = { Text(tr(R.string.note_lock_set)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.SET })
+                        } else {
+                            DropdownMenuItem(text = { Text(tr(R.string.note_lock_change)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.CHANGE })
+                            DropdownMenuItem(text = { Text(tr(R.string.note_lock_remove)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.REMOVE })
+                        }
                         // 2.2.7 复制全文: title + body as plain text (media / dividers left out; template fields stay "label：value" lines).
                         DropdownMenuItem(text = { Text(tr(R.string.copy_all_text)) }, onClick = {
                             menuExpanded = false
@@ -673,6 +742,7 @@ fun PreviewScreen(
                             note = current,
                             attachments = attachments,
                             month = monthStats,
+                            lightInk = effectiveTextColor.luminance() > .5f,
                             onToggleChoice = { at ->
                                 val id = current.id
                                 val snapshot = !tickedSinceOpen

@@ -88,6 +88,7 @@ import androidx.compose.runtime.saveable.listSaver
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
+import com.zilo1002.cangxia.ui.theme.userThemePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
@@ -127,14 +128,21 @@ fun HomeScreen(
     onUpdateBannerOpen: () -> Unit = {},
 ) {
     val updateBanner by viewModel.updateBanner.collectAsState()
-    val notes by viewModel.notes.collectAsState()
+    val notesRaw by viewModel.notes.collectAsState()
+    // 2.2.9 笔记连线密码: lists and cards show a locked letter's title and a lock, never its text or pictures.
+    val notes = remember(notesRaw) { notesRaw.map { com.zilo1002.cangxia.data.NoteLock.masked(it, tr(R.string.note_locked_preview)) } }
+    val lockedIds = remember(notesRaw) { notesRaw.filter { it.lockHash.isNotEmpty() }.map { it.id }.toSet() }
     val homeScrollTop by viewModel.homeScrollTop.collectAsState()
-    val galleryAttachments by viewModel.galleryAttachments.collectAsState()
+    val galleryAttachmentsRaw by viewModel.galleryAttachments.collectAsState()
+    val galleryAttachments = remember(galleryAttachmentsRaw, lockedIds) { galleryAttachmentsRaw.filter { it.noteId !in lockedIds } }
     val allAttachments by viewModel.allAttachments.collectAsState()
-    val attachmentsByNote = remember(allAttachments) { allAttachments.groupBy { it.noteId } }
+    val attachmentsByNote = remember(allAttachments, lockedIds) { allAttachments.filter { it.noteId !in lockedIds }.groupBy { it.noteId } }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var backupDialogOpen by remember { mutableStateOf(false) }
+    var clearCacheSize by remember { mutableStateOf<Long?>(null) }
+    var splashOpen by remember { mutableStateOf(false) }
+    var userThemeOpen by remember { mutableStateOf(false) }
     var backupBusy by remember { mutableStateOf(false) }
     val backupStatus by viewModel.backupStatus.collectAsState()
     var tagBrowserOpen by remember { mutableStateOf(false) }
@@ -313,12 +321,33 @@ fun HomeScreen(
         )
     }
 
+    // 2.2.9 清理缓存: asks first (with the size), then frees only cache files and says how much.
+    clearCacheSize?.let { bytes ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { clearCacheSize = null },
+            title = { Text(tr(R.string.clear_cache)) },
+            text = { Text(tr(R.string.clear_cache_confirm, android.text.format.Formatter.formatShortFileSize(context, bytes))) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    clearCacheSize = null
+                    scope.launch {
+                        val freed = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.clear(context) }
+                        Toast.makeText(context, tr(R.string.clear_cache_done, android.text.format.Formatter.formatShortFileSize(context, freed)), Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text(tr(R.string.clear_cache_action)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { clearCacheSize = null }) { Text(tr(R.string.cancel)) } },
+        )
+    }
+    if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsDialog(onDismiss = { splashOpen = false })
+    if (userThemeOpen) UserThemeDialog(onSaved = { userThemeOpen = false; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false })
     if (settingsOpen) {
         SettingsDialog(
             section = settingsSection,
             diaryLockEnabled = diaryLockEnabled,
             onDiaryLockChange = onDiaryLockChange,
             onPaletteChange = onPaletteChange,
+            onCustomTheme = { userThemeOpen = true },
             signature = signature,
             onSignatureChange = { value ->
                 signature = value.take(SignaturePreference.MAX_LENGTH)
@@ -395,6 +424,11 @@ fun HomeScreen(
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
                 onTrash = { scope.launch { drawerState.close(); onTrashClick() } },
+                onClearCache = {
+                    scope.launch { drawerState.close() }
+                    scope.launch { clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) } }
+                },
+                onSplash = { splashOpen = true; scope.launch { drawerState.close() } },
                 onShare = {
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -410,7 +444,7 @@ fun HomeScreen(
     ) {
     Scaffold(
         // 1.9.0 主题: the theme's colour and backdrop pattern behind the letters.
-        modifier = Modifier.themeBackdrop(CangxiaPalettes.current),
+        modifier = Modifier.themeBackdrop(CangxiaPalettes.current).userThemePicture(),
         containerColor = Color.Transparent,
         topBar = {
             HomeTopBar(

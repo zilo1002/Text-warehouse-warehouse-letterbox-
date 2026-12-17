@@ -114,6 +114,8 @@ class MigrationChainTest {
             assertEquals("", first.stickers)
             // 2.2.0 (version 13): 模板市集.
             assertEquals("", first.templateId)
+            // 2.2.9 (version 14): 笔记连线密码.
+            assertEquals("", first.lockHash)
             assertEquals("没有标题的信", notes.getValue(7).body)
 
             val draft = db.draftDao().getByKey("new")
@@ -158,6 +160,6 @@ class MigrationChainTest {
         assertEquals(1, steps.first().first)
         steps.zipWithNext().forEach { (a, b) -> assertEquals(a.second, b.first) }
         steps.forEach { (from, to) -> assertEquals(from + 1, to) }
-        assertEquals(13, steps.last().second)
+        assertEquals(14, steps.last().second)
     }
 }

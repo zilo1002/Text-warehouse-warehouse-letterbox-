@@ -12,15 +12,16 @@ class PaperWritingTest {
         assertEquals(PaperRule.LINES, PaperWriting.of("lined").rule)
         assertEquals(PaperRule.LINES, PaperWriting.of("narrowLined").rule)
         assertTrue(PaperWriting.of("narrowLined").lineHeightEm!! < PaperWriting.of("lined").lineHeightEm!!)
-        assertEquals(PaperRule.GRID, PaperWriting.of("gridPaper").rule)
-        assertEquals(PaperRule.TIANZIGE, PaperWriting.of("tianzige").rule)
     }
 
     @Test
-    fun tianzigeGivesEachCharacterAWholeCell() {
-        val w = PaperWriting.of("tianzige")
-        // A CJK glyph is 1 em wide: with the spacing it takes exactly one cell, and the cell is one line tall.
-        assertEquals(w.lineHeightEm!!, 1f + w.letterSpacingEm!!, 1e-4f)
+    fun removedPapersFallBackToLined() {
+        // 2.2.9: 方格纸 / 田字格纸 are gone; letters that used them are written on 横线.
+        for (key in listOf("gridPaper", "tianzige")) {
+            assertEquals("lined", PaperWriting.resolveKey(key))
+            assertEquals(PaperWriting.of("lined"), PaperWriting.of(key))
+        }
+        assertEquals("kraft", PaperWriting.resolveKey("kraft"))
     }
 
     @Test
@@ -38,8 +39,7 @@ class PaperWritingTest {
     fun theWritersOwnSpacingWins() {
         assertEquals(2.2f, PaperWriting.lineHeightEm("lined", 2.2f), 0f)
         assertEquals(1.75f, PaperWriting.lineHeightEm("lined", null), 0f)
-        assertEquals(.1f, PaperWriting.letterSpacingEm("tianzige", .1f), 0f)
-        assertEquals(.5f, PaperWriting.letterSpacingEm("tianzige", null), 0f)
+        assertEquals(.1f, PaperWriting.letterSpacingEm("lined", .1f), 0f)
         assertNull(PaperWriting.of("newsprint").letterSpacingEm)
     }
 
@@ -55,7 +55,7 @@ class PaperWritingTest {
     @Test
     fun layoutPapersAllFollowTheText() {
         // 2.2.6 版面适配纸: 横线, 窄横线, 方格, 田字格, 点阵 and 牛皮纸 all draw their lines from the text.
-        for (key in listOf("lined", "narrowLined", "gridPaper", "tianzige", "dottedPaper", "kraft")) assertTrue(key, PaperWriting.of(key).ruled)
+        for (key in listOf("lined", "narrowLined", "dottedPaper", "kraft")) assertTrue(key, PaperWriting.of(key).ruled)
         assertEquals(PaperRule.LINES, PaperWriting.of("kraft").rule)
         assertEquals(PaperRule.DOTS, PaperWriting.of("dottedPaper").rule)
     }
@@ -63,10 +63,7 @@ class PaperWritingTest {
     @Test
     fun gridCellsHoldOneCharacterWhateverTheLineHeight() {
         // A CJK glyph is 1 em: glyph + spacing = cell = one line, also when the writer changed 行间距.
-        assertEquals(.5f, PaperWriting.letterSpacingEm("gridPaper", null, null), 1e-4f)
-        assertEquals(.5f, PaperWriting.letterSpacingEm("tianzige", null, null), 1e-4f)
-        assertEquals(1f, PaperWriting.letterSpacingEm("tianzige", null, 2f), 1e-4f)
-        assertEquals(.2f, PaperWriting.letterSpacingEm("tianzige", .2f, 2f), 1e-4f)
+        assertEquals(0f, PaperWriting.letterSpacingEm("gridPaper", null, null), 1e-4f)
         assertEquals(0f, PaperWriting.letterSpacingEm("lined", null, 2f), 0f)
         assertEquals(.06f, PaperWriting.letterSpacingEm("xuan", null, null), 1e-4f)
         for (em in listOf(1.2f, 1.5f, 2f, 2.6f)) assertEquals(em, 1f + PaperWriting.cellLetterSpacingEm(em), 1e-4f)

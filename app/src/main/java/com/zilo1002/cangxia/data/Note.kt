@@ -78,4 +78,7 @@ data class Note(
     /** 2.2.0 模板市集: the template the letter is laid out with (e.g. "09"); "" = a plain letter. */
     @ColumnInfo(defaultValue = "''")
     val templateId: String = "",
+    /** 2.2.9 笔记连线密码: this letter's own pattern lock as a salted hash (see [NoteLock]); "" = not locked. */
+    @ColumnInfo(defaultValue = "''")
+    val lockHash: String = "",
 )

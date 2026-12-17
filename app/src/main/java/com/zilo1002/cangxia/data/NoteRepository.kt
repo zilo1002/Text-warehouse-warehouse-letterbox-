@@ -200,6 +200,9 @@ class NoteRepository(private val db: AppDatabase) {
     suspend fun setPinned(noteId: Long, pinned: Boolean, now: Long = System.currentTimeMillis()): Boolean =
         noteDao.setPinnedAt(noteId, if (pinned) now.coerceAtLeast(1) else 0) > 0
 
+    /** 2.2.9 笔记连线密码: [hash] from NoteLock.hash, or "" to remove the lock. */
+    suspend fun setLockHash(noteId: Long, hash: String): Boolean = noteDao.setLockHash(noteId, hash) > 0
+
     /** 2.0.0: tick / untick the choice mark at [at] in a saved letter; returns the new body, or null. */
     /**
      * 2.0.8: the tick updates 修改时间, and with [snapshot] (the first tick since the letter was opened) the state
@@ -238,7 +241,8 @@ class NoteRepository(private val db: AppDatabase) {
         val (restored, restoredAttachments) = NoteRevisionSnapshot.decode(revision.snapshotJson)
         val now = System.currentTimeMillis()
         addRevision(current, currentAttachments, now)
-        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now, deletedAt = current.deletedAt, pinnedAt = current.pinnedAt))
+        noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now, deletedAt = current.deletedAt, pinnedAt = current.pinnedAt,
+            lockHash = current.lockHash, backgroundKey = PaperWriting.resolveKey(restored.backgroundKey)))
         attachmentDao.deleteByNote(noteId)
         restoredAttachments.forEachIndexed { index, item ->
             attachmentDao.insert(Attachment(noteId = noteId, kind = item.kind, path = item.path,

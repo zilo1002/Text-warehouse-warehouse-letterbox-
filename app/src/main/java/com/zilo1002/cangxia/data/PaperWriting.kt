@@ -57,15 +57,18 @@ data class PaperWriting(
         /** Text size the whole-page ruling is drawn for where no text sets it (templates, previews). */
         const val DEFAULT_TEXT_SP = 18f
 
-        fun of(backgroundKey: String): PaperWriting = when (backgroundKey) {
+        /** 2.2.9: papers that were removed (方格纸, 田字格纸); letters that used them are written on 横线 instead. */
+        val RETIRED_PAPERS = setOf("gridPaper", "tianzige")
+
+        /** The paper a stored key means now: a retired paper becomes 横线 ("lined"); every other key is itself. */
+        fun resolveKey(key: String): String = if (key in RETIRED_PAPERS) "lined" else key
+
+        fun of(backgroundKey: String): PaperWriting = when (resolveKey(backgroundKey)) {
             "lined" -> PaperWriting(lineHeightEm = 1.75f, rule = PaperRule.LINES)
             "narrowLined" -> PaperWriting(lineHeightEm = 1.4f, rule = PaperRule.LINES)
-            // 2.2.6: 方格 cells also take one CJK character each (letter spacing pads the glyph out to the cell).
-            "gridPaper" -> PaperWriting(lineHeightEm = 1.5f, letterSpacingEm = .5f, rule = PaperRule.GRID)
             // 2.2.6: 牛皮纸's printed lines and 点阵纸's dots follow the text too (版面适配纸).
             "kraft" -> PaperWriting(lineHeightEm = 1.8f, rule = PaperRule.LINES)
             "dottedPaper" -> PaperWriting(lineHeightEm = 1.5f, rule = PaperRule.DOTS)
-            "tianzige" -> PaperWriting(lineHeightEm = 1.5f, letterSpacingEm = .5f, rule = PaperRule.TIANZIGE)
             "xuan", "washi" -> PaperWriting(lineHeightEm = 1.9f, letterSpacingEm = .06f, sidePaddingDp = 12f)
             "newsprint" -> PaperWriting(lineHeightEm = 1.4f)
             else -> PLAIN

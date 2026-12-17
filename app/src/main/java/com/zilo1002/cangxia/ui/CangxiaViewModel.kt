@@ -260,6 +260,9 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** 1.8.6 置顶: pinned letters list first on every home view. */
     suspend fun setPinned(id: Long, pinned: Boolean): Boolean = repository.setPinned(id, pinned)
 
+    /** 2.2.9 笔记连线密码. */
+    suspend fun setLockHash(id: Long, hash: String): Boolean = repository.setLockHash(id, hash)
+
     suspend fun toggleChoice(id: Long, at: Int, snapshot: Boolean): Note? = repository.toggleChoice(id, at, snapshot)
 
     /** Letters in the 回收站, most recently deleted first. */

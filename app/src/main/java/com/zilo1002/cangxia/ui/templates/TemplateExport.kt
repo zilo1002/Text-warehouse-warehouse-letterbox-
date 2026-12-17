@@ -3,6 +3,7 @@ package com.zilo1002.cangxia.ui.templates
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.Note
@@ -48,7 +49,22 @@ object TemplateExport {
             photo = { i -> bitmaps.getOrNull(i) }, art = { decor[it] },
             drawBackground = note.backgroundKey == template.background, sample = false, month = month,
             fontOverride = face, verticalSide = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle).verticalSide,
+            lightInk = note.backgroundKey != template.background && darkBackground(context, note),
         )
+    }
+
+    /** 2.2.9: the letter's uploaded background picture (decoded at most 1600 px), or null. */
+    fun photoBackground(context: Context, note: Note): com.zilo1002.cangxia.ui.photo.PhotoBackdrop? =
+        if (!com.zilo1002.cangxia.ui.photo.hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) null
+        else com.zilo1002.cangxia.ui.photo.PhotoBackdropCache.load(context, note.envelopeBackgroundPath, 1600)
+
+    /** 2.2.9: whether the letter's own background (colour, paper or picture under its scrim) needs light text. */
+    fun darkBackground(context: Context, note: Note): Boolean {
+        photoBackground(context, note)?.let { photo ->
+            val percent = com.zilo1002.cangxia.ui.photo.PhotoScrim.read(context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE))
+            return com.zilo1002.cangxia.ui.photo.photoPalette(photo.luminance, percent).lightText
+        }
+        return com.zilo1002.cangxia.ui.preview.ExportPaper.isDark(note.backgroundKey)
     }
 
     /** Height of the drawing in design dp (340 dp wide). */
@@ -68,11 +84,22 @@ object TemplateExport {
         if (!input.drawBackground) {
             // 2.2.5: the letter's own paper in full — colour, texture, pattern and rules — as the reader shows it.
             canvas.save(); canvas.clipRect(0f, 0f, widthPx, heightDp * s)
-            com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, note.backgroundKey, widthPx, heightDp * s, s, fill = true,
-                style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
+            val photo = photoBackground(context, note)
+            if (photo != null) {
+                // 2.2.9: the letter's own background picture, cropped round its focus, under the reader's scrim.
+                val bmp = photo.bitmap.asAndroidBitmap()
+                val (off, size) = com.zilo1002.cangxia.ui.photo.cropSourceRect(bmp.width, bmp.height, widthPx, heightDp * s, note.envelopeCropX, note.envelopeCropY)
+                canvas.drawBitmap(bmp, android.graphics.Rect(off.x, off.y, off.x + size.width, off.y + size.height), android.graphics.RectF(0f, 0f, widthPx, heightDp * s),
+                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                val palette = com.zilo1002.cangxia.ui.photo.photoPalette(photo.luminance, com.zilo1002.cangxia.ui.photo.PhotoScrim.read(context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)))
+                canvas.drawColor(palette.scrim.toArgb())
+            } else {
+                com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, note.backgroundKey, widthPx, heightDp * s, s, fill = true,
+                    style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
+            }
             canvas.restore()
         }
-        val p = TplPainter(canvas, s).also { it.pageH = heightDp; it.chromeOnly = chrome; it.keepMax = keepMax }
+        val p = TplPainter(canvas, s).also { it.pageH = heightDp; it.chromeOnly = chrome; it.keepMax = keepMax; it.lightInk = input.lightInk }
         renderer.draw(p, input)
         if (chrome) return
         val placed = StickerLayer.parse(note.stickers)
@@ -130,7 +157,7 @@ object TemplateExport {
             for ((_, box) in StickerCanvas.boxes(placed, 340f, bodyWidthDp)) record.keep(box.top, box.bottom)
         }
         val map = TemplatePagination.breakMap(record.keeps, record.lines)
-        return TemplatePagination.plan(hDp, record.contentBottom, pageH, map) to hDp
+        return TemplatePagination.plan(hDp, record.contentBottom, pageH, map, pictures = record.pictures) to hDp
     }
 
     /** 2.2.6: one planned page drawn onto [canvas] ([widthPx] wide): each strip of the drawing where the plan puts it. */

@@ -448,12 +448,13 @@ object BackupManager {
         .put("paraStyle", paraStyle).put("pinnedAt", pinnedAt)
         .put("stickers", stickers)
         .put("templateId", templateId)
+        .put("lockHash", lockHash)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
         envelopeStyle = optString("envelopeStyle", "plain"), createdAt = getLong("createdAt"),
         updatedAt = optLong("updatedAt", getLong("createdAt")), mood = optString("mood"),
-        tags = optString("tags"), backgroundKey = optString("backgroundKey", "paper"),
+        tags = optString("tags"), backgroundKey = PaperWriting.resolveKey(optString("backgroundKey", "paper")),
         fontFamily = optString("fontFamily", "default"), fontSizeSp = optDouble("fontSizeSp", 18.0).toFloat(),
         fontColorHex = optString("fontColorHex", "#1F1E1D"), textAlign = optString("textAlign", "left"),
         fold = optString("fold", "none"), foldPaperSize = optString("foldPaperSize", "a4"),
@@ -464,6 +465,7 @@ object BackupManager {
         paraStyle = optString("paraStyle", ""), pinnedAt = optLong("pinnedAt", 0L).coerceAtLeast(0L),
         stickers = optString("stickers", ""),
         templateId = optString("templateId", ""),
+        lockHash = optString("lockHash", "").takeIf { NoteLock.isValidHash(it) }.orEmpty(),
     )
 }
 

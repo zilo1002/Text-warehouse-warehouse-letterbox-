@@ -23,6 +23,9 @@ internal object WaterfallThumbCache {
 
     fun peek(attachment: Attachment): ImageBitmap? = cache.get(key(attachment))
 
+    /** 2.2.9 清理缓存: drops the decoded covers (they are decoded again when shown). */
+    fun clear() = cache.evictAll()
+
     /** Decodes off the main thread (call from Dispatchers.IO). Null when the file is gone or cannot be read. */
     fun load(context: Context, attachment: Attachment): ImageBitmap? {
         cache.get(key(attachment))?.let { return it }

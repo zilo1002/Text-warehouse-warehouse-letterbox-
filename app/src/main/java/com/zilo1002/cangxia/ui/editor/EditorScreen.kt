@@ -204,6 +204,9 @@ fun EditorScreen(
 
     var title by remember { mutableStateOf("") }
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
+    // 2.2.9 笔记连线密码: the lock of a letter not yet opened with its pattern in this run ("" = open).
+    var lockGateHash by remember { mutableStateOf("") }
+    var lockGateTitle by remember { mutableStateOf("") }
     // 1.5.7: no envelope is chosen when writing. The stored style is kept untouched for old notes;
     // the stack view derives every envelope from the note's own paper colour instead.
     var envelopeStyle by remember { mutableStateOf("plain") }
@@ -302,11 +305,12 @@ fun EditorScreen(
         if (noteId != null && noteId > 0) {
             val (note, savedAttachments) = viewModel.loadNoteWithAttachments(noteId)
             note?.let {
+                if (!com.zilo1002.cangxia.data.NoteLock.isOpen(it)) { lockGateHash = it.lockHash; lockGateTitle = it.title }
                 createdAt = it.createdAt
                 timestampEdited = false
                 mood = it.mood
                 tags = parseTags(it.tags)
-                backgroundKey = it.backgroundKey
+                backgroundKey = com.zilo1002.cangxia.data.PaperWriting.resolveKey(it.backgroundKey)
                 fontFamily = it.fontFamily
                 fontSizeSp = it.fontSizeSp
                 fontColorHex = it.fontColorHex
@@ -325,7 +329,8 @@ fun EditorScreen(
                 attachments.addAll(savedAttachments.map(EditorAttachment::fromAttachment))
                 if (draft == null) {
                     title = it.title
-                    bodyState = TextFieldValue(it.body)
+                    // 2.2.9 自动编号: lists the old numbering typed become live lists (only the space after a marker changes).
+                    bodyState = TextFieldValue(com.zilo1002.cangxia.data.NumberedLists.migrate(it.body))
                     envelopeStyle = it.envelopeStyle
                 }
             }
@@ -351,13 +356,13 @@ fun EditorScreen(
         if (baselineSignature == null) baselineSignature = editorSignature()
         if (draft != null) {
             title = draft.title
-            bodyState = TextFieldValue(draft.body)
+            bodyState = TextFieldValue(com.zilo1002.cangxia.data.NumberedLists.migrate(draft.body))
             envelopeStyle = draft.envelopeStyle
             runCatching {
                 val rich = JSONObject(draft.richJson)
                 mood = rich.optString("mood", mood)
                 tags = parseTags(rich.optString("tags", tags.joinToString(",")))
-                backgroundKey = rich.optString("backgroundKey", backgroundKey)
+                backgroundKey = com.zilo1002.cangxia.data.PaperWriting.resolveKey(rich.optString("backgroundKey", backgroundKey))
                 fontFamily = rich.optString("fontFamily", fontFamily)
                 fontSizeSp = rich.optDouble("fontSizeSp", fontSizeSp.toDouble()).toFloat()
                 fontColorHex = rich.optString("fontColorHex", fontColorHex)
@@ -401,12 +406,9 @@ fun EditorScreen(
     }
     // 1.6.8: lines aligned on their own keep their alignment while lines are added or removed above them.
     val alignTrackedText = remember { arrayOfNulls<String>(1) }
-    LaunchedEffect(bodyState.text, loaded) {
-        val now = bodyState.text
-        if (!loaded) { alignTrackedText[0] = null; return@LaunchedEffect }
-        val previous = alignTrackedText[0]
-        alignTrackedText[0] = now
-        if (previous != null && previous != now) {
+    /** Keeps per-line alignment / paragraph choices and character marks with their text across one edit. */
+    fun remapStyles(previous: String, now: String) {
+        run {
             var spec = LineAlign.parse(textAlign)
             if (spec.lines.isNotEmpty()) spec = spec.remapped(previous, now)
             // Pasted several lines: keep each line's alignment from where it was copied (quote left, author right).
@@ -422,6 +424,37 @@ fun EditorScreen(
                 if (para != paraStyle) paraStyle = para
             }
         }
+    }
+    LaunchedEffect(bodyState.text, loaded) {
+        val now = bodyState.text
+        if (!loaded) { alignTrackedText[0] = null; return@LaunchedEffect }
+        val previous = alignTrackedText[0]
+        alignTrackedText[0] = now
+        if (previous != null && previous != now) remapStyles(previous, now)
+    }
+
+    /**
+     * 2.2.9 自动编号: after an edit ([before] → [value]) every numbered paragraph shows its place in its list. Each
+     * number change is applied as its own small edit, so alignment, paragraph choices, marks and the cursor stay put.
+     */
+    fun renumbered(value: TextFieldValue, before: String): TextFieldValue {
+        val edits = com.zilo1002.cangxia.data.NumberedLists.edits(value.text)
+        if (edits.isEmpty() || !loaded) return value
+        val tracked = alignTrackedText[0]
+        if (tracked != null && tracked != value.text) remapStyles(tracked, value.text) else if (tracked == null && before != value.text) remapStyles(before, value.text)
+        var text = value.text
+        var selStart = value.selection.start
+        var selEnd = value.selection.end
+        for (e in edits) {
+            val next = text.substring(0, e.start) + e.text + text.substring(e.end)
+            remapStyles(text, next)
+            val d = e.text.length - (e.end - e.start)
+            fun shift(o: Int) = when { o >= e.end -> o + d; o > e.start -> e.start + minOf(o - e.start, e.text.length); else -> o }
+            selStart = shift(selStart); selEnd = shift(selEnd)
+            text = next
+        }
+        alignTrackedText[0] = text
+        return TextFieldValue(text, TextRange(selStart.coerceIn(0, text.length), selEnd.coerceIn(0, text.length)))
     }
     SideEffect {
         if (loaded) {
@@ -525,14 +558,31 @@ fun EditorScreen(
                 }
             }
         }
-        bodyState = value
+        bodyState = renumbered(value, old.text)
         showBodyError = false
     }
 
     fun insertBullet(symbol: String) {
-        val index = com.zilo1002.cangxia.ui.editor.features.numberedItemCount(bodyState.text, symbol)
-        insertAtCursor(bulletForLine(symbol, index) + " ")
         sheet = null
+        if (!com.zilo1002.cangxia.ui.editor.features.isNumberedBullet(symbol)) {
+            insertAtCursor(bulletForLine(symbol, 0) + " ")
+            return
+        }
+        // 2.2.9 自动编号: a numbered style goes at the start of the cursor's paragraph (replacing its own number, if
+        // it has one); the number itself comes from the paragraph's place in its list.
+        val before = bodyState.text
+        val cursor = bodyState.selection.start.coerceIn(0, before.length)
+        val lineStart = if (cursor == 0) 0 else before.lastIndexOf('\n', cursor - 1) + 1
+        val lineEnd = before.indexOf('\n', lineStart).let { if (it < 0) before.length else it }
+        val lead = before.substring(lineStart, lineEnd).let { it.length - it.trimStart(' ', '\u3000', '\t').length }
+        val at = lineStart + lead
+        val existing = com.zilo1002.cangxia.data.NumberedLists.items(before).firstOrNull { it.markerStart == at }
+        val removeEnd = existing?.let { it.markerEnd + 1 } ?: at
+        val marker = com.zilo1002.cangxia.data.NumberedLists.marker(symbol, 1)
+        val text = before.substring(0, at) + marker + before.substring(removeEnd)
+        val d = marker.length - (removeEnd - at)
+        fun shift(o: Int) = if (o >= removeEnd) o + d else if (o > at) at + marker.length else o
+        bodyState = renumbered(TextFieldValue(text, TextRange(shift(bodyState.selection.start), shift(bodyState.selection.end))), before)
     }
 
     /** 1.8.6: removes the 分割线 token stored at [start, end) (only if it is still there). */
@@ -997,7 +1047,7 @@ fun EditorScreen(
     // On a dark background the default ink is unreadable, so fall back to
     // the background's own light text colour — unless the user picked a
     // font colour, in which case their choice stands.
-    val effectiveTextColor =
+    val chosenTextColor =
         if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
             backgroundTextColor != CangxiaInk
         ) {
@@ -1005,6 +1055,11 @@ fun EditorScreen(
         } else {
             fontColor
         }
+    // 2.2.9: whatever colour was chosen, on a dark paper / picture the text turns light (and dark on a light one).
+    val effectiveTextColor = com.zilo1002.cangxia.ui.theme.readableInk(
+        chosenTextColor,
+        if (photoColors != null) (if (photoColors.lightText) Color.Black else Color.White) else pageBackground,
+    )
     val hintColor = if (backgroundTextColor != CangxiaInk) {
         backgroundTextColor.copy(alpha = 0.6f)
     } else {
@@ -1063,6 +1118,15 @@ fun EditorScreen(
         withFieldHints(formattedTransformation(0, 0, lineAlign, paraSpec, softPaper))
     }
 
+    if (lockGateHash.isNotEmpty()) {
+        com.zilo1002.cangxia.ui.lock.NoteUnlockGate(
+            title = lockGateTitle,
+            lockHash = lockGateHash,
+            onUnlocked = { noteId?.let { com.zilo1002.cangxia.data.NoteLock.markOpen(it) }; lockGateHash = "" },
+            onCancel = onBack,
+        )
+        return
+    }
     Box(Modifier.fillMaxSize().onGloballyPositioned { layoutRefs[0] = it }) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
@@ -1324,7 +1388,9 @@ fun EditorScreen(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 640.dp)
                             .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
                             .padding(horizontal = paperWriting.sidePaddingDp.dp)
-                            .then(paperRuleModifier),
+                            .then(paperRuleModifier)
+                            // 2.2.9: typing / deleting keeps the cursor's line in view.
+                            .followCursor(bodyState, paperStyle(MaterialTheme.typography.bodyLarge.copy(fontFamily = textFontFamily, fontWeight = textFontWeight, fontSize = fontSizeSp.sp, textAlign = textAlignment)), singleFieldTransformation),
                     )
                 } else {
                     Column(

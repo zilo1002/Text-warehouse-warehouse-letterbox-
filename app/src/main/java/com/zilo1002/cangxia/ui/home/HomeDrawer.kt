@@ -27,10 +27,14 @@ internal fun HomeDrawerContent(
     onCalendar: () -> Unit,
     onMedia: () -> Unit,
     onAppearance: () -> Unit,
+    /** 2.2.9 开屏动画. */
+    onSplash: () -> Unit = {},
     onSecurity: () -> Unit,
     onTags: () -> Unit,
     onBackup: () -> Unit,
     onTrash: () -> Unit = {},
+    /** 2.2.9 清理缓存. */
+    onClearCache: () -> Unit = {},
     onShare: () -> Unit,
     onAbout: () -> Unit,
 ) {
@@ -44,10 +48,12 @@ internal fun HomeDrawerContent(
         NavigationDrawerItem(label = { Text(tr(R.string.calendar_title)) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.drawer_media)) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.settings_appearance)) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.splash_title)) }, selected = false, onClick = onSplash, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.settings_diary_lock)) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.tags_manage)) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.trash_title)) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.backup_title)) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { Text(tr(R.string.clear_cache)) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.drawer_share)) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.about_title)) }, selected = false, onClick = onAbout, modifier = Modifier.padding(horizontal = 12.dp))
         }

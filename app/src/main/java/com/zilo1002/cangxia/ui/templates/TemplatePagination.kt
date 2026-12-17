@@ -117,7 +117,11 @@ object TemplatePagination {
      * The pages for a drawing [totalH] dp tall whose content ends at [contentBottom], on pages [pageH] dp tall.
      * [original] (原版输出) gives one page of the whole drawing, exactly as it is shown.
      */
-    fun plan(totalH: Float, contentBottom: Float, pageH: Float, map: BreakMap, original: Boolean = false, band: Float = BAND): Plan {
+    fun plan(
+        totalH: Float, contentBottom: Float, pageH: Float, map: BreakMap, original: Boolean = false, band: Float = BAND,
+        /** 2.2.9: the pictures (top, bottom), for the picture rule of [pictureBreak]. */
+        pictures: List<FloatArray> = emptyList(),
+    ): Plan {
         if (original || pageH <= 0f) return Plan(Kind.ORIGINAL, listOf(Page(totalH, listOf(Segment(0f, totalH, 0f)), long = true)), totalH)
         // The real height: the content and a little room, then the drawing's bottom edge (frame, margin).
         val cEnd = minOf(totalH - band, maxOf(contentBottom + TAIL_PAD, band * 2)).coerceAtLeast(0f)
@@ -143,7 +147,7 @@ object TemplatePagination {
             val top = if (first) 0f else band
             val room = pageH - top - band
             val remaining = cEnd - pos
-            if (!first && top + remaining + band <= pageH * LONG_PAGE_LIMIT) {
+            if (!first && top + remaining + band <= pageH * LONG_PAGE_LIMIT && pictureBreak(pos, cEnd, room, pictures, map) >= cEnd - .5f) {
                 // The rest fits on one last page (a long one when taller than a standard page).
                 val h = maxOf(pageH, top + remaining + band)
                 val segs = ArrayList<Segment>()
@@ -163,7 +167,11 @@ object TemplatePagination {
                 val alt = map.breakIn(pos, pos + longRoom, room * MIN_FILL)
                 if (alt != null && alt - pos > room && (br == null || alt > br)) { br = alt; h = top + (alt - pos) + band }
             }
-            val end = br ?: (pos + room) // nothing breakable at all: cut at the page foot (never happens with text)
+            // 2.2.9: never cut: with nothing breakable in reach the page grows to the end of the piece at its foot.
+            var end = br ?: spanEnd(map.relaxed, pos + room)
+            end = pictureBreak(pos, end, room, pictures, map)
+            if (end - pos > room + .5f) h = maxOf(h, top + (end - pos) + band)
+            else if (h > pageH + .5f && top + (end - pos) + band < h) h = maxOf(pageH, top + (end - pos) + band)
             val segs = ArrayList<Segment>()
             if (!first) segs += Segment(0f, band, 0f, chrome = true)
             segs += Segment(pos, end, top)
@@ -172,6 +180,44 @@ object TemplatePagination {
             pos = end
         }
         return Plan(Kind.PAGED, pages, realH)
+    }
+
+    /** A picture taller than this share of a page's room is "large": it gets a page of its own. */
+    const val LARGE_PICTURE = .5f
+
+    /** At most this many small pictures share a page. */
+    const val PICTURES_PER_PAGE = 2
+
+    /** The bottom of the merged span holding [y] (y itself when it is free). */
+    fun spanEnd(merged: List<FloatArray>, y: Float): Float {
+        for (sp in merged) if (sp[0] < y && sp[1] > y) return sp[1]
+        return y
+    }
+
+    /**
+     * 2.2.9 picture rule for a page from [pos] that would end at [end]: a large picture (taller than [LARGE_PICTURE]
+     * of the room) stands alone — the page breaks before it when something is above it, else right after it; small
+     * pictures go at most [PICTURES_PER_PAGE] to a page (the page breaks before the next one). A picture is never cut.
+     */
+    fun pictureBreak(pos: Float, end: Float, room: Float, pictures: List<FloatArray>, map: BreakMap): Float {
+        if (pictures.isEmpty()) return end
+        val onPage = pictures.filter { it[0] >= pos - .5f && it[0] < end - .5f }.sortedBy { it[0] }
+        var out = end
+        var small = 0
+        for (p in onPage) {
+            if (p[0] >= out - .5f) break
+            val large = p[1] - p[0] > room * LARGE_PICTURE
+            val free = p[0] > pos + .5f && map.relaxed.none { it[0] < p[0] - .25f && it[1] > p[0] + .25f }
+            if (large) {
+                out = if (free) p[0] else maxOf(spanEnd(map.relaxed, p[1]), p[1])
+                break
+            }
+            small++
+            if (small > PICTURES_PER_PAGE && free) { out = p[0]; break }
+        }
+        // A picture is never cut at the page foot.
+        for (p in pictures) if (p[0] < out - .25f && p[1] > out + .25f) out = if (p[0] > pos + .5f) p[0] else spanEnd(map.relaxed, p[1])
+        return if (out > pos + .5f) out else end
     }
 
     /**

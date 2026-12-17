@@ -19,8 +19,8 @@ class BulletPickerTest {
     @Test
     fun numberedListHasNoCaptionAndEnterContinues() {
         assertFalse(shouldShowBulletStyleLabel("123"))
-        assertEquals("2. ", nextBulletForLine("1. first item"))
-        assertEquals("8. ", nextBulletForLine("7. second item"))
+        assertEquals("2.\u00A0", nextBulletForLine("1. first item"))
+        assertEquals("8.\u00A0", nextBulletForLine("7. second item"))
     }
 
     @Test
@@ -37,12 +37,12 @@ class BulletPickerTest {
         assertEquals("⑳", bulletForLine("①②③", 19))
         assertEquals("㉑", bulletForLine("①②③", 20))
         assertEquals("㊿", bulletForLine("①②③", 49))
-        assertEquals("c. ", nextBulletForLine("b. second"))
-        assertEquals("C. ", nextBulletForLine("  B. second"))
-        assertEquals("十一、 ", nextBulletForLine("十、第十条"))
-        assertEquals("二十、 ", nextBulletForLine("十九、"+"x"))
-        assertEquals("③ ", nextBulletForLine("② 第二"))
-        assertEquals("(4) ", nextBulletForLine("(3) third"))
+        assertEquals("c.\u00A0", nextBulletForLine("b. second"))
+        assertEquals("C.\u00A0", nextBulletForLine("  B. second"))
+        assertEquals("十一、\u00A0", nextBulletForLine("十、第十条"))
+        assertEquals("二十、\u00A0", nextBulletForLine("十九、"+"x"))
+        assertEquals("③\u00A0", nextBulletForLine("② 第二"))
+        assertEquals("(4)\u00A0", nextBulletForLine("(3) third"))
         assertEquals("", nextBulletForLine("b."))
         assertEquals("", nextBulletForLine("三、"))
         assertEquals("", nextBulletForLine("④"))
@@ -65,7 +65,7 @@ class BulletPickerTest {
         symbols.forEach { assertTrue(it, isNumberedBullet(it)); assertFalse(it, shouldShowBulletStyleLabel(it)) }
         // Enter continues every one of them, and an empty item ends the list.
         for (symbol in symbols) for (n in 0 until 9) {
-            assertEquals("$symbol #$n", bulletForLine(symbol, n + 1) + " ", nextBulletForLine(bulletForLine(symbol, n) + " item"))
+            assertEquals("$symbol #$n", bulletForLine(symbol, n + 1) + "\u00A0", nextBulletForLine(bulletForLine(symbol, n) + " item"))
             assertEquals("$symbol #$n empty", "", nextBulletForLine(bulletForLine(symbol, n)))
         }
         assertEquals("xiv.", bulletForLine("i.", 13))
@@ -80,22 +80,22 @@ class BulletPickerTest {
         assertEquals(null, romanValue("IIII"))
         assertEquals(null, romanValue("VX"))
         for (n in 1..99) assertEquals(n, financialValue(financialNumber(n)))
-        assertEquals("6) ", nextBulletForLine("5) fifth"))
-        assertEquals("(c) ", nextBulletForLine("(b) second"))
+        assertEquals("6)\u00A0", nextBulletForLine("5) fifth"))
+        assertEquals("(c)\u00A0", nextBulletForLine("(b) second"))
     }
 
     @Test
     fun romanAndLetterMarkersAreToldApart() {
         // On its own "i." starts a Roman list, "c." stays a letter.
-        assertEquals("ii. ", nextBulletForLine("i. first"))
-        assertEquals("d. ", nextBulletForLine("c. third"))
-        assertEquals("V. ", nextBulletForLine("IV. four"))
+        assertEquals("ii.\u00A0", nextBulletForLine("i. first"))
+        assertEquals("d.\u00A0", nextBulletForLine("c. third"))
+        assertEquals("V.\u00A0", nextBulletForLine("IV. four"))
         // The line above decides when both read it.
-        assertEquals("j. ", nextBulletForLine("i. ninth", previous = "h. eighth"))
-        assertEquals("ii. ", nextBulletForLine("i. first", previous = "intro"))
-        assertEquals("vi. ", nextBulletForLine("v. five", previous = "iv. four"))
-        assertEquals("w. ", nextBulletForLine("v. twenty-second", previous = "u. twenty-first"))
-        assertEquals("ci. ", nextBulletForLine("c. hundred", previous = "xcix. ninety-nine"))
+        assertEquals("j.\u00A0", nextBulletForLine("i. ninth", previous = "h. eighth"))
+        assertEquals("ii.\u00A0", nextBulletForLine("i. first", previous = "intro"))
+        assertEquals("vi.\u00A0", nextBulletForLine("v. five", previous = "iv. four"))
+        assertEquals("w.\u00A0", nextBulletForLine("v. twenty-second", previous = "u. twenty-first"))
+        assertEquals("ci.\u00A0", nextBulletForLine("c. hundred", previous = "xcix. ninety-nine"))
         // Plain sentences are not list items.
         assertEquals(null, nextBulletForLine("mid. not a list"))
     }
@@ -105,7 +105,7 @@ class BulletPickerTest {
         assertTrue(SymbolBulletStyles.none { isNumberedBullet(it.symbol) })
         assertTrue(NumberedBulletStyles.all { isNumberedBullet(it.symbol) })
         assertEquals(BulletStyles.size, SymbolBulletStyles.size + NumberedBulletStyles.size)
-        assertEquals(17, NumberedBulletStyles.size)
+        assertEquals(18, NumberedBulletStyles.size)
         // 2.2.2 adds numbering styles only: the symbol bullets are the same as in 2.2.1.
         assertEquals(listOf("\u25CF", "\u2605", "\uD83C\uDF32", "\u2601", "\uD83C\uDF38", "\u2764", "\uD83C\uDF81", "\uD83D\uDC3E", "\uD83C\uDF08", "\uD83C\uDF40", "\uD83C\uDF80", "\u2600", "\uD83C\uDF53", "\u2713"), SymbolBulletStyles.map { it.symbol })
         assertEquals(BulletStyles.size, BulletStyles.map { it.symbol }.toSet().size)

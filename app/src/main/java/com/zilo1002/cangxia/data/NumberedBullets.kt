@@ -9,6 +9,9 @@ const val FINANCIAL_NUMBERED_BULLET = "壹贰叁"
 const val ORDINAL_NUMBERED_BULLET = "第一"
 const val CIRCLED_IDEOGRAPH_BULLET = "㊀㊁㊂"
 
+/** 2.2.9: picker key of the （一）（二） style. */
+const val PAREN_CHINESE_BULLET = "（一）"
+
 /** 2.1.0: a numbered bullet style: how item [n] (1-based) is written and how to read the number back. */
 class NumberedBullet(val symbol: String, val format: (Int) -> String, private val pattern: Regex, private val parse: (String) -> Int?) {
     /** The item number at the start of [line] (after leading spaces), the marker's length, or null. */
@@ -127,15 +130,15 @@ fun circledIdeograph(n: Int): String = if (n in 1..10) (0x3280 + n - 1).toChar()
 val NumberedBullets: List<NumberedBullet> = listOf(
     NumberedBullet("123", { "$it." }, Regex("^(\\d+)\\."), { it.toIntOrNull() }),
     // Letters only count as a list item when a space or the line end follows "a." (so "e.g." is not one).
-    NumberedBullet("abc", { lettersOf(it, 'a') + "." }, Regex("^([a-z]{1,2})\\.(?=\\s|$)"), { lettersValue(it, 'a') }),
-    NumberedBullet("ABC", { lettersOf(it, 'A') + "." }, Regex("^([A-Z]{1,2})\\.(?=\\s|$)"), { lettersValue(it, 'A') }),
+    NumberedBullet("abc", { lettersOf(it, 'a') + "." }, Regex("^([a-z]{1,2})\\.(?=[\\s\\u00A0]|$)"), { lettersValue(it, 'a') }),
+    NumberedBullet("ABC", { lettersOf(it, 'A') + "." }, Regex("^([A-Z]{1,2})\\.(?=[\\s\\u00A0]|$)"), { lettersValue(it, 'A') }),
     NumberedBullet(CHINESE_NUMBERED_BULLET, { chineseNumber(it) + "、" }, Regex("^([一二三四五六七八九十]{1,3}|\\d+)、"), { chineseValue(it) }),
     NumberedBullet("①②③", { circledNumber(it) }, Regex("^([\u2460-\u2473\u3251-\u325F\u32B1-\u32BF])"), { circledValue(it[0]) }),
     NumberedBullet("(1)", { "($it)" }, Regex("^\\((\\d+)\\)"), { it.toIntOrNull() }),
     // 2.2.2: more numbering styles; each counts up line by line and continues on Enter like the ones above.
     NumberedBullet("1)", { "$it)" }, Regex("^(\\d+)\\)"), { it.toIntOrNull() }),
-    NumberedBullet("i.", { romanNumber(it).lowercase() + "." }, Regex("^([ivxlcdm]{1,15})\\.(?=\\s|$)"), { romanValue(it) }),
-    NumberedBullet("I.", { romanNumber(it) + "." }, Regex("^([IVXLCDM]{1,15})\\.(?=\\s|$)"), { romanValue(it) }),
+    NumberedBullet("i.", { romanNumber(it).lowercase() + "." }, Regex("^([ivxlcdm]{1,15})\\.(?=[\\s\\u00A0]|$)"), { romanValue(it) }),
+    NumberedBullet("I.", { romanNumber(it) + "." }, Regex("^([IVXLCDM]{1,15})\\.(?=[\\s\\u00A0]|$)"), { romanValue(it) }),
     NumberedBullet("(a)", { "(" + lettersOf(it, 'a') + ")" }, Regex("^\\(([a-z]{1,2})\\)"), { lettersValue(it, 'a') }),
     NumberedBullet("(A)", { "(" + lettersOf(it, 'A') + ")" }, Regex("^\\(([A-Z]{1,2})\\)"), { lettersValue(it, 'A') }),
     NumberedBullet("⑴⑵⑶", { parenthesizedNumber(it) }, Regex("^([\u2474-\u2487])"), { (it[0].code - 0x2474 + 1) }),
@@ -144,5 +147,7 @@ val NumberedBullets: List<NumberedBullet> = listOf(
     NumberedBullet(STEMS_NUMBERED_BULLET, { (STEMS.getOrNull(it - 1)?.toString() ?: it.toString()) + "、" }, Regex("^([甲乙丙丁戊己庚辛壬癸])、"), { STEMS.indexOf(it[0]).takeIf { i -> i >= 0 }?.plus(1) }),
     NumberedBullet(FINANCIAL_NUMBERED_BULLET, { financialNumber(it) + "、" }, Regex("^([零壹贰叁肆伍陆柒捌玖拾]{1,3})、"), { financialValue(it) }),
     NumberedBullet(ORDINAL_NUMBERED_BULLET, { "第" + chineseNumber(it) + "、" }, Regex("^第([一二三四五六七八九十]{1,3}|\\d+)、"), { chineseValue(it) }),
+    // 2.2.9: （一）（二）（三）, the usual second level of Chinese documents.
+    NumberedBullet(PAREN_CHINESE_BULLET, { "（" + chineseNumber(it) + "）" }, Regex("^（([一二三四五六七八九十]{1,3}|\\d+)）"), { chineseValue(it) }),
 )
 

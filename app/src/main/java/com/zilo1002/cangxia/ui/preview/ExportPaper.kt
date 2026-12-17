@@ -20,13 +20,18 @@ internal object ExportPaper {
 
     fun isDark(key: String): Boolean = runCatching { backgroundColors(key).first.luminance() < .4f }.getOrDefault(false)
 
-    /** Body ink: the letter's own colour on light paper (as before), else the paper's light text unless the chosen colour is light. */
+    /**
+     * Body ink: the letter's own colour while it reads on the paper; 2.2.9: otherwise (a dark paper and dark ink, or
+     * the reverse) light or dark ink by contrast, like the editor and the reader.
+     */
     fun ink(note: Note): Int {
         val key = paperKey(note)
-        if (!isDark(key)) return printableInk(note.fontColorHex)
-        val chosen = runCatching { android.graphics.Color.parseColor(if (note.fontColorHex.startsWith("#")) note.fontColorHex else "#" + note.fontColorHex) }.getOrNull()
-        val light = chosen != null && (0.299 * android.graphics.Color.red(chosen) + 0.587 * android.graphics.Color.green(chosen) + 0.114 * android.graphics.Color.blue(chosen)) / 255.0 > .6
-        return if (light) chosen!! or 0xFF000000.toInt() else backgroundColors(key).second.toArgb()
+        val paper = runCatching { backgroundColors(key).first }.getOrDefault(androidx.compose.ui.graphics.Color(0xFFFBFAF6))
+        val chosen = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(if (note.fontColorHex.startsWith("#")) note.fontColorHex else "#" + note.fontColorHex)) }.getOrNull()
+        if (chosen == null) return com.zilo1002.cangxia.ui.theme.readableInk(androidx.compose.ui.graphics.Color(0xFF1F1E1D), paper).toArgb()
+        // The default ink on a dark paper takes the paper's own text colour (gold on 黑金, green on 代码).
+        if (isDark(key) && note.fontColorHex.equals("#1F1E1D", ignoreCase = true)) return backgroundColors(key).second.toArgb()
+        return com.zilo1002.cangxia.ui.theme.readableInk(chosen, paper).toArgb() or 0xFF000000.toInt()
     }
 
     /** Secondary text (dates, labels): the ink at about 60 %. */

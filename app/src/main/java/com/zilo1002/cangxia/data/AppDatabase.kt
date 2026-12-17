@@ -113,6 +113,17 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
 }
 
 /**
+ * 2.2.9: 笔记连线密码 (each letter's own pattern lock, "" for every existing letter); the removed papers 方格纸 and
+ * 田字格纸 become 横线 (the letters keep everything else).
+ */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN lockHash TEXT NOT NULL DEFAULT ''")
+        db.execSQL("UPDATE notes SET backgroundKey = 'lined' WHERE backgroundKey IN ('gridPaper', 'tianzige')")
+    }
+}
+
+/**
  * Every migration, in order. Room must never fall back to a destructive migration:
  * a missing step should crash loudly in testing rather than silently wipe letters.
  * MigrationChainTest builds a version-1 database by hand and runs this whole chain.
@@ -121,6 +132,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
     MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+    MIGRATION_13_14,
 )
 
 /**
@@ -129,7 +141,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
  */
 @Database(
     entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

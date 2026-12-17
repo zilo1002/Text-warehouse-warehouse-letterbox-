@@ -422,6 +422,8 @@ internal class VideoPlayerHolder {
 fun MovableBlock(
     content: @Composable () -> Unit,
     fullScreenContent: (@Composable () -> Unit)? = null,
+    /** 2.2.9: the file shown full screen, for 下载 / 分享 there (null = none). */
+    fullScreenFile: String? = null,
     onDelete: () -> Unit,
     onTransformChange: (scale: Float, rotation: Float, offsetX: Float, offsetY: Float) -> Unit,
     initialScale: Float = 1f,
@@ -487,6 +489,7 @@ fun MovableBlock(
         Dialog(onDismissRequest = { showFullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
                 (fullScreenContent ?: content).invoke()
+                fullScreenFile?.let { MediaSaveShareBar(it, Modifier.align(Alignment.BottomCenter)) }
                 IconButton(onClick = { showFullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(CangxiaPaper, CircleShape)) {
                     Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
                 }

@@ -60,7 +60,9 @@ internal fun trashItemTitle(note: Note): String =
 /** 1.8.0 回收站: deleted letters wait 30 days; restore them or delete them for good. */
 @Composable
 fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
-    val notes by viewModel.trash.collectAsState()
+    val trashRaw by viewModel.trash.collectAsState()
+    // 2.2.9 笔记连线密码: a locked letter shows its title and a lock, never its text.
+    val notes = remember(trashRaw) { trashRaw.map { com.zilo1002.cangxia.data.NoteLock.masked(it, tr(R.string.note_locked_preview)) } }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var confirmForever by remember { mutableStateOf<Note?>(null) }

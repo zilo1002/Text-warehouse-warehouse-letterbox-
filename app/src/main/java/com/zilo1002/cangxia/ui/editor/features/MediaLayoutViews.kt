@@ -294,6 +294,8 @@ fun FullscreenPhotoViewer(fileName: String, onDismiss: () -> Unit) {
             } else {
                 Text(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White)
             }
+            // 2.2.9: 下载 (the original file into the gallery) and 分享.
+            if (!missing) MediaSaveShareBar(fileName, Modifier.align(Alignment.BottomCenter))
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
             }
@@ -356,8 +358,9 @@ fun FullscreenPhotoPager(fileNames: List<String>, startIndex: Int, onDismiss: ()
             }
             if (fileNames.size > 1) Text(
                 "${pager.currentPage + 1} / ${fileNames.size}", color = Color.White,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+                modifier = Modifier.align(Alignment.TopStart).padding(24.dp),
             )
+            fileNames.getOrNull(pager.currentPage)?.let { MediaSaveShareBar(it, Modifier.align(Alignment.BottomCenter)) }
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
             }
@@ -371,6 +374,7 @@ fun FullscreenVideoPlayer(fileName: String, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             VideoBlock(fileName = fileName, onDelete = null, fullScreen = true)
+            MediaSaveShareBar(fileName, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
             }
