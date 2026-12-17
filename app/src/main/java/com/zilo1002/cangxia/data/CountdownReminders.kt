@@ -200,7 +200,7 @@ object CountdownReminders {
             val entry = entries.firstOrNull { it.index == index } ?: entries.first()
             val now = LocalDateTime.now()
             val letterTitle = note.title.trim().ifEmpty { tr(R.string.template_name_28) }
-            val title = if (entry.index == 0) letterTitle else entry.name.ifEmpty { letterTitle }
+            val title = entry.name.ifEmpty { letterTitle }
             // A locked letter's notification says nothing of its text beyond the date's name.
             val text = countdownText(Countdown.left(entry.spec, now))
             ensureChannel(context)
@@ -320,7 +320,7 @@ object CountdownCalendar {
         }
         if (!hasPermission(context)) return
         val letterTitle = note.title.trim().ifEmpty { tr(R.string.template_name_28) }
-        val title = if (entry.index == 0) letterTitle else entry.name.ifEmpty { letterTitle }
+        val title = entry.name.ifEmpty { letterTitle }
         val description = com.zilo1002.cangxia.data.templates.TemplateDoc.parse(template, "", note.body, emptyList(), 0L).text
         val signature = listOf(title, description, target.toString(), spec.repeat.name, TimeZone.getDefault().id).joinToString("\u0001").hashCode().toString()
         if (existing > 0 && prefs.getString(sigKey, null) == signature && exists(context, existing)) return

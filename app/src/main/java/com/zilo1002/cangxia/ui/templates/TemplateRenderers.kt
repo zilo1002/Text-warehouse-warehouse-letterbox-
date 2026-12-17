@@ -31,7 +31,22 @@ class TplInput(
     val verticalSide: String? = null,
     /** 2.2.9: the letter sits on a dark colour / picture of its own: dark text is drawn light. */
     val lightInk: Boolean = false,
+    /** 2.3.2 模板颜色: the writer's text / accent / line colours (ARGB) or null for the template's own. */
+    val inkColor: Int? = null,
+    val accentColor: Int? = null,
+    val lineColor: Int? = null,
+    /** 2.3.2 相框: the pictures the writer added with 「添加照片」, drawn in the template's free space. */
+    val framePhotos: List<Bitmap?> = emptyList(),
 ) {
+    /** 2.3.2: hands the writer's colours to [p]. */
+    fun applyColors(p: TplPainter) { p.inkOverride = inkColor; p.accentOverride = accentColor; p.lineOverride = lineColor }
+
+    /** 2.3.2: the same input with another document (相框 adds invisible lines to make room). */
+    fun withDoc(next: TemplateDoc) = TplInput(
+        template, next, lang, photo, art, drawBackground, sample, month, fontOverride, verticalSide, lightInk,
+        inkColor, accentColor, lineColor, framePhotos,
+    )
+
     val name: String get() = template.displayName.ifEmpty { TemplateCatalog.entry(template.id)?.let { tr(it.nameRes) }.orEmpty() }
 
     fun value(key: String): String = doc.value(key)
@@ -104,7 +119,12 @@ object TemplateRenderers {
     fun get(id: String): TplRenderer? {
         val inner = renderers[id] ?: (if (com.zilo1002.cangxia.data.templates.UserTemplateStore.isUserId(id)) userRenderer else null) ?: return null
         // 2.2.5: the writer's font reaches every drawing through the painter.
-        return TplRenderer { p, d -> p.fontOverride = d.fontOverride; inner.draw(p, d) }
+        // 2.3.2: and the writer's colours; 相框 pictures go in the drawing's largest free space.
+        return TplRenderer { p, d ->
+            p.fontOverride = d.fontOverride
+            d.applyColors(p)
+            if (d.framePhotos.isEmpty()) inner.draw(p, d) else TplFrames.draw(inner, p, d)
+        }
     }
 }
 

@@ -41,6 +41,7 @@ object TemplateExport {
         val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }
         val doc = TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, templatePhotoAnchors(attachments))
         val bitmaps = photos.map { TemplateArt.photo(context, it) }
+        val para = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)
         val decor = TemplateArt.decorFor(template.id).associateWith { TemplateArt.art(context, it) }
         // 2.2.5: the writer's font and the 竖排信笺 side, as the reader draws them.
         val face = template.fontOverride(note.fontFamily)?.let { com.zilo1002.cangxia.ui.editor.features.androidTypefaceFor(context, it) }
@@ -48,8 +49,10 @@ object TemplateExport {
             template = template, doc = doc, lang = templateLanguage(context.resources.configuration.locales[0]),
             photo = { i -> bitmaps.getOrNull(i) }, art = { decor[it] },
             drawBackground = note.backgroundKey == template.background, sample = false, month = month,
-            fontOverride = face, verticalSide = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle).verticalSide,
+            fontOverride = face, verticalSide = para.verticalSide,
             lightInk = note.backgroundKey != template.background && darkBackground(context, note),
+            inkColor = templateColor(para.tplInk), accentColor = templateColor(para.tplAccent), lineColor = templateColor(para.tplLine),
+            framePhotos = doc.frames.map { TemplateArt.photo(context, it) },
         )
     }
 

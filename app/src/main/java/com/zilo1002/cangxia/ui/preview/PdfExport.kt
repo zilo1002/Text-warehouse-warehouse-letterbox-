@@ -147,7 +147,7 @@ fun PdfOptionsDialog(
     onDismiss: () -> Unit,
     onSave: (PdfOptions) -> Unit,
     /** 2.0.1: the first page for these options, drawn as it will be saved (off the main thread). */
-    preview: (suspend (PdfOptions) -> PdfThumb?)? = null,
+    preview: (suspend (PdfOptions) -> PdfResult<PdfThumb?>)? = null,
     /** 2.0.1: tapping the first page opens every page full size. */
     onOpenPreview: (PdfOptions) -> Unit = {},
     /** 2.2.6: a template letter is drawn as its template (columns, alignment, size and date do not apply). */
@@ -156,12 +156,21 @@ fun PdfOptionsDialog(
     preparing: Boolean = false,
 ) {
     var options by remember { mutableStateOf(initial.let { if (it.paper == PdfPaper.ORIGINAL) it.copy(paper = PdfPaper.A4) else it }) }
-    val thumb by androidx.compose.runtime.produceState<PdfThumb?>(null, options, preview) {
-        if (preview != null) {
-            kotlinx.coroutines.delay(250)
-            val next = preview(options)
-            value = next
+    // 2.3.2: the page shown stays until the next one is ready (a stopped or stale job no longer blanks it); a failure
+    // says why under the box instead of leaving 「…」.
+    var thumb by remember { mutableStateOf<PdfThumb?>(null) }
+    var thumbError by remember { mutableStateOf<String?>(null) }
+    var thumbBusy by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(options, preview) {
+        if (preview == null) return@LaunchedEffect
+        thumbBusy = true
+        kotlinx.coroutines.delay(250)
+        when (val r = preview(options)) {
+            is PdfResult.Done -> { r.value?.let { thumb = it }; thumbError = if (r.value == null) tr(R.string.pdf_create_failed) else null }
+            is PdfResult.Failed -> thumbError = tr(R.string.pdf_save_failed, PdfPipeline.shortReason(r.error))
+            PdfResult.Superseded -> {}
         }
+        thumbBusy = false
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -193,10 +202,16 @@ fun PdfOptionsDialog(
                                 Spacer(Modifier.height(4.dp))
                                 Text(tr(R.string.pdf_thumb_pages, shown.pages), fontSize = 12.sp, color = CangxiaMuted)
                             }
-                        } else {
-                            Text("…", color = CangxiaMuted)
+                        } else if (thumbError == null) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.height(22.dp).width(22.dp), strokeWidth = 2.dp, color = CangxiaMuted)
+                        }
+                        if (shown != null && thumbBusy) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                Modifier.align(Alignment.TopEnd).padding(8.dp).height(16.dp).width(16.dp), strokeWidth = 2.dp, color = CangxiaMuted,
+                            )
                         }
                     }
+                    thumbError?.let { Text(it, fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(top = 4.dp)) }
                     Spacer(Modifier.height(12.dp))
                 }
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }

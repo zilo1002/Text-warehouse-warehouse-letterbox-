@@ -104,10 +104,34 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     /** 2.2.9: on a dark background of the writer's own, dark text is drawn in a light ink ([lightened]). */
     var lightInk: Boolean = false
 
+    /** 2.3.2 相框: when set, the vertical bands (dp) of the content's text and pictures, to find free space. */
+    var bands: MutableList<FloatArray>? = null
+
+    /** 2.3.2 模板颜色: the writer's text / accent / line colours (null = the template's own). */
+    var inkOverride: Int? = null
+    var accentOverride: Int? = null
+    var lineOverride: Int? = null
+
+    /** A text colour after the writer's choices: neutral dark text → [inkOverride], coloured text → [accentOverride]. */
+    private fun textColor(color: Int): Int {
+        if (inkOverride == null && accentOverride == null) return if (lightInk) lightened(color) else color
+        val kind = colorKind(color)
+        accentOverride?.let { if (kind == KIND_ACCENT) return withAlpha(it, Color.alpha(color)) }
+        inkOverride?.let { ink ->
+            if (kind == KIND_INK) return withAlpha(ink, Color.alpha(color))
+            if (kind == KIND_SOFT) return withAlpha(ink, (Color.alpha(color) * .62f).toInt())
+        }
+        return if (lightInk) lightened(color) else color
+    }
+
+    /** A rule / border colour after the writer's line colour (decorations keep their own). */
+    private fun strokeColor(color: Int): Int =
+        lineOverride?.takeIf { decorDepth == 0 && colorKind(color) != KIND_LIGHT }?.let { withAlpha(it, Color.alpha(color)) } ?: color
+
     private fun use(font: Font, color: Int): Paint = textPaint.apply {
         typeface = overrideFace(font) ?: TplFonts.get(font.family, font.weight)
         textSize = font.size * s
-        this.color = if (lightInk) lightened(color) else color
+        this.color = textColor(color)
         letterSpacing = 0f
     }
 
@@ -131,6 +155,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
             else -> 0f
         }
         if (backgroundDepth == 0) record?.line((baseline + fm.ascent) / s, (baseline + fm.descent) / s, str, columnDepth > 0)
+        if (backgroundDepth == 0 && decorDepth == 0 && !str.all { it == TplFrames.SPACER }) bands?.add(floatArrayOf((baseline + fm.ascent) / s, (baseline + fm.descent) / s))
         if (!chromeOnly || backgroundDepth > 0) canvas?.drawText(str, px, baseline, p)
         return w / s
     }
@@ -186,7 +211,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         // A rule is kept whole (a page never breaks on it): its band is a little taller than the stroke.
         if (!shape(minOf(y0, y1) - w / 2 - 1f, maxOf(y0, y1) + w / 2 + 1f)) return
         val c = canvas ?: return
-        paint.reset(); paint.isAntiAlias = true; paint.color = color; paint.strokeWidth = w * s; paint.style = Paint.Style.STROKE
+        paint.reset(); paint.isAntiAlias = true; paint.color = strokeColor(color); paint.strokeWidth = w * s; paint.style = Paint.Style.STROKE
         paint.strokeCap = Paint.Cap.BUTT
         c.drawLine(x0 * s, y0 * s, x1 * s, y1 * s, paint)
     }
@@ -205,7 +230,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         paint.reset(); paint.isAntiAlias = true
         if (fill != null) { paint.style = Paint.Style.FILL; paint.color = fill; c.drawRoundRect(rect, radius * s, radius * s, paint) }
         if (stroke != null) {
-            paint.style = Paint.Style.STROKE; paint.color = stroke; paint.strokeWidth = strokeW * s
+            paint.style = Paint.Style.STROKE; paint.color = strokeColor(stroke); paint.strokeWidth = strokeW * s
             val inset = strokeW * s / 2
             rect.inset(inset, inset)
             c.drawRoundRect(rect, max(0f, radius * s - inset), max(0f, radius * s - inset), paint)
@@ -219,7 +244,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         paint.reset(); paint.isAntiAlias = true
         if (fill != null) { paint.style = Paint.Style.FILL; paint.color = fill; c.drawOval(rect, paint) }
         if (stroke != null) {
-            paint.style = Paint.Style.STROKE; paint.color = stroke; paint.strokeWidth = strokeW * s
+            paint.style = Paint.Style.STROKE; paint.color = strokeColor(stroke); paint.strokeWidth = strokeW * s
             rect.inset(strokeW * s / 2, strokeW * s / 2); c.drawOval(rect, paint)
         }
     }
@@ -276,7 +301,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
         if (bmp == null || bmp.width == 0 || bmp.height == 0) return
         // 2.2.6: a picture as tall as the page is its background; any other picture is content, kept whole.
         if (backgroundDepth == 0 && (decorDepth > 0 || h < pageH * .9f)) {
-            if (decorDepth == 0) { record?.keep(t, t + h); record?.picture(t, t + h) }
+            if (decorDepth == 0) { record?.keep(t, t + h); record?.picture(t, t + h); bands?.add(floatArrayOf(t, t + h)) }
             if (chromeOnly) return
         }
         val c = canvas ?: return
@@ -441,6 +466,26 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
             return Color.argb(alpha, (v shr 16) and 255, (v shr 8) and 255, v and 255)
         }
         fun argb(r: Int, g: Int, b: Int, a: Int = 255) = Color.argb(a, r, g, b)
+
+        const val KIND_INK = 0
+        const val KIND_SOFT = 1
+        const val KIND_ACCENT = 2
+        const val KIND_LIGHT = 3
+
+        /** 2.3.2: dark neutral (ink), mid neutral (hints, captions), coloured (titles, accents) or light (on dark). */
+        fun colorKind(color: Int): Int {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(color, hsv)
+            val lum = (0.299f * Color.red(color) + 0.587f * Color.green(color) + 0.114f * Color.blue(color)) / 255f
+            return when {
+                lum > .78f -> KIND_LIGHT
+                hsv[1] >= .32f && hsv[2] >= .28f -> KIND_ACCENT
+                lum > .38f -> KIND_SOFT
+                else -> KIND_INK
+            }
+        }
+
+        fun withAlpha(color: Int, alpha: Int): Int = (color and 0xFFFFFF) or (alpha.coerceIn(0, 255) shl 24)
 
         /** 2.2.9: a dark text colour turned light for a dark background (its hue kept faintly); light colours stay. */
         fun lightened(color: Int): Int {

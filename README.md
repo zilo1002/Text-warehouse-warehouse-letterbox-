@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.3.1-blue)
+![Version](https://img.shields.io/badge/Version-2.3.2-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -105,6 +105,11 @@
 
 ## 📜 版本历史
 
+### [2.3.2] — 2026-12-17
+
+- 新增：模板可换文字颜色，留白处可加照片。
+- 优化：优化了一些细节。
+
 ### [2.3.1] — 2026-12-17
 
 - 新增：倒数纪念日可同时设置多个。
@@ -113,21 +118,6 @@
 ### [2.3.0] — 2026-12-17
 
 - 优化：优化了一些细节。
-
-### [2.2.9] — 2026-12-17
-
-- 新增：笔记可单独设置密码。
-- 新增：分享与导出支持 Word。
-- 新增：侧边栏「清理缓存」。
-- 新增：开屏动画，可用图片或视频。
-- 新增：自定义主题，可换背景图、透明度和按钮颜色。
-- 新增：编号自动排序，删改段落后序号跟着变。
-- 新增：图片、视频和手绘可下载、分享。
-- 新增：模板可换背景颜色和背景图。
-- 优化：模板导出 PDF / Word 不再切断图片和段落。
-- 优化：优化了一些细节。
-
-完整记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 📌 使用提示
 

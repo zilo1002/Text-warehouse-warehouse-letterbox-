@@ -78,6 +78,17 @@
       }
     },
     {
+      "key": "name",
+      "label": {
+        "zh": "名称",
+        "zh-Hant": "名稱",
+        "en": "Name",
+        "ja": "名前",
+        "ko": "이름"
+      },
+      "skeleton": false
+    },
+    {
       "key": "more",
       "label": {
         "zh": "纪念日",

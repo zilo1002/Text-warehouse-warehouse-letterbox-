@@ -80,7 +80,9 @@ object TemplateArt {
 
 /** The letter's photos in reading order: photos placed in the text first, then the others. */
 fun templatePhotoPaths(body: String, attachments: List<Attachment>): List<String> {
-    val photos = attachments.filter { it.kind == "photo" }
+    // 2.3.2: 相框 pictures are drawn in the free space, not in the template's own picture places.
+    val framed = com.zilo1002.cangxia.data.templates.frameAnchors(body)
+    val photos = attachments.filter { it.kind == "photo" && (framed.isEmpty() || InlineMediaAnchors.anchorIdFromExtra(it.extra) !in framed) }
     val byAnchor = photos.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a } }.toMap()
     val inText = InlineMediaAnchors.parse(body).mapNotNull { seg -> seg.anchorId?.let { byAnchor[it] } }
     return (inText + (photos - inText.toSet())).map { it.path }
@@ -170,24 +172,28 @@ fun rememberTemplateInput(
     verticalSide: String? = null,
     /** 2.2.9: dark text drawn light on the writer's dark background. */
     lightInk: Boolean = false,
+    /** 2.3.2 模板颜色: the letter's ParaStyle (its template colours). */
+    colors: com.zilo1002.cangxia.data.ParaStyle? = null,
 ): TplInput? {
     val context = LocalContext.current
     val lang = templateLanguage(LocalConfiguration.current.locales[0])
-    val pictures by produceState<Pair<List<Bitmap?>, Map<String, Bitmap?>>?>(null, template.id, doc.photos, artPhotos) {
+    val pictures by produceState<Triple<List<Bitmap?>, Map<String, Bitmap?>, List<Bitmap?>>?>(null, template.id, doc.photos, doc.frames, artPhotos) {
         value = withContext(Dispatchers.IO) {
             val photos = doc.photos.map { if (artPhotos) TemplateArt.art(context, it) else TemplateArt.photo(context, it) }
             val decor = TemplateArt.decorFor(template.id).associateWith { TemplateArt.art(context, it) }
-            photos to decor
+            Triple(photos, decor, doc.frames.map { TemplateArt.photo(context, it) })
         }
     }
     val loaded = pictures ?: return null
-    return remember(template, doc, drawBackground, sample, loaded, lang, month, fontOverride, verticalSide, lightInk) {
+    return remember(template, doc, drawBackground, sample, loaded, lang, month, fontOverride, verticalSide, lightInk, colors) {
         TplInput(
             template = template, doc = doc, lang = lang,
             photo = { i -> loaded.first.getOrNull(i) },
             art = { name -> loaded.second[name] },
             drawBackground = drawBackground, sample = sample, month = month,
             fontOverride = fontOverride, verticalSide = verticalSide, lightInk = lightInk,
+            inkColor = templateColor(colors?.tplInk), accentColor = templateColor(colors?.tplAccent), lineColor = templateColor(colors?.tplLine),
+            framePhotos = loaded.third,
         )
     }
 }
@@ -228,10 +234,15 @@ fun TemplateLetter(
     val face by produceState<android.graphics.Typeface?>(null, fontKey, cloudReady.size) {
         value = fontKey?.let { key -> withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.editor.features.androidTypefaceFor(context, key) } }
     }
-    val side = remember(note.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle).verticalSide }
+    val para = remember(note.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle) }
     val input = rememberTemplateInput(
         template, doc, drawBackground = note.backgroundKey == template.background, sample = false, artPhotos = false, month = month,
-        fontOverride = face, verticalSide = side, lightInk = lightInk && note.backgroundKey != template.background,
+        fontOverride = face, verticalSide = para.verticalSide, lightInk = lightInk && note.backgroundKey != template.background,
+        colors = para,
     ) ?: return
     TemplateCanvas(input, modifier, onTapItem = onToggleChoice?.let { toggle -> { i -> nthChoiceMarkOffset(note.body, i)?.let(toggle) } })
 }
+
+/** 2.3.2 模板颜色: "RRGGBB" → ARGB, or null for the template's own colour. */
+fun templateColor(hex: String?): Int? =
+    hex?.let { h -> runCatching { android.graphics.Color.parseColor("#" + h.removePrefix("#")) }.getOrNull() }

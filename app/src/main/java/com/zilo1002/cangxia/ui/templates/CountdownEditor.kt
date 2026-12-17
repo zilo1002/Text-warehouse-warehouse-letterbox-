@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,7 +59,6 @@ fun CountdownEditorBar(
     onBody: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val spec = remember(body) { Countdown.spec(template, body) }
     // Re-read the system state after a permission answer or a trip to the settings.
     var stateTick by remember { mutableIntStateOf(0) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -73,12 +71,6 @@ fun CountdownEditorBar(
         stateTick++
         if (!granted) Toast.makeText(context, tr(R.string.countdown_notify_denied), Toast.LENGTH_LONG).show()
     }
-    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        stateTick++
-        if (result.values.all { it }) onBody(Countdown.withField(template, body, "calendar", tr(R.string.countdown_yes), lang))
-        else Toast.makeText(context, tr(R.string.countdown_calendar_denied), Toast.LENGTH_LONG).show()
-    }
-    fun set(key: String, value: String) = onBody(Countdown.withField(template, body, key, value, lang))
     fun askNotify() {
         if (Build.VERSION.SDK_INT >= 33 && !CountdownReminders.canNotify(context)) notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
@@ -88,37 +80,45 @@ fun CountdownEditorBar(
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { CountdownReminders.requestReschedule(context, delayMs = 1_500L) }
     }
-    // 2.3.1 多个纪念日: the extra dates, each written as one 「纪念日：名称｜时间｜重复｜提醒｜日历」 line.
-    val extras = remember(body) { Countdown.entries(template, "", body).drop(1) }
-    fun writeExtras(list: List<Pair<String, Countdown.Spec>>) = onBody(Countdown.withMore(template, body, list.map { (n, sp) ->
+    // 2.3.2: every date is one row (名称 / 时间 / 重复 / 提醒 / 日历 / ✕). Row 0 is the letter's own fields (target, repeat,
+    // remind, calendar, name), so letters from 2.3.0 / 2.3.1 keep their date and alarms; rows 1… are 「纪念日：」 lines.
+    val rows = remember(body) { Countdown.entries(template, "", body) }
+    val extras = rows.drop(1)
+    fun moreLine(n: String, sp: Countdown.Spec) =
         Countdown.formatMore(n, sp.target, countdownRepeatLabel(sp.repeat), countdownRemindLabel(sp.remindMinutes), tr(if (sp.calendar) R.string.countdown_yes else R.string.countdown_no))
-    }, lang))
-    fun updateExtra(i: Int, change: (Pair<String, Countdown.Spec>) -> Pair<String, Countdown.Spec>) =
-        writeExtras(extras.mapIndexed { k, e -> if (k == i) change(e.name to e.spec) else e.name to e.spec })
+    /** [text] with row 0 set to ([name], [sp]). */
+    fun withMain(text: String, name: String, sp: Countdown.Spec): String {
+        var t = text
+        fun put(key: String, value: String) { t = Countdown.withField(template, t, key, value, lang) }
+        put("target", sp.target?.let { Countdown.formatTarget(it) }.orEmpty())
+        put("repeat", countdownRepeatLabel(sp.repeat))
+        put("remind", countdownRemindLabel(sp.remindMinutes))
+        put("calendar", tr(if (sp.calendar) R.string.countdown_yes else R.string.countdown_no))
+        if (name.isNotBlank() || Countdown.entries(template, "", t).first().name.isNotEmpty()) put(Countdown.NAME_KEY, name.replace('\n', ' ').trim())
+        return t
+    }
+    fun writeRows(list: List<Pair<String, Countdown.Spec>>) {
+        val main = list.firstOrNull() ?: ("" to Countdown.Spec(target = null))
+        val text = withMain(body, main.first, main.second)
+        onBody(Countdown.withMore(template, text, list.drop(1).map { (n, sp) -> moreLine(n, sp) }, lang))
+    }
+    fun updateRow(i: Int, change: (Pair<String, Countdown.Spec>) -> Pair<String, Countdown.Spec>) =
+        writeRows(rows.mapIndexed { k, e -> if (k == i) change(e.name to e.spec) else e.name to e.spec })
     var renaming by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
-    fun pickExtraMoment(i: Int?) {
-        val start = i?.let { extras.getOrNull(it)?.spec?.target } ?: LocalDateTime.now().plusDays(1).withHour(9).withMinute(0)
+    fun pickMoment(i: Int?) {
+        val start = i?.let { rows.getOrNull(it)?.spec?.target } ?: LocalDateTime.now().plusDays(1).withHour(9).withMinute(0)
         android.app.DatePickerDialog(context, { _, y, m, d ->
             android.app.TimePickerDialog(context, { _, h, min ->
                 val t = LocalDateTime.of(y, m + 1, d, h, min)
-                if (i == null) writeExtras(extras.map { it.name to it.spec } + ("" to Countdown.Spec(target = t)))
-                else updateExtra(i) { (n, sp) -> n to sp.copy(target = t) }
+                if (i == null) writeRows(rows.map { it.name to it.spec } + ("" to Countdown.Spec(target = t)))
+                else updateRow(i) { (n, sp) -> n to sp.copy(target = t) }
                 askNotify()
             }, start.hour, start.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
         }, start.year, start.monthValue - 1, start.dayOfMonth).show()
     }
-    val calendarExtraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         stateTick++
         if (!result.values.all { it }) Toast.makeText(context, tr(R.string.countdown_calendar_denied), Toast.LENGTH_LONG).show()
-    }
-    fun pickMoment() {
-        val start = spec.target ?: LocalDateTime.now().plusDays(1).withHour(9).withMinute(0)
-        android.app.DatePickerDialog(context, { _, y, m, d ->
-            android.app.TimePickerDialog(context, { _, h, min ->
-                set("target", Countdown.formatTarget(LocalDateTime.of(y, m + 1, d, h, min)))
-                askNotify()
-            }, start.hour, start.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-        }, start.year, start.monthValue - 1, start.dayOfMonth).show()
     }
 
     val shape = RoundedCornerShape(14.dp)
@@ -137,84 +137,64 @@ fun CountdownEditorBar(
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.countdown_moment), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp))
-            Chip(spec.target?.let { Countdown.formatTarget(it) } ?: tr(R.string.countdown_pick), spec.target != null) { pickMoment() }
-        }
-        Text(countdownText(Countdown.left(spec, TplClock.nowLocal())), fontSize = 13.sp, color = textColor)
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.countdown_repeat), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp))
-            for (r in Countdown.Repeat.entries) Chip(countdownRepeatLabel(r), spec.repeat == r) { set("repeat", countdownRepeatLabel(r)) }
-        }
-        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.countdown_remind), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp))
-            for (minutes in Countdown.REMIND_CHOICES) Chip(countdownRemindLabel(minutes), spec.remindMinutes == minutes) {
-                set("remind", countdownRemindLabel(minutes)); askNotify()
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr(R.string.countdown_calendar), fontSize = 13.sp, color = textColor)
-                Text(tr(R.string.countdown_calendar_hint), fontSize = 11.sp, color = hintColor)
-            }
-            Switch(checked = spec.calendar, onCheckedChange = { on ->
-                if (!on) set("calendar", tr(R.string.countdown_no))
-                else if (CountdownCalendar.hasPermission(context)) set("calendar", tr(R.string.countdown_yes))
-                else calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-            })
-        }
-        // 2.3.1: the other dates of this letter, each with its own name, moment, repeat, reminder and calendar.
-        extras.forEachIndexed { i, e ->
-            androidx.compose.material3.HorizontalDivider(color = CangxiaBorder)
+        rows.forEachIndexed { i, e ->
+            if (i > 0) androidx.compose.material3.HorizontalDivider(color = CangxiaBorder)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Chip(e.name.ifEmpty { tr(R.string.countdown_date_name) }, e.name.isNotEmpty()) { renaming = i }
-                Chip(e.spec.target?.let { Countdown.formatTarget(it) } ?: tr(R.string.countdown_pick), e.spec.target != null) { pickExtraMoment(i) }
-                Text("\u2715", fontSize = 15.sp, color = hintColor, modifier = Modifier.clickable {
-                    writeExtras(extras.filterIndexed { k, _ -> k != i }.map { it.name to it.spec })
-                }.padding(horizontal = 8.dp, vertical = 6.dp))
+                Chip(e.spec.target?.let { Countdown.formatTarget(it) } ?: tr(R.string.countdown_pick), e.spec.target != null) { pickMoment(i) }
+                if (rows.size > 1 || e.spec.target != null || e.name.isNotEmpty()) {
+                    Text("\u2715", fontSize = 15.sp, color = hintColor, modifier = Modifier.clickable {
+                        // Removing the first row moves the next one up; removing the only row clears it.
+                        val left = rows.filterIndexed { k, _ -> k != i }.map { it.name to it.spec }
+                        writeRows(left.ifEmpty { listOf("" to Countdown.Spec(target = null)) })
+                    }.padding(horizontal = 8.dp, vertical = 6.dp))
+                }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 Chip(countdownRepeatLabel(e.spec.repeat), e.spec.repeat != Countdown.Repeat.NONE) {
                     val all = Countdown.Repeat.entries
-                    updateExtra(i) { (n, sp) -> n to sp.copy(repeat = all[(all.indexOf(sp.repeat) + 1) % all.size]) }
+                    updateRow(i) { (n, sp) -> n to sp.copy(repeat = all[(all.indexOf(sp.repeat) + 1) % all.size]) }
                 }
                 Chip(countdownRemindLabel(e.spec.remindMinutes), true) {
                     val choices = Countdown.REMIND_CHOICES
-                    updateExtra(i) { (n, sp) -> n to sp.copy(remindMinutes = choices[(choices.indexOf(sp.remindMinutes) + 1).mod(choices.size)]) }
+                    updateRow(i) { (n, sp) -> n to sp.copy(remindMinutes = choices[(choices.indexOf(sp.remindMinutes) + 1).mod(choices.size)]) }
                     askNotify()
                 }
                 Chip(tr(R.string.countdown_calendar_short), e.spec.calendar) {
                     val on = !e.spec.calendar
-                    updateExtra(i) { (n, sp) -> n to sp.copy(calendar = on) }
-                    if (on && !CountdownCalendar.hasPermission(context)) calendarExtraLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                    updateRow(i) { (n, sp) -> n to sp.copy(calendar = on) }
+                    if (on && !CountdownCalendar.hasPermission(context)) calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
                 }
             }
-            Text(countdownText(Countdown.left(e.spec, TplClock.nowLocal())), fontSize = 12.sp, color = textColor)
+            if (e.spec.target != null) Text(countdownText(Countdown.left(e.spec, TplClock.nowLocal())), fontSize = 12.sp, color = textColor)
         }
-        if (extras.size < Countdown.MAX_ENTRIES - 1) {
-            TextButton(onClick = { pickExtraMoment(null) }) { Text(tr(R.string.countdown_add_date), fontSize = 13.sp) }
+        if (rows.size < Countdown.MAX_ENTRIES) {
+            TextButton(onClick = { if (rows.size == 1 && rows[0].spec.target == null) pickMoment(0) else pickMoment(null) }) {
+                Text(tr(R.string.countdown_add_date), fontSize = 13.sp)
+            }
         }
         renaming?.let { i ->
-            var text by remember(i) { androidx.compose.runtime.mutableStateOf(extras.getOrNull(i)?.name.orEmpty()) }
+            var text by remember(i) { androidx.compose.runtime.mutableStateOf(rows.getOrNull(i)?.name.orEmpty()) }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { renaming = null },
                 title = { Text(tr(R.string.countdown_date_name)) },
                 text = { androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, placeholder = { Text(tr(R.string.countdown_date_name_hint)) }) },
-                confirmButton = { TextButton(onClick = { renaming = null; updateExtra(i) { (_, sp) -> text.trim() to sp } }) { Text(tr(R.string.ok)) } },
+                confirmButton = { TextButton(onClick = { renaming = null; updateRow(i) { (_, sp) -> text.trim() to sp } }) { Text(tr(R.string.ok)) } },
                 dismissButton = { TextButton(onClick = { renaming = null }) { Text(tr(R.string.cancel)) } },
             )
         }
-        // Why a reminder might not ring, and the way to fix it (read again after a permission answer or the settings).
+        // Why a reminder might not ring, and the way to fix it — one line each (read again after a permission answer).
+        val hasMoment = rows.any { it.spec.target != null }
         val canNotify = remember(stateTick) { CountdownReminders.canNotify(context) }
         val canExact = remember(stateTick) { CountdownReminders.canExact(context) }
-        if (spec.target != null && !canNotify) {
+        if (hasMoment && !canNotify) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.countdown_notify_off), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                 }) { Text(tr(R.string.countdown_open_settings), fontSize = 12.sp) }
             }
-        } else if (spec.target != null && !canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        } else if (hasMoment && !canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.countdown_exact_off), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
@@ -223,18 +203,12 @@ fun CountdownEditorBar(
                     }
                 }) { Text(tr(R.string.countdown_open_settings), fontSize = 12.sp) }
             }
-        }
-        // 2.3.1: some phones (MIUI / HyperOS, ColorOS, OriginOS, EMUI / HarmonyOS …) hold back a closed app's alarms
-        // unless it may start by itself, run in the background and skip battery optimisation.
-        val hasMoment = spec.target != null || extras.any { it.spec.target != null }
-        if (hasMoment) {
+        } else if (hasMoment) {
+            // 2.3.2: background-run guidance shrunk to one line and one button (details in 使用手册).
             val ignoring = remember(stateTick) { CountdownReminders.ignoresBatteryOptimizations(context) }
-            Text(tr(R.string.countdown_bg_hint), fontSize = 11.sp, color = hintColor)
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                if (!ignoring) TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) { Text(tr(R.string.countdown_battery_button), fontSize = 12.sp) }
-                TextButton(onClick = {
-                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
-                }) { Text(tr(R.string.countdown_app_settings), fontSize = 12.sp) }
+            if (!ignoring) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tr(R.string.countdown_bg_short), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f))
+                TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) { Text(tr(R.string.countdown_battery_button), fontSize = 12.sp) }
             }
         }
     }

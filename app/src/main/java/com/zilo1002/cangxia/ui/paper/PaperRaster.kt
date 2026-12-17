@@ -22,7 +22,7 @@ class PaperRaster(
     private val dp: Float,
     private val ruling: Boolean = true,
     private val style: RuleStyle = RuleStyle.DEFAULT,
-    private val maxPixels: Long = 2_500_000L,
+    private val maxPixels: Long = 1_600_000L,
 ) {
     private var bitmap: Bitmap? = null
     private var failed = false
@@ -49,7 +49,9 @@ class PaperRaster(
         val canvas = Canvas(bmp)
         canvas.scale(w / width, h / height)
         PaperArt.drawPage(canvas, key, width, height, dp, fill = true, ruling = ruling, style = style)
-        bmp
+        // 2.3.2: an immutable copy keeps one picture id, so the PDF stores it once instead of once per page
+        // (a mutable bitmap was embedded again on every page, making long letters slow to write and to preview).
+        bmp.copy(Bitmap.Config.ARGB_8888, false)?.also { bmp.recycle() } ?: bmp
     }.getOrNull()
 
     fun release() {

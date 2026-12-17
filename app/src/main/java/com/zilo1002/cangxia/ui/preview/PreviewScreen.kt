@@ -222,58 +222,53 @@ fun PreviewScreen(
         return tr(R.string.pdf_file_name, stem)
     }
     // 2.2.7: what the live-page PDF was last written from (set inside the PDF lock once the file is complete).
-    // 2.3.1: a newer request bumps PdfJobs.generation first, so an older live-page job gives up instead of making
-    // 下一步 wait behind it; every job runs interruptibly under a time limit and reports failure instead of hanging.
+    // 2.3.2: the live page and 预览 run through one PdfPipeline: a newer live page only stops an older live page, 预览
+    // is never cancelled by one, and a failure toasts its real reason (2.3.1 swallowed it and left the page blank).
     val pdfThumbWritten = remember { java.util.concurrent.atomic.AtomicReference<PdfWriteKey?>(null) }
+    val pdfPipeline = remember { PdfPipeline() }
     var pdfPreparing by remember { mutableStateOf(false) }
     /** Writes the PDF for [chosen] to a cache file (one PDF job at a time), or null with a toast. */
     suspend fun writePdfToCache(saved: Note, chosen: PdfOptions, name: String): File? {
         val forPdf = attachments.toList()
         val wanted = PdfWriteKey(saved to forPdf, chosen)
-        val gen = PdfJobs.generation.incrementAndGet()
-        return runCatching {
-            kotlinx.coroutines.withTimeout(PdfJobs.WRITE_TIMEOUT_MS) {
-                kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
-                    val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                    val thumbFile = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf")
-                    PdfJobs.run {
-                        // 2.2.7: the live page already wrote this exact PDF — copy it instead of writing it again.
-                        val reused = canReusePdf(pdfThumbWritten.get(), wanted, thumbFile.isFile && thumbFile.length() > 0) &&
-                            runCatching { thumbFile.copyTo(file, overwrite = true); true }.getOrDefault(false)
-                        if (!reused) writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen)
-                    }
-                    check(file.isFile && file.length() > 0) { tr(R.string.pdf_create_failed) }
-                    file
-                }
+        val result = pdfPipeline.export(PdfJobs.WRITE_TIMEOUT_MS) { checkpoint ->
+            val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+            val thumbFile = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf")
+            PdfJobs.run {
+                // 2.2.7: the live page already wrote this exact PDF — copy it instead of writing it again.
+                val reused = canReusePdf(pdfThumbWritten.get(), wanted, thumbFile.isFile && thumbFile.length() > 0) &&
+                    runCatching { thumbFile.copyTo(file, overwrite = true); true }.getOrDefault(false)
+                if (!reused) writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen, checkpoint)
             }
-        }.onFailure {
-            if (it is kotlinx.coroutines.CancellationException && it !is kotlinx.coroutines.TimeoutCancellationException) return null
-            val message = if (it is kotlinx.coroutines.TimeoutCancellationException) tr(R.string.pdf_timeout)
-                else tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable))
-            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-        }.getOrNull()
+            check(file.isFile && file.length() > 0) { tr(R.string.pdf_create_failed) }
+            file
+        }
+        return when (result) {
+            is PdfResult.Done -> result.value
+            is PdfResult.Failed -> {
+                val message = if (result.error is PdfTimeoutException) tr(R.string.pdf_timeout)
+                    else tr(R.string.pdf_save_failed, PdfPipeline.shortReason(result.error))
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                null
+            }
+            PdfResult.Superseded -> null
+        }
     }
     val pdfThumbNote = note
     val pdfThumbAttachments = attachments.toList()
-    val pdfThumb: (suspend (PdfOptions) -> PdfThumb?)? = remember(pdfThumbNote, pdfThumbAttachments) {
+    val pdfThumb: (suspend (PdfOptions) -> PdfResult<PdfThumb?>)? = remember(pdfThumbNote, pdfThumbAttachments, pdfPipeline) {
         pdfThumbNote?.let { saved ->
-            val render: suspend (PdfOptions) -> PdfThumb? = { chosen ->
-                val gen = PdfJobs.generation.incrementAndGet()
-                runCatching {
-                    kotlinx.coroutines.withTimeoutOrNull(PdfJobs.THUMB_TIMEOUT_MS) {
-                        kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
-                            val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                            PdfJobs.run {
-                                if (gen != PdfJobs.generation.get()) return@run null
-                                pdfThumbWritten.set(null)
-                                writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen, gen)
-                                pdfThumbWritten.set(PdfWriteKey(saved to pdfThumbAttachments, chosen))
-                                val pages = pdfPageCount(file)
-                                renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
-                            }
-                        }
+            val render: suspend (PdfOptions) -> PdfResult<PdfThumb?> = { chosen ->
+                pdfPipeline.thumb { checkpoint ->
+                    val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                    PdfJobs.run {
+                        pdfThumbWritten.set(null)
+                        writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen, checkpoint)
+                        pdfThumbWritten.set(PdfWriteKey(saved to pdfThumbAttachments, chosen))
+                        val pages = pdfPageCount(file)
+                        renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
                     }
-                }.getOrNull()
+                }
             }
             render
         }
@@ -1258,11 +1253,9 @@ internal fun readerPlainText(note: Note): String {
  * [liveGen] (the options sheet's live page only): the job gives up as soon as a newer PDF is wanted. Every job stops
  * between pages when its thread is interrupted (its coroutine was cancelled or ran out of time).
  */
-private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions(), liveGen: Int = -1) {
-    val checkpoint = {
-        PdfJobs.checkpoint()
-        if (liveGen >= 0 && liveGen != PdfJobs.generation.get()) throw InterruptedException("newer PDF wanted")
-    }
+private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions(), stop: () -> Unit = {}) {
+    // 2.3.2: [stop] (from PdfPipeline) throws between pages when the job is cancelled or a newer live page is wanted.
+    val checkpoint = { stop() }
     // 2.2.0 模板市集: a template letter is printed as the reader draws it; 2.2.6: paged by its content (TemplatePagination).
     if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper, checkpoint)) return
     if (options.paper == PdfPaper.ORIGINAL) {
@@ -1680,8 +1673,6 @@ private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss
         title = { Text(tr(R.string.export_menu)) },
         text = {
             Column {
-                Text(tr(R.string.export_choose_hint), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
-                Spacer(Modifier.height(8.dp))
                 for ((label, action) in EXPORT_CHOICES.map { it to (if (it == R.string.export_pdf) onPdf else onWord) }) {
                     Text(
                         tr(label), style = MaterialTheme.typography.bodyLarge,

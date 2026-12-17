@@ -1117,7 +1117,7 @@
     <string name="note_lock_mismatch">The two patterns differ, draw a new one</string>
     <string name="note_lock_removed">Password removed</string>
     <string name="note_lock_saved">Password set</string>
-    <string name="save_as_docx">Export as Word</string>
+    <string name="save_as_docx">Word</string>
     <string name="share_docx">Share as Word</string>
     <string name="docx_saved">Word file saved</string>
     <string name="docx_failed">Couldn\'t create the Word file</string>
@@ -1263,4 +1263,11 @@
     <string name="countdown_battery_button">Allow in background</string>
     <string name="countdown_app_settings">App settings</string>
     <string name="pdf_timeout">Making the PDF took too long and was stopped. Try another paper size or fewer pictures.</string>
+    <string name="countdown_bg_short">Some phones need background running allowed for reminders to ring on time.</string>
+    <string name="tpl_colors_title">Template colours</string>
+    <string name="tpl_color_ink">Text</string>
+    <string name="tpl_color_accent">Accent</string>
+    <string name="tpl_color_line">Lines</string>
+    <string name="tpl_color_default">Default</string>
+    <string name="tpl_add_photo">＋ Add photo</string>
 </resources>

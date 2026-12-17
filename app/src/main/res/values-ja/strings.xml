@@ -1111,7 +1111,7 @@
     <string name="note_lock_mismatch">2 回のパターンが違います。描き直してください</string>
     <string name="note_lock_removed">パスワードを解除しました</string>
     <string name="note_lock_saved">パスワードを設定しました</string>
-    <string name="save_as_docx">Word で書き出す</string>
+    <string name="save_as_docx">Word</string>
     <string name="share_docx">Word で共有</string>
     <string name="docx_saved">Word ファイルを保存しました</string>
     <string name="docx_failed">Word ファイルを作成できませんでした</string>
@@ -1257,4 +1257,11 @@
     <string name="countdown_battery_button">バックグラウンドを許可</string>
     <string name="countdown_app_settings">アプリの設定</string>
     <string name="pdf_timeout">PDF の作成に時間がかかりすぎたため中止しました。別の用紙にするか、画像を減らしてもう一度お試しください。</string>
+    <string name="countdown_bg_short">一部の端末では、時間どおりに通知するためにバックグラウンド実行の許可が必要です。</string>
+    <string name="tpl_colors_title">テンプレートの色</string>
+    <string name="tpl_color_ink">文字</string>
+    <string name="tpl_color_accent">アクセント</string>
+    <string name="tpl_color_line">線</string>
+    <string name="tpl_color_default">標準</string>
+    <string name="tpl_add_photo">＋ 写真を追加</string>
 </resources>

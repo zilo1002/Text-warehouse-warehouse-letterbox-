@@ -857,6 +857,15 @@ fun EditorScreen(
         when {
             tag.startsWith("page:") -> tag.removePrefix("page:").toIntOrNull()?.let { setCollectionImage(it, path) }
             tag.startsWith("field:") -> setFieldImage(tag.removePrefix("field:"), path)
+            // 2.3.2 相框: a picture for the template's free space, kept as a 「相框：」 line.
+            tag == "frame" -> {
+                val anchor = newAnchorId()
+                val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
+                val text = com.zilo1002.cangxia.data.templates.withFrameLine(bodyState.text, anchor, lang)
+                attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
+                bodyState = TextFieldValue(text, TextRange(text.length))
+                showBodyError = false
+            }
         }
     }
 
@@ -1336,6 +1345,17 @@ fun EditorScreen(
                         )
                     }
                 }
+            }
+            // 2.3.2 模板颜色 and 相框: the template's text / accent / line colours (kept with the letter) and pictures
+            // for its free space.
+            if (templateId.isNotEmpty() && templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
+                Spacer(modifier = Modifier.height(8.dp))
+                com.zilo1002.cangxia.ui.templates.TemplateColorBar(
+                    ink = paraSpec.tplInk, accent = paraSpec.tplAccent, line = paraSpec.tplLine,
+                    textColor = effectiveTextColor, hintColor = hintColor,
+                    onChange = { ink, accent, line -> paraStyle = paraSpec.copy(tplInk = ink, tplAccent = accent, tplLine = line).encode() },
+                    onAddPhoto = { templateImagePicker.launch("frame") },
+                )
             }
             // 2.3.0 倒数纪念日: the moment, repeat, reminder and 同步日历 (each writes its field line in the body).
             if (templateId == com.zilo1002.cangxia.data.templates.COUNTDOWN_TEMPLATE) {

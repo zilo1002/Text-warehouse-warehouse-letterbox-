@@ -55,6 +55,10 @@ data class ParaStyle(
     val ruleColor: String? = null,
     /** 2.2.6 版面适配纸: line thickness as a multiple of the paper's own (null = 1). */
     val ruleWidth: Float? = null,
+    /** 2.3.2 模板颜色: a template letter's text / accent / line colour (RRGGBB) or null for the template's own. */
+    val tplInk: String? = null,
+    val tplAccent: String? = null,
+    val tplLine: String? = null,
 ) {
     val isEmpty: Boolean get() = !indentAll && indentLines.isEmpty() && backgrounds.isEmpty() && highlights.isEmpty() &&
         marks.isEmpty() && letterSpacingAll == null && letterSpacingLines.isEmpty() && lineHeightAll == null &&
@@ -97,6 +101,9 @@ data class ParaStyle(
         when (verticalSide) { SIDE_LEFT -> parts += "vs=l"; SIDE_RIGHT -> parts += "vs=r" }
         normalizeHex(ruleColor.orEmpty())?.let { parts += "rc=$it" }
         ruleWidth?.takeIf { it.isFinite() }?.let { parts += "rw=" + num(it.coerceIn(RULE_WIDTH_RANGE)) }
+        normalizeHex(tplInk.orEmpty())?.let { parts += "ti=$it" }
+        normalizeHex(tplAccent.orEmpty())?.let { parts += "ta=$it" }
+        normalizeHex(tplLine.orEmpty())?.let { parts += "tl=$it" }
         return parts.joinToString(";")
     }
 
@@ -268,6 +275,9 @@ data class ParaStyle(
             var side: String? = null
             var ruleColor: String? = null
             var ruleWidth: Float? = null
+            var tplInk: String? = null
+            var tplAccent: String? = null
+            var tplLine: String? = null
             fun lineNumbers(value: String, into: HashMap<Int, Float>, range: ClosedFloatingPointRange<Float>) = value.split(',').forEach { part ->
                 val line = part.substringBefore(':').trim().toIntOrNull() ?: return@forEach
                 val v = part.substringAfter(':', "").trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: return@forEach
@@ -309,6 +319,9 @@ data class ParaStyle(
                     "h" -> hangAll = value.trim() == "1"
                     "vs" -> side = when (value.trim()) { "l" -> SIDE_LEFT; "r" -> SIDE_RIGHT; else -> null }
                     "rc" -> ruleColor = normalizeHex(value)
+                    "ti" -> tplInk = normalizeHex(value)
+                    "ta" -> tplAccent = normalizeHex(value)
+                    "tl" -> tplLine = normalizeHex(value)
                     "rw" -> ruleWidth = value.trim().toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(RULE_WIDTH_RANGE)
                     "hgl" -> value.split(',').forEach { part ->
                         val line = part.substringBefore(':').trim().toIntOrNull() ?: return@forEach
@@ -321,6 +334,7 @@ data class ParaStyle(
             return ParaStyle(
                 indentAll, overrides, bg, mergeHighlights(hl), mergeMarks(mk),
                 lsAll, lsl, lhAll, lhl, hangAll, hang.filter { it.value != hangAll }, side, ruleColor, ruleWidth,
+                tplInk, tplAccent, tplLine,
             )
         }
 

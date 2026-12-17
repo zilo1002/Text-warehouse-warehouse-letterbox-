@@ -162,6 +162,9 @@ object Countdown {
     /** The multi-line field holding the extra dates ("纪念日：生日｜2027-05-20 13:14｜每年｜提前1天｜否"). */
     const val MORE_KEY = "more"
 
+    /** 2.3.2: the first date's own name (「名称：生日」); empty = the letter's title. */
+    const val NAME_KEY = "name"
+
     /** At most this many dates per letter (the main one and 31 more): each has its own alarm id. */
     const val MAX_ENTRIES = 32
 
@@ -191,10 +194,13 @@ object Countdown {
         listOf(name.replace(moreSeparator, " ").replace('\n', ' ').trim(), target?.let { formatTarget(it) }.orEmpty(), repeatWord, remindWord, calendarWord)
             .joinToString("\uff5c")
 
-    /** Every date of a letter: its own (named [title]) then each extra line, at most [MAX_ENTRIES]. */
+    /**
+     * Every date of a letter: its own (named by its 「名称」 line, else [title]) then each extra line, at most
+     * [MAX_ENTRIES]. 2.3.2: the editor shows them all as equal rows; the first row is the letter's own fields.
+     */
     fun entries(template: LetterTemplate, title: String, body: String): List<Entry> {
         val doc = TemplateDoc.parse(template, "", body, emptyList(), 0L)
-        val main = Entry(0, title.trim(), Spec(
+        val main = Entry(0, doc.value(NAME_KEY).ifBlank { title }.trim(), Spec(
             target = parseTarget(doc.value("target")),
             repeat = parseRepeat(doc.value("repeat")),
             remindMinutes = parseRemind(doc.value("remind")),

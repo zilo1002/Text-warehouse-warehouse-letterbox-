@@ -1111,7 +1111,7 @@
     <string name="note_lock_mismatch">두 패턴이 달라요. 다시 그려 주세요</string>
     <string name="note_lock_removed">비밀번호를 해제했어요</string>
     <string name="note_lock_saved">비밀번호를 설정했어요</string>
-    <string name="save_as_docx">Word로 내보내기</string>
+    <string name="save_as_docx">Word</string>
     <string name="share_docx">Word로 공유</string>
     <string name="docx_saved">Word 파일을 저장했어요</string>
     <string name="docx_failed">Word 파일을 만들지 못했어요</string>
@@ -1257,4 +1257,11 @@
     <string name="countdown_battery_button">백그라운드 허용</string>
     <string name="countdown_app_settings">앱 설정</string>
     <string name="pdf_timeout">PDF를 만드는 데 너무 오래 걸려 중단했어요. 다른 용지를 고르거나 사진을 줄여서 다시 해 보세요.</string>
+    <string name="countdown_bg_short">일부 휴대폰은 백그라운드 실행을 허용해야 알림이 제시간에 울립니다.</string>
+    <string name="tpl_colors_title">템플릿 색상</string>
+    <string name="tpl_color_ink">글자</string>
+    <string name="tpl_color_accent">강조색</string>
+    <string name="tpl_color_line">선</string>
+    <string name="tpl_color_default">기본</string>
+    <string name="tpl_add_photo">＋ 사진 추가</string>
 </resources>

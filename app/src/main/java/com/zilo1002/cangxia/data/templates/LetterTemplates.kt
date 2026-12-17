@@ -112,6 +112,8 @@ data class TemplateDoc(
     val fieldPhotos: Map<String, Int> = emptyMap(),
     /** 2.3.1: every value of each multi-line field, in body order. */
     val multi: Map<String, List<String>> = emptyMap(),
+    /** 2.3.2 相框: the files of the pictures added with 「添加照片」 (「相框：」 lines), in body order. */
+    val frames: List<String> = emptyList(),
 ) {
     fun value(key: String): String = fields[key].orEmpty()
     fun values(key: String): List<String> = multi[key].orEmpty()
@@ -138,9 +140,15 @@ data class TemplateDoc(
             val fields = LinkedHashMap<String, String>()
             val fieldPhotos = HashMap<String, Int>()
             val lines = ArrayList<String>()
+            val frames = ArrayList<String>()
             // Line by line, so an image field's line still knows the picture token it carries.
             for (rawLine in body.split('\n')) for (raw in InlineMediaAnchors.withoutTokens(rawLine).split('\n')) {
                 val m = fieldLine.find(raw)
+                // 2.3.2 相框: a 「相框：<picture>」 line is a picture for the template's free space, never text.
+                if (m != null && isFrameLabel(m.groupValues[1]) && m.groupValues[2].isBlank() && byLabel[m.groupValues[1].trim().lowercase()] == null) {
+                    InlineMediaAnchors.parse(rawLine).firstNotNullOfOrNull { seg -> seg.anchorId?.let { anchors[it] } }?.let { frames += it }
+                    continue
+                }
                 val key = m?.let { byLabel[it.groupValues[1].trim().lowercase()] }
                 if (key != null && key in multiKeys) {
                     m.groupValues[2].trim().takeIf { it.isNotEmpty() }?.let { multi.getOrPut(key) { ArrayList() } += it }
@@ -156,9 +164,33 @@ data class TemplateDoc(
             }
             while (lines.isNotEmpty() && lines.first().isBlank()) lines.removeAt(0)
             while (lines.isNotEmpty() && lines.last().isBlank()) lines.removeAt(lines.size - 1)
-            return TemplateDoc(title.trim(), fields, lines, photos, date, tags, mood, body, anchorPhotos, fieldPhotos, multi)
+            return TemplateDoc(title.trim(), fields, lines, photos, date, tags, mood, body, anchorPhotos, fieldPhotos, multi, frames)
         }
     }
+}
+
+/** 2.3.2 相框: the label of a 「添加照片」 line in each language. */
+fun frameLabel(lang: String): String = when (lang) {
+    "zh", "zh-Hant" -> "\u76F8\u6846"
+    "ja" -> "\u30D5\u30A9\u30C8\u30D5\u30EC\u30FC\u30E0"
+    "ko" -> "\uC561\uC790"
+    else -> "Photo frame"
+}
+
+private val frameLabels = listOf("zh", "ja", "ko", "en").mapTo(HashSet()) { frameLabel(it).lowercase() }
+
+fun isFrameLabel(label: String): Boolean = label.trim().lowercase() in frameLabels
+
+/** 2.3.2 相框: the media anchors on 「相框：」 lines (those pictures are not the template's own picture places). */
+fun frameAnchors(body: String): Set<String> = body.split('\n').flatMapTo(HashSet()) { raw ->
+    val label = TemplateDoc.fieldLine.find(InlineMediaAnchors.withoutTokens(raw))?.groupValues?.get(1)
+    if (label != null && isFrameLabel(label)) InlineMediaAnchors.parse(raw).mapNotNull { it.anchorId } else emptyList()
+}
+
+/** 2.3.2 相框: [body] with a 「相框：<picture>」 line for [anchor] added at the end. */
+fun withFrameLine(body: String, anchor: String, lang: String): String {
+    val line = frameLabel(lang) + colonFor(lang).trimEnd() + InlineMediaAnchors.token("photo", anchor)
+    return if (body.isEmpty()) line else body.trimEnd('\n') + "\n" + line
 }
 
 object LetterTemplateJson {

@@ -1111,7 +1111,7 @@
     <string name="note_lock_mismatch">兩次圖案不一樣，請重新畫</string>
     <string name="note_lock_removed">已移除密碼</string>
     <string name="note_lock_saved">密碼已設定</string>
-    <string name="save_as_docx">匯出 Word</string>
+    <string name="save_as_docx">Word</string>
     <string name="share_docx">分享 Word</string>
     <string name="docx_saved">Word 檔案已儲存</string>
     <string name="docx_failed">Word 檔案產生失敗</string>
@@ -1257,4 +1257,11 @@
     <string name="countdown_battery_button">允許背景執行</string>
     <string name="countdown_app_settings">應用程式設定</string>
     <string name="pdf_timeout">PDF 產生太久，已停止。可以換一種紙張或減少圖片後再試。</string>
+    <string name="countdown_bg_short">部分手機需允許背景執行，提醒才準時。</string>
+    <string name="tpl_colors_title">模板顏色</string>
+    <string name="tpl_color_ink">文字</string>
+    <string name="tpl_color_accent">強調色</string>
+    <string name="tpl_color_line">線條</string>
+    <string name="tpl_color_default">預設</string>
+    <string name="tpl_add_photo">＋ 加入相片</string>
 </resources>
