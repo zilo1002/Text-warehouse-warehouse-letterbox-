@@ -221,32 +221,36 @@ fun PreviewScreen(
         val stem = saved.title.ifBlank { tr(R.string.pdf_default_stem) }.replace(Regex("[\\/:*?\"<>|]"), "_").take(36)
         return tr(R.string.pdf_file_name, stem)
     }
-    // 2.2.7: what the live-page PDF was last written from (set inside the PDF lock once the file is complete), and
-    // a generation that makes queued live-page jobs skip once 下一步 needs a different PDF.
+    // 2.2.7: what the live-page PDF was last written from (set inside the PDF lock once the file is complete).
+    // 2.3.1: a newer request bumps PdfJobs.generation first, so an older live-page job gives up instead of making
+    // 下一步 wait behind it; every job runs interruptibly under a time limit and reports failure instead of hanging.
     val pdfThumbWritten = remember { java.util.concurrent.atomic.AtomicReference<PdfWriteKey?>(null) }
-    val pdfThumbGeneration = remember { java.util.concurrent.atomic.AtomicInteger(0) }
     var pdfPreparing by remember { mutableStateOf(false) }
     /** Writes the PDF for [chosen] to a cache file (one PDF job at a time), or null with a toast. */
     suspend fun writePdfToCache(saved: Note, chosen: PdfOptions, name: String): File? {
         val forPdf = attachments.toList()
         val wanted = PdfWriteKey(saved to forPdf, chosen)
+        val gen = PdfJobs.generation.incrementAndGet()
         return runCatching {
-            withContext(Dispatchers.IO) {
-                val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                val thumbFile = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf")
-                // 2.2.7: the live page already wrote this exact PDF — copy it instead of writing it again.
-                val reused = PdfJobs.run {
-                    canReusePdf(pdfThumbWritten.get(), wanted, thumbFile.isFile && thumbFile.length() > 0) &&
-                        runCatching { thumbFile.copyTo(file, overwrite = true); true }.getOrDefault(false)
+            kotlinx.coroutines.withTimeout(PdfJobs.WRITE_TIMEOUT_MS) {
+                kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                    val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                    val thumbFile = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf")
+                    PdfJobs.run {
+                        // 2.2.7: the live page already wrote this exact PDF — copy it instead of writing it again.
+                        val reused = canReusePdf(pdfThumbWritten.get(), wanted, thumbFile.isFile && thumbFile.length() > 0) &&
+                            runCatching { thumbFile.copyTo(file, overwrite = true); true }.getOrDefault(false)
+                        if (!reused) writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen)
+                    }
+                    check(file.isFile && file.length() > 0) { tr(R.string.pdf_create_failed) }
+                    file
                 }
-                if (!reused) {
-                    pdfThumbGeneration.incrementAndGet()
-                    PdfJobs.run { writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen) }
-                }
-                file
             }
         }.onFailure {
-            Toast.makeText(context, tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show()
+            if (it is kotlinx.coroutines.CancellationException && it !is kotlinx.coroutines.TimeoutCancellationException) return null
+            val message = if (it is kotlinx.coroutines.TimeoutCancellationException) tr(R.string.pdf_timeout)
+                else tr(R.string.pdf_save_failed, it.message ?: tr(R.string.error_file_not_writable))
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }.getOrNull()
     }
     val pdfThumbNote = note
@@ -254,20 +258,22 @@ fun PreviewScreen(
     val pdfThumb: (suspend (PdfOptions) -> PdfThumb?)? = remember(pdfThumbNote, pdfThumbAttachments) {
         pdfThumbNote?.let { saved ->
             val render: suspend (PdfOptions) -> PdfThumb? = { chosen ->
-                val gen = pdfThumbGeneration.get()
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
-                        PdfJobs.run {
-                            if (gen != pdfThumbGeneration.get()) return@run null
-                            pdfThumbWritten.set(null)
-                            writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen)
-                            pdfThumbWritten.set(PdfWriteKey(saved to pdfThumbAttachments, chosen))
-                            val pages = pdfPageCount(file)
-                            renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
+                val gen = PdfJobs.generation.incrementAndGet()
+                runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(PdfJobs.THUMB_TIMEOUT_MS) {
+                        kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                            val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+                            PdfJobs.run {
+                                if (gen != PdfJobs.generation.get()) return@run null
+                                pdfThumbWritten.set(null)
+                                writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen, gen)
+                                pdfThumbWritten.set(PdfWriteKey(saved to pdfThumbAttachments, chosen))
+                                val pages = pdfPageCount(file)
+                                renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
+                            }
                         }
-                    }.getOrNull()
-                }
+                    }
+                }.getOrNull()
             }
             render
         }
@@ -545,7 +551,7 @@ fun PreviewScreen(
                 if (!pdfPaperPicked) pdfOptions = pdfOptions.copy(paper = PdfPaper.fromFoldSize(note?.foldPaperSize))
                 showPdfOptions = true
             },
-            onWord = { share -> exportChooser = false; exportDocx(share) },
+            onWord = { exportChooser = false; exportDocx(false) },
             onDismiss = { exportChooser = false },
         )
     }
@@ -1239,31 +1245,42 @@ private fun shareNoteCardImage(context: Context, file: File) {
     context.startActivity(Intent.createChooser(share, tr(R.string.share_this_letter)))
 }
 
+/** 2.3.1: what 「导出」 offers, in order: PDF and Word. */
+internal val EXPORT_CHOICES: List<Int> = listOf(R.string.export_pdf, R.string.save_as_docx)
+
 /** 2.2.7 复制全文: the title, a blank line, then the body without media / divider tokens. */
 internal fun readerPlainText(note: Note): String {
     val body = InlineMediaAnchors.withoutTokens(note.body).lines().joinToString("\n") { it.trimEnd() }.trim('\n')
     return listOf(note.title.trim(), body).filter { it.isNotEmpty() }.joinToString("\n\n")
 }
 
-private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions()) {
+/**
+ * [liveGen] (the options sheet's live page only): the job gives up as soon as a newer PDF is wanted. Every job stops
+ * between pages when its thread is interrupted (its coroutine was cancelled or ran out of time).
+ */
+private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions(), liveGen: Int = -1) {
+    val checkpoint = {
+        PdfJobs.checkpoint()
+        if (liveGen >= 0 && liveGen != PdfJobs.generation.get()) throw InterruptedException("newer PDF wanted")
+    }
     // 2.2.0 模板市集: a template letter is printed as the reader draws it; 2.2.6: paged by its content (TemplatePagination).
-    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper)) return
+    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper, checkpoint)) return
     if (options.paper == PdfPaper.ORIGINAL) {
         // 2.2.6 原版输出: exactly as the editor shows it — its page width, its 16 dp margins, its wrapping, one page
         // as long as the letter (measured first, then written).
         val width = RichCanvasText.editorPageWidthDp(context).toInt()
         val single = options.copy(columns = 1)
-        val used = drawNotePdf(context, null, note, attachments, single, width, 14000, 16f)
-        drawNotePdf(context, destination, note, attachments, single, width, kotlin.math.ceil(used + 16f).toInt().coerceIn(120, 14000), 16f)
+        val used = drawNotePdf(context, null, note, attachments, single, width, 14000, 16f, checkpoint)
+        drawNotePdf(context, destination, note, attachments, single, width, kotlin.math.ceil(used + 16f).toInt().coerceIn(120, 14000), 16f, checkpoint)
         return
     }
-    drawNotePdf(context, destination, note, attachments, options, options.paper.widthPt, options.paper.heightPt, if (options.columns >= 3) 36f else 48f)
+    drawNotePdf(context, destination, note, attachments, options, options.paper.widthPt, options.paper.heightPt, if (options.columns >= 3) 36f else 48f, checkpoint)
 }
 
 /** Draws a plain letter's PDF on pages [pageWidth] × [pageHeight] pt; writes it to [destination] (null: only measure). Returns the y reached. */
 private fun drawNotePdf(
     context: Context, destination: Uri?, note: Note, attachments: List<Attachment>, options: PdfOptions,
-    pageWidth: Int, pageHeight: Int, margin: Float,
+    pageWidth: Int, pageHeight: Int, margin: Float, checkpoint: () -> Unit = {},
 ): Float {
     val pdf = PdfDocument()
     // 1.9.0 导出 PDF 选项: paper, columns (一栏 to 四栏), alignment, text size, date line.
@@ -1284,8 +1301,11 @@ private fun drawNotePdf(
     val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pdfInk; textSize = 15f * options.textScale; typeface = face ?: Typeface.create(Typeface.DEFAULT, Typeface.NORMAL) }
     val mediaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pdfSub; textSize = 12f }
     val paperDp = contentWidth / RichCanvasText.editorTextWidthDp(context)
+    // 2.3.1: the paper is drawn once as a picture and that same picture is placed on every page. Drawn as shapes it was
+    // thousands of see-through dots per page (纸张质感), which made the PDF huge and its preview crawl or never appear.
+    val paperRaster = if (ExportPaper.printsPaper(note)) com.zilo1002.cangxia.ui.paper.PaperRaster(paperKey, pageWidth.toFloat(), pageHeight.toFloat(), paperDp, ruling = false) else null
     fun paintPaper(c: android.graphics.Canvas) {
-        if (ExportPaper.printsPaper(note)) com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(c, paperKey, pageWidth.toFloat(), pageHeight.toFloat(), paperDp, fill = true, ruling = false)
+        paperRaster?.draw(c)
     }
     var pageNumber = 1
     var page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
@@ -1331,6 +1351,7 @@ private fun drawNotePdf(
         pagePieces.clear()
     }
     fun newPage() {
+        checkpoint()
         if (pageOpen) { closePiece(); drawStickersOnPage(); pdf.finishPage(page) }
         pageNumber++
         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
@@ -1528,6 +1549,7 @@ private fun drawNotePdf(
     } finally {
         if (pageOpen) pdf.finishPage(page)
         pdf.close()
+        paperRaster?.release()
     }
 }
 
@@ -1650,9 +1672,9 @@ private fun ReaderSearchBar(
     }
 }
 
-/** 2.3.0 「导出」: PDF (its options sheet and preview follow) or Word, saved to a file or shared. */
+/** 2.3.0 「导出」: PDF (its options sheet and preview follow) or Word. 2.3.1: only these two (no 分享 Word). */
 @Composable
-private fun ExportChooserDialog(onPdf: () -> Unit, onWord: (share: Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr(R.string.export_menu)) },
@@ -1660,11 +1682,7 @@ private fun ExportChooserDialog(onPdf: () -> Unit, onWord: (share: Boolean) -> U
             Column {
                 Text(tr(R.string.export_choose_hint), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
                 Spacer(Modifier.height(8.dp))
-                for ((label, action) in listOf<Pair<Int, () -> Unit>>(
-                    R.string.export_pdf to onPdf,
-                    R.string.save_as_docx to { onWord(false) },
-                    R.string.share_docx to { onWord(true) },
-                )) {
+                for ((label, action) in EXPORT_CHOICES.map { it to (if (it == R.string.export_pdf) onPdf else onWord) }) {
                     Text(
                         tr(label), style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 14.dp, horizontal = 4.dp),

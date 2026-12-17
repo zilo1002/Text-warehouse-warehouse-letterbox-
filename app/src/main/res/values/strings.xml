@@ -1104,7 +1104,7 @@
     <string name="collection_clear_images">Clear pictures</string>
     <string name="collection_max_images">A page holds up to %1$d pictures</string>
     <!-- 2.2.9 -->
-    <string name="note_locked_preview">🔒 Locked</string>
+    <string name="note_locked_preview">🔒 Locked · open it and draw the pattern</string>
     <string name="note_lock_wrong">Wrong pattern, try again</string>
     <string name="note_lock_draw_to_open">Draw the pattern to open this note</string>
     <string name="note_lock_draw_current">Draw the current pattern</string>
@@ -1178,7 +1178,7 @@
     <string name="manual_templates_title">Templates</string>
     <string name="manual_templates_body">Pick a template in the template market and the letter is laid out in its style. Fields are lines like “Label: value”; grey text is only an example and is never saved. You can make your own templates, star them and sort them into folders.</string>
     <string name="manual_countdown_title">Countdown</string>
-    <string name="manual_countdown_body">Choose the Countdown template, then set the date and time (to the minute), repeat (once, every year, every month) and when to be reminded. Cards and the reader count down live and show the days since once it has passed. A notification arrives on time; Sync to calendar adds it to the system calendar. Allow notifications (and calendar access) when asked.</string>
+    <string name="manual_countdown_body">Choose the Countdown template, set the date and time (to the minute), repeat (none / every year / every month) and when to remind you. Tap + Add a date to add more dates to the same letter, each with its own name, time, repeat, reminder and calendar sync. The card shows the nearest one; the reader lists them all, counting down live. A notification appears on time and tapping it opens the letter; Sync to calendar adds it to the system calendar.</string>
     <string name="manual_papers_title">Paper &amp; background</string>
     <string name="manual_papers_body">The paper panel in the editor offers ruled, dotted and other layout papers and many textured papers, or your own photo as the background. The paper size sets the page for reading and PDF export.</string>
     <string name="manual_views_title">Home views</string>
@@ -1188,15 +1188,15 @@
     <string name="manual_table_title">Table fields</string>
     <string name="manual_table_body">In the table view, add fields (text, number, date, single or multiple choice, checkbox, rating). Long-press a header to edit, move or hide it, and tap a cell to fill it in.</string>
     <string name="manual_export_title">Export &amp; share</string>
-    <string name="manual_export_body">In the reader, tap ⋮ at the top right. Share as image card makes one picture of the whole letter. Export lets you choose PDF (pick the paper and preview first) or Word (save to a file or share). Copy all text copies the plain words.</string>
-    <string name="manual_lock_title">Passwords</string>
-    <string name="manual_lock_body">Diary lock in the side menu protects the whole app with your screen lock. A single letter can have its own pattern: in the reader tap ⋮ → Set password. From then on it asks for the pattern every time you open that letter, and locks again as soon as you leave it.</string>
+    <string name="manual_export_body">In the reader, tap ⋮ at the top right. Share as image card makes one picture of the whole letter. Export lets you choose PDF (pick the paper and preview first) or Word (save to a file). Copy all text copies the plain text.</string>
+    <string name="manual_lock_title">Letter password</string>
+    <string name="manual_lock_body">In the reader, ⋮ → Set password lets you draw a pattern for that letter. Opening it from any home view, the calendar, search, the table or the envelope modes then asks for the pattern first; leaving the letter locks it again.</string>
     <string name="manual_backup_title">Backup &amp; restore</string>
     <string name="manual_backup_body">Backup &amp; restore exports a full backup (words, pictures, voice, templates, table fields), restores one, or saves a weekly automatic backup to a folder you choose. Countdown reminders are set again after a restore.</string>
     <string name="manual_cache_title">Clear cache</string>
     <string name="manual_cache_body">Removes temporary files such as share images and PDF previews. No letter or attachment is deleted.</string>
-    <string name="manual_theme_title">Themes, time &amp; opening</string>
-    <string name="manual_theme_body">In Theme, change the app colours or make your own theme, choose how dates and times are written (such as 2000.10.10, 2000/10/10, 12-hour clock) and set your signature for the feed. Opening animation sets the start screen.</string>
+    <string name="manual_theme_title">Colour themes</string>
+    <string name="manual_theme_body">Theme in the side menu changes the app\'s colours or lets you make your own theme, and sets the name shown in the feed.</string>
     <string name="template_name_28">Countdown</string>
     <string name="template_desc_28">Count down to a day that matters, with an on-time reminder.</string>
     <string name="countdown_unset">No date set yet</string>
@@ -1231,4 +1231,36 @@
     <string name="countdown_notify_off">Notifications are off: the reminder won\'t show.</string>
     <string name="countdown_exact_off">Exact alarms are not allowed: the reminder may come a little late.</string>
     <string name="countdown_open_settings">Settings</string>
+    <!-- 2.3.1 -->
+    <string name="manual_group_write">Writing &amp; editing</string>
+    <string name="manual_group_templates">Templates &amp; paper</string>
+    <string name="manual_group_browse">Browsing &amp; organising</string>
+    <string name="manual_group_export">Export &amp; sharing</string>
+    <string name="manual_group_privacy">Privacy &amp; passwords</string>
+    <string name="manual_group_backup">Backup &amp; restore</string>
+    <string name="manual_group_personal">Personalise</string>
+    <string name="manual_group_countdown">Countdown</string>
+    <string name="manual_group_other">Other</string>
+    <string name="manual_media_title">Photos, videos &amp; recordings</string>
+    <string name="manual_media_body">Tap a photo to see it full screen and zoom. Photos, videos, recordings and drawings can be downloaded or shared.</string>
+    <string name="manual_history_title">Version history</string>
+    <string name="manual_history_body">In the reader, ⋮ → History shows earlier saved versions of the letter and restores one.</string>
+    <string name="manual_search_title">Calendar &amp; search</string>
+    <string name="manual_search_body">Calendar in the side menu shows letters by date; search on home finds titles and text; in the reader, ⋮ → Search this letter finds words inside it.</string>
+    <string name="manual_lock_app_title">Diary lock</string>
+    <string name="manual_lock_app_body">Diary lock in the side menu protects the whole app with your phone\'s screen lock or fingerprint; coming back after a while asks again.</string>
+    <string name="manual_time_title">Date &amp; time format</string>
+    <string name="manual_time_body">In Theme, choose how dates and times are written: 2000.10.10, 2000年10月10日, 2000/10/10, or the 12-hour clock (AM / PM).</string>
+    <string name="manual_splash_title">Opening animation</string>
+    <string name="manual_splash_body">Opening animation in the side menu sets the screen shown when the app starts; a tap skips it.</string>
+    <string name="manual_countdown_bg_title">Reminders with the app closed</string>
+    <string name="manual_countdown_bg_body">Reminders are system alarms and ring even when the app is closed. Some phones (Xiaomi / Redmi, OPPO / OnePlus, vivo, Huawei / Honor …) hold back background apps: in the countdown editor tap Allow in background, and in App settings turn on auto-start, allow background activity and set battery to unrestricted.</string>
+    <string name="countdown_add_date">+ Add a date</string>
+    <string name="countdown_date_name">Name</string>
+    <string name="countdown_date_name_hint">e.g. Birthday, the day we met</string>
+    <string name="countdown_calendar_short">Calendar</string>
+    <string name="countdown_bg_hint">To be reminded with the app closed, some phones need Cangxia allowed to auto-start and run in the background, with battery set to unrestricted / not optimised.</string>
+    <string name="countdown_battery_button">Allow in background</string>
+    <string name="countdown_app_settings">App settings</string>
+    <string name="pdf_timeout">Making the PDF took too long and was stopped. Try another paper size or fewer pictures.</string>
 </resources>

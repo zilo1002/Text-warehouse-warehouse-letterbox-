@@ -1,96 +1,108 @@
 {
- "id": "28",
- "version": 1,
- "minAppVersion": "2.3.0",
- "category": "record",
- "look": {
-  "background": "custom:#F5EEE3",
-  "fontFamily": "notoSerifSc",
-  "textColor": "#2E2723"
- },
- "fields": [
-  {
-   "key": "target",
-   "label": {
-    "zh": "目标时间",
-    "zh-Hant": "目標時間",
-    "en": "Date & time",
-    "ja": "日時",
-    "ko": "날짜와 시간"
-   },
-   "hint": {
-    "zh": "2027-05-20 13:14",
-    "zh-Hant": "2027-05-20 13:14",
-    "en": "2027-05-20 13:14",
-    "ja": "2027-05-20 13:14",
-    "ko": "2027-05-20 13:14"
-   }
+  "id": "28",
+  "version": 2,
+  "minAppVersion": "2.3.0",
+  "category": "record",
+  "look": {
+    "background": "custom:#F5EEE3",
+    "fontFamily": "notoSerifSc",
+    "textColor": "#2E2723"
   },
-  {
-   "key": "repeat",
-   "label": {
-    "zh": "重复",
-    "zh-Hant": "重複",
-    "en": "Repeat",
-    "ja": "繰り返し",
-    "ko": "반복"
-   },
-   "hint": {
-    "zh": "不重复",
-    "zh-Hant": "不重複",
-    "en": "Does not repeat",
-    "ja": "繰り返さない",
-    "ko": "반복 안 함"
-   }
-  },
-  {
-   "key": "remind",
-   "label": {
-    "zh": "提醒",
-    "zh-Hant": "提醒",
-    "en": "Remind",
-    "ja": "通知",
-    "ko": "알림"
-   },
-   "hint": {
-    "zh": "准时",
-    "zh-Hant": "準時",
-    "en": "On time",
-    "ja": "定刻",
-    "ko": "정시"
-   }
-  },
-  {
-   "key": "calendar",
-   "label": {
-    "zh": "同步日历",
-    "zh-Hant": "同步日曆",
-    "en": "Sync to calendar",
-    "ja": "カレンダーに同期",
-    "ko": "캘린더 동기화"
-   },
-   "hint": {
-    "zh": "否",
-    "zh-Hant": "否",
-    "en": "No",
-    "ja": "いいえ",
-    "ko": "아니요"
-   }
+  "fields": [
+    {
+      "key": "target",
+      "label": {
+        "zh": "目标时间",
+        "zh-Hant": "目標時間",
+        "en": "Date & time",
+        "ja": "日時",
+        "ko": "날짜와 시간"
+      },
+      "hint": {
+        "zh": "2027-05-20 13:14",
+        "zh-Hant": "2027-05-20 13:14",
+        "en": "2027-05-20 13:14",
+        "ja": "2027-05-20 13:14",
+        "ko": "2027-05-20 13:14"
+      }
+    },
+    {
+      "key": "repeat",
+      "label": {
+        "zh": "重复",
+        "zh-Hant": "重複",
+        "en": "Repeat",
+        "ja": "繰り返し",
+        "ko": "반복"
+      },
+      "hint": {
+        "zh": "不重复",
+        "zh-Hant": "不重複",
+        "en": "Does not repeat",
+        "ja": "繰り返さない",
+        "ko": "반복 안 함"
+      }
+    },
+    {
+      "key": "remind",
+      "label": {
+        "zh": "提醒",
+        "zh-Hant": "提醒",
+        "en": "Remind",
+        "ja": "通知",
+        "ko": "알림"
+      },
+      "hint": {
+        "zh": "准时",
+        "zh-Hant": "準時",
+        "en": "On time",
+        "ja": "定刻",
+        "ko": "정시"
+      }
+    },
+    {
+      "key": "calendar",
+      "label": {
+        "zh": "同步日历",
+        "zh-Hant": "同步日曆",
+        "en": "Sync to calendar",
+        "ja": "カレンダーに同期",
+        "ko": "캘린더 동기화"
+      },
+      "hint": {
+        "zh": "否",
+        "zh-Hant": "否",
+        "en": "No",
+        "ja": "いいえ",
+        "ko": "아니요"
+      }
+    },
+    {
+      "key": "more",
+      "label": {
+        "zh": "纪念日",
+        "zh-Hant": "紀念日",
+        "en": "Another date",
+        "ja": "記念日",
+        "ko": "기념일"
+      },
+      "skeleton": false,
+      "multi": true
+    }
+  ],
+  "startBody": "",
+  "sample": {
+    "zh": {
+      "title": "我们的纪念日",
+      "body": "目标时间：2027-05-20 13:14\n重复：每年\n提醒：提前1天\n同步日历：否\n第一次见面，是在图书馆三楼靠窗的位置。\n那天下着小雨，你借走了我正在找的那本书。",
+      "art": [],
+      "date": 1797307200000
+    },
+    "en": {
+      "title": "Our anniversary",
+      "body": "Date & time: 2027-05-20 13:14\nRepeat: Every year\nRemind: 1 day before\nSync to calendar: No\nWe first met by the window on the library's third floor.\nIt was drizzling, and you had borrowed the very book I was looking for.",
+      "art": [],
+      "date": 1797307200000
+    }
   }
- ],
- "startBody": "",
- "sample": {
-  "zh": {
-   "title": "我们的纪念日",
-   "body": "目标时间：2027-05-20 13:14\n重复：每年\n提醒：提前1天\n同步日历：否\n第一次见面，是在图书馆三楼靠窗的位置。\n那天下着小雨，你借走了我正在找的那本书。",
-   "art": [],
-   "date": 1797307200000
-  },
-  "en": {
-   "title": "Our anniversary",
-   "body": "Date & time: 2027-05-20 13:14\nRepeat: Every year\nRemind: 1 day before\nSync to calendar: No\nWe first met by the window on the library's third floor.\nIt was drizzling, and you had borrowed the very book I was looking for.",
-   "art": [],
-   "date": 1797307200000
-  }
- }
 }

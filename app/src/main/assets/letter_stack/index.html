@@ -484,6 +484,7 @@ body.empty .letter-nav{display:none!important;}
         paper: typeof it.paper === 'string' && /^#[0-9A-Fa-f]{6}$/.test(it.paper) ? it.paper : '',
         ink: typeof it.ink === 'string' && /^#[0-9A-Fa-f]{6}$/.test(it.ink) ? it.ink : '',
         photo: it.photo === true,
+        locked: it.locked === true,
         stickers: Array.isArray(it.stickers) ? it.stickers.filter(function(st){
           return st && typeof st.v === 'string' && (st.k === 'emoji' || st.k === 'art' || st.k === 'drawn') &&
             isFinite(st.x) && isFinite(st.y) && isFinite(st.w) && isFinite(st.h);
@@ -1225,9 +1226,10 @@ body.empty .letter-nav{display:none!important;}
     if (choosing){ reset(); return; } // 叠放：点滚轮以外的地方收起滚轮
     if (state >= 3) {
       if (e.target.closest('#reset, .letter-nav')) return;
-      if (e.target.closest('.paper')){
+      var cur = letters[letterIndex];
+      // 2.3.1：上锁的信点哪里都直接去阅读页画图案（拉出的信纸上只有「已上锁」）
+      if (e.target.closest('.paper') || (cur && cur.locked)){
         // App：点信纸打开完整阅读页（背景、字体、图片、视频都按原样）
-        var cur = letters[letterIndex];
         if (bridge && cur && typeof bridge.openLetter === 'function'){
           try { bridge.openLetter(String(cur.id)); } catch (err){}
         }

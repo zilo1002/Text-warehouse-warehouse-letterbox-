@@ -37,57 +37,102 @@ import java.util.TimeZone
 /**
  * 2.3.0 倒数纪念日: real reminders and the optional system-calendar entry.
  *
- * [rescheduleAll] reads every countdown letter (template 28, not in the trash) and sets one exact alarm per letter
- * for its next reminder (AlarmManager.setExactAndAllowWhileIdle; inexact when the system withholds exact alarms),
- * cancels the alarms of letters that are gone or have no reminder left, and adds / updates / removes each letter's
- * calendar event. It runs whenever the letters change (saved, deleted, restored, imported from a backup), when the
- * app starts, after a reminder fired, after a reboot, a clock / time-zone change and an app update. Everything stays on
- * this device: the alarm ids and calendar event ids live in local preferences, never in backups.
+ * [rescheduleAll] reads every countdown letter (template 28, not in the trash) and sets one alarm per date for its next
+ * reminder, cancels the alarms of dates that are gone or have no reminder left, and adds / updates / removes each
+ * date's calendar event. It runs whenever the letters change (saved, deleted, restored, imported from a backup), when
+ * the app starts, after a reminder fired, after a reboot, a clock / time-zone change and an app update.
+ *
+ * 2.3.1: reminders ring with the app closed or killed. The alarm is an alarm clock (AlarmManager.setAlarmClock: exempt
+ * from Doze and kept by most phone makers' battery managers; inexact-while-idle only when exact alarms are withheld),
+ * delivered to a receiver declared in the manifest, which needs no running app. Each (letter, date) has its own alarm
+ * id ([Countdown.requestCode]) and its own intent data, so several letters and several dates in one letter never
+ * replace each other. The notification channel is high importance with sound and vibration; tapping the notification
+ * opens the letter. Everything stays on this device: alarm ids and calendar event ids live in local preferences.
  */
 object CountdownReminders {
-    const val CHANNEL = "countdown"
+    /** 2.3.1: a new channel id, since a channel's importance / sound cannot change once created ("countdown" was 2.3.0). */
+    const val CHANNEL = "countdown_alarm"
+    private const val OLD_CHANNEL = "countdown"
     const val ACTION_FIRE = "com.zilo1002.cangxia.COUNTDOWN_FIRE"
     const val EXTRA_NOTE = "noteId"
+    const val EXTRA_INDEX = "dateIndex"
+    /** MainActivity opens this letter in the reader (set by a tapped reminder). */
+    const val EXTRA_OPEN_NOTE = "com.zilo1002.cangxia.OPEN_NOTE"
     private const val PREFS = "countdown_reminders"
     private const val KEY_SCHEDULED = "scheduled"
     private val mutex = Mutex()
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Fire-and-forget [rescheduleAll] from a receiver or the UI. */
-    fun requestReschedule(context: Context, done: (() -> Unit)? = null) {
+    /** The key of date [index] of letter [noteId] in the scheduled set ("12:0"). */
+    fun key(noteId: Long, index: Int): String = "$noteId:$index"
+
+    /**
+     * Fire-and-forget [rescheduleAll] from a receiver or the UI, on its own scope (it outlives the screen that asked).
+     * [delayMs] lets a save that is still being written land first.
+     */
+    fun requestReschedule(context: Context, delayMs: Long = 0L, done: (() -> Unit)? = null) {
         val app = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try { rescheduleAll(app) } catch (_: Throwable) { } finally { done?.invoke() }
+            try {
+                if (delayMs > 0) kotlinx.coroutines.delay(delayMs)
+                rescheduleAll(app)
+            } catch (_: Throwable) { } finally { done?.invoke() }
         }
     }
 
-    suspend fun rescheduleAll(context: Context) = mutex.withLock {
+    /** One alarm to set: date [index] of letter [noteId] reminds at [at]. */
+    data class Planned(val noteId: Long, val index: Int, val at: LocalDateTime) {
+        val key: String get() = key(noteId, index)
+        val requestCode: Int get() = Countdown.requestCode(noteId, index)
+    }
+
+    /** Pure: the alarms for [letters] (id to its dates) at [now] — one per date that still has a reminder ahead. */
+    fun plan(letters: List<Pair<Long, List<Countdown.Entry>>>, now: LocalDateTime): List<Planned> =
+        letters.flatMap { (id, entries) -> entries.mapNotNull { e -> Countdown.reminderAt(e.spec, now)?.let { Planned(id, e.index, it) } } }
+
+    /** Pure: what to cancel — scheduled before ([before], keys or 2.3.0 bare ids) and not planned now. */
+    fun stale(before: Set<String>, planned: Set<String>): Set<String> = before - planned
+
+    suspend fun rescheduleAll(context: Context): Unit = mutex.withLock {
+        com.zilo1002.cangxia.util.L10n.init(context)
         val template = TemplateCatalog.get(context, COUNTDOWN_TEMPLATE) ?: return@withLock
         val notes = AppDatabase.get(context).noteDao().getLiveOnce().filter { it.templateId == COUNTDOWN_TEMPLATE }
-        val prefs = prefs(context)
-        val before = prefs.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-        val now = LocalDateTime.now()
-        val scheduled = HashSet<String>()
-        for (note in notes) {
-            val spec = Countdown.spec(template, note.body)
-            val fire = Countdown.reminderAt(spec, now)
-            if (fire != null) {
-                schedule(context, note.id, fire.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-                scheduled += note.id.toString()
-            } else cancel(context, note.id)
-            runCatching { CountdownCalendar.sync(context, note, spec, template) }
-        }
-        val live = notes.map { it.id }.toSet()
-        for (id in before - live) cancel(context, id)
-        runCatching { CountdownCalendar.removeOrphans(context, live) }
-        prefs.edit().putStringSet(KEY_SCHEDULED, scheduled).apply()
+        applySchedule(context, template, notes, LocalDateTime.now())
+        Unit
     }
 
-    private fun pending(context: Context, id: Long, create: Boolean): PendingIntent? {
-        val intent = Intent(context, CountdownAlarmReceiver::class.java).setAction(ACTION_FIRE).putExtra(EXTRA_NOTE, id)
+    /** Sets / cancels the alarms (and calendar events) for [notes], the live countdown letters, at [now]. */
+    internal fun applySchedule(context: Context, template: LetterTemplate, notes: List<Note>, now: LocalDateTime): List<Planned> {
+        val prefs = prefs(context)
+        val before = prefs.getStringSet(KEY_SCHEDULED, emptySet()).orEmpty().toSet()
+        val letters = notes.map { it to Countdown.entries(template, it.title, it.body) }
+        val planned = plan(letters.map { (n, e) -> n.id to e }, now)
+        for (p in planned) schedule(context, p.noteId, p.index, p.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val plannedKeys = planned.mapTo(HashSet()) { it.key }
+        for (k in stale(before, plannedKeys)) cancelKey(context, k)
+        // Calendar: one event per date with 同步日历 on.
+        val liveEvents = HashSet<String>()
+        for ((note, entries) in letters) for (e in entries) {
+            liveEvents += CountdownCalendar.eventKey(note.id, e.index)
+            runCatching { CountdownCalendar.sync(context, note, e, template) }
+        }
+        runCatching { CountdownCalendar.removeOrphans(context, liveEvents) }
+        prefs.edit().putStringSet(KEY_SCHEDULED, plannedKeys).apply()
+        return planned
+    }
+
+    private fun intent(context: Context, id: Long, index: Int): Intent =
+        Intent(context, CountdownAlarmReceiver::class.java)
+            .setAction(ACTION_FIRE)
+            // Own data per (letter, date): two alarms are never the same PendingIntent, whatever their request codes.
+            .setData(android.net.Uri.parse("cangxia://countdown/$id/$index"))
+            .putExtra(EXTRA_NOTE, id)
+            .putExtra(EXTRA_INDEX, index)
+
+    private fun pending(context: Context, id: Long, index: Int, create: Boolean): PendingIntent? {
         val flags = PendingIntent.FLAG_IMMUTABLE or (if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE)
-        return PendingIntent.getBroadcast(context, (id % Int.MAX_VALUE).toInt(), intent, flags)
+        return PendingIntent.getBroadcast(context, Countdown.requestCode(id, index), intent(context, id, index), flags)
     }
 
     /** Whether the system lets this app set exact alarms (always before Android 12). */
@@ -96,40 +141,71 @@ object CountdownReminders {
         return context.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == true
     }
 
-    private fun schedule(context: Context, id: Long, atMillis: Long) {
+    private fun schedule(context: Context, id: Long, index: Int, atMillis: Long) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
-        val pi = pending(context, id, create = true) ?: return
+        val pi = pending(context, id, index, create = true) ?: return
         try {
-            if (canExact(context)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pi)
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pi)
+            if (canExact(context)) {
+                // An alarm clock: rings on time even in Doze and survives most battery managers; tapping the status-bar
+                // alarm icon opens the letter.
+                val show = PendingIntent.getActivity(
+                    context, Countdown.requestCode(id, index), openIntent(context, id),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, show), pi)
+            } else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pi)
         } catch (_: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, pi)
         }
     }
 
-    private fun cancel(context: Context, id: Long) {
-        val pi = pending(context, id, create = false) ?: return
-        context.getSystemService(AlarmManager::class.java)?.cancel(pi)
+    private fun cancelKey(context: Context, key: String) {
+        val am = context.getSystemService(AlarmManager::class.java)
+        val parts = key.split(':')
+        val id = parts[0].toLongOrNull() ?: return
+        val pi = if (parts.size == 1) {
+            // 2.3.0 alarms: request code = the letter id, no intent data.
+            val legacy = Intent(context, CountdownAlarmReceiver::class.java).setAction(ACTION_FIRE).putExtra(EXTRA_NOTE, id)
+            PendingIntent.getBroadcast(context, (id % Int.MAX_VALUE).toInt(), legacy, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE)
+        } else pending(context, id, parts[1].toIntOrNull() ?: return, create = false)
+        pi ?: return
+        am?.cancel(pi)
         pi.cancel()
     }
+
+    /** Opens letter [id] in the reader (a locked letter asks for its pattern first). */
+    fun openIntent(context: Context, id: Long): Intent =
+        Intent(context, MainActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .setData(android.net.Uri.parse("cangxia://note/$id"))
+            .putExtra(EXTRA_OPEN_NOTE, id)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
     /** Whether reminders can show: notifications allowed (and on Android 13+ the permission granted). */
     fun canNotify(context: Context): Boolean =
         NotificationManagerCompat.from(context).areNotificationsEnabled() &&
             (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
-    /** The reminder of letter [id] went off: show it (when allowed), then set the next one. */
-    suspend fun fire(context: Context, id: Long) {
+    /** Whether the system leaves this app out of battery optimisation (reminders are then least likely to be held back). */
+    fun ignoresBatteryOptimizations(context: Context): Boolean =
+        context.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
+
+    /** Date [index] of letter [id] went off: show it (when allowed), then set the next alarms. */
+    suspend fun fire(context: Context, id: Long, index: Int) {
+        com.zilo1002.cangxia.util.L10n.init(context)
         val note = AppDatabase.get(context).noteDao().getById(id)
         val template = TemplateCatalog.get(context, COUNTDOWN_TEMPLATE)
         if (note != null && note.deletedAt == 0L && note.templateId == COUNTDOWN_TEMPLATE && template != null && canNotify(context)) {
-            val spec = Countdown.spec(template, note.body)
+            val entries = Countdown.entries(template, note.title, note.body)
+            val entry = entries.firstOrNull { it.index == index } ?: entries.first()
             val now = LocalDateTime.now()
-            val title = note.title.trim().ifEmpty { tr(R.string.template_name_28) }
-            val text = countdownText(Countdown.left(spec, now))
+            val letterTitle = note.title.trim().ifEmpty { tr(R.string.template_name_28) }
+            val title = if (entry.index == 0) letterTitle else entry.name.ifEmpty { letterTitle }
+            // A locked letter's notification says nothing of its text beyond the date's name.
+            val text = countdownText(Countdown.left(entry.spec, now))
             ensureChannel(context)
             val open = PendingIntent.getActivity(
-                context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                context, Countdown.requestCode(id, index), openIntent(context, id),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val n = NotificationCompat.Builder(context, CHANNEL)
@@ -138,32 +214,50 @@ object CountdownReminders {
                 .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .build()
-            try { NotificationManagerCompat.from(context).notify((id % Int.MAX_VALUE).toInt(), n) } catch (_: SecurityException) { }
+            try { NotificationManagerCompat.from(context).notify(Countdown.requestCode(id, index), n) } catch (_: SecurityException) { }
         }
         rescheduleAll(context)
     }
 
-    private fun ensureChannel(context: Context) {
+    /** Creates the reminder channel (high importance, sound, vibration, shown on the lock screen) before any post. */
+    fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.countdown_channel), NotificationManager.IMPORTANCE_HIGH))
+            val channel = NotificationChannel(CHANNEL, tr(R.string.countdown_channel), NotificationManager.IMPORTANCE_HIGH).apply {
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 400, 200, 400)
+                enableLights(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                setSound(
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build(),
+                )
+            }
+            nm.createNotificationChannel(channel)
         }
+        runCatching { if (nm.getNotificationChannel(OLD_CHANNEL) != null) nm.deleteNotificationChannel(OLD_CHANNEL) }
     }
 }
 
-/** 2.3.0: a countdown reminder went off. */
+/** 2.3.0: a countdown reminder went off. Declared in the manifest, so it runs with the app closed. */
 class CountdownAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getLongExtra(CountdownReminders.EXTRA_NOTE, -1L)
         if (intent.action != CountdownReminders.ACTION_FIRE || id <= 0) return
+        val index = intent.getIntExtra(CountdownReminders.EXTRA_INDEX, 0)
         val result = goAsync()
         val app = context.applicationContext
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try { CountdownReminders.fire(app, id) } catch (_: Throwable) { } finally { result.finish() }
+            try { CountdownReminders.fire(app, id, index) } catch (_: Throwable) { } finally { result.finish() }
         }
     }
 }
@@ -208,10 +302,15 @@ object CountdownCalendar {
         return null
     }
 
-    fun sync(context: Context, note: Note, spec: Countdown.Spec, template: LetterTemplate) {
+    /** 2.3.1: date 0 keeps the 2.3.0 key ("12"), extra dates add their index ("12_3"). */
+    fun eventKey(noteId: Long, index: Int): String = if (index == 0) "$noteId" else "${noteId}_$index"
+
+    fun sync(context: Context, note: Note, entry: Countdown.Entry, template: LetterTemplate) {
+        val spec = entry.spec
         val prefs = prefs(context)
-        val key = "event_${note.id}"
-        val sigKey = "sig_${note.id}"
+        val ek = eventKey(note.id, entry.index)
+        val key = "event_$ek"
+        val sigKey = "sig_$ek"
         val existing = prefs.getLong(key, -1L)
         val target = spec.target
         if (!spec.calendar || target == null) {
@@ -220,7 +319,8 @@ object CountdownCalendar {
             return
         }
         if (!hasPermission(context)) return
-        val title = note.title.trim().ifEmpty { tr(R.string.template_name_28) }
+        val letterTitle = note.title.trim().ifEmpty { tr(R.string.template_name_28) }
+        val title = if (entry.index == 0) letterTitle else entry.name.ifEmpty { letterTitle }
         val description = com.zilo1002.cangxia.data.templates.TemplateDoc.parse(template, "", note.body, emptyList(), 0L).text
         val signature = listOf(title, description, target.toString(), spec.repeat.name, TimeZone.getDefault().id).joinToString("\u0001").hashCode().toString()
         if (existing > 0 && prefs.getString(sigKey, null) == signature && exists(context, existing)) return
@@ -247,16 +347,16 @@ object CountdownCalendar {
         prefs.edit().putLong(key, eventId).putString(sigKey, signature).apply()
     }
 
-    /** Removes the events of letters that are no longer countdown letters (deleted, emptied, template changed). */
-    fun removeOrphans(context: Context, liveIds: Set<Long>) {
+    /** Removes the events of dates that are gone (letter deleted or emptied, template changed, extra date removed). */
+    fun removeOrphans(context: Context, liveKeys: Set<String>) {
         val prefs = prefs(context)
         val edit = prefs.edit()
         for ((k, v) in prefs.all) {
             if (!k.startsWith("event_")) continue
-            val id = k.removePrefix("event_").toLongOrNull() ?: continue
-            if (id in liveIds) continue
+            val ek = k.removePrefix("event_")
+            if (ek in liveKeys) continue
             (v as? Long)?.let { delete(context, it) }
-            edit.remove(k).remove("sig_$id")
+            edit.remove(k).remove("sig_$ek")
         }
         edit.apply()
     }

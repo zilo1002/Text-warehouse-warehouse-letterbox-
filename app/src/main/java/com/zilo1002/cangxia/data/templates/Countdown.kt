@@ -156,4 +156,83 @@ object Countdown {
         lines.add(lastField + 1, field.label(lang) + colonFor(lang) + value)
         return lines.joinToString("\n")
     }
+
+    // ———— 2.3.1: several dates in one 倒数纪念日 letter ————
+
+    /** The multi-line field holding the extra dates ("纪念日：生日｜2027-05-20 13:14｜每年｜提前1天｜否"). */
+    const val MORE_KEY = "more"
+
+    /** At most this many dates per letter (the main one and 31 more): each has its own alarm id. */
+    const val MAX_ENTRIES = 32
+
+    private val moreSeparator = Regex("\\s*[|\uff5c]\\s*")
+
+    /** One date of a countdown letter: [index] 0 is the letter's own (its title and fields), 1… the extra ones. */
+    data class Entry(val index: Int, val name: String, val spec: Spec)
+
+    /** An extra date's line value → (name, spec). Parts: name｜moment｜repeat｜reminder｜calendar (later parts optional). */
+    fun parseMore(value: String): Pair<String, Spec> {
+        val parts = value.split(moreSeparator)
+        // A line holding only a moment (no name) still counts.
+        val first = parts.getOrElse(0) { "" }
+        val shift = if (parts.size == 1 && parseTarget(first) != null) -1 else 0
+        fun part(i: Int) = parts.getOrElse(i + shift) { "" }.trim()
+        val name = if (shift < 0) "" else first.trim()
+        return name to Spec(
+            target = parseTarget(part(1)),
+            repeat = parseRepeat(part(2)),
+            remindMinutes = parseRemind(part(3)),
+            calendar = parseCalendar(part(4)),
+        )
+    }
+
+    /** The line value for an extra date; [repeatWord] / [remindWord] / [calendarWord] are the localized words. */
+    fun formatMore(name: String, target: LocalDateTime?, repeatWord: String, remindWord: String, calendarWord: String): String =
+        listOf(name.replace(moreSeparator, " ").replace('\n', ' ').trim(), target?.let { formatTarget(it) }.orEmpty(), repeatWord, remindWord, calendarWord)
+            .joinToString("\uff5c")
+
+    /** Every date of a letter: its own (named [title]) then each extra line, at most [MAX_ENTRIES]. */
+    fun entries(template: LetterTemplate, title: String, body: String): List<Entry> {
+        val doc = TemplateDoc.parse(template, "", body, emptyList(), 0L)
+        val main = Entry(0, title.trim(), Spec(
+            target = parseTarget(doc.value("target")),
+            repeat = parseRepeat(doc.value("repeat")),
+            remindMinutes = parseRemind(doc.value("remind")),
+            calendar = parseCalendar(doc.value("calendar")),
+        ))
+        val more = doc.values(MORE_KEY).take(MAX_ENTRIES - 1).mapIndexed { i, v -> parseMore(v).let { (n, sp) -> Entry(i + 1, n, sp) } }
+        return listOf(main) + more
+    }
+
+    /**
+     * The date a card shows: the soonest one still ahead; when every date has passed, the latest one passed. Null when
+     * no date is set.
+     */
+    fun nearest(entries: List<Entry>, now: LocalDateTime): Entry? {
+        val timed = entries.mapNotNull { e -> nextOccurrence(e.spec, now)?.let { e to it } }
+        return timed.filter { !it.second.isBefore(now) }.minByOrNull { it.second }?.first
+            ?: timed.maxByOrNull { it.second }?.first
+    }
+
+    /**
+     * The alarm id of date [index] of letter [noteId]: different for every (letter, date) pair while ids stay under
+     * 67 million letters, so one letter's alarms never replace another's.
+     */
+    fun requestCode(noteId: Long, index: Int): Int = ((noteId % 67_108_863L) * MAX_ENTRIES + index.coerceIn(0, MAX_ENTRIES - 1)).toInt()
+
+    /** [body] with its extra-date lines replaced by [values] (labelled in [lang]), placed after the other field lines. */
+    fun withMore(template: LetterTemplate, body: String, values: List<String>, lang: String): String {
+        val field = template.field(MORE_KEY) ?: return body
+        val labels = field.labels.values.mapTo(HashSet()) { it.trim().lowercase() }
+        val allLabels = template.fields.flatMap { f -> f.labels.values.map { it.trim().lowercase() } }.toSet()
+        val lines = (if (body.isEmpty()) mutableListOf() else body.split('\n').toMutableList())
+        lines.removeAll { line -> TemplateDoc.fieldLine.find(line)?.groupValues?.get(1)?.trim()?.lowercase()?.let { it in labels } == true }
+        var lastField = -1
+        for ((i, line) in lines.withIndex()) {
+            val label = TemplateDoc.fieldLine.find(line)?.groupValues?.get(1)?.trim()?.lowercase() ?: continue
+            if (label in allLabels) lastField = i
+        }
+        lines.addAll(lastField + 1, values.take(MAX_ENTRIES - 1).map { field.label(lang) + colonFor(lang) + it })
+        return lines.joinToString("\n")
+    }
 }

@@ -82,6 +82,35 @@ fun CountdownEditorBar(
     fun askNotify() {
         if (Build.VERSION.SDK_INT >= 33 && !CountdownReminders.canNotify(context)) notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
+    // 2.3.1: a countdown with a moment asks for notifications as soon as its editor opens (not only on the next change),
+    // and leaving the editor sets the alarms again on the app's own scope, after the save has landed.
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (Countdown.entries(template, "", body).any { it.spec.target != null }) askNotify() }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { CountdownReminders.requestReschedule(context, delayMs = 1_500L) }
+    }
+    // 2.3.1 多个纪念日: the extra dates, each written as one 「纪念日：名称｜时间｜重复｜提醒｜日历」 line.
+    val extras = remember(body) { Countdown.entries(template, "", body).drop(1) }
+    fun writeExtras(list: List<Pair<String, Countdown.Spec>>) = onBody(Countdown.withMore(template, body, list.map { (n, sp) ->
+        Countdown.formatMore(n, sp.target, countdownRepeatLabel(sp.repeat), countdownRemindLabel(sp.remindMinutes), tr(if (sp.calendar) R.string.countdown_yes else R.string.countdown_no))
+    }, lang))
+    fun updateExtra(i: Int, change: (Pair<String, Countdown.Spec>) -> Pair<String, Countdown.Spec>) =
+        writeExtras(extras.mapIndexed { k, e -> if (k == i) change(e.name to e.spec) else e.name to e.spec })
+    var renaming by remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    fun pickExtraMoment(i: Int?) {
+        val start = i?.let { extras.getOrNull(it)?.spec?.target } ?: LocalDateTime.now().plusDays(1).withHour(9).withMinute(0)
+        android.app.DatePickerDialog(context, { _, y, m, d ->
+            android.app.TimePickerDialog(context, { _, h, min ->
+                val t = LocalDateTime.of(y, m + 1, d, h, min)
+                if (i == null) writeExtras(extras.map { it.name to it.spec } + ("" to Countdown.Spec(target = t)))
+                else updateExtra(i) { (n, sp) -> n to sp.copy(target = t) }
+                askNotify()
+            }, start.hour, start.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+        }, start.year, start.monthValue - 1, start.dayOfMonth).show()
+    }
+    val calendarExtraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        stateTick++
+        if (!result.values.all { it }) Toast.makeText(context, tr(R.string.countdown_calendar_denied), Toast.LENGTH_LONG).show()
+    }
     fun pickMoment() {
         val start = spec.target ?: LocalDateTime.now().plusDays(1).withHour(9).withMinute(0)
         android.app.DatePickerDialog(context, { _, y, m, d ->
@@ -134,6 +163,47 @@ fun CountdownEditorBar(
                 else calendarLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
             })
         }
+        // 2.3.1: the other dates of this letter, each with its own name, moment, repeat, reminder and calendar.
+        extras.forEachIndexed { i, e ->
+            androidx.compose.material3.HorizontalDivider(color = CangxiaBorder)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Chip(e.name.ifEmpty { tr(R.string.countdown_date_name) }, e.name.isNotEmpty()) { renaming = i }
+                Chip(e.spec.target?.let { Countdown.formatTarget(it) } ?: tr(R.string.countdown_pick), e.spec.target != null) { pickExtraMoment(i) }
+                Text("\u2715", fontSize = 15.sp, color = hintColor, modifier = Modifier.clickable {
+                    writeExtras(extras.filterIndexed { k, _ -> k != i }.map { it.name to it.spec })
+                }.padding(horizontal = 8.dp, vertical = 6.dp))
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                Chip(countdownRepeatLabel(e.spec.repeat), e.spec.repeat != Countdown.Repeat.NONE) {
+                    val all = Countdown.Repeat.entries
+                    updateExtra(i) { (n, sp) -> n to sp.copy(repeat = all[(all.indexOf(sp.repeat) + 1) % all.size]) }
+                }
+                Chip(countdownRemindLabel(e.spec.remindMinutes), true) {
+                    val choices = Countdown.REMIND_CHOICES
+                    updateExtra(i) { (n, sp) -> n to sp.copy(remindMinutes = choices[(choices.indexOf(sp.remindMinutes) + 1).mod(choices.size)]) }
+                    askNotify()
+                }
+                Chip(tr(R.string.countdown_calendar_short), e.spec.calendar) {
+                    val on = !e.spec.calendar
+                    updateExtra(i) { (n, sp) -> n to sp.copy(calendar = on) }
+                    if (on && !CountdownCalendar.hasPermission(context)) calendarExtraLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
+                }
+            }
+            Text(countdownText(Countdown.left(e.spec, TplClock.nowLocal())), fontSize = 12.sp, color = textColor)
+        }
+        if (extras.size < Countdown.MAX_ENTRIES - 1) {
+            TextButton(onClick = { pickExtraMoment(null) }) { Text(tr(R.string.countdown_add_date), fontSize = 13.sp) }
+        }
+        renaming?.let { i ->
+            var text by remember(i) { androidx.compose.runtime.mutableStateOf(extras.getOrNull(i)?.name.orEmpty()) }
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { renaming = null },
+                title = { Text(tr(R.string.countdown_date_name)) },
+                text = { androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, placeholder = { Text(tr(R.string.countdown_date_name_hint)) }) },
+                confirmButton = { TextButton(onClick = { renaming = null; updateExtra(i) { (_, sp) -> text.trim() to sp } }) { Text(tr(R.string.ok)) } },
+                dismissButton = { TextButton(onClick = { renaming = null }) { Text(tr(R.string.cancel)) } },
+            )
+        }
         // Why a reminder might not ring, and the way to fix it (read again after a permission answer or the settings).
         val canNotify = remember(stateTick) { CountdownReminders.canNotify(context) }
         val canExact = remember(stateTick) { CountdownReminders.canExact(context) }
@@ -154,5 +224,27 @@ fun CountdownEditorBar(
                 }) { Text(tr(R.string.countdown_open_settings), fontSize = 12.sp) }
             }
         }
+        // 2.3.1: some phones (MIUI / HyperOS, ColorOS, OriginOS, EMUI / HarmonyOS …) hold back a closed app's alarms
+        // unless it may start by itself, run in the background and skip battery optimisation.
+        val hasMoment = spec.target != null || extras.any { it.spec.target != null }
+        if (hasMoment) {
+            val ignoring = remember(stateTick) { CountdownReminders.ignoresBatteryOptimizations(context) }
+            Text(tr(R.string.countdown_bg_hint), fontSize = 11.sp, color = hintColor)
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                if (!ignoring) TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) { Text(tr(R.string.countdown_battery_button), fontSize = 12.sp) }
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) }
+                }) { Text(tr(R.string.countdown_app_settings), fontSize = 12.sp) }
+            }
+        }
     }
+}
+
+/** 2.3.1: asks the system to leave the app out of battery optimisation; falls back to the battery settings list. */
+@android.annotation.SuppressLint("BatteryLife")
+internal fun requestIgnoreBatteryOptimizations(context: android.content.Context) {
+    val direct = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName))
+    if (runCatching { context.startActivity(direct) }.isSuccess) return
+    runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))) } }
 }

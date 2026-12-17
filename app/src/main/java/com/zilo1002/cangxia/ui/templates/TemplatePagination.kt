@@ -170,6 +170,14 @@ object TemplatePagination {
             // 2.2.9: never cut: with nothing breakable in reach the page grows to the end of the piece at its foot.
             var end = br ?: spanEnd(map.relaxed, pos + room)
             end = pictureBreak(pos, end, room, pictures, map)
+            // 2.3.1: a piece taller than [MAX_PIECE_PAGES] pages (a frame round everything, one endless block) is cut
+            // at the page foot after all — kept whole it made one giant page past what a PDF page may hold.
+            if (end - pos > pageH * MAX_PIECE_PAGES - top - band) {
+                end = minOf(cEnd, map.breakIn(pos, pos + room, room * MIN_FILL) ?: (pos + room))
+                h = pageH
+            }
+            // Always move on, so pagination ends whatever the drawing holds.
+            if (end <= pos + .5f) end = minOf(cEnd, pos + room).coerceAtLeast(pos + 1f)
             if (end - pos > room + .5f) h = maxOf(h, top + (end - pos) + band)
             else if (h > pageH + .5f && top + (end - pos) + band < h) h = maxOf(pageH, top + (end - pos) + band)
             val segs = ArrayList<Segment>()
@@ -181,6 +189,9 @@ object TemplatePagination {
         }
         return Plan(Kind.PAGED, pages, realH)
     }
+
+    /** 2.3.1: an unbreakable piece is kept whole on one page only up to this many standard pages tall. */
+    const val MAX_PIECE_PAGES = 4f
 
     /** A picture taller than this share of a page's room is "large": it gets a page of its own. */
     const val LARGE_PICTURE = .5f

@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.3.0-blue)
+![Version](https://img.shields.io/badge/Version-2.3.1-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -69,6 +69,7 @@
   - `REQUEST_INSTALL_PACKAGES`：安装下载好的更新包。
   - `INTERNET`：检查更新、下载更新包和中文字体。
   - `POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`（Android 12 及以下）/ `USE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`：倒数纪念日按时提醒，重启后重新设定。
+  - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`：倒数纪念日里点按钮时请求不受电池优化限制，让提醒在应用关闭后也能响（2.3.1）。
   - `READ_CALENDAR`、`WRITE_CALENDAR`：只在倒数纪念日打开「同步日历」时申请，把事件写入系统日历（系统日历应用可能会把它同步到你的日历账户）。
   - 构建后合并清单中由依赖库自动加入的权限尚未逐项核对。
 - **数据处理：** 信件文字、媒体和设置只保存在本机，App 不上传用户内容；联网仅用于下表列出的更新与字体下载。
@@ -104,6 +105,11 @@
 
 ## 📜 版本历史
 
+### [2.3.1] — 2026-12-17
+
+- 新增：倒数纪念日可同时设置多个。
+- 优化：优化了一些细节。
+
 ### [2.3.0] — 2026-12-17
 
 - 优化：优化了一些细节。
@@ -119,14 +125,6 @@
 - 新增：图片、视频和手绘可下载、分享。
 - 新增：模板可换背景颜色和背景图。
 - 优化：模板导出 PDF / Word 不再切断图片和段落。
-- 优化：优化了一些细节。
-
-### [2.2.7] — 2026-12-17
-
-- 新增：编辑器、阅读页和首页卡片显示字数。
-- 新增：表格视图可自定义字段。
-- 新增：阅读页长按可选中复制文字。
-- 新增：收集册每页可选多张图片。
 - 优化：优化了一些细节。
 
 完整记录见 [CHANGELOG.md](CHANGELOG.md)。

@@ -77,9 +77,24 @@ import androidx.lifecycle.ViewModelProvider
  * Calendar is a second way back into the same letters, by date.
  */
 class MainActivity : ComponentActivity() {
+    /** 2.3.1: a letter to open in the reader, from a tapped 倒数纪念日 reminder. */
+    private var openNoteRequest by mutableStateOf<Long?>(null)
+
+    private fun readOpenRequest(intent: android.content.Intent?) {
+        val id = intent?.getLongExtra(com.zilo1002.cangxia.data.CountdownReminders.EXTRA_OPEN_NOTE, -1L) ?: -1L
+        if (id > 0) openNoteRequest = id
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readOpenRequest(intent)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) readOpenRequest(intent)
         // 1.9.2: always edge to edge (see SystemBarsFrame), so moving between screens never makes home jump.
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -180,6 +195,12 @@ class MainActivity : ComponentActivity() {
             CangxiaTheme {
                 val viewModel: CangxiaViewModel = viewModel()
                 val navController = rememberNavController()
+                // 2.3.1: a tapped reminder opens its letter (a locked one asks for its pattern there).
+                LaunchedEffect(openNoteRequest) {
+                    val id = openNoteRequest ?: return@LaunchedEffect
+                    openNoteRequest = null
+                    runCatching { navController.navigate("preview/$id?originView=home") }
+                }
                 NavHost(
                     navController = navController,
                     startDestination = "home",
@@ -190,9 +211,10 @@ class MainActivity : ComponentActivity() {
                 ) {
                     composable(
                         "home",
-                        // 1.8.8: 关于 opens instantly (no cross-fade that shows home first).
-                        exitTransition = { if (targetState.destination.route.isAboutRoute()) androidx.compose.animation.ExitTransition.None else null },
-                        popEnterTransition = { if (initialState.destination.route.isAboutRoute()) androidx.compose.animation.EnterTransition.None else null },
+                        // 1.8.8: 关于 opens instantly (no cross-fade that shows home first). 2.3.1: 使用手册 too — the drawer
+                        // snaps shut as it opens, so a cross-fade showed the bare home screen for a moment (the flash).
+                        exitTransition = { if (targetState.destination.route.isInstantRoute()) androidx.compose.animation.ExitTransition.None else null },
+                        popEnterTransition = { if (initialState.destination.route.isInstantRoute()) androidx.compose.animation.EnterTransition.None else null },
                     ) { LeavingScreenGuard {
                         // 1.6.2 large screens: on a wide window (tablet, unfolded foldable) home can show the list
                         // with the reader beside it (双栏阅读) or the list alone (仅列表); phones are unchanged.
@@ -361,7 +383,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    composable("manual") {
+                    composable(
+                        "manual",
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
+                    ) {
                         SystemBarsFrame {
                             com.zilo1002.cangxia.ui.manual.ManualScreen(onBack = { navController.popBackStack() })
                         }
@@ -530,4 +558,5 @@ private fun returnPickedTemplate(navController: androidx.navigation.NavHostContr
 }
 
 /** 1.8.8: the 关于 page route ("about?update={update}"). */
-private fun String?.isAboutRoute(): Boolean = this?.startsWith("about") == true
+/** Screens opened from the drawer that appear at once, with no cross-fade over home (关于, 使用手册). */
+internal fun String?.isInstantRoute(): Boolean = this?.startsWith("about") == true || this == "manual"

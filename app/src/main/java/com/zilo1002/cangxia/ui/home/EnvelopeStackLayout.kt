@@ -136,6 +136,8 @@ internal fun letterStackPayloadJson(
             append(",\"paper\":").append(jsonString(normalizeEnvelopeHex(colors.first)))
             append(",\"ink\":").append(jsonString(normalizeEnvelopeHex(colors.second)))
         }
+        // 2.3.1: a locked letter — any tap on the pulled card opens the reader, which asks for its pattern.
+        if (note.lockHash.isNotEmpty()) append(",\"locked\":true")
         if (com.zilo1002.cangxia.ui.photo.hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) {
             append(",\"photo\":true")
         }

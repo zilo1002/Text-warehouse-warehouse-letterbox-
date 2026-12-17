@@ -65,15 +65,23 @@ fun countdownRemindLabel(minutes: Long): String = when (minutes) {
     else -> tr(R.string.countdown_remind_minutes, minutes.toInt())
 }
 
-/** 2.3.0: the live countdown line a home card shows above a countdown letter's text (null for every other letter). */
+/**
+ * 2.3.0: the live countdown line a home card shows above a countdown letter's text (null for every other letter).
+ * 2.3.1: with several dates, the nearest coming one, with its name.
+ */
 @Composable
 fun rememberCountdownLine(note: Note): String? {
     if (note.templateId != COUNTDOWN_TEMPLATE) return null
     val context = LocalContext.current
     val template = remember { TemplateCatalog.get(context, COUNTDOWN_TEMPLATE) } ?: return null
-    val spec = remember(note.body) { Countdown.spec(template, note.body) }
+    val entries = remember(note.title, note.body) { Countdown.entries(template, note.title, note.body) }
     val minute = TplClock.now / 60_000L
-    return remember(spec, minute) { "\u23F3 " + countdownText(Countdown.left(spec, TplClock.nowLocal())) }
+    return remember(entries, minute) {
+        val now = TplClock.nowLocal()
+        val shown = Countdown.nearest(entries, now) ?: entries.first()
+        val name = if (entries.size > 1 && shown.name.isNotEmpty()) shown.name + " \u00B7 " else ""
+        "\u23F3 " + name + countdownText(Countdown.left(shown.spec, now))
+    }
 }
 
 /**
@@ -93,7 +101,10 @@ internal fun drawT28(p: TplPainter, d: TplInput): Float {
     )
     val bodyFont = p.serif(12.5f)
     val bodyLines = d.doc.lines.flatMap { p.wrap(it, bodyFont, W - 2 * m - 12f).ifEmpty { listOf("") } }
-    val firstRule = 392f
+    // 2.3.1: the letter's other dates, one row each under the main one.
+    val more = d.doc.values(Countdown.MORE_KEY).take(Countdown.MAX_ENTRIES - 1).map { Countdown.parseMore(it) }
+    val morePitch = 34f
+    val firstRule = 392f + more.size * morePitch
     val pitch = 26f
     val rows = maxOf(bodyLines.size, 6)
     val footerY = firstRule + rows * pitch + 30f
@@ -130,6 +141,15 @@ internal fun drawT28(p: TplPainter, d: TplInput): Float {
     p.hline(m, W - m, 336f, line, .8f)
     p.text(W / 2, 346f, meta, p.mono(9.5f), sub, "ma")
     p.hline(m, W - m, 368f, line, .8f)
+    more.forEachIndexed { k, (name, sp) ->
+        val y = 368f + k * morePitch
+        val label = name.ifEmpty { sp.target?.let { Countdown.formatTarget(it) } ?: "--" }
+        p.text(m + 4f, y + 16f, p.wrap(label, p.serif(12f, 600), W / 2 - m).firstOrNull().orEmpty(), p.serif(12f, 600), ink, "ls")
+        p.text(W - m - 4f, y + 16f, countdownText(Countdown.left(sp, now)), p.serif(11.5f), rose, "rs")
+        val sub2 = listOfNotNull(sp.target?.let { Countdown.formatTarget(it) }, countdownRepeatLabel(sp.repeat)).joinToString("  \u00B7  ")
+        p.text(m + 4f, y + 29f, sub2, p.mono(8.5f), sub, "ls")
+        p.hline(m, W - m, y + morePitch, line, .6f)
+    }
 
     for (k in 0 until rows) p.hline(m, W - m, firstRule + k * pitch + 6f, line, .7f)
     bodyLines.forEachIndexed { k, s -> p.text(m + 6f, firstRule + k * pitch, s, bodyFont, ink, "ls") }

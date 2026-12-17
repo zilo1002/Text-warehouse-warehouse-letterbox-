@@ -1098,7 +1098,7 @@
     <string name="collection_clear_images">画像をクリア</string>
     <string name="collection_max_images">1 ページに最大 %1$d 枚まで</string>
     <!-- 2.2.9 -->
-    <string name="note_locked_preview">🔒 ロック中</string>
+    <string name="note_locked_preview">🔒 ロック中 · 開いてパターンを描いて解除</string>
     <string name="note_lock_wrong">パターンが違います。もう一度</string>
     <string name="note_lock_draw_to_open">パターンを描いて開きます</string>
     <string name="note_lock_draw_current">今のパターンを描いてください</string>
@@ -1172,7 +1172,7 @@
     <string name="manual_templates_title">テンプレート</string>
     <string name="manual_templates_body">テンプレート市場で選ぶと、その形で手紙がレイアウトされます。項目は「ラベル：内容」の行で書きます。グレーの文字は例で、保存されません。自分のテンプレートを作り、お気に入りやフォルダに整理できます。</string>
     <string name="manual_countdown_title">カウントダウン</string>
-    <string name="manual_countdown_body">「カウントダウン」テンプレートで日時（分まで）・繰り返し（なし / 毎年 / 毎月）・通知のタイミングを設定します。カードと閲覧画面でリアルタイムにカウントダウンし、過ぎると経過日数を表示します。時間になると通知が届き、「カレンダーに同期」でシステムのカレンダーにも追加されます。通知（とカレンダー）の許可を求められたら許可してください。</string>
+    <string name="manual_countdown_body">「カウントダウン」テンプレートを選び、日時（分単位）、繰り返し（なし / 毎年 / 毎月）、通知のタイミングを設定します。「＋ 記念日を追加」で同じ手紙に日付を増やせ、それぞれ名前・日時・繰り返し・通知・カレンダー同期を持てます。カードには一番近い日付、閲覧画面にはすべてがリアルタイムで表示されます。時間になると通知が届き、タップでこの手紙が開きます。「カレンダーに同期」でシステムのカレンダーに追加されます。</string>
     <string name="manual_papers_title">用紙と背景</string>
     <string name="manual_papers_body">編集画面の用紙パネルで罫線・ドットなどの用紙やさまざまな質感の紙、自分の写真の背景を選べます。用紙サイズは閲覧と PDF 書き出しのページになります。</string>
     <string name="manual_views_title">ホームの表示</string>
@@ -1182,15 +1182,15 @@
     <string name="manual_table_title">表の項目</string>
     <string name="manual_table_body">表の表示では項目（テキスト・数値・日付・単一 / 複数選択・チェック・評価）を追加できます。見出しを長押しで編集・移動・非表示、セルをタップして入力します。</string>
     <string name="manual_export_title">書き出しと共有</string>
-    <string name="manual_export_body">閲覧画面右上の「⋮」から：「カード画像で共有」で手紙全体を 1 枚の画像に。「エクスポート」で PDF（用紙を選んでプレビュー）か Word（ファイルに保存 / 共有）を選べます。「全文をコピー」は文字だけをコピーします。</string>
-    <string name="manual_lock_title">パスワード</string>
-    <string name="manual_lock_body">サイドメニューの「日記ロック」は端末の画面ロックでアプリ全体を守ります。1 通ごとに閲覧画面の「⋮」→「パスワードを設定」でパターンを描けます。以後その手紙を開くたびにパターンを求め、手紙を離れるとすぐにロックされます。</string>
+    <string name="manual_export_body">閲覧画面右上の「⋮」から：「カード画像で共有」で手紙全体を 1 枚の画像に。「エクスポート」で PDF（用紙を選んでプレビュー）か Word（ファイルに保存）を選べます。「全文をコピー」でテキストだけをコピーします。</string>
+    <string name="manual_lock_title">手紙のパスワード</string>
+    <string name="manual_lock_body">閲覧画面の「⋮」→「パスワードを設定」でこの手紙にパターンを描きます。以後、ホームのどの表示・カレンダー・検索・表・封筒モードから開いても、まずパターンを求められます。手紙を離れると再びロックされます。</string>
     <string name="manual_backup_title">バックアップと復元</string>
     <string name="manual_backup_body">「バックアップと復元」で完全なバックアップ（文字・画像・録音・テンプレート・表の項目）の書き出し、復元、選んだフォルダへの毎週の自動バックアップができます。復元後、カウントダウンの通知は設定し直されます。</string>
     <string name="manual_cache_title">キャッシュを削除</string>
     <string name="manual_cache_body">共有画像や PDF プレビューなどの一時ファイルを消します。手紙や添付ファイルは削除されません。</string>
-    <string name="manual_theme_title">テーマ・時刻・起動画面</string>
-    <string name="manual_theme_body">「テーマ」でアプリの配色の変更や自分のテーマ作り、日時の書き方（2000.10.10、2000年10月10日、2000/10/10、12 時間表示など）、フィードの署名を設定できます。「起動アニメーション」で起動画面を設定します。</string>
+    <string name="manual_theme_title">テーマカラー</string>
+    <string name="manual_theme_body">サイドメニューの「テーマ」で画面の配色を変えたり、自分のテーマを作ったり、タイムラインの署名を設定したりできます。</string>
     <string name="template_name_28">カウントダウン</string>
     <string name="template_desc_28">大切な日までをカウントダウン。時間になるとお知らせします。</string>
     <string name="countdown_unset">日時が未設定です</string>
@@ -1225,4 +1225,36 @@
     <string name="countdown_notify_off">通知がオフのため、お知らせは表示されません。</string>
     <string name="countdown_exact_off">正確なアラームが許可されていないため、少し遅れることがあります。</string>
     <string name="countdown_open_settings">設定</string>
+    <!-- 2.3.1 -->
+    <string name="manual_group_write">書く・編集</string>
+    <string name="manual_group_templates">テンプレートと用紙</string>
+    <string name="manual_group_browse">閲覧と整理</string>
+    <string name="manual_group_export">エクスポートと共有</string>
+    <string name="manual_group_privacy">プライバシーとパスワード</string>
+    <string name="manual_group_backup">バックアップと復元</string>
+    <string name="manual_group_personal">カスタマイズ</string>
+    <string name="manual_group_countdown">カウントダウン</string>
+    <string name="manual_group_other">その他</string>
+    <string name="manual_media_title">写真・動画・録音</string>
+    <string name="manual_media_body">写真をタップすると全画面で表示・拡大できます。写真・動画・録音・落書きはダウンロードや共有ができます。</string>
+    <string name="manual_history_title">履歴</string>
+    <string name="manual_history_body">閲覧画面の「⋮」→「履歴」で、以前保存した状態を見て復元できます。</string>
+    <string name="manual_search_title">カレンダーと検索</string>
+    <string name="manual_search_body">サイドメニューの「カレンダー」で日付ごとに手紙を表示。ホームの検索でタイトルと本文を探し、閲覧画面の「⋮」→「この手紙を検索」で手紙の中を探せます。</string>
+    <string name="manual_lock_app_title">日記ロック</string>
+    <string name="manual_lock_app_body">サイドメニューの「日記ロック」で、端末の画面ロックや指紋でアプリ全体を保護します。しばらく離れて戻ると再認証が必要です。</string>
+    <string name="manual_time_title">日時の表示</string>
+    <string name="manual_time_body">「テーマ」で日時の書き方を選べます：2000.10.10、2000年10月10日、2000/10/10、または 12 時間制（午前 / 午後）。</string>
+    <string name="manual_splash_title">起動アニメーション</string>
+    <string name="manual_splash_body">サイドメニューの「起動アニメーション」で起動時の画面を設定します。タップでスキップできます。</string>
+    <string name="manual_countdown_bg_title">アプリを閉じても通知</string>
+    <string name="manual_countdown_bg_body">通知はシステムのアラームで届くので、アプリを閉じていても鳴ります。一部の端末（Xiaomi / Redmi、OPPO / OnePlus、vivo、Huawei / Honor など）はバックグラウンドのアプリを止めることがあります。カウントダウンの編集画面で「バックグラウンドを許可」をタップし、「アプリの設定」で自動起動・バックグラウンド実行を許可し、電池を「制限なし」にしてください。</string>
+    <string name="countdown_add_date">＋ 記念日を追加</string>
+    <string name="countdown_date_name">名前</string>
+    <string name="countdown_date_name_hint">例：誕生日、出会った日</string>
+    <string name="countdown_calendar_short">カレンダー</string>
+    <string name="countdown_bg_hint">アプリを閉じても時間どおりに通知するには、端末の設定で仓匣の「自動起動」「バックグラウンド実行」を許可し、電池を「最適化しない / 制限なし」にする必要がある場合があります。</string>
+    <string name="countdown_battery_button">バックグラウンドを許可</string>
+    <string name="countdown_app_settings">アプリの設定</string>
+    <string name="pdf_timeout">PDF の作成に時間がかかりすぎたため中止しました。別の用紙にするか、画像を減らしてもう一度お試しください。</string>
 </resources>

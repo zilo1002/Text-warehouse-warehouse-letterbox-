@@ -52,8 +52,31 @@ import java.io.File
  * safe: two renderers working at once (the live first page and the full preview) can crash the app natively.
  */
 internal object PdfJobs {
-    private val lock = Any()
-    fun <T> run(block: () -> T): T = synchronized(lock) { block() }
+    /**
+     * 2.3.1: a lock that can be given up while waiting — a job whose coroutine was cancelled (the options changed, the
+     * sheet closed, the time limit passed) stops waiting at once instead of queueing behind other jobs. Reentrant, so a
+     * job may read the PDF it just wrote. Callers run inside `runInterruptible` so cancelling interrupts the thread.
+     */
+    private val lock = java.util.concurrent.locks.ReentrantLock()
+
+    /** Bumped whenever a newer PDF is wanted: an older live-page job still drawing gives up at its next [checkpoint]. */
+    val generation = java.util.concurrent.atomic.AtomicInteger(0)
+
+    fun <T> run(block: () -> T): T {
+        lock.lockInterruptibly()
+        try { return block() } finally { lock.unlock() }
+    }
+
+    /** Called between pages while writing: stops a job whose thread was interrupted (its coroutine was cancelled). */
+    fun checkpoint() {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("PDF job cancelled")
+    }
+
+    /** Longest a PDF may take to write before the app gives up with a message instead of hanging. */
+    const val WRITE_TIMEOUT_MS = 60_000L
+
+    /** Longest the options sheet's live first page may take. */
+    const val THUMB_TIMEOUT_MS = 25_000L
 }
 
 /** The options sheet's live first page and how many pages the PDF has. */

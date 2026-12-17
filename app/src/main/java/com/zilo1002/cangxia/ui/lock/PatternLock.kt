@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -106,7 +107,7 @@ fun NoteUnlockGate(title: String, lockHash: String, onUnlocked: () -> Unit, onCa
     // 2.3.0: centred, and scrollable when the window is short (landscape phone, split screen).
     Box(Modifier.fillMaxSize().background(CangxiaBackground), contentAlignment = Alignment.Center) {
     Column(
-        Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -116,7 +117,10 @@ fun NoteUnlockGate(title: String, lockHash: String, onUnlocked: () -> Unit, onCa
         Spacer(Modifier.height(6.dp))
         Text(tr(if (error) R.string.note_lock_wrong else R.string.note_lock_draw_to_open), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center)
         Spacer(Modifier.height(20.dp))
-        PatternPad(error = error) { dots ->
+        // 2.3.1: the pad has a fixed size here (never measured from a wrap-content column), so it always shows.
+        val padSide = minOf(300, (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).toInt().coerceAtLeast(160),
+            (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 48).coerceAtLeast(120))
+        PatternPad(Modifier.size(padSide.dp), error = error) { dots ->
             if (NoteLock.verify(lockHash, dots)) { error = false; onUnlocked() } else error = true
         }
         Spacer(Modifier.height(16.dp))
@@ -152,7 +156,10 @@ fun PatternLockDialog(mode: PatternMode, currentHash: String, onResult: (String)
                 Text(tr(message ?: prompt), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PatternPad(error = error) { dots ->
+                    // 2.3.1: the pad has a fixed size here (never measured from a wrap-content column), so it always shows.
+        val padSide = minOf(300, (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).toInt().coerceAtLeast(160),
+            (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 48).coerceAtLeast(120))
+        PatternPad(Modifier.size(padSide.dp), error = error) { dots ->
                         when (step) {
                             0 -> if (NoteLock.verify(currentHash, dots)) {
                                 error = false; message = null

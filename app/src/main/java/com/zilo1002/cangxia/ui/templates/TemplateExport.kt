@@ -78,6 +78,8 @@ object TemplateExport {
     fun draw(
         context: Context, canvas: Canvas, input: TplInput, note: Note, widthPx: Float, heightDp: Float,
         chrome: Boolean = false, keepMax: Float = 360f,
+        /** 2.3.1 (PDF): the letter's own paper drawn once as a picture, reused for every strip of every page. */
+        paper: com.zilo1002.cangxia.ui.paper.PaperRaster? = null,
     ) {
         val renderer = TemplateRenderers.get(input.template.id) ?: return
         val s = widthPx / 340f
@@ -93,6 +95,8 @@ object TemplateExport {
                     android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
                 val palette = com.zilo1002.cangxia.ui.photo.photoPalette(photo.luminance, com.zilo1002.cangxia.ui.photo.PhotoScrim.read(context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)))
                 canvas.drawColor(palette.scrim.toArgb())
+            } else if (paper != null) {
+                paper.draw(canvas)
             } else {
                 com.zilo1002.cangxia.ui.paper.PaperArt.drawPage(canvas, note.backgroundKey, widthPx, heightDp * s, s, fill = true,
                     style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
@@ -175,7 +179,10 @@ object TemplateExport {
     }
 
     /** 2.2.6: one planned page drawn onto [canvas] ([widthPx] wide): each strip of the drawing where the plan puts it. */
-    fun drawPage(context: Context, canvas: Canvas, input: TplInput, note: Note, page: TemplatePagination.Page, widthPx: Float, totalDp: Float, keepMax: Float) {
+    fun drawPage(
+        context: Context, canvas: Canvas, input: TplInput, note: Note, page: TemplatePagination.Page, widthPx: Float, totalDp: Float, keepMax: Float,
+        paper: com.zilo1002.cangxia.ui.paper.PaperRaster? = null,
+    ) {
         val s = widthPx / 340f
         page.segments.forEachIndexed { i, seg ->
             if (seg.height <= 0f) return@forEachIndexed
@@ -184,7 +191,7 @@ object TemplateExport {
             val extra = if (i < page.segments.lastIndex) 1f else 0f
             canvas.clipRect(0f, seg.dstTop * s, widthPx, (seg.dstTop + seg.height) * s + extra)
             canvas.translate(0f, (seg.dstTop - seg.srcTop) * s)
-            draw(context, canvas, input, note, widthPx, totalDp, chrome = seg.chrome, keepMax = keepMax)
+            draw(context, canvas, input, note, widthPx, totalDp, chrome = seg.chrome, keepMax = keepMax, paper = paper)
             canvas.restore()
         }
     }
@@ -195,7 +202,11 @@ object TemplateExport {
      * frame. 原版输出 writes the whole drawing on one page as wide as the reader. Returns false (and writes nothing)
      * for a plain letter.
      */
-    fun writePdf(context: Context, destination: android.net.Uri, note: Note, attachments: List<Attachment>, paper: com.zilo1002.cangxia.ui.preview.PdfPaper): Boolean {
+    fun writePdf(
+        context: Context, destination: android.net.Uri, note: Note, attachments: List<Attachment>, paper: com.zilo1002.cangxia.ui.preview.PdfPaper,
+        /** 2.3.1: called before each page; throws to stop a cancelled job. */
+        checkpoint: () -> Unit = {},
+    ): Boolean {
         val input = prepare(context, note, attachments) ?: return false
         val (plan, hDp) = plan(context, input, note, paper)
         val widthPt = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) (RichCanvasText.editorPageWidthDp(context) + 32f).toInt() else paper.widthPt
@@ -203,16 +214,24 @@ object TemplateExport {
         val keepMax = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) 360f
             else TemplatePagination.keepMaxFor(TemplatePagination.pageHeightDp(paper.widthPt, paper.heightPt))
         val pdf = android.graphics.pdf.PdfDocument()
+        // 2.3.1: the letter's own paper (when not the template's, and not a photo) as one picture for the whole drawing.
+        val raster = if (input.drawBackground || photoBackground(context, note) != null) null
+            else com.zilo1002.cangxia.ui.paper.PaperRaster(note.backgroundKey, widthPt.toFloat(), hDp * s, s,
+                style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
         try {
             plan.pages.forEachIndexed { i, pg ->
+                checkpoint()
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
-                drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax)
+                drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster)
                 pdf.finishPage(page)
             }
+            checkpoint()
             context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
+                ?: error("cannot write the PDF")
         } finally {
             pdf.close()
+            raster?.release()
         }
         return true
     }

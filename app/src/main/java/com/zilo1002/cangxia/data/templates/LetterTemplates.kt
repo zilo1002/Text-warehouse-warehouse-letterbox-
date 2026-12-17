@@ -61,6 +61,8 @@ data class TemplateField(
     val inSkeleton: Boolean = true,
     /** 2.2.4 图片框: the field holds a picture (its line is "<label>：" followed by the picture's media token). */
     val image: Boolean = false,
+    /** 2.3.1: the field may appear on many lines (倒数纪念日's extra dates); every line is read, none is body text. */
+    val multi: Boolean = false,
 ) {
     fun label(lang: String): String = pick(labels, lang)
     fun hint(lang: String): String = pick(hints, lang)
@@ -108,8 +110,11 @@ data class TemplateDoc(
     val anchorPhotos: Map<String, Int> = emptyMap(),
     /** 2.2.4 图片框: the picture of each image field, as an index into [photos]. */
     val fieldPhotos: Map<String, Int> = emptyMap(),
+    /** 2.3.1: every value of each multi-line field, in body order. */
+    val multi: Map<String, List<String>> = emptyMap(),
 ) {
     fun value(key: String): String = fields[key].orEmpty()
+    fun values(key: String): List<String> = multi[key].orEmpty()
     val text: String get() = lines.joinToString("\n").trim('\n')
 
     companion object {
@@ -127,6 +132,8 @@ data class TemplateDoc(
             val byLabel = HashMap<String, String>()
             for (f in template.fields) for (l in f.labels.values) byLabel[l.trim().lowercase()] = f.key
             val imageKeys = template.fields.filter { it.image }.mapTo(HashSet()) { it.key }
+            val multiKeys = template.fields.filter { it.multi }.mapTo(HashSet()) { it.key }
+            val multi = LinkedHashMap<String, MutableList<String>>()
             val anchorPhotos = anchors.mapNotNull { (anchor, path) -> photos.indexOf(path).takeIf { it >= 0 }?.let { anchor to it } }.toMap()
             val fields = LinkedHashMap<String, String>()
             val fieldPhotos = HashMap<String, Int>()
@@ -135,7 +142,10 @@ data class TemplateDoc(
             for (rawLine in body.split('\n')) for (raw in InlineMediaAnchors.withoutTokens(rawLine).split('\n')) {
                 val m = fieldLine.find(raw)
                 val key = m?.let { byLabel[it.groupValues[1].trim().lowercase()] }
-                if (key != null && key !in fields) {
+                if (key != null && key in multiKeys) {
+                    m.groupValues[2].trim().takeIf { it.isNotEmpty() }?.let { multi.getOrPut(key) { ArrayList() } += it }
+                }
+                else if (key != null && key !in fields) {
                     fields[key] = m.groupValues[2].trim()
                     if (key in imageKeys) {
                         InlineMediaAnchors.parse(rawLine).firstNotNullOfOrNull { seg -> seg.anchorId?.let { anchorPhotos[it] } }
@@ -146,7 +156,7 @@ data class TemplateDoc(
             }
             while (lines.isNotEmpty() && lines.first().isBlank()) lines.removeAt(0)
             while (lines.isNotEmpty() && lines.last().isBlank()) lines.removeAt(lines.size - 1)
-            return TemplateDoc(title.trim(), fields, lines, photos, date, tags, mood, body, anchorPhotos, fieldPhotos)
+            return TemplateDoc(title.trim(), fields, lines, photos, date, tags, mood, body, anchorPhotos, fieldPhotos, multi)
         }
     }
 }
@@ -163,6 +173,7 @@ object LetterTemplateJson {
                 labels = f.getJSONObject("label").toStringMap(),
                 hints = f.optJSONObject("hint")?.toStringMap().orEmpty(),
                 inSkeleton = f.optBoolean("skeleton", true),
+                multi = f.optBoolean("multi", false),
             )
         }
         val samplesObj = o.optJSONObject("sample") ?: JSONObject()

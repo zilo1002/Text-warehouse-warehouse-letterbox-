@@ -1098,7 +1098,7 @@
     <string name="collection_clear_images">清除图片</string>
     <string name="collection_max_images">每页最多 %1$d 张图片</string>
     <!-- 2.2.9 -->
-    <string name="note_locked_preview">🔒 已上锁</string>
+    <string name="note_locked_preview">🔒 已上锁 · 点开后画图案解锁</string>
     <string name="note_lock_wrong">图案不对，再试一次</string>
     <string name="note_lock_draw_to_open">画出图案打开这篇</string>
     <string name="note_lock_draw_current">画出当前的图案</string>
@@ -1172,7 +1172,7 @@
     <string name="manual_templates_title">模板</string>
     <string name="manual_templates_body">在模板市集挑一个模板，信就按它的样式排版。字段写成「标签：内容」，灰色字只是示例，不会保存。也可以新建自己的模板，收藏或放进文件夹。</string>
     <string name="manual_countdown_title">倒数纪念日</string>
-    <string name="manual_countdown_body">选「倒数纪念日」模板，设定日期和时间（精确到分钟）、重复（不重复 / 每年 / 每月）和提醒时间。卡片和阅读页实时倒数，过了之后显示已过几天。到点会发系统通知；打开「同步日历」会把它加进系统日历。请在询问时允许通知（和日历）权限。</string>
+    <string name="manual_countdown_body">选「倒数纪念日」模板，设定日期和时间（精确到分钟）、重复（不重复 / 每年 / 每月）和提醒时间。点「＋ 添加纪念日」可以在同一篇里再加几个日期，每个都有自己的名称、时间、重复、提醒和日历同步。卡片显示最近的一个，阅读页列出全部并实时倒数。到点发系统通知，点通知直接打开这篇；打开「同步日历」会加进系统日历。</string>
     <string name="manual_papers_title">纸张与背景</string>
     <string name="manual_papers_body">编辑页的纸张面板可选横线、点阵等版面纸和多种质感纸，也可以用自己的照片做背景。纸张尺寸决定阅读和导出 PDF 的版面。</string>
     <string name="manual_views_title">首页视图</string>
@@ -1182,15 +1182,15 @@
     <string name="manual_table_title">表格字段</string>
     <string name="manual_table_body">表格视图里可以新建字段（文本、数字、日期、单选、多选、勾选、评分）。长按表头可编辑、移动或隐藏，点格子直接填写。</string>
     <string name="manual_export_title">导出与分享</string>
-    <string name="manual_export_body">阅读页右上角「⋮」：「分享预览卡片」生成整封信的长图；「导出」可选 PDF（先选纸张并预览）或 Word（保存到文件或直接分享）；「复制全文」复制纯文字。</string>
-    <string name="manual_lock_title">密码</string>
-    <string name="manual_lock_body">侧边栏「日记锁」用系统锁屏保护整个应用。单封信可以在阅读页「⋮」→「设置密码」画一个图案；之后每次打开这封信都要画图案，离开这封信就会重新上锁。</string>
+    <string name="manual_export_body">阅读页右上角「⋮」：「分享预览卡片」生成整封信的长图；「导出」可选 PDF（先选纸张并预览）或 Word（保存到文件）；「复制全文」复制纯文字。</string>
+    <string name="manual_lock_title">单篇密码</string>
+    <string name="manual_lock_body">阅读页「⋮」→「设置密码」给这一篇画一个图案。之后从首页任何视图、日历、搜索、表格或信封模式点开它，都会先请你画图案；离开这篇就重新上锁。</string>
     <string name="manual_backup_title">备份与恢复</string>
     <string name="manual_backup_body">「备份与恢复」可以导出完整备份（文字、图片、录音、模板、表格字段）、从备份恢复，或每周自动备份到你选的文件夹。恢复后倒数提醒会重新设定。</string>
     <string name="manual_cache_title">清理缓存</string>
     <string name="manual_cache_body">清掉分享图片、PDF 预览等临时文件，不会删除任何信件和附件。</string>
-    <string name="manual_theme_title">主题、时间与开屏</string>
-    <string name="manual_theme_body">「主题」里可以换界面配色或做自己的主题，选择日期时间的写法（如 2000.10.10、2000年10月10日、2000/10/10，或 12 小时制上午 / 下午），并设置动态里的署名；「开屏动画」设置启动画面。</string>
+    <string name="manual_theme_title">主题配色</string>
+    <string name="manual_theme_body">侧边栏「主题」可以换界面配色，也可以做自己的主题，并设置动态里的署名。</string>
     <string name="template_name_28">倒数纪念日</string>
     <string name="template_desc_28">倒数一个重要的日子，到点提醒你。</string>
     <string name="countdown_unset">还没有设置时间</string>
@@ -1225,4 +1225,36 @@
     <string name="countdown_notify_off">通知已关闭：到点不会提醒。</string>
     <string name="countdown_exact_off">未允许精确闹钟：提醒可能会晚一点到。</string>
     <string name="countdown_open_settings">去设置</string>
+    <!-- 2.3.1 -->
+    <string name="manual_group_write">写作与编辑</string>
+    <string name="manual_group_templates">模板与纸张</string>
+    <string name="manual_group_browse">浏览与整理</string>
+    <string name="manual_group_export">导出与分享</string>
+    <string name="manual_group_privacy">隐私与密码</string>
+    <string name="manual_group_backup">备份与恢复</string>
+    <string name="manual_group_personal">个性化</string>
+    <string name="manual_group_countdown">倒数纪念日</string>
+    <string name="manual_group_other">其他</string>
+    <string name="manual_media_title">图片、视频与录音</string>
+    <string name="manual_media_body">点图片可全屏查看和缩放；图片、视频、录音和涂鸦都可以下载保存，或直接分享。</string>
+    <string name="manual_history_title">历史版本</string>
+    <string name="manual_history_body">阅读页「⋮」→「历史版本」可以查看并恢复这封信以前保存过的样子。</string>
+    <string name="manual_search_title">日历与搜索</string>
+    <string name="manual_search_body">侧边栏「日历」按日期查看写过的信；首页搜索按标题和正文查找；阅读页「⋮」→「搜索本篇」在这封信里查找。</string>
+    <string name="manual_lock_app_title">日记锁</string>
+    <string name="manual_lock_app_body">侧边栏「日记锁」用手机的锁屏密码或指纹保护整个应用，离开一会儿再回来要重新验证。</string>
+    <string name="manual_time_title">时间显示</string>
+    <string name="manual_time_body">「主题」里选择日期和时间的写法：2000.10.10、2000年10月10日、2000/10/10，或 12 小时制（上午 / 下午）。</string>
+    <string name="manual_splash_title">开屏动画</string>
+    <string name="manual_splash_body">侧边栏「开屏动画」设置打开应用时的画面，点一下即可跳过。</string>
+    <string name="manual_countdown_bg_title">关闭应用也能提醒</string>
+    <string name="manual_countdown_bg_body">提醒由系统闹钟发出，应用关着也会响。部分手机（小米 / 红米、OPPO / 一加、vivo、华为 / 荣耀等）会拦下后台应用的提醒：请在倒数纪念日编辑页点「允许后台运行」，并在「应用设置」里打开自启动、允许后台运行、电池设为不限制。</string>
+    <string name="countdown_add_date">＋ 添加纪念日</string>
+    <string name="countdown_date_name">名称</string>
+    <string name="countdown_date_name_hint">比如：生日、相识纪念日</string>
+    <string name="countdown_calendar_short">日历</string>
+    <string name="countdown_bg_hint">想在应用关闭后也按时提醒：部分手机需要在系统设置里为仓匣打开「自启动」「允许后台运行」，并把电池设为「不优化 / 无限制」。</string>
+    <string name="countdown_battery_button">允许后台运行</string>
+    <string name="countdown_app_settings">应用设置</string>
+    <string name="pdf_timeout">PDF 生成太久，已停止。可以换一种纸张或减少图片后再试。</string>
 </resources>

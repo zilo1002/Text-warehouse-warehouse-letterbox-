@@ -209,4 +209,51 @@ class TemplatePaginationTest {
         assertTrue(all.none { it.srcBottom > 60.5f && it.srcBottom < 899.5f })
         plan.pages.forEach { assertCovered(it) }
     }
+
+    // ———— 2.3.1: pagination always ends, whatever the drawing holds ————
+
+    @Test(timeout = 5_000)
+    fun aBlockTallerThanAPageAndHugePicturesStillEndInBoundedPages() {
+        // A frame-like block six pages tall, then two pictures each two pages tall, then text.
+        val block = floatArrayOf(10f, 10f + a4 * 6)
+        val pics = listOf(floatArrayOf(a4 * 6 + 40f, a4 * 8 + 40f), floatArrayOf(a4 * 8 + 60f, a4 * 10 + 60f))
+        val lines = textLines(a4 * 10 + 80f, a4 * 12)
+        val map = TemplatePagination.breakMap(listOf(block) + pics, lines)
+        val end = a4 * 12
+        val plan = TemplatePagination.plan(end + 60f, end, a4, map, pictures = pics)
+        assertEquals(Kind.PAGED, plan.kind)
+        assertTrue("pages ${plan.pages.size}", plan.pages.size in 6..40)
+        // The content runs on from page to page with no gap and reaches the end.
+        var y = 0f
+        for (seg in contentPieces(plan).flatten()) {
+            assertEquals(y, seg.srcTop, .6f)
+            assertTrue(seg.srcBottom > seg.srcTop)
+            y = seg.srcBottom
+        }
+        assertTrue(y >= end - .5f)
+        for (p in plan.pages) {
+            assertCovered(p)
+            assertTrue("page ${p.heightDp}", p.heightDp <= a4 * TemplatePagination.MAX_PIECE_PAGES + .5f)
+        }
+        // The two pictures (two pages each) are still never cut.
+        for (seg in contentPieces(plan).flatten()) for (pic in pics) {
+            assertFalse(seg.srcBottom > pic[0] + .5f && seg.srcBottom < pic[1] - .5f)
+        }
+    }
+
+    @Test(timeout = 5_000)
+    fun oneUnbreakableSpanOverTheWholeLetterIsCutIntoPages() {
+        val all = floatArrayOf(0f, 9000f)
+        val plan = TemplatePagination.plan(9040f, 9000f, a4, TemplatePagination.breakMap(listOf(all), emptyList()), pictures = listOf(all))
+        assertTrue(plan.pages.size in 10..40)
+        plan.pages.forEach { assertCovered(it) }
+    }
+
+    @Test
+    fun thePaperPictureStaysSmall() {
+        val k = com.zilo1002.cangxia.ui.paper.PaperRaster.rasterScale(595f, 842f, 2_500_000L)
+        assertEquals(2f, k, .001f)
+        val tall = com.zilo1002.cangxia.ui.paper.PaperRaster.rasterScale(595f, 14_000f, 2_500_000L)
+        assertTrue(595f * tall * 14_000f * tall <= 2_500_001f)
+    }
 }
