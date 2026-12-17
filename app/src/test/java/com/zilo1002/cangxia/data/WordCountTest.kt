@@ -25,6 +25,6 @@ class WordCountTest {
 
     @Test
     fun templateFieldLinesCount() {
-        assertEquals(5, WordCount.ofBody("收信人：小明\n"))
+        assertEquals(6, WordCount.ofBody("收信人：小明\n")) // 收信人 + ： + 小明
     }
 }
