@@ -54,6 +54,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -1142,6 +1143,8 @@ fun EditorScreen(
         )
         return
     }
+    val editorScroll = rememberScrollState()
+    CompositionLocalProvider(LocalEditorScroll provides EditorScrollRef(editorScroll) { layoutRefs[2]?.takeIf { it.isAttached } }) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { layoutRefs[0] = it }) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
@@ -1226,7 +1229,7 @@ fun EditorScreen(
                 )
                 .padding(padding)
                 .onGloballyPositioned { layoutRefs[2] = it }
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(editorScroll)
                 .readableWidth()
                 .padding(horizontal = 16.dp),
         ) {
@@ -1619,6 +1622,7 @@ fun EditorScreen(
     }
     // 1.8.9: the emoji / sticker being dragged out of its panel, above everything.
     StickerDragGhost(stickerDrag) { layoutRefs[0] }
+    }
     }
 
     if (showDraftPreview) {

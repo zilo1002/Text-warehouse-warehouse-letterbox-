@@ -24,7 +24,19 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.delay
+
+/** 2.3.2: the editor's page scroll and its visible area (above the keyboard + toolbar), for [followCursor]. */
+class EditorScrollRef(val scroll: ScrollState, val viewport: () -> LayoutCoordinates?)
+
+val LocalEditorScroll = staticCompositionLocalOf<EditorScrollRef?> { null }
 
 /**
  * 2.2.9: while the writer types or deletes, the line with the cursor is scrolled into view (above the keyboard and
@@ -47,6 +59,8 @@ fun Modifier.followCursor(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val last = remember { arrayOf<String?>(null) }
+    val fieldCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val page = LocalEditorScroll.current
     LaunchedEffect(value.text) {
         val previous = last[0]
         last[0] = value.text
@@ -67,10 +81,27 @@ fun Modifier.followCursor(
             val line = (r.lineCount - 1).coerceAtLeast(0)
             Rect(0f, r.getLineTop(line), 1f, r.getLineBottom(line))
         }
-        runCatching { requester.bringIntoView(Rect(cursor.left + h, cursor.top + v - margin / 2, cursor.right + h + 1f, cursor.bottom + v + margin)) }
+        // 2.3.2: measure the cursor against the page's visible area and scroll the page itself — the generic
+        // bring-into-view did not move the page on her phone. Falls back to it outside the editor page.
+        val field = fieldCoords[0]?.takeIf { it.isAttached }
+        val view = page?.viewport?.invoke()
+        if (page != null && field != null && view != null) {
+            val top = field.localToWindow(Offset(0f, cursor.top + v)).y
+            val bottom = field.localToWindow(Offset(0f, cursor.bottom + v)).y
+            val area = view.boundsInWindow()
+            val delta = when {
+                bottom + margin > area.bottom -> bottom + margin - area.bottom
+                top - margin / 2 < area.top -> top - margin / 2 - area.top
+                else -> 0f
+            }
+            if (delta != 0f) runCatching { page.scroll.animateScrollBy(delta) }
+        } else {
+            runCatching { requester.bringIntoView(Rect(cursor.left + h, cursor.top + v - margin / 2, cursor.right + h + 1f, cursor.bottom + v + margin)) }
+        }
     }
     return this
         .bringIntoViewRequester(requester)
         .onFocusChanged { focused = it.isFocused || it.hasFocus }
         .onSizeChanged { widthPx = it.width }
+        .onGloballyPositioned { fieldCoords[0] = it }
 }
