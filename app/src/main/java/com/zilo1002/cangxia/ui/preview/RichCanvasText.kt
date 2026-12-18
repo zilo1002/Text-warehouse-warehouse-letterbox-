@@ -41,6 +41,9 @@ import com.zilo1002.cangxia.ui.editor.features.choiceMarkOffsets
 import com.zilo1002.cangxia.ui.editor.features.formattedTransformed
 import com.zilo1002.cangxia.ui.editor.features.paragraphColorOf
 import kotlin.math.roundToInt
+import java.text.BreakIterator
+import java.text.StringCharacterIterator
+import java.util.Locale
 
 /**
  * 2.0.0: the letter's text for 分享卡片 / 导出 PDF, laid out like the reader: the same formatting the app draws
@@ -161,7 +164,10 @@ internal object RichCanvasText {
             .setAlignment(baseAlign)
             .setIncludePad(false)
             .setLineSpacing(0f, 1f)
-        if (justify && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        // INTER_WORD stretches word spacing, which CJK text (no word spaces) does not have: verified unchanged on
+        // Chinese lines. CJK justification is done by spreading each line by character (drawSpreadLine's caller),
+        // so the platform mode is only for Latin text here.
+        if (justify && !isCjkDominant(drawn) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
             builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
         }
         return builder.build()
@@ -180,6 +186,143 @@ internal object RichCanvasText {
 
     fun lineHeight(layout: StaticLayout, line: Int): Float = (layout.getLineBottom(line) - layout.getLineTop(line)).toFloat()
 
+    /** True when CJK letters outnumber other letters (Chinese justification spreads characters, not words). */
+    fun isCjkDominant(text: CharSequence): Boolean {
+        var cjk = 0
+        var other = 0
+        var i = 0
+        while (i < text.length) {
+            val cp = Character.codePointAt(text, i)
+            i += Character.charCount(cp)
+            when {
+                isCjkCodePoint(cp) -> cjk++
+                Character.isLetter(cp) -> other++
+            }
+        }
+        return cjk > 0 && cjk > other
+    }
+
+    private fun isCjkCodePoint(cp: Int): Boolean =
+        cp in 0x3400..0x4DBF || cp in 0x4E00..0x9FFF || cp in 0xF900..0xFAFF ||
+            cp in 0x3040..0x30FF || cp in 0x31F0..0x31FF ||
+            cp in 0xAC00..0xD7AF || cp in 0x1100..0x11FF ||
+            cp in 0x3000..0x303F || cp in 0xFF00..0xFF60
+
+    /** True when [line] is the last line of its paragraph (justification leaves these alone; 分散对齐 spreads them too). */
+    fun isParagraphLastLine(layout: StaticLayout, line: Int): Boolean {
+        if (line >= layout.lineCount - 1) return true
+        val end = layout.getLineEnd(line)
+        val text = layout.text
+        if (end in 1..text.length && text[end - 1] == '\n') return true
+        if (end < text.length && text[end] == '\n') return true
+        return false
+    }
+
+    /** The leading margin (first-line / hanging indent) in front of [line], without any alignment offset. */
+    fun lineLeftMargin(layout: StaticLayout, line: Int): Float {
+        val start = layout.getLineStart(line)
+        val end = layout.getLineEnd(line)
+        if (end <= start) return 0f
+        val first = line == 0 || isParagraphLastLine(layout, line - 1)
+        var m = 0f
+        val spanned = layout.text as? Spanned ?: return 0f
+        for (span in spanned.getSpans(start, end, LeadingMarginSpan::class.java)) {
+            m += span.getLeadingMargin(first).toFloat()
+        }
+        return m.coerceIn(0f, layout.width.toFloat())
+    }
+
+    private fun graphemeCount(text: CharSequence): Int {
+        if (text.isEmpty()) return 0
+        val it = BreakIterator.getCharacterInstance(Locale.getDefault())
+        it.setText(StringCharacterIterator(text.toString()))
+        var n = 0
+        while (it.next() != BreakIterator.DONE) n++
+        return n
+    }
+
+    /**
+     * [line] of [layout] rebuilt as one line stretched across the column by letter spacing: 两端对齐 for CJK lines
+     * INTER_WORD cannot stretch, and 分散对齐 for a paragraph's last line. Returns the layout and its left margin,
+     * or null when the line already fills the column (or has fewer than two glyphs).
+     */
+    fun spreadLineLayout(layout: StaticLayout, line: Int): Pair<StaticLayout, Float>? {
+        val start = layout.getLineStart(line)
+        var end = layout.getLineEnd(line)
+        val text = layout.text
+        while (end > start && text[end - 1] == '\n') end--
+        while (end > start && text[end - 1] == ' ') end--
+        if (end <= start) return null
+        val units = graphemeCount(text.subSequence(start, end))
+        if (units <= 1) return null
+        val margin = lineLeftMargin(layout, line)
+        val avail = layout.width - margin.roundToInt()
+        if (avail <= 0) return null
+        // Same spans (bold, colour, backgrounds…), without the alignment / leading margin applied by hand here.
+        val copy = SpannableStringBuilder(text.subSequence(start, end))
+        for (span in copy.getSpans(0, copy.length, AlignmentSpan::class.java)) copy.removeSpan(span)
+        for (span in copy.getSpans(0, copy.length, LeadingMarginSpan::class.java)) copy.removeSpan(span)
+        // A uniform 字间距 span would override the paint's letter spacing while drawing; fold it into the paint so
+        // the extra spread below is not silently ignored on those lines.
+        val base = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { set(layout.paint) }
+        val spacingSpans = copy.getSpans(0, copy.length, LetterSpacingSpan::class.java).toList()
+        val uniformEm = spacingSpans.map { it.em }.distinct().singleOrNull()
+        if (uniformEm != null) spacingSpans.forEach { copy.removeSpan(it) }
+        val baseEm = uniformEm ?: base.letterSpacing
+        val textSize = base.textSize.coerceAtLeast(1f)
+        fun build(extraEm: Float, widthPx: Int): StaticLayout {
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                set(base)
+                letterSpacing = baseEm + extraEm
+            }
+            return StaticLayout.Builder.obtain(copy, 0, copy.length, paint, widthPx)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setIncludePad(false)
+                .setLineSpacing(0f, 1f)
+                .build()
+        }
+        // Letter spacing is measured after every character (the last included) and drawn with half of it before
+        // the first, so the glyphs on canvas end at measuredRight - spacingPx and start at spacingPx / 2.
+        // drawSpreadLine shifts by -spacingPx / 2, putting the first glyph at the margin and the last at this edge.
+        fun canvasRight(l: StaticLayout): Float {
+            val spacingPx = l.paint.letterSpacing * l.paint.textSize
+            return (l.getLineRight(0) - l.getLineLeft(0)) - spacingPx
+        }
+        val natural = build(0f, avail)
+        if (natural.lineCount != 1) return null
+        val extra = avail - canvasRight(natural)
+        if (extra <= 0.5f) return null
+        var em = extra / textSize / (units - 1)
+        fun wideBuild(extraEm: Float): StaticLayout {
+            val spacingPx = (baseEm + extraEm) * textSize
+            val w = avail + (spacingPx * units).roundToInt() + 16
+            return build(extraEm, w.coerceAtLeast(avail))
+        }
+        var spread = wideBuild(em)
+        if (spread.lineCount != 1) return null
+        val err = avail - canvasRight(spread)
+        if (kotlin.math.abs(err) > 0.75f) {
+            em += err / textSize / (units - 1)
+            if (em >= 0f) spread = wideBuild(em).takeIf { it.lineCount == 1 } ?: spread
+        }
+        return spread to margin
+    }
+
+    /** Draws [line] spread across the column (see [spreadLineLayout]); false when it does not apply (draw normally). */
+    fun drawSpreadLine(canvas: Canvas, layout: StaticLayout, line: Int, left: Float, top: Float): Boolean {
+        val (spread, margin) = spreadLineLayout(layout, line) ?: return false
+        val lt = spread.getLineTop(0)
+        val lb = spread.getLineBottom(0)
+        val spacingPx = spread.paint.letterSpacing * spread.paint.textSize
+        val save = canvas.save()
+        // Clip to this column (the spread layout itself is wider, so its background cannot spill into the next).
+        canvas.clipRect(left + margin - 24f, top, left + layout.width + 24f, top + (lb - lt))
+        canvas.translate(left + margin - spacingPx / 2f, top - lt)
+        spread.draw(canvas)
+        canvas.restoreToCount(save)
+        return true
+    }
+
     fun alignmentOf(align: String): Layout.Alignment = when (align) {
         "center" -> Layout.Alignment.ALIGN_CENTER
         "right" -> Layout.Alignment.ALIGN_OPPOSITE
@@ -188,7 +331,7 @@ internal object RichCanvasText {
 }
 
 /** 字间距 in em. */
-private class LetterSpacingSpan(private val em: Float) : MetricAffectingSpan() {
+private class LetterSpacingSpan(val em: Float) : MetricAffectingSpan() {
     override fun updateDrawState(tp: TextPaint) { tp.letterSpacing = em }
     override fun updateMeasureState(tp: TextPaint) { tp.letterSpacing = em }
 }

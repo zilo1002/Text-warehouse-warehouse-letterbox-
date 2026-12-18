@@ -232,15 +232,22 @@ fun PreviewScreen(
         val forPdf = attachments.toList()
         val wanted = PdfWriteKey(saved to forPdf, chosen)
         val result = pdfPipeline.export(PdfJobs.WRITE_TIMEOUT_MS) { checkpoint ->
-            val file = File(context.cacheDir, "pdf/$name-${saved.id}.pdf").apply { parentFile?.mkdirs() }
+            // A fresh name per write: the enlarged preview remembers its file, so reusing one fixed path let a
+            // rewrite truncate the PDF under a live renderer (3/4-column enlarged previews failing). Older files
+            // for this note + kind are removed first, under the same lock that writes.
+            val dir = File(context.cacheDir, "pdf").apply { mkdirs() }
+            val prefix = "$name-${saved.id}-"
+            dir.listFiles()?.filter { it.name.startsWith(prefix) }?.forEach { runCatching { it.delete() } }
+            val file = File(dir, "$prefix${System.currentTimeMillis()}.pdf")
             val thumbFile = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf")
             PdfJobs.run {
                 // 2.2.7: the live page already wrote this exact PDF — copy it instead of writing it again.
                 val reused = canReusePdf(pdfThumbWritten.get(), wanted, thumbFile.isFile && thumbFile.length() > 0) &&
                     runCatching { thumbFile.copyTo(file, overwrite = true); true }.getOrDefault(false)
                 if (!reused) writeNotePdf(context, android.net.Uri.fromFile(file), saved, forPdf, chosen, checkpoint)
+                // A PDF that reads back with no pages is a failed write, not a blank preview.
+                check(file.isFile && file.length() > 0 && pdfPageCount(file) > 0) { tr(R.string.pdf_create_failed) }
             }
-            check(file.isFile && file.length() > 0) { tr(R.string.pdf_create_failed) }
             file
         }
         return when (result) {
@@ -1448,13 +1455,25 @@ private fun drawNotePdf(
                 justify = options.align == PdfAlign.JUSTIFY || options.align == PdfAlign.DISTRIBUTE,
                 softPaper = darkPaper, typeface = face, lineHeightEm = pdfLineEm, letterSpacingEm = pdfSpacing,
             )
+            // 两端对齐 / 分散对齐: platform INTER_WORD only stretches Latin word spacing, so CJK lines are spread by
+            // character here (justified lines everywhere except a paragraph's last; 分散对齐 spreads those too, and
+            // for Latin text only the last line needs the manual spread).
+            val cjkDominant = RichCanvasText.isCjkDominant(text)
             for (line in 0 until layout.lineCount) {
                 if (line % 16 == 0) checkpoint()
                 val lh = RichCanvasText.lineHeight(layout, line)
                 if (y + lh > pageHeight - margin) advance()
                 // 2.2.5: the paper's rule under this line (横线 / 方格 / 田字格 follow the text, column by column).
                 if (pdfRuled) com.zilo1002.cangxia.ui.paper.PaperArt.drawRuleRow(canvas, paperKey, columnLeft() - 4f, y, contentWidth + 8f, lh, note.fontSizeSp * richScale * options.textScale, paperDp, columnLeft(), ExportPaper.ruleStyle(note))
-                RichCanvasText.drawLine(canvas, layout, line, columnLeft(), y)
+                val lastLine = RichCanvasText.isParagraphLastLine(layout, line)
+                val spread = when (options.align) {
+                    PdfAlign.JUSTIFY -> cjkDominant && !lastLine
+                    PdfAlign.DISTRIBUTE -> cjkDominant || lastLine
+                    else -> false
+                }
+                if (!(spread && RichCanvasText.drawSpreadLine(canvas, layout, line, columnLeft(), y))) {
+                    RichCanvasText.drawLine(canvas, layout, line, columnLeft(), y)
+                }
                 y += lh
             }
         }

@@ -3,6 +3,8 @@ package com.zilo1002.cangxia.ui.templates
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import com.zilo1002.cangxia.data.Attachment
@@ -17,6 +19,7 @@ import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.preview.RichCanvasText
 import com.zilo1002.cangxia.ui.preview.StickerCanvas
 import kotlinx.coroutines.CancellationException
+import kotlin.math.sqrt
 
 /**
  * 2.2.0 模板市集: a template letter as the share card and the PDF draw it — the same drawing as the reader
@@ -227,16 +230,28 @@ object TemplateExport {
             val h = hDp.takeIf { it > 0f } ?: 600f
             listOf(TemplatePagination.Page(h, listOf(TemplatePagination.Segment(0f, h, 0f)), long = true))
         }
+        // Raster first: the reader and share card prove this drawing on a bitmap, while drawing it straight onto
+        // a PDF page can silently drop layer/shadow work without throwing (preview looked invalid, no fallback).
         try {
-            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
+            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true)
         } catch (e: Throwable) {
             // A job the pipeline stopped (superseded / cancelled / interrupted) stays stopped.
             if (e is CancellationException || e is InterruptedException || e.message == "newer PDF wanted") throw e
-            // Some template drawings use canvas work the PDF page canvas cannot do (it worked on the reader's bitmap).
-            // Rewrite the same pages drawn as pictures instead of failing the export.
-            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true)
+            // Only a drawing failure falls back to vector pages; anything else is the raster attempt's own error.
+            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
         }
         return true
+    }
+
+    /**
+     * Raster scale for a template page: 2 px per PDF point, capped so one page bitmap stays within about
+     * 16 million pixels (a very long page scales down instead of allocating an unbounded bitmap). Invalid
+     * sizes get the plain 2x.
+     */
+    fun templateRasterScale(widthPt: Int, heightPt: Int): Float {
+        if (widthPt <= 0 || heightPt <= 0) return 2f
+        val cap = sqrt(16_000_000.0 / (widthPt.toDouble() * heightPt.toDouble())).toFloat()
+        return cap.coerceAtMost(2f).coerceAtLeast(0.1f)
     }
 
     /** Writes [pages] to [destination]: drawn straight onto the PDF pages, or ([rasterize]) page by page as pictures. */
@@ -256,10 +271,15 @@ object TemplateExport {
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
                 if (rasterize) {
-                    val bmp = Bitmap.createBitmap(widthPt, hPt, Bitmap.Config.ARGB_8888)
+                    val scale = templateRasterScale(widthPt, hPt)
+                    val bmpW = (widthPt * scale).toInt().coerceAtLeast(1)
+                    val bmpH = (hPt * scale).toInt().coerceAtLeast(1)
+                    val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
                     try {
-                        drawPage(context, Canvas(bmp), input, note, pg, widthPt.toFloat(), hDp, keepMax, null)
-                        page.canvas.drawBitmap(bmp, 0f, 0f, null)
+                        val bmpCanvas = Canvas(bmp)
+                        bmpCanvas.scale(scale, scale)
+                        drawPage(context, bmpCanvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, null)
+                        page.canvas.drawBitmap(bmp, null, RectF(0f, 0f, widthPt.toFloat(), hPt.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
                     } finally {
                         bmp.recycle()
                     }

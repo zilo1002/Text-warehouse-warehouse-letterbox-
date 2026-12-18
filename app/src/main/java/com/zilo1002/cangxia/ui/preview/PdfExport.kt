@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -91,6 +92,16 @@ data class PdfOptions(
     val textScale: Float = 1f,
     val showDate: Boolean = true,
 )
+
+/**
+ * Options-sheet thumbnail height for [paper]: the A4 page is [baseDp] tall and other papers scale by their
+ * physical width, so switching A5 / A4 / A3 visibly changes the thumbnail (the PDF drawing itself scales
+ * proportionally, which made the switch look like nothing happened). ORIGINAL has no points and gets [baseDp].
+ */
+internal fun pdfPaperThumbHeightDp(paper: PdfPaper, baseDp: Float = 140f): Float {
+    if (paper.widthPt <= 0) return baseDp
+    return (baseDp * paper.widthPt / PdfPaper.A4.widthPt).coerceIn(75f, 175f)
+}
 
 /** Draws one wrapped line in a column of [width] starting at [left], aligned as [align]. */
 internal fun drawAlignedPdfLine(canvas: Canvas, line: String, left: Float, width: Float, baseline: Float, paint: Paint, align: PdfAlign, lastOfParagraph: Boolean) {
@@ -197,10 +208,17 @@ fun PdfOptionsDialog(
                                     bitmap = remember(shown) { shown.bitmap.asImageBitmap() },
                                     contentDescription = tr(R.string.pdf_preview_title),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                                    modifier = Modifier
+                                        .height(pdfPaperThumbHeightDp(options.paper).dp)
+                                        .aspectRatio(shown.bitmap.width.toFloat() / shown.bitmap.height.coerceAtLeast(1)),
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(if (shown.pages > 0) tr(R.string.pdf_thumb_pages, shown.pages) else tr(R.string.pdf_thumb_tap_all), fontSize = 12.sp, color = CangxiaMuted)
+                                // The paper's own size in points, so a paper switch reads at a glance even for
+                                // proportional drawings (plain and template alike).
+                                if (options.paper.widthPt > 0) {
+                                    Text("${tr(options.paper.label)} · ${options.paper.widthPt}×${options.paper.heightPt} pt", fontSize = 12.sp, color = CangxiaMuted)
+                                }
                             }
                         } else if (thumbError == null) {
                             androidx.compose.material3.CircularProgressIndicator(Modifier.height(22.dp).width(22.dp), strokeWidth = 2.dp, color = CangxiaMuted)
