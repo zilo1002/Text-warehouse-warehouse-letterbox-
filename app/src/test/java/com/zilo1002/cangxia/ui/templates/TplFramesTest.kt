@@ -17,9 +17,9 @@ class TplFramesTest {
 
     @Test
     fun frameLineRoundTrip() {
-        val body = withFrameLine("你好", "a1", "zh")
+        val body = withFrameLine("你好", "a1b2c3d4e5f6", "zh")
         assertTrue(body.startsWith("你好\n相框："))
-        assertEquals(setOf("a1"), frameAnchors(body))
+        assertEquals(setOf("a1b2c3d4e5f6"), frameAnchors(body))
         assertTrue(frameAnchors("相框说明：没有图片").isEmpty())
     }
 }
