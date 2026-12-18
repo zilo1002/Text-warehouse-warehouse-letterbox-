@@ -1183,7 +1183,7 @@
     <string name="manual_table_title">表の項目</string>
     <string name="manual_table_body">表の表示では項目（テキスト・数値・日付・単一 / 複数選択・チェック・評価）を追加できます。見出しを長押しで編集・移動・非表示、セルをタップして入力します。</string>
     <string name="manual_export_title">書き出しと共有</string>
-    <string name="manual_export_body">閲覧画面右上の「⋮」から：「カード画像で共有」で手紙全体を 1 枚の画像に。「エクスポート」で PDF（用紙を選んでプレビュー）か Word（ファイルに保存）を選べます。「全文をコピー」でテキストだけをコピーします。</string>
+    <string name="manual_export_body">閲覧画面右上の「⋮」から：「カード画像で共有」で手紙全体を 1 枚の画像に。「エクスポート」で PDF（用紙とレイアウトを選び、サムネイルをタップすると全ページをプレビューでき、右下の「エクスポート」でそのまま保存できます）か Word（ファイルに保存）を選べます。「全文をコピー」でテキストだけをコピーします。</string>
     <string name="manual_lock_title">手紙のパスワード</string>
     <string name="manual_lock_body">閲覧画面の「⋮」→「パスワードを設定」でこの手紙にパターンを描きます。以後、ホームのどの表示・カレンダー・検索・表・封筒モードから開いても、まずパターンを求められます。手紙を離れると再びロックされます。</string>
     <string name="manual_backup_title">バックアップと復元</string>

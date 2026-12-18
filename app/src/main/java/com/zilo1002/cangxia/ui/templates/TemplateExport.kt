@@ -16,6 +16,7 @@ import com.zilo1002.cangxia.data.templates.templateLanguage
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.preview.RichCanvasText
 import com.zilo1002.cangxia.ui.preview.StickerCanvas
+import kotlinx.coroutines.CancellationException
 
 /**
  * 2.2.0 模板市集: a template letter as the share card and the PDF draw it — the same drawing as the reader
@@ -220,17 +221,51 @@ object TemplateExport {
         val s = widthPt / 340f
         val keepMax = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) 360f
             else TemplatePagination.keepMaxFor(TemplatePagination.pageHeightDp(paper.widthPt, paper.heightPt))
+        // A PDF must have a page: never write a zero-page document (it reads back with no pages, and the preview /
+        // thumbnail then report that no PDF could be created).
+        val pages = plan.pages.ifEmpty {
+            val h = hDp.takeIf { it > 0f } ?: 600f
+            listOf(TemplatePagination.Page(h, listOf(TemplatePagination.Segment(0f, h, 0f)), long = true))
+        }
+        try {
+            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
+        } catch (e: Throwable) {
+            // A job the pipeline stopped (superseded / cancelled / interrupted) stays stopped.
+            if (e is CancellationException || e is InterruptedException || e.message == "newer PDF wanted") throw e
+            // Some template drawings use canvas work the PDF page canvas cannot do (it worked on the reader's bitmap).
+            // Rewrite the same pages drawn as pictures instead of failing the export.
+            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true)
+        }
+        return true
+    }
+
+    /** Writes [pages] to [destination]: drawn straight onto the PDF pages, or ([rasterize]) page by page as pictures. */
+    private fun writeDocument(
+        context: Context, destination: android.net.Uri, input: TplInput, note: Note, pages: List<TemplatePagination.Page>,
+        widthPt: Int, s: Float, hDp: Float, keepMax: Float, checkpoint: () -> Unit, firstPageOnly: Boolean, rasterize: Boolean,
+    ) {
         val pdf = android.graphics.pdf.PdfDocument()
         // 2.3.1: the letter's own paper (when not the template's, and not a photo) as one picture for the whole drawing.
-        val raster = if (input.drawBackground || photoBackground(context, note) != null) null
+        // In raster mode each page bitmap draws the paper directly, so no shared raster is needed.
+        val raster = if (rasterize || input.drawBackground || photoBackground(context, note) != null) null
             else com.zilo1002.cangxia.ui.paper.PaperRaster(note.backgroundKey, widthPt.toFloat(), hDp * s, s,
                 style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
         try {
-            for ((i, pg) in plan.pages.withIndex()) {
+            for ((i, pg) in pages.withIndex()) {
                 checkpoint()
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
-                drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster)
+                if (rasterize) {
+                    val bmp = Bitmap.createBitmap(widthPt, hPt, Bitmap.Config.ARGB_8888)
+                    try {
+                        drawPage(context, Canvas(bmp), input, note, pg, widthPt.toFloat(), hDp, keepMax, null)
+                        page.canvas.drawBitmap(bmp, 0f, 0f, null)
+                    } finally {
+                        bmp.recycle()
+                    }
+                } else {
+                    drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster)
+                }
                 pdf.finishPage(page)
                 if (firstPageOnly) break
             }
@@ -241,6 +276,5 @@ object TemplateExport {
             pdf.close()
             raster?.release()
         }
-        return true
     }
 }

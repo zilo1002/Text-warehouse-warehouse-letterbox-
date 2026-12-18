@@ -1183,7 +1183,7 @@
     <string name="manual_table_title">表格字段</string>
     <string name="manual_table_body">表格视图里可以新建字段（文本、数字、日期、单选、多选、勾选、评分）。长按表头可编辑、移动或隐藏，点格子直接填写。</string>
     <string name="manual_export_title">导出与分享</string>
-    <string name="manual_export_body">阅读页右上角「⋮」：「分享预览卡片」生成整封信的长图；「导出」可选 PDF（先选纸张并预览）或 Word（保存到文件）；「复制全文」复制纯文字。</string>
+    <string name="manual_export_body">阅读页右上角「⋮」：「分享预览卡片」生成整封信的长图；「导出」可选 PDF（选好纸张和版面，点缩略图可预览每页，右下角「导出」直接保存）或 Word（保存到文件）；「复制全文」复制纯文字。</string>
     <string name="manual_lock_title">单篇密码</string>
     <string name="manual_lock_body">阅读页「⋮」→「设置密码」给这一篇画一个图案。之后从首页任何视图、日历、搜索、表格或信封模式点开它，都会先请你画图案；离开这篇就重新上锁。</string>
     <string name="manual_backup_title">备份与恢复</string>

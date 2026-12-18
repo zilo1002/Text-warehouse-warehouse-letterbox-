@@ -287,14 +287,33 @@ fun PreviewScreen(
             }
         }
     }
+    /** Bottom-right 导出 in the options sheet: write the full PDF and go straight to choosing where to save it. */
+    fun exportPdf(chosen: PdfOptions) {
+        if (pdfPreparing) return
+        if (chosen.paper != pdfOptions.paper) pdfPaperPicked = true
+        pdfOptions = chosen
+        val saved = note ?: return
+        pdfPreparing = true
+        scope.launch {
+            try {
+                writePdfToCache(saved, chosen, "export")?.let { file ->
+                    showPdfOptions = false
+                    pdfReadyFile = file
+                    pdfLauncher.launch(pdfFileName(saved))
+                }
+            } finally {
+                pdfPreparing = false
+            }
+        }
+    }
     if (showPdfOptions) {
         PdfOptionsDialog(
             initial = pdfOptions,
             preview = pdfThumb,
             onDismiss = { showPdfOptions = false },
             onOpenPreview = { chosen -> openPdfPreview(chosen) },
-            // 2.2.6: 下一步 always shows the preview (every page, 共 N 页) first; 导出 is there.
-            onSave = { chosen -> openPdfPreview(chosen) },
+            // Bottom-right 导出 writes the PDF and asks where to save it; tapping the thumbnail still opens the preview.
+            onSave = { chosen -> exportPdf(chosen) },
             templateLetter = note?.templateId?.isNotEmpty() == true,
             preparing = pdfPreparing,
         )

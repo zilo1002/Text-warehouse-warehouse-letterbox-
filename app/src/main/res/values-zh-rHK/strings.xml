@@ -1183,7 +1183,7 @@
     <string name="manual_table_title">表格欄位</string>
     <string name="manual_table_body">表格檢視裡可以新建欄位（文字、數字、日期、單選、多選、勾選、評分）。長按表頭可編輯、移動或隱藏，點格子直接填寫。</string>
     <string name="manual_export_title">匯出與分享</string>
-    <string name="manual_export_body">閱讀頁右上角「⋮」：「分享預覽卡片」產生整封信的長圖；「匯出」可選 PDF（先選紙張並預覽）或 Word（儲存到檔案）；「複製全文」複製純文字。</string>
+    <string name="manual_export_body">閱讀頁右上角「⋮」：「分享預覽卡片」產生整封信的長圖；「匯出」可選 PDF（選好紙張和版面，點縮圖可預覽每頁，右下角「匯出」直接儲存）或 Word（儲存到檔案）；「複製全文」複製純文字。</string>
     <string name="manual_lock_title">單篇密碼</string>
     <string name="manual_lock_body">閱讀頁「⋮」→「設定密碼」給這一篇畫一個圖案。之後從首頁任何檢視、日曆、搜尋、表格或信封模式點開它，都會先請你畫圖案；離開這篇就重新上鎖。</string>
     <string name="manual_backup_title">備份與還原</string>

@@ -117,8 +117,8 @@ private fun renderPageOf(renderer: PdfRenderer, index: Int, widthPx: Int): Bitma
     }
 
 /**
- * 2.2.7: what a PDF in the cache was written from — the letter (with its attachments) and the options. 下一步 reuses
- * the options sheet's live-page PDF when it was written from exactly what is being exported.
+ * 2.2.7: what a PDF in the cache was written from — the letter (with its attachments) and the options. The full
+ * preview / export reuses the options sheet's live-page PDF when it was written from exactly what is being exported.
  */
 internal data class PdfWriteKey(val content: Any?, val options: PdfOptions)
 
@@ -194,8 +194,8 @@ internal class PdfPageSource(private val file: File, private val pageWidth: Int 
 
 /**
  * 2.0.1 PDF 预览: every page full size, each drawn only when it scrolls into view (a long letter never holds all its
- * pages in memory at once). 2.2.6: always shown before exporting — 「共 N 页」 at the top, a strip of page thumbnails
- * (tap one to jump to it), each page labelled with its number and whether it is a long page, then 导出.
+ * pages in memory at once). Opened by tapping the thumbnail in the options sheet — 「共 N 页」 at the top, a strip
+ * of page thumbnails (tap one to jump to it), each page labelled with its number and whether it is a long page, then 导出.
  */
 @Composable
 fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {

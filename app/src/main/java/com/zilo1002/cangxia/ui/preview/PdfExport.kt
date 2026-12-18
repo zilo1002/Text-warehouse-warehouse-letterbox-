@@ -152,7 +152,7 @@ fun PdfOptionsDialog(
     onOpenPreview: (PdfOptions) -> Unit = {},
     /** 2.2.6: a template letter is drawn as its template (columns, alignment, size and date do not apply). */
     templateLetter: Boolean = false,
-    /** 2.2.7: the PDF for 下一步 is being written — show progress, ignore further taps. */
+    /** While the export PDF is being written — show progress, ignore further taps. */
     preparing: Boolean = false,
 ) {
     var options by remember { mutableStateOf(initial.let { if (it.paper == PdfPaper.ORIGINAL) it.copy(paper = PdfPaper.A4) else it }) }
@@ -231,7 +231,8 @@ fun PdfOptionsDialog(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { Text(tr(R.string.m2_cancel), color = CangxiaAccentDark) }
                 Spacer(Modifier.padding(4.dp))
-                // 2.2.6: the next step is always the preview (every page and 共 N 页), exported from there.
+                // The sheet is already 导出 PDF, so the bottom-right action exports straight away; the full-page
+                // preview stays behind tapping the thumbnail above.
                 Button(
                     onClick = { if (!preparing) onSave(options) },
                     enabled = !preparing,
@@ -240,7 +241,7 @@ fun PdfOptionsDialog(
                     if (preparing) {
                         androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 8.dp).height(16.dp).width(16.dp), strokeWidth = 2.dp, color = CangxiaInk)
                         Text(tr(R.string.pdf_preparing))
-                    } else Text(tr(R.string.pdf_preview_next))
+                    } else Text(tr(R.string.pdf_export))
                 }
             }
         }

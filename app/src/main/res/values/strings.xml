@@ -1189,7 +1189,7 @@
     <string name="manual_table_title">Table fields</string>
     <string name="manual_table_body">In the table view, add fields (text, number, date, single or multiple choice, checkbox, rating). Long-press a header to edit, move or hide it, and tap a cell to fill it in.</string>
     <string name="manual_export_title">Export &amp; share</string>
-    <string name="manual_export_body">In the reader, tap ⋮ at the top right. Share as image card makes one picture of the whole letter. Export lets you choose PDF (pick the paper and preview first) or Word (save to a file). Copy all text copies the plain text.</string>
+    <string name="manual_export_body">In the reader, tap ⋮ at the top right. Share as image card makes one picture of the whole letter. Export lets you choose PDF (choose the paper and layout; tap the thumbnail to preview every page, or tap Export at the bottom right to save straight away) or Word (save to a file). Copy all text copies the plain text.</string>
     <string name="manual_lock_title">Letter password</string>
     <string name="manual_lock_body">In the reader, ⋮ → Set password lets you draw a pattern for that letter. Opening it from any home view, the calendar, search, the table or the envelope modes then asks for the pattern first; leaving the letter locks it again.</string>
     <string name="manual_backup_title">Backup &amp; restore</string>
