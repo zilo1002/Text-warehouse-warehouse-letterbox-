@@ -36,7 +36,9 @@ internal fun drawT26(p: TplPainter, d: TplInput): Float {
     val bodyFont = p.serif(12f)
     val numFont = p.sans(9.5f, 700)
     val pages = collectionPages(d).ifEmpty { listOf(CollectionPage(null, "")) }
-    val wrapped = pages.map { pg -> p.wrap(pg.text, bodyFont, textW).take(14) }
+    // The reader's album back scrolls to the full words; the still drawing (share / PDF) must not cut them at
+    // 14 lines — the card grows instead, and TemplatePagination breaks it between lines.
+    val wrapped = pages.map { pg -> p.wrap(pg.text, bodyFont, textW) }
     val heights = wrapped.map { lines -> maxOf(photoS + 24f, 40f + lines.size * 19f) }
     val top = 118f
     val gap = 14f

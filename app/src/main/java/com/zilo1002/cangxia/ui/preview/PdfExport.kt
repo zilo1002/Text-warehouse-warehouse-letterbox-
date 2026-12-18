@@ -167,7 +167,7 @@ fun PdfOptionsDialog(
         kotlinx.coroutines.delay(250)
         when (val r = preview(options)) {
             is PdfResult.Done -> { r.value?.let { thumb = it }; thumbError = if (r.value == null) tr(R.string.pdf_create_failed) else null }
-            is PdfResult.Failed -> thumbError = tr(R.string.pdf_save_failed, PdfPipeline.shortReason(r.error))
+            is PdfResult.Failed -> thumbError = if (r.error is PdfTimeoutException) tr(R.string.pdf_timeout) else tr(R.string.pdf_save_failed, PdfPipeline.shortReason(r.error))
             PdfResult.Superseded -> {}
         }
         thumbBusy = false
@@ -200,7 +200,7 @@ fun PdfOptionsDialog(
                                     modifier = Modifier.fillMaxWidth().height(200.dp),
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                Text(tr(R.string.pdf_thumb_pages, shown.pages), fontSize = 12.sp, color = CangxiaMuted)
+                                Text(if (shown.pages > 0) tr(R.string.pdf_thumb_pages, shown.pages) else tr(R.string.pdf_thumb_tap_all), fontSize = 12.sp, color = CangxiaMuted)
                             }
                         } else if (thumbError == null) {
                             androidx.compose.material3.CircularProgressIndicator(Modifier.height(22.dp).width(22.dp), strokeWidth = 2.dp, color = CangxiaMuted)

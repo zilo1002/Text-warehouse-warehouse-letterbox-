@@ -52,4 +52,15 @@ class PdfPipelineTest {
         val t = pipeline.export(50) { cp -> job("slow", pages = 50, msPerPage = 20)(cp) }
         assertTrue((t as PdfResult.Failed).error is PdfTimeoutException)
     }
+
+    @Test
+    fun thumbTimesOutInsteadOfHoldingThePipeline() = runBlocking {
+        val pipeline = PdfPipeline(Dispatchers.IO, thumbTimeoutMs = 50)
+        val started = System.nanoTime()
+        val r = pipeline.thumb { cp -> job("slow-thumb", pages = 50, msPerPage = 20)(cp) }
+        assertTrue(r is PdfResult.Failed)
+        assertTrue((r as PdfResult.Failed).error is PdfTimeoutException)
+        val elapsedMs = (System.nanoTime() - started) / 1_000_000
+        assertTrue("thumb took ${elapsedMs} ms", elapsedMs < 5_000)
+    }
 }

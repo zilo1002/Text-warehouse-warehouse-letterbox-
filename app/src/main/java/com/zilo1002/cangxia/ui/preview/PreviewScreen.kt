@@ -262,11 +262,11 @@ fun PreviewScreen(
                 pdfPipeline.thumb { checkpoint ->
                     val file = File(context.cacheDir, "pdf/thumb-${saved.id}.pdf").apply { parentFile?.mkdirs() }
                     PdfJobs.run {
+                        // First-page-only now: never mark this file reusable as the full export, and do not pay for
+                        // a page count (pages = 0 means unknown) just to label the thumbnail.
                         pdfThumbWritten.set(null)
-                        writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen, checkpoint)
-                        pdfThumbWritten.set(PdfWriteKey(saved to pdfThumbAttachments, chosen))
-                        val pages = pdfPageCount(file)
-                        renderPdfPage(file, 0, 720)?.let { PdfThumb(it, pages) }
+                        writeNotePdf(context, android.net.Uri.fromFile(file), saved, pdfThumbAttachments, chosen, checkpoint, firstPageOnly = true)
+                        renderPdfPage(file, 0, 720)?.let { PdfThumb(it, 0) }
                     }
                 }
             }
@@ -1253,27 +1253,35 @@ internal fun readerPlainText(note: Note): String {
  * [liveGen] (the options sheet's live page only): the job gives up as soon as a newer PDF is wanted. Every job stops
  * between pages when its thread is interrupted (its coroutine was cancelled or ran out of time).
  */
-private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions(), stop: () -> Unit = {}) {
+/** Thrown by drawNotePdf when a first-page-only job has filled page 1. */
+private class FirstPageComplete : RuntimeException("first page complete")
+
+private fun writeNotePdf(context: Context, destination: Uri, note: Note, attachments: List<Attachment>, options: PdfOptions = PdfOptions(), stop: () -> Unit = {}, firstPageOnly: Boolean = false) {
     // 2.3.2: [stop] (from PdfPipeline) throws between pages when the job is cancelled or a newer live page is wanted.
     val checkpoint = { stop() }
     // 2.2.0 模板市集: a template letter is printed as the reader draws it; 2.2.6: paged by its content (TemplatePagination).
-    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper, checkpoint)) return
+    if (com.zilo1002.cangxia.ui.templates.TemplateExport.writePdf(context, destination, note, attachments, options.paper, checkpoint, firstPageOnly)) return
     if (options.paper == PdfPaper.ORIGINAL) {
         // 2.2.6 原版输出: exactly as the editor shows it — its page width, its 16 dp margins, its wrapping, one page
         // as long as the letter (measured first, then written).
         val width = RichCanvasText.editorPageWidthDp(context).toInt()
         val single = options.copy(columns = 1)
+        if (firstPageOnly) {
+            // The dialog never offers ORIGINAL (it maps it to A4); keep this path to a single draw regardless.
+            drawNotePdf(context, destination, note, attachments, single, width, 14000, 16f, checkpoint, firstPageOnly)
+            return
+        }
         val used = drawNotePdf(context, null, note, attachments, single, width, 14000, 16f, checkpoint)
         drawNotePdf(context, destination, note, attachments, single, width, kotlin.math.ceil(used + 16f).toInt().coerceIn(120, 14000), 16f, checkpoint)
         return
     }
-    drawNotePdf(context, destination, note, attachments, options, options.paper.widthPt, options.paper.heightPt, if (options.columns >= 3) 36f else 48f, checkpoint)
+    drawNotePdf(context, destination, note, attachments, options, options.paper.widthPt, options.paper.heightPt, if (options.columns >= 3) 36f else 48f, checkpoint, firstPageOnly)
 }
 
 /** Draws a plain letter's PDF on pages [pageWidth] × [pageHeight] pt; writes it to [destination] (null: only measure). Returns the y reached. */
 private fun drawNotePdf(
     context: Context, destination: Uri?, note: Note, attachments: List<Attachment>, options: PdfOptions,
-    pageWidth: Int, pageHeight: Int, margin: Float, checkpoint: () -> Unit = {},
+    pageWidth: Int, pageHeight: Int, margin: Float, checkpoint: () -> Unit = {}, firstPageOnly: Boolean = false,
 ): Float {
     val pdf = PdfDocument()
     // 1.9.0 导出 PDF 选项: paper, columns (一栏 to 四栏), alignment, text size, date line.
@@ -1345,6 +1353,7 @@ private fun drawNotePdf(
     }
     fun newPage() {
         checkpoint()
+        if (firstPageOnly && pageOpen) throw FirstPageComplete()
         if (pageOpen) { closePiece(); drawStickersOnPage(); pdf.finishPage(page) }
         pageNumber++
         page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
@@ -1358,6 +1367,7 @@ private fun drawNotePdf(
     }
     /** Next column, or the first column of a new page after the last one. */
     fun advance() {
+        checkpoint()
         if (column < options.columns - 1) {
             closePiece()
             column++
@@ -1404,6 +1414,7 @@ private fun drawNotePdf(
                 for (paragraph in text.split('\n')) {
                     val lines = wrapPdfText(paragraph, bodyPaint, contentWidth)
                     lines.forEachIndexed { index, line ->
+                        if (index % 16 == 0) checkpoint()
                         if (y + lineHeight > pageHeight - margin) advance()
                         if (line.isNotEmpty()) drawAlignedPdfLine(canvas, line, columnLeft(), contentWidth, y + bodyPaint.textSize, bodyPaint, options.align, index == lines.lastIndex)
                         y += lineHeight
@@ -1411,6 +1422,7 @@ private fun drawNotePdf(
                 }
                 return
             }
+            checkpoint()
             val layout = RichCanvasText.layout(
                 text, com.zilo1002.cangxia.data.LineAlign.lineOf(note.body, start), start, richAlign, richPara,
                 contentWidth, richScale * options.textScale, note.fontSizeSp, richInk, baseAlign,
@@ -1418,6 +1430,7 @@ private fun drawNotePdf(
                 softPaper = darkPaper, typeface = face, lineHeightEm = pdfLineEm, letterSpacingEm = pdfSpacing,
             )
             for (line in 0 until layout.lineCount) {
+                if (line % 16 == 0) checkpoint()
                 val lh = RichCanvasText.lineHeight(layout, line)
                 if (y + lh > pageHeight - margin) advance()
                 // 2.2.5: the paper's rule under this line (横线 / 方格 / 田字格 follow the text, column by column).
@@ -1427,6 +1440,7 @@ private fun drawNotePdf(
             }
         }
         fun drawMedia(attachment: Attachment) {
+            checkpoint()
             if (y + 42f > pageHeight - margin) advance()
             canvas.drawText(attachmentLabel(attachment), columnLeft(), y + mediaPaint.textSize, mediaPaint)
             y += mediaPaint.textSize + 8f
@@ -1530,6 +1544,17 @@ private fun drawNotePdf(
                 drawMedia(attachment)
             }
         }
+        closePiece()
+        drawStickersOnPage(last = true)
+        pdf.finishPage(page)
+        pageOpen = false
+        if (destination != null) {
+            context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }
+                ?: error(tr(R.string.pdf_create_failed))
+        }
+        return y
+    } catch (e: FirstPageComplete) {
+        // First page only: finish page 1 here, exactly once, and write just that page.
         closePiece()
         drawStickersOnPage(last = true)
         pdf.finishPage(page)

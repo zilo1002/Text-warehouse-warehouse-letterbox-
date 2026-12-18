@@ -228,6 +228,22 @@ class PaperAndExportShotsTest {
     }
 
     @Test
+    fun collectionStillDrawingKeepsEveryWordLine() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
+        installFonts()
+        val t = TemplateCatalog.get(context, "26")!!
+        // The album back scrolls to all of an entry's words; the still drawing must grow to hold them all too
+        // (it used to stop at 14 wrapped lines, so anything past that never reached the share picture or PDF).
+        val note = Note(id = 60, title = "收集册", body = "字".repeat(600), backgroundKey = t.background, templateId = "26", createdAt = 1_700_000_000_000L)
+        val input = TemplateExport.prepare(context, note, emptyList())!!
+        val record = TplLayoutRecord()
+        val h = TemplateRenderers.get("26")!!.draw(TplPainter(null, 1f).also { it.record = record }, input)
+        assertTrue(h > 900f)
+        assertTrue(record.contentBottom > 900f)
+        assertTrue(record.lines.any { it.bottom > 800f && it.text.contains("字") })
+    }
+
+    @Test
     fun layoutPapersAlignTheTextInShareCards() {
         org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
         installFonts()

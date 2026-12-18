@@ -171,10 +171,14 @@ internal class PdfPageSource(private val file: File, private val pageWidth: Int 
     }
 
     fun thumb(index: Int): Bitmap? = PdfJobs.run {
-        thumbs.get(index) ?: pageLocked(index)?.let { full ->
+        thumbs.get(index)?.let { return@run it }
+        // Scale only when the full page is already cached; otherwise draw at thumbnail size directly instead of
+        // rendering the whole 900px page just to shrink it (a long letter's preview strip used to crawl).
+        val bmp = pages.get(index)?.let { full ->
             val (w, h) = pdfThumbSize(full.width, full.height, thumbWidth)
-            Bitmap.createScaledBitmap(full, w, h, true).also { thumbs.put(index, it) }
-        }
+            Bitmap.createScaledBitmap(full, w, h, true)
+        } ?: open()?.let { renderPageOf(it, index, thumbWidth) }
+        bmp?.also { thumbs.put(index, it) }
     }
 
     fun close() = PdfJobs.run {

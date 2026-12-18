@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 2.3.2: what a PDF job ended with. */
@@ -33,7 +34,7 @@ class PdfTimeoutException : RuntimeException("timeout")
  *  - 预览 / 导出 stops a live page still drawing, then runs; it ends Done, or Failed with the real error;
  *  - nothing interrupts threads; cancelling the caller's coroutine stops the job at its next page break.
  */
-class PdfPipeline(private val dispatcher: CoroutineDispatcher = Dispatchers.IO) {
+class PdfPipeline(private val dispatcher: CoroutineDispatcher = Dispatchers.IO, private val thumbTimeoutMs: Long = PdfJobs.THUMB_TIMEOUT_MS) {
     private val mutex = Mutex()
     private val thumbTicket = AtomicInteger(0)
 
@@ -42,7 +43,10 @@ class PdfPipeline(private val dispatcher: CoroutineDispatcher = Dispatchers.IO) 
     /** The live first page. [block] gets a checkpoint to call between pages. */
     suspend fun <T> thumb(block: (checkpoint: () -> Unit) -> T): PdfResult<T> {
         val ticket = thumbTicket.incrementAndGet()
-        return run({ if (ticket != thumbTicket.get()) throw Superseded() }, block)
+        // The live page gives up after [thumbTimeoutMs] instead of holding the pipeline (2.3.2 dropped this limit,
+        // so a long letter's live page could block paper/column switches and the preview button for a long time).
+        return withTimeoutOrNull(thumbTimeoutMs) { run({ if (ticket != thumbTicket.get()) throw Superseded() }, block) }
+            ?: PdfResult.Failed(PdfTimeoutException())
     }
 
     /** 预览 / 导出: never superseded; gives up after [timeoutMs] with [PdfTimeoutException]. */

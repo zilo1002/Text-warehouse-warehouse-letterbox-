@@ -209,8 +209,12 @@ object TemplateExport {
         context: Context, destination: android.net.Uri, note: Note, attachments: List<Attachment>, paper: com.zilo1002.cangxia.ui.preview.PdfPaper,
         /** 2.3.1: called before each page; throws to stop a cancelled job. */
         checkpoint: () -> Unit = {},
+        /** The options sheet's live page: write the first planned page only. */
+        firstPageOnly: Boolean = false,
     ): Boolean {
+        checkpoint()
         val input = prepare(context, note, attachments) ?: return false
+        checkpoint()
         val (plan, hDp) = plan(context, input, note, paper)
         val widthPt = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) (RichCanvasText.editorPageWidthDp(context) + 32f).toInt() else paper.widthPt
         val s = widthPt / 340f
@@ -222,12 +226,13 @@ object TemplateExport {
             else com.zilo1002.cangxia.ui.paper.PaperRaster(note.backgroundKey, widthPt.toFloat(), hDp * s, s,
                 style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
         try {
-            plan.pages.forEachIndexed { i, pg ->
+            for ((i, pg) in plan.pages.withIndex()) {
                 checkpoint()
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
                 drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster)
                 pdf.finishPage(page)
+                if (firstPageOnly) break
             }
             checkpoint()
             context.contentResolver.openOutputStream(destination)?.use { pdf.writeTo(it) }

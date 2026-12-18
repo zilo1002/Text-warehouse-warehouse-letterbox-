@@ -817,6 +817,7 @@
     <string name="create_plain_note">ノート</string>
     <string name="create_checklist">チェックリスト</string>
     <string name="pdf_thumb_pages">全 %1$d ページ · タップですべて表示</string>
+    <string name="pdf_thumb_tap_all">タップですべて表示</string>
     <string name="editor_save_failed">保存できませんでした。下書きは残っています。もう一度お試しください。</string>
     <string name="backup_err_too_large">このバックアップは大きすぎて、端末の空き容量に収まりません。</string>
     <string name="template_name_01">チェックリスト</string>
