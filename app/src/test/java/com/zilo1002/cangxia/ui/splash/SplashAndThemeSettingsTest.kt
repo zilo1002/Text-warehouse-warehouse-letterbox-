@@ -189,6 +189,55 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashPlaybackFillsTheScreenWithoutBlackBars() {
+        // 2.4.8.2, from her two playback screenshots: the framed box was centred in the screen
+        // area, so a wide picture showed huge canvas bars above/below and even a picture whose
+        // aspect was merely close to the screen's kept a thin black border all round. Playback
+        // now grows the crop frame to cover the whole area (overflow cropped), keeping the
+        // editor's saved scale/pan meaning. Area below is a portrait screen minus the text strip.
+        // Tall original picture: fills the width, height overflows.
+        val tall = splashFullscreenDisplaySize(360.dp, 640.dp, 1012, 2252, "original", 1f)
+        assertEquals(360f, tall.first.value, .2f)
+        assertEquals(801.18f, tall.second.value, .2f)
+        // A suitable portrait photo (3:4): no thin border - it fills the height, sides cropped.
+        val suitable = splashFullscreenDisplaySize(360.dp, 640.dp, 900, 1200, "original", 1f)
+        assertEquals(480f, suitable.first.value, .01f)
+        assertEquals(640f, suitable.second.value, .01f)
+        // Wide original picture: fills the height, width overflows (no top/bottom bars).
+        val wide = splashFullscreenDisplaySize(360.dp, 640.dp, 1600, 900, "original", 1f)
+        assertEquals(1137.78f, wide.first.value, .2f)
+        assertEquals(640f, wide.second.value, .2f)
+        // Preset ratios cover too: a 9:16 frame on this area already matches it, a 16:9 frame
+        // is grown until it covers the tall area (sides cropped).
+        val presetTall = splashFullscreenDisplaySize(360.dp, 640.dp, 1600, 900, "9:16", 1f)
+        assertEquals(1137.78f, presetTall.first.value, .2f)
+        assertEquals(640f, presetTall.second.value, .2f)
+        val presetWide = splashFullscreenDisplaySize(360.dp, 640.dp, 1012, 2252, "16:9", 1f)
+        assertTrue(presetWide.first.value >= 360f)
+        assertTrue(presetWide.second.value >= 640f)
+        assertEquals(1137.78f, presetWide.first.value, .2f)
+        assertEquals(2531.89f, presetWide.second.value, 1f)
+        // Every scale-1 case above covers the area, so no canvas colour can show as a border.
+        for (size in listOf(tall, suitable, wide, presetTall, presetWide)) {
+            assertTrue(size.first.value >= 360f - .01f)
+            assertTrue(size.second.value >= 640f - .01f)
+        }
+        // The settings preview passes the frame box itself as the area, so the cover factor is
+        // 1 there and the preview rendering is unchanged; degenerate sizes fall back to 1 too.
+        assertEquals(1f, splashFullscreenCoverScale(350.dp, 196.875.dp, 350.dp, 196.875.dp), .01f)
+        assertEquals(1f, splashFullscreenCoverScale(0.dp, 640.dp, 360.dp, 640.dp), .01f)
+        // Saved pan offsets scale with the grown frame, in both overflow directions.
+        assertEquals(360f, splashFullscreenOffset(720.dp, 360.dp, 1f, 2f).value, .01f)
+        assertEquals(-360f, splashFullscreenOffset(720.dp, 360.dp, -1f, 2f).value, .01f)
+        assertEquals(180f, splashFullscreenOffset(180.dp, 360.dp, 1f, 2f).value, .01f)
+        // Shrinking below scale 1 in the crop page still shrinks the fullscreen picture too
+        // (the chosen canvas colour then fills the rest of the screen - her explicit choice).
+        val shrunk = splashFullscreenDisplaySize(360.dp, 640.dp, 900, 1200, "original", .5f)
+        assertEquals(240f, shrunk.first.value, .01f)
+        assertEquals(320f, shrunk.second.value, .01f)
+    }
+
+    @Test
     fun splashZoomAnchorsAtTheFingers() {
         // 2.4.8: pinching grows the picture around the fingers' centroid instead of drifting.
         // Centre pinch, zoom 1 -> 2 inside a 360x640 frame: the picture stays centred.

@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -352,10 +353,42 @@ fun splashCropDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: F
     return (w * s) to (h * s)
 }
 
-/** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
- *  anything the enlargement pushes past its edges. 2.4.6: a preset [ratio] frames the picture in a crop box of
- *  that aspect (the canvas colour shows around the box) and [offsetX]/[offsetY] pan the picture inside it -
- *  exactly what the crop page below adjusts; "original" frames the picture in its own-aspect box. */
+/** 2.4.8.2: how much the crop frame must grow to cover the whole playback area - the larger of the
+ *  width/height ratios, so the scaled frame fills the area edge to edge (one axis exact, the other
+ *  overflowing and cropped). Degenerate sizes keep the editor size (1:1). */
+fun splashFullscreenCoverScale(frameW: Dp, frameH: Dp, areaW: Dp, areaH: Dp): Float {
+    if (frameW <= 0.dp || frameH <= 0.dp || areaW <= 0.dp || areaH <= 0.dp) return 1f
+    val grown = maxOf(areaW.value / frameW.value, areaH.value / frameH.value)
+    return if (grown.isFinite() && grown > 0f) grown else 1f
+}
+
+/** 2.4.8.2: a picture's pan offset inside the frame ([splashImageOffset]) scaled up with the frame when
+ *  the frame is cover-grown to fill the playback area, so the saved framing keeps its meaning fullscreen. */
+fun splashFullscreenOffset(editorDisplay: Dp, editorBox: Dp, frac: Float, coverScale: Float): Dp {
+    val k = if (coverScale.isFinite() && coverScale > 0f) coverScale else 1f
+    return splashImageOffset(editorDisplay, editorBox, frac) * k
+}
+
+/** 2.4.8.2: the size a splash picture is drawn at in fullscreen playback - its editor size inside the
+ *  crop frame ([splashCropDisplaySize] for presets, [splashDisplaySize] for original) grown by
+ *  [splashFullscreenCoverScale] so the frame covers the whole area. At scale 1 the picture therefore
+ *  fills the area edge to edge with no canvas showing (overflow cropped like a wallpaper), whatever
+ *  the picture's or frame's aspect; pinching below 1 in the crop page still shrinks it inside. */
+fun splashFullscreenDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, ratio: String, scale: Float): Pair<Dp, Dp> {
+    val preset = splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL
+    val (boxW, boxH) = splashCropBoxSize(maxW, maxH, splashRatioAspect(ratio, imageW, imageH))
+    val (editorW, editorH) = if (preset) splashCropDisplaySize(boxW, boxH, imageW, imageH, scale)
+        else splashDisplaySize(boxW, boxH, imageW, imageH, scale)
+    val k = splashFullscreenCoverScale(boxW, boxH, maxW, maxH)
+    return (editorW * k) to (editorH * k)
+}
+
+/** 2.4.5/2.4.8.2: a splash picture filling its whole area. The crop frame (the picture's own aspect for
+ *  "original", the chosen [ratio] for presets) is grown to cover the area edge to edge - overflow cropped,
+ *  like a wallpaper - and the picture inside it keeps the size and pan ([offsetX]/[offsetY]) the crop page
+ *  saved, so playback shows no canvas border around the frame. The settings preview passes an area equal to
+ *  the frame box, so the cover factor is 1 there and the preview is unchanged. The canvas colour only shows
+ *  when the saved scale shrinks the picture inside the frame. */
 @Composable
 private fun SplashAdaptiveImage(
     bitmap: ImageBitmap,
@@ -371,20 +404,27 @@ private fun SplashAdaptiveImage(
         // 2.4.7: original also gets its own-aspect box (the picture fills it exactly at scale 1);
         // presets fill their box by cover. See splashCropDisplaySize.
         val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
-        val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+        val (editorW, editorH) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
             else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
-        val ox = splashImageOffset(w, boxW, offsetX)
-        val oy = splashImageOffset(h, boxH, offsetY)
+        // 2.4.8.2: grow the framed picture to cover the whole area (fullscreen playback). The old
+        // centred frame box letterboxed on the canvas colour whenever the frame's aspect differed
+        // from the screen area's, leaving black bars above/below (wide pictures) or a thin black
+        // border all round (pictures whose aspect was merely close), even at the saved scale.
+        // requiredSize lets the grown picture overflow the area and be cropped by the clip above;
+        // in the settings preview the area is the frame box itself, so the factor is 1 there.
+        val coverScale = splashFullscreenCoverScale(boxW, boxH, maxWidth, maxHeight)
+        val w = editorW * coverScale
+        val h = editorH * coverScale
+        val ox = splashFullscreenOffset(editorW, boxW, offsetX, coverScale)
+        val oy = splashFullscreenOffset(editorH, boxH, offsetY, coverScale)
         val density = LocalDensity.current
-        Box(Modifier.size(boxW, boxH).clip(RectangleShape), contentAlignment = Alignment.Center) {
-            Image(
-                bitmap, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(w, h).graphicsLayer {
-                    translationX = with(density) { ox.toPx() }
-                    translationY = with(density) { oy.toPx() }
-                },
-            )
-        }
+        Image(
+            bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+            modifier = Modifier.requiredSize(w, h).graphicsLayer {
+                translationX = with(density) { ox.toPx() }
+                translationY = with(density) { oy.toPx() }
+            },
+        )
     }
 }
 
@@ -492,7 +532,8 @@ private fun SplashPreviewFloatButtons(
  * 2.4.6: the crop page (点「裁剪调整」进来) - one screen, no scrolling: pinch to zoom and drag to pan the
  *  picture inside its frame, pick a ratio underneath (原图 / 3:2 / 9:16 / ...), then 保存 applies the frame
  *  back to the settings draft (the settings page's own ✓ still persists everything). Back discards here.
- *  What is framed here is exactly what playback shows ([SplashAdaptiveImage] with the same values).
+ *  What is framed here is what playback shows cover-grown to fill the screen ([SplashAdaptiveImage]
+ *  with the same values, 2.4.8.2): the framed area fills the screen edge to edge, overflow cropped.
  */
 @Composable
 private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCancel: () -> Unit, onSave: (SplashConfig) -> Unit) {
