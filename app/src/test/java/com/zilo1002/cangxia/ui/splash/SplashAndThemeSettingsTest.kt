@@ -254,6 +254,70 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashPreviewDrawsAtTheIntendedSizeWithoutLayoutClamping() {
+        // 2.4.8.7, from her preview recording (saved 200% zoom, panned; crop page correct,
+        // preview badly misplaced): the crop page draws with a fixed scale-1 layout size and
+        // graphicsLayer scale, but preview/playback sized the Image layout by fit*scale inside
+        // a box of playback-box size. Compose coerces a child's layout size to its parent
+        // constraints, so a zoom past the box was clamped per-axis, ContentScale.Crop
+        // re-covered the clamped rect, and the intended-size translation then shifted that
+        // clamped layout - a canvas band on one side, the opposite side cut off. Preview now
+        // uses the crop page's mechanism: layout = fit size (never past the box), graphicsLayer
+        // scale = the clamped saved scale, translation still from the intended drawn size.
+        //
+        // The recording's geometry in dp on a 360-wide canvas: square picture, original,
+        // scale 2, offsetX -0.9 -> intended drawn size 720x720, translationX -162dp. The old
+        // clamped layout drew 360 wide ending at x=198 - exactly the recording's canvas-band
+        // edge - while the intended drawn rect (-342..378) covers the whole box width.
+        val box = splashPlaybackBoxSize(360.dp, 640.dp, 1000, 1000, "original")
+        assertEquals(360.dp, box.first)
+        assertEquals(640.dp, box.second)
+        val fit = splashFitSize(box.first, box.second, 1000, 1000)
+        assertEquals(360f, fit.first.value, .01f)
+        assertEquals(360f, fit.second.value, .01f)
+        // The layout size the fixed preview uses: the scale-1 fit, inside the box on both
+        // axes, so Compose never coerces it.
+        assertTrue(fit.first <= box.first && fit.second <= box.second)
+        // Saved-scale clamping is shared by the size maths and the graphicsLayer scale.
+        assertEquals(2f, splashClampedScale(2f), .01f)
+        assertEquals(SplashConfig.SCALE_MAX, splashClampedScale(99f), .01f)
+        assertEquals(SplashConfig.SCALE_MIN, splashClampedScale(0f), .01f)
+        assertEquals(1f, splashClampedScale(Float.NaN), .01f)
+        assertEquals(1f, splashClampedScale(Float.POSITIVE_INFINITY), .01f)
+        // graphicsLayer scale over the fit layout reproduces the intended drawn size exactly.
+        val intended = splashPlaybackDisplaySize(360.dp, 640.dp, 1000, 1000, "original", 2f)
+        assertEquals(fit.first * 2f, intended.first)
+        assertEquals(fit.second * 2f, intended.second)
+        assertEquals(intended.first, fit.first * splashClampedScale(2f))
+        assertEquals(intended.second, fit.second * splashClampedScale(2f))
+        // Drawn rect in box coordinates (centred, then translated): covers the box on both
+        // axes at scale 2, so no canvas band shows where she pinched past the edges.
+        val tx = splashImageOffset(intended.first, box.first, -0.9f)
+        assertEquals(-162f, tx.value, .01f)
+        val left = (box.first - intended.first) / 2f + tx
+        val right = left + intended.first
+        assertEquals(-342f, left.value, .01f)
+        assertEquals(378f, right.value, .01f)
+        assertTrue(left <= 0.dp && right >= box.first)
+        val ty = splashImageOffset(intended.second, box.second, 0f)
+        val top = (box.second - intended.second) / 2f + ty
+        assertTrue(top <= 0.dp && top + intended.second >= box.second)
+        // The old clamped-layout geometry, for contrast: same translation, box-wide layout.
+        val oldLayoutW = if (intended.first > box.first) box.first else intended.first
+        val oldRight = (box.first - oldLayoutW) / 2f + tx + oldLayoutW
+        assertEquals(198f, oldRight.value, .01f)
+        assertTrue(oldRight < box.first)
+        // At scale <= 1 the intended size already fits the box, so the fixed drawing is the
+        // same rect the old one produced - no behaviour change for unzoomed pictures.
+        for (sc in listOf(0.5f, 1f)) {
+            val sz = splashPlaybackDisplaySize(360.dp, 640.dp, 1000, 1000, "original", sc)
+            assertTrue(sz.first <= box.first && sz.second <= box.second)
+            assertEquals(sz.first, fit.first * splashClampedScale(sc))
+            assertEquals(sz.second, fit.second * splashClampedScale(sc))
+        }
+    }
+
+    @Test
     fun splashTextSizeStylesRoundTripAndNormalize() {
         // 2.4.8.3: the splash text under the picture comes in small/medium/large styles;
         // medium is the long-standing default look, unknown/legacy values fall back to it.

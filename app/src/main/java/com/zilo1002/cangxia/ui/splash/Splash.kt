@@ -384,12 +384,16 @@ fun splashFitSize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int): Pair<Dp, Dp> {
     return if (imageAspect >= boxAspect) maxW to (maxW / imageAspect) else (maxH * imageAspect) to maxH
 }
 
+/** 2.4.8.7: a saved zoom scale, kept finite and inside the offered range; anything else is 1x. */
+fun splashClampedScale(scale: Float): Float =
+    if (scale.isFinite()) scale.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX) else 1f
+
 /** 2.4.5: the actual size a splash picture is drawn at - its adaptive fit size ([splashFitSize]) times the
  *  user's own [scale] from the settings slider. Enlarging past the box crops the overflow at the media area's
  *  edges (like a screenshot); shrinking letterboxes it. The aspect ratio is never distorted. */
 fun splashDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float): Pair<Dp, Dp> {
     val (w, h) = splashFitSize(maxW, maxH, imageW, imageH)
-    val s = if (scale.isFinite()) scale.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX) else 1f
+    val s = splashClampedScale(scale)
     return (w * s) to (h * s)
 }
 
@@ -431,7 +435,13 @@ fun splashPlaybackDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, rati
  *  slice her pinch framed on the crop canvas is what plays, whole picture or not), and a maximal box
  *  of the chosen aspect for every other preset, so switching ratio re-scales the whole picture into
  *  the new area and the preview matches the crop page exactly. Pan offsets are fractions of the
- *  overflow against that box. (2.4.6-2.4.8.4 framed every ratio, original included, in its crop box.) */
+ *  overflow against that box. (2.4.6-2.4.8.4 framed every ratio, original included, in its crop box.)
+ *  2.4.8.7: the picture's layout size stays at its scale-1 fit size inside the box and her saved
+ *  zoom is applied with graphicsLayer scale, exactly like the crop page. Sizing the layout by
+ *  fit*scale (2.4.5-2.4.8.6) let Compose coerce it to the box whenever she had pinched past it, so
+ *  ContentScale.Crop re-covered the clamped rect and the intended-size translation shifted that
+ *  clamped layout - preview showed a canvas band on one side and cut the opposite side off,
+ *  while the crop page (fixed layout + graphicsLayer) showed her framing correctly. */
 @Composable
 private fun SplashAdaptiveImage(
     bitmap: ImageBitmap,
@@ -449,13 +459,23 @@ private fun SplashAdaptiveImage(
         // auto-scaled to this area.
         val (boxW, boxH) = splashPlaybackBoxSize(maxWidth, maxHeight, bitmap.width, bitmap.height, ratio)
         val (w, h) = splashPlaybackDisplaySize(maxWidth, maxHeight, bitmap.width, bitmap.height, ratio, scale)
+        // 2.4.8.7: layout at the scale-1 fit size (always inside the box, so Compose never coerces
+        // it) and the saved zoom as graphicsLayer scale about the centre - the crop page's own
+        // mechanism. (w, h) stays the intended drawn size the translations are computed from;
+        // fit * clampedScale == (w, h), so the drawn rect matches the crop page exactly, and at
+        // scale <= 1 it is the same rect the old layout-size drawing produced.
+        val (fitW, fitH) = splashFitSize(boxW, boxH, bitmap.width, bitmap.height)
+        val clampedScale = splashClampedScale(scale)
         val ox = splashImageOffset(w, boxW, offsetX)
         val oy = splashImageOffset(h, boxH, offsetY)
         val density = LocalDensity.current
         Box(Modifier.size(boxW, boxH).clip(RectangleShape), contentAlignment = Alignment.Center) {
             Image(
                 bitmap, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(w, h).graphicsLayer {
+                modifier = Modifier.size(fitW, fitH).graphicsLayer {
+                    scaleX = clampedScale
+                    scaleY = clampedScale
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
                     translationX = with(density) { ox.toPx() }
                     translationY = with(density) { oy.toPx() }
                 },
