@@ -1140,6 +1140,10 @@
     <string name="splash_is_video">已选视频</string>
     <string name="splash_sound">播放声音</string>
     <string name="splash_duration">时长：%1$d 秒</string>
+    <string name="splash_scale">开屏图片大小：%1$d%%</string>
+    <string name="splash_scale_hint">100% 完整显示整张图；放大后超出部分会像截图一样裁掉。</string>
+    <string name="splash_bg">画布背景颜色</string>
+    <string name="splash_bg_hint">图片缩小时，露出的那块就是这个颜色。</string>
     <string name="splash_text">下方文字（可不填）</string>
     <string name="splash_text_clear">清除</string>
     <string name="splash_preview">预览</string>

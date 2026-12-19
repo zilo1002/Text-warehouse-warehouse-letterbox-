@@ -1140,6 +1140,10 @@
     <string name="splash_is_video">動画を選択済み</string>
     <string name="splash_sound">音声あり</string>
     <string name="splash_duration">表示時間：%1$d 秒</string>
+    <string name="splash_scale">スプラッシュ画像のサイズ：%1$d%%</string>
+    <string name="splash_scale_hint">100% では画像全体を表示します。拡大すると、はみ出した部分はスクリーンショットのように切り取られます。</string>
+    <string name="splash_bg">キャンバスの背景色</string>
+    <string name="splash_bg_hint">画像を縮小したとき、周囲に見える部分はこの色です。</string>
     <string name="splash_text">下に表示する文字（任意）</string>
     <string name="splash_text_clear">消去</string>
     <string name="splash_preview">プレビュー</string>

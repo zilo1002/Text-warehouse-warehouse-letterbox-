@@ -1146,6 +1146,10 @@
     <string name="splash_is_video">Video selected</string>
     <string name="splash_sound">Play with sound</string>
     <string name="splash_duration">Duration: %1$d s</string>
+    <string name="splash_scale">Splash image size: %1$d%%</string>
+    <string name="splash_scale_hint">100% shows the whole picture; enlarge and the overflow is cropped, like a screenshot.</string>
+    <string name="splash_bg">Canvas background color</string>
+    <string name="splash_bg_hint">When the picture is shrunk, the area showing around it is this color.</string>
     <string name="splash_text">Text under it (optional)</string>
     <string name="splash_text_clear">Clear</string>
     <string name="splash_preview">Preview</string>

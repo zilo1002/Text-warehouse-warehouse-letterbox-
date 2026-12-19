@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.splash
 
 import android.content.Context
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.UserTheme
@@ -40,6 +41,58 @@ class SplashAndThemeSettingsTest {
         assertFalse(SplashStore.accepts(80L * 1024 * 1024 + 1, video = true))
         assertFalse(SplashStore.accepts(null, video = true))
         assertTrue(SplashStore.accepts(500L * 1024 * 1024, video = false))
+    }
+
+    @Test
+    fun splashPictureFitsItsOwnAspectInsideTheBox() {
+        // Wide picture in a tall box: fills the width, height shrinks to keep the ratio (nothing cropped).
+        val wide = splashFitSize(360.dp, 800.dp, 1600, 900)
+        assertEquals(360f, wide.first.value, .01f)
+        assertEquals(202.5f, wide.second.value, .01f)
+        // Tall picture: fills the height.
+        val tall = splashFitSize(360.dp, 800.dp, 450, 1600)
+        assertEquals(225f, tall.first.value, .01f)
+        assertEquals(800f, tall.second.value, .01f)
+        // Same aspect as the box: fills it exactly; degenerate dimensions fall back to the full box.
+        val exact = splashFitSize(360.dp, 800.dp, 360, 800)
+        assertEquals(360f, exact.first.value, .01f)
+        assertEquals(800f, exact.second.value, .01f)
+        val bad = splashFitSize(360.dp, 800.dp, 0, 900)
+        assertEquals(360f, bad.first.value, .01f)
+        assertEquals(800f, bad.second.value, .01f)
+    }
+
+    @Test
+    fun splashScaleDefaultsToFitAndClamps() {
+        val cfg = SplashConfig(scale = 1.5f)
+        assertEquals(cfg, SplashConfig.parse(cfg.encode()))
+        assertEquals(1f, SplashConfig.parse("{}").scale, .01f)
+        assertEquals(3f, SplashConfig.parse("{\"scale\":9}").scale, .01f)
+        assertEquals(0.5f, SplashConfig.parse("{\"scale\":0.1}").scale, .01f)
+    }
+
+    @Test
+    fun splashDisplaySizeScalesTheFitSize() {
+        val zoomed = splashDisplaySize(360.dp, 800.dp, 1600, 900, 2f)
+        assertEquals(720f, zoomed.first.value, .01f)
+        assertEquals(405f, zoomed.second.value, .01f)
+        val shrunk = splashDisplaySize(360.dp, 800.dp, 1600, 900, 0.5f)
+        assertEquals(180f, shrunk.first.value, .01f)
+        assertEquals(101.25f, shrunk.second.value, .01f)
+        val clamped = splashDisplaySize(360.dp, 800.dp, 1600, 900, 9f)
+        assertEquals(1080f, clamped.first.value, .01f)
+        assertEquals(607.5f, clamped.second.value, .01f)
+    }
+
+    @Test
+    fun splashBgColorDefaultsToBlackAndNormalizes() {
+        assertEquals("#000000", SplashConfig.parse("{}").bgColor)
+        assertEquals("#AABBCC", SplashConfig.parse("{\"bgColor\":\"#aabbcc\"}").bgColor)
+        assertEquals("#000000", SplashConfig.parse("{\"bgColor\":\"red\"}").bgColor)
+        val cfg = SplashConfig(bgColor = "#FFFFFF")
+        assertEquals(cfg, SplashConfig.parse(cfg.encode()))
+        assertEquals(Color.White, splashCanvasColor(cfg.bgColor))
+        assertEquals(Color.Black, splashCanvasColor("not-a-color"))
     }
 
     @Test

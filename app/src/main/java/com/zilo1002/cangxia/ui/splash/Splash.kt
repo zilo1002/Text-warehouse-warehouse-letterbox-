@@ -12,10 +12,14 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -28,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -57,19 +62,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
+import com.zilo1002.cangxia.ui.editor.features.FontColors
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.util.tr
@@ -94,14 +105,21 @@ data class SplashConfig(
     val sound: Boolean = false,
     val durationSec: Int = 3,
     val text: String = "",
+    /** 2.4.5: user-chosen size over the adaptive fit size (1 = whole picture fits; >1 enlarges and crops). */
+    val scale: Float = 1f,
+    /** 2.4.5: canvas colour shown around the picture when it is shrunk below the fit size (#RRGGBB). */
+    val bgColor: String = "#000000",
 ) {
     fun encode(): String = JSONObject().put("enabled", enabled).put("type", type).put("file", file).put("sound", sound)
-        .put("duration", durationSec).put("text", text).toString()
+        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).toString()
 
     companion object {
         const val MIN_SEC = 1
         const val MAX_SEC = 10
         const val MAX_TEXT = 40
+        const val SCALE_MIN = 0.5f
+        const val SCALE_MAX = 3f
+        const val DEFAULT_BG = "#000000"
 
         fun parse(raw: String?): SplashConfig = runCatching {
             if (raw.isNullOrBlank()) return SplashConfig()
@@ -113,6 +131,8 @@ data class SplashConfig(
                 sound = o.optBoolean("sound", false),
                 durationSec = o.optInt("duration", 3).coerceIn(MIN_SEC, MAX_SEC),
                 text = o.optString("text", "").take(MAX_TEXT),
+                scale = o.optDouble("scale", 1.0).toFloat().coerceIn(SCALE_MIN, SCALE_MAX),
+                bgColor = splashNormalizeBgColor(o.optString("bgColor", DEFAULT_BG)),
             )
         }.getOrDefault(SplashConfig())
     }
@@ -180,6 +200,52 @@ fun RevealText(text: String, progress: Float, color: Color) {
     }
 }
 
+/** 2.4.5: a stored canvas colour as "#RRGGBB"; anything unusable falls back to black (the old letterbox). */
+fun splashNormalizeBgColor(raw: String?): String {
+    val six = raw?.trim()?.removePrefix("#").orEmpty()
+    return if (six.length == 6 && six.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) "#" + six.uppercase()
+    else SplashConfig.DEFAULT_BG
+}
+
+/** 2.4.5: the canvas colour a splash config paints around a shrunk picture. */
+fun splashCanvasColor(hex: String): Color =
+    Color(0xFF000000L or splashNormalizeBgColor(hex).removePrefix("#").toLong(16))
+
+/** 2.4.5: preset canvas colours offered in the splash settings (pure black first, then the font colours). */
+val SplashBgSwatches: List<Pair<String, Color>> = listOf("#000000" to Color.Black) + FontColors
+
+/** 2.4.5: the size a splash picture takes inside a box of [maxW] x [maxH] - scaled to fit while keeping the
+ *  picture's own aspect ratio, so the whole picture shows (a wide picture fills the width, a tall one fills
+ *  the height, the rest letterboxes on the black background) instead of [ContentScale.Crop] cutting its edges
+ *  off. Degenerate sizes fall back to the full box. */
+fun splashFitSize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int): Pair<Dp, Dp> {
+    if (imageW <= 0 || imageH <= 0 || maxW <= 0.dp || maxH <= 0.dp) return maxW to maxH
+    val imageAspect = imageW.toFloat() / imageH.toFloat()
+    val boxAspect = maxW.value / maxH.value
+    return if (imageAspect >= boxAspect) maxW to (maxW / imageAspect) else (maxH * imageAspect) to maxH
+}
+
+/** 2.4.5: the actual size a splash picture is drawn at - its adaptive fit size ([splashFitSize]) times the
+ *  user's own [scale] from the settings slider. Enlarging past the box crops the overflow at the media area's
+ *  edges (like a screenshot); shrinking letterboxes it. The aspect ratio is never distorted. */
+fun splashDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float): Pair<Dp, Dp> {
+    val (w, h) = splashFitSize(maxW, maxH, imageW, imageH)
+    val s = if (scale.isFinite()) scale.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX) else 1f
+    return (w * s) to (h * s)
+}
+
+/** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
+ *  anything the enlargement pushes past its edges. */
+@Composable
+private fun SplashAdaptiveImage(bitmap: ImageBitmap, scale: Float = 1f, bgColor: String = SplashConfig.DEFAULT_BG, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.clip(RectangleShape).background(splashCanvasColor(bgColor)), contentAlignment = Alignment.Center) {
+        val (w, h) = splashDisplaySize(maxWidth, maxHeight, bitmap.width, bitmap.height, scale)
+        Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center, unbounded = true), contentAlignment = Alignment.Center) {
+            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(w, h))
+        }
+    }
+}
+
 /** The opening animation over everything; [onFinish] when its time is up or on a tap. 2.4.3: the picture/video area and the text strip below it are separate regions - the text no longer floats over (and hides part of) the picture; with no text there is no strip and the picture fills the screen as before. */
 @Composable
 fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
@@ -203,7 +269,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
         value = if (cfg.type == "image") withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.decode(file) } else null
     }
     Column(
-        Modifier.fillMaxSize().alpha(fade.value).background(Color.Black)
+        Modifier.fillMaxSize().alpha(fade.value).background(splashCanvasColor(cfg.bgColor))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
     ) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -219,7 +285,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     onRelease = { it.stopPlayback() },
                 )
-            } else picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize()) }
             Text(
                 tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
@@ -324,7 +390,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             ) {
                 Box(
-                    Modifier.fillMaxWidth().height(300.dp).background(Color.Black, RoundedCornerShape(18.dp))
+                    Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp))
                         .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -347,7 +413,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                 onRelease = { it.stopPlayback() },
                             )
                         }
-                    } else previewPicture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    } else previewPicture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize()) }
                     Column(
                         Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -401,6 +467,45 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     steps = SplashConfig.MAX_SEC - SplashConfig.MIN_SEC - 1,
                     onValueChange = { cfg = cfg.copy(durationSec = it.toInt().coerceIn(SplashConfig.MIN_SEC, SplashConfig.MAX_SEC)) },
                 )
+                if (cfg.type == "image") {
+                    Text(tr(R.string.splash_scale, (cfg.scale * 100).toInt()))
+                    Slider(
+                        value = cfg.scale,
+                        valueRange = SplashConfig.SCALE_MIN..SplashConfig.SCALE_MAX,
+                        onValueChange = { cfg = cfg.copy(scale = it.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)) },
+                    )
+                    Text(tr(R.string.splash_scale_hint), fontSize = 12.sp, color = Color.Gray)
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr(R.string.splash_bg))
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        for ((hex, color) in SplashBgSwatches) {
+                            val selected = cfg.bgColor.equals(hex, ignoreCase = true)
+                            Box(
+                                modifier = Modifier.size(36.dp).clip(CircleShape).background(color)
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFFCCCCCC),
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { cfg = cfg.copy(bgColor = hex) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selected) Icon(
+                                    Icons.Default.Check, contentDescription = hex,
+                                    tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    CustomFontColor(currentColorHex = cfg.bgColor, onColor = { cfg = cfg.copy(bgColor = it) })
+                    Text(tr(R.string.splash_bg_hint), fontSize = 12.sp, color = Color.Gray)
+                }
                 OutlinedTextField(
                     value = cfg.text, onValueChange = { cfg = cfg.copy(text = it.replace('\n', ' ').take(SplashConfig.MAX_TEXT)) },
                     label = { Text(tr(R.string.splash_text)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
