@@ -995,6 +995,10 @@
     <string name="sort_created_desc">만든 시간 (최신순)</string>
     <string name="sort_created_asc">만든 시간 (오래된순)</string>
     <string name="sort_current_cd">현재 정렬</string>
+    <string name="group_title">그룹</string>
+    <string name="group_none">그룹 없음</string>
+    <string name="group_by_tag">태그별</string>
+    <string name="group_current_cd">현재 그룹</string>
     <string name="template_name_26">수집첩</string>
     <string name="template_desc_26">왼쪽엔 사진, 오른쪽엔 설명을 원하는 만큼 넣으세요. 저장하면 앨범처럼 한 장씩 넘겨 보고, 사진을 탭하면 뒷면의 설명을 읽을 수 있어요.</string>
     <string name="collection_page_count">총 %1$d쪽</string>
@@ -1266,6 +1270,9 @@
     <string name="tpl_color_default">기본</string>
     <string name="tpl_add_photo">＋ 사진 추가</string>
     <string name="collection_pick_media">사진 또는 동영상 선택</string>
+    <string name="collection_delete_media_title_photo">이 사진을 삭제할까요?</string>
+    <string name="collection_delete_media_title_video">이 동영상을 삭제할까요?</string>
+    <string name="collection_delete_media_message">이 페이지에서 제거됩니다. 페이지 글은 그대로 남습니다.</string>
     <string name="palette_eye_amber">호박색 눈 보호 테마</string>
     <string name="palette_eye_amber_dark">호박색 야간 눈 보호 테마</string>
     <string name="palette_group_eye">눈 보호 테마</string>

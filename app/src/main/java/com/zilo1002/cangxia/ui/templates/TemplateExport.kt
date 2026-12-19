@@ -39,12 +39,12 @@ object TemplateExport {
         return MonthStats.resolveMonth(doc.value("month"), note.createdAt)
     }
 
-    fun input(context: Context, template: LetterTemplate, note: Note, attachments: List<Attachment>, month: MonthStats?): TplInput {
+    fun input(context: Context, template: LetterTemplate, note: Note, attachments: List<Attachment>, month: MonthStats?, maxPhotoPx: Int = 1400): TplInput {
         TplFonts.init(context)
         val photos = templatePhotoPaths(note.body, attachments, includeVideo = template.id == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE)
         val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }
         val doc = TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, templatePhotoAnchors(attachments))
-        val bitmaps = photos.map { TemplateArt.photo(context, it) }
+        val bitmaps = photos.map { TemplateArt.photo(context, it, maxPhotoPx) }
         val para = com.zilo1002.cangxia.data.ParaStyle.parse(note.paraStyle)
         val decor = TemplateArt.decorFor(template.id).associateWith { TemplateArt.art(context, it) }
         // 2.2.5: the writer's font and the 竖排信笺 side, as the reader draws them.
@@ -56,7 +56,7 @@ object TemplateExport {
             fontOverride = face, verticalSide = para.verticalSide,
             lightInk = note.backgroundKey != template.background && darkBackground(context, note),
             inkColor = templateColor(para.tplInk), accentColor = templateColor(para.tplAccent), lineColor = templateColor(para.tplLine),
-            framePhotos = doc.frames.map { TemplateArt.photo(context, it) },
+            framePhotos = doc.frames.map { TemplateArt.photo(context, it, maxPhotoPx) },
         )
     }
 
@@ -147,7 +147,7 @@ object TemplateExport {
     }
 
     /** Everything needed to draw [note] with its template, or null for a plain letter. Reads the month for 月度回顾. */
-    fun prepare(context: Context, note: Note, attachments: List<Attachment>): TplInput? {
+    fun prepare(context: Context, note: Note, attachments: List<Attachment>, maxPhotoPx: Int = 1400): TplInput? {
         val template = templateOf(context, note) ?: return null
         val month = reviewMonth(template, note)?.let { m ->
             runCatching {
@@ -156,7 +156,7 @@ object TemplateExport {
                 }
             }.getOrNull()
         }
-        return input(context, template, note, attachments, month)
+        return input(context, template, note, attachments, month, maxPhotoPx)
     }
 
     /** The share card of a template letter (1080 px wide), or null for a plain letter. */
@@ -217,9 +217,29 @@ object TemplateExport {
         firstPageOnly: Boolean = false,
     ): Boolean {
         checkpoint()
-        val input = prepare(context, note, attachments) ?: return false
+        // 2.4.1: 收集册在真机上依旧导出失败。prepare()/plan() 原本在所有兜底层之外：图片很多的收集册光解码
+        // 就可能爆内存，整份导出直接丢失。现在解码尺寸按图片数控制总量，prepare 失败自动用更小的重试，
+        // plan 失败则退回整篇普通页切条，保证至少能生成 PDF。
+        val stop = { e: Throwable -> e is CancellationException || e is InterruptedException || e.message == "newer PDF wanted" }
+        fun decodePxFor(budgetBytes: Double): Int {
+            val n = templatePhotoPaths(note.body, attachments, includeVideo = note.templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE).size
+            if (n <= 0) return 1400
+            return sqrt(budgetBytes / (4.0 * n)).toInt().coerceIn(300, 1400)
+        }
+        val input = try {
+            prepare(context, note, attachments, decodePxFor(128_000_000.0))
+        } catch (e: Throwable) {
+            if (stop(e)) throw e
+            prepare(context, note, attachments, decodePxFor(36_000_000.0))
+        } ?: return false
         checkpoint()
-        val (plan, hDp) = plan(context, input, note, paper)
+        val (plan, hDp) = runCatching { plan(context, input, note, paper) }.getOrElse { e ->
+            if (stop(e)) throw e
+            val h = runCatching { heightDp(input) }.getOrNull()?.takeIf { it > 0f } ?: 600f
+            val pageH = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) h
+                else TemplatePagination.pageHeightDp(paper.widthPt, paper.heightPt)
+            TemplatePagination.plan(h, h, pageH, TemplatePagination.BreakMap(emptyList(), emptyList())) to h
+        }
         val widthPt = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) (RichCanvasText.editorPageWidthDp(context) + 32f).toInt() else paper.widthPt
         val s = widthPt / 340f
         val keepMax = if (paper == com.zilo1002.cangxia.ui.preview.PdfPaper.ORIGINAL) 360f
@@ -234,13 +254,15 @@ object TemplateExport {
         // a PDF page can silently drop layer/shadow work without throwing (preview looked invalid, no fallback).
         // 2.4.0 收集册导出失败: a full-size page bitmap can fail on device (very tall page / picture work), so retry
         // the raster pass at half scale before giving up on pictures entirely; vector pages are the last resort.
-        val stop = { e: Throwable -> e is CancellationException || e is InterruptedException || e.message == "newer PDF wanted" }
+        // 2.4.1: the half-scale retry also re-decodes the pictures smaller, in case the first decode was the failure.
         try {
             writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 1f)
         } catch (e: Throwable) {
             if (stop(e)) throw e
             try {
-                writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 0.5f)
+                val light = runCatching { prepare(context, note, attachments, decodePxFor(36_000_000.0)) }.getOrNull() ?: input
+                checkpoint()
+                writeDocument(context, destination, light, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 0.5f)
             } catch (e2: Throwable) {
                 if (stop(e2)) throw e2
                 writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
@@ -272,28 +294,43 @@ object TemplateExport {
         val raster = if (rasterize || input.drawBackground || photoBackground(context, note) != null) null
             else com.zilo1002.cangxia.ui.paper.PaperRaster(note.backgroundKey, widthPt.toFloat(), hDp * s, s,
                 style = com.zilo1002.cangxia.ui.preview.ExportPaper.ruleStyle(note))
+        // 2.4.1: never write a zero-page document, whatever the plan handed us.
+        val safePages = pages.ifEmpty {
+            val h = hDp.takeIf { it > 0f } ?: 600f
+            listOf(TemplatePagination.Page(h, listOf(TemplatePagination.Segment(0f, h, 0f)), long = true))
+        }
         try {
-            for ((i, pg) in pages.withIndex()) {
+            for ((i, pg) in safePages.withIndex()) {
                 checkpoint()
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
+                var pageBmp: Bitmap? = null
                 if (rasterize) {
                     val scale = templateRasterScale(widthPt, hPt) * scaleFactor
                     val bmpW = (widthPt * scale).toInt().coerceAtLeast(1)
                     val bmpH = (hPt * scale).toInt().coerceAtLeast(1)
                     val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
+                    pageBmp = bmp
                     try {
                         val bmpCanvas = Canvas(bmp)
                         bmpCanvas.scale(scale, scale)
                         drawPage(context, bmpCanvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, null)
                         page.canvas.drawBitmap(bmp, null, RectF(0f, 0f, widthPt.toFloat(), hPt.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
-                    } finally {
+                    } catch (e: Throwable) {
                         bmp.recycle()
+                        pageBmp = null
+                        throw e
                     }
                 } else {
                     drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster)
                 }
-                pdf.finishPage(page)
+                try {
+                    pdf.finishPage(page)
+                } finally {
+                    // 2.4.1: recycle only after finishPage. PdfDocument encodes the page at finish/write time
+                    // and still reads the drawn bitmap until then; recycling earlier can blank the page on device.
+                    pageBmp?.recycle()
+                }
                 if (firstPageOnly) break
             }
             checkpoint()

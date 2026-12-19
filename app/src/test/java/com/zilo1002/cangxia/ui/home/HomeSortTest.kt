@@ -50,12 +50,6 @@ class HomeSortTest {
     }
 
     @Test
-    fun tagOrderGroupsByTagAndPutsUntaggedLast() {
-        // book (4), then fruit (2 newer than 1), then the untagged one.
-        assertEquals(listOf(4L, 2L, 1L, 3L), ids(HomeSort.TAG))
-    }
-
-    @Test
     fun sortWorksWithTheTagFilterAndKeepsPinnedFirst() {
         val pinned = notes.map { if (it.id == 1L) it.copy(pinnedAt = 99) else it }
         assertEquals(listOf(1L, 2L), filterHomeNotes(pinned, "", "fruit", HomeSort.NAME_ASC, Locale.ENGLISH).map { it.id })
@@ -82,7 +76,9 @@ class HomeSortTest {
         pref.set(HomeSort.NAME_DESC)
         assertEquals(HomeSort.NAME_DESC, HomeSortPreference(prefs).get())
         assertEquals(HomeSort.DEFAULT, HomeSort.fromKey("nonsense"))
-        assertEquals(7, HomeSort.entries.size)
-        assertEquals(3, HomeSort.entries.count { !it.time })
+        // 2.4.1: tag moved from sort to grouping; a remembered "tag" falls back to the default order.
+        assertEquals(HomeSort.DEFAULT, HomeSort.fromKey("tag"))
+        assertEquals(6, HomeSort.entries.size)
+        assertEquals(2, HomeSort.entries.count { !it.time })
     }
 }

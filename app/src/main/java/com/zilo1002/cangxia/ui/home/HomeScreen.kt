@@ -183,6 +183,9 @@ fun HomeScreen(
     // 2.2.4 排序: the order chosen from the 排序 button, kept across launches.
     val sortPreference = remember(preferences) { HomeSortPreference(preferences) }
     var homeSort by remember { mutableStateOf(sortPreference.get()) }
+    // 2.4.1 grouping: the sectioning chosen from the menu below sort, kept across launches.
+    val groupPreference = remember(preferences) { HomeGroupPreference(preferences) }
+    var homeGroup by remember { mutableStateOf(groupPreference.get()) }
     var dateGrouping by rememberSaveable { mutableStateOf("day") }
     var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
@@ -468,9 +471,11 @@ fun HomeScreen(
                 onCalendarClick = onCalendarClick,
                 mindMapGrouping = mindMapGrouping,
                 homeSort = homeSort,
+                homeGroup = homeGroup,
                 onViewModeChange = { chooseViewMode(it) },
                 onToggleMindMapGrouping = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag" },
                 onSortChange = { homeSort = it; sortPreference.set(it) },
+                onGroupChange = { homeGroup = it; groupPreference.set(it) },
                 selectionMode = selectionMode,
                 selectedCount = selectedNoteIds.size,
                 allCandidatesSelected = selectionCandidates.isNotEmpty() && selectionCandidates.all { it.id in selectedNoteIds },
@@ -755,9 +760,32 @@ fun HomeScreen(
                             }
                         }
                     }
-                    else -> items(visibleNotes, key = { it.id }) { note ->
-                        NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
-                        Spacer(modifier = Modifier.height(12.dp))
+                    else -> {
+                        if (homeGroup == HomeGroup.NONE) {
+                            items(visibleNotes, key = { it.id }) { note ->
+                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                        } else {
+                            // Grouped list: pinned letters stay on top without a header; the rest
+                            // are sectioned by year/month/day/tag, in the order sort chose.
+                            val (pinnedNotes, groupedNotes) = visibleNotes.partition { it.pinnedAt > 0 }
+                            if (pinnedNotes.isNotEmpty()) {
+                                items(pinnedNotes, key = { it.id }) { note ->
+                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                }
+                            }
+                            homeGroups(groupedNotes, homeGroup, tr(R.string.untagged)).forEach { group ->
+                                item(key = "home-group-head-${homeGroup.key}-${group.key}") {
+                                    Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                                }
+                                items(group.notes, key = { "home-group-${homeGroup.key}-${group.key}-${it.id}" }) { note ->
+                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                }
+                            }
+                        }
                     }
                 }
                 item { Spacer(modifier = Modifier.height(80.dp)) }

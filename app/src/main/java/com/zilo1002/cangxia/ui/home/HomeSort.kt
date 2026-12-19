@@ -8,12 +8,11 @@ import java.util.Locale
 
 /**
  * 2.2.4 排序: how home lists the letters, chosen from 排序, the last item of the home ⋮ menu.
- * 常规: 标签 / 名称(A-Z) / 名称(Z-A); 时间: 最后修改时间 and 创建时间, each newest or oldest first.
+ * 常规: 名称(A-Z) / 名称(Z-A); 时间: 最后修改时间 and 创建时间, each newest or oldest first.
  * Looking at a letter never changes its place: only a real edit moves 最后修改时间 (see NoteRepository.saveNoteFull).
  * Pinned letters (置顶) stay on top whatever the order. The mind map keeps its own branches and order.
  */
 enum class HomeSort(val key: String, val labelRes: Int, val time: Boolean) {
-    TAG("tag", R.string.sort_tag, false),
     NAME_ASC("name_asc", R.string.sort_name_asc, false),
     NAME_DESC("name_desc", R.string.sort_name_desc, false),
     MODIFIED_DESC("modified_desc", R.string.sort_modified_desc, true),
@@ -56,14 +55,6 @@ internal object HomeSorting {
                 val byName = Comparator<Note> { a, b -> c.compare(names[a.id].orEmpty(), names[b.id].orEmpty()) }
                 // Letters with nothing to name them by go last both ways.
                 named.sortedWith((if (sort == HomeSort.NAME_ASC) byName else byName.reversed()).then(newest)) + unnamed.sortedWith(newest)
-            }
-            HomeSort.TAG -> {
-                val c = collator(locale)
-                val firstTag = notes.associate { n -> n.id to tagsOf(n).minWithOrNull { a, b -> c.compare(a, b) } }
-                val (tagged, untagged) = notes.partition { firstTag[it.id] != null }
-                val byTag = Comparator<Note> { a, b -> c.compare(firstTag[a.id]!!, firstTag[b.id]!!) }
-                // Grouped by tag (A-Z), newest first inside a tag; letters without a tag come last.
-                tagged.sortedWith(byTag.then(newest)) + untagged.sortedWith(newest)
             }
         }
     }

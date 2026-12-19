@@ -11,7 +11,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -201,6 +204,22 @@ internal fun Modifier.dashedFrame(color: Color = Dash, radiusDp: Float = 8f): Mo
     )
 }
 
+/** 2.4.1: long-pressing one picture/video of a 收集册 page asks here first; the page's words stay either way. */
+@Composable
+internal fun CollectionDeleteMediaDialog(isVideo: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(if (isVideo) R.string.collection_delete_media_title_video else R.string.collection_delete_media_title_photo)) },
+        text = { Text(tr(R.string.collection_delete_media_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(tr(R.string.delete), color = Rust) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(tr(R.string.back), color = Ink) }
+        },
+    )
+}
+
 /**
  * 2.2.4 收集册 while writing: one row per page — the picture on the left (tap to choose or change it), its words on
  * the right — with move up / down and remove, then 「＋ 添加一页」 (no limit).
@@ -216,8 +235,12 @@ fun CollectionBookEditor(
     modifier: Modifier = Modifier,
     /** 2.2.7: removes every picture of a page. */
     onClearImages: (Int) -> Unit = {},
+    /** 2.4.1: long-press one picture/video asks first, then removes just it (page index, picture index). */
+    onRemoveMedia: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val rows = entries.ifEmpty { listOf(CollectionEntry()) }
+    // 2.4.1: the (page, picture) a long-press is asking about, pending the confirm dialog.
+    var pendingDelete by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(tr(R.string.collection_editor_note), style = MaterialTheme.typography.bodySmall, color = Sub, modifier = Modifier.padding(bottom = 8.dp))
         rows.forEachIndexed { i, entry ->
@@ -231,8 +254,9 @@ fun CollectionBookEditor(
                     Text(tr(R.string.collection_page_n, i + 1), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.padding(bottom = 4.dp))
                     val paths = entry.anchors.map(photoOf)
                     if (paths.size <= 1) PictureSlot(path = paths.firstOrNull(), label = tr(R.string.collection_pick_media), isVideo = entry.anchors.firstOrNull()?.let { entry.isVideo(it) } == true, onClick = { onPickImage(i) },
+                        onLongClick = if (paths.isNotEmpty()) ({ pendingDelete = i to 0 }) else null,
                         modifier = Modifier.width(112.dp).aspectRatio(1f))
-                    else PhotoGrid(paths, Modifier.width(112.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)), maxPx = 300, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }) { onPickImage(i) }
+                    else PhotoGrid(paths, Modifier.width(112.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)), maxPx = 300, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }, onLongTap = { k -> pendingDelete = i to k }) { onPickImage(i) }
                     // 2.2.7: tap adds pictures (up to 9); this clears them.
                     if (paths.isNotEmpty()) Text(
                         tr(R.string.collection_clear_images), fontSize = 11.sp, color = Sub,
@@ -266,6 +290,20 @@ fun CollectionBookEditor(
             Text(tr(R.string.collection_add_page), color = Ink, modifier = Modifier.padding(start = 6.dp))
         }
     }
+    pendingDelete?.let { (page, media) ->
+        val entry = rows.getOrNull(page)
+        val anchor = entry?.anchors?.getOrNull(media)
+        if (entry != null && anchor != null) {
+            CollectionDeleteMediaDialog(
+                isVideo = entry.isVideo(anchor),
+                onDismiss = { pendingDelete = null },
+                onConfirm = {
+                    pendingDelete = null
+                    onRemoveMedia(page, media)
+                },
+            )
+        }
+    }
 }
 
 /**
@@ -273,13 +311,18 @@ fun CollectionBookEditor(
  * [CollectionBook.gridOf]); the place keeps its size. [onTap] gets the tapped picture's index.
  */
 @Composable
-internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxPx: Int = 700, isVideo: (Int) -> Boolean = { false }, onTap: (Int) -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxPx: Int = 700, isVideo: (Int) -> Boolean = { false }, onLongTap: ((Int) -> Unit)? = null, onTap: (Int) -> Unit) {
     val (cols, rows) = CollectionBook.gridOf(paths.size)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (r in 0 until rows) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for (c in 0 until cols) {
                 val k = r * cols + c
-                Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFEFE7DA)).then(if (k < paths.size) Modifier.clickable { onTap(k) } else Modifier)) {
+                val tap = if (k < paths.size) {
+                    if (onLongTap != null) Modifier.combinedClickable(onClick = { onTap(k) }, onLongClick = { onLongTap(k) })
+                    else Modifier.clickable { onTap(k) }
+                } else Modifier
+                Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFEFE7DA)).then(tap)) {
                     if (k < paths.size) {
                         val bmp = rememberMediaBitmap(paths[k], maxPx)
                         if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -293,10 +336,14 @@ internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxP
 
 /** A picture place: the chosen picture, or a dashed frame with a picture icon and [label]. */
 @Composable
-internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, isVideo: Boolean = false) {
+@OptIn(ExperimentalFoundationApi::class)
+internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, isVideo: Boolean = false, onLongClick: (() -> Unit)? = null) {
     val bmp = rememberMediaBitmap(path, 600)
     Box(
-        modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
+        modifier.clip(RoundedCornerShape(6.dp)).then(
+            if (onLongClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            else Modifier.clickable(onClick = onClick),
+        )
             .then(if (bmp == null) Modifier.background(Color(0xFFEFE7DA)).dashedFrame(radiusDp = 6f) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -332,6 +379,8 @@ fun CollectionAlbum(
     body: String, photoOf: (String) -> String?, title: String, modifier: Modifier = Modifier,
     /** 2.2.5: the font the writer picked for the letter (null = the album's serif). */
     fontFamily: FontFamily? = null,
+    /** 2.4.1: long-press one picture/video asks first, then hands its anchor here to delete (null = no long-press). */
+    onDeleteMedia: ((String) -> Unit)? = null,
 ) {
     val face = fontFamily ?: FontFamily.Serif
     val pages = remember(body) { CollectionBook.shown(CollectionBook.parse(body)) }
@@ -352,6 +401,18 @@ fun CollectionAlbum(
         // 2.4.0: a tapped video page plays full screen instead of opening the photo pager.
         var viewingVideo by remember { mutableStateOf<String?>(null) }
         viewingVideo?.let { file -> com.zilo1002.cangxia.ui.editor.features.FullscreenVideoPlayer(file) { viewingVideo = null } }
+        // 2.4.1: the picture/video a long-press is asking about (anchor, isVideo), pending the confirm dialog.
+        var pendingDelete by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+        pendingDelete?.let { (anchor, isVideo) ->
+            CollectionDeleteMediaDialog(
+                isVideo = isVideo,
+                onDismiss = { pendingDelete = null },
+                onConfirm = {
+                    pendingDelete = null
+                    onDeleteMedia?.invoke(anchor)
+                },
+            )
+        }
         val flipped = remember(body) { mutableStateMapOf<Int, Boolean>() }
         HorizontalPager(
             state = pager,
@@ -368,6 +429,9 @@ fun CollectionAlbum(
                     if (anchor != null && file != null && pages[index].isVideo(anchor)) viewingVideo = file
                     else viewing = pages[index].anchors.mapNotNull(photoOf) to k
                 },
+                onLongPressPhoto = if (onDeleteMedia != null) { k ->
+                    pages[index].anchors.getOrNull(k)?.let { anchor -> pendingDelete = anchor to pages[index].isVideo(anchor) }
+                } else null,
                 number = index + 1,
                 showBack = flipped[index] == true,
                 onFlip = { flipped[index] = flipped[index] != true },
@@ -383,7 +447,7 @@ fun CollectionAlbum(
 
 /** One leaf: turns over around its vertical middle; past 90° its back (the words) shows. */
 @Composable
-private fun AlbumLeaf(entry: CollectionEntry, paths: List<String?>, onOpenPhoto: (Int) -> Unit, number: Int, showBack: Boolean, onFlip: () -> Unit, face: FontFamily = FontFamily.Serif) {
+private fun AlbumLeaf(entry: CollectionEntry, paths: List<String?>, onOpenPhoto: (Int) -> Unit, number: Int, showBack: Boolean, onFlip: () -> Unit, face: FontFamily = FontFamily.Serif, onLongPressPhoto: ((Int) -> Unit)? = null) {
     val angle by animateFloatAsState(if (showBack) 180f else 0f, animationSpec = tween(520), label = "leaf")
     val density = LocalDensity.current
     val flipLabel = tr(if (showBack) R.string.collection_show_front else R.string.collection_show_back)
@@ -400,7 +464,7 @@ private fun AlbumLeaf(entry: CollectionEntry, paths: List<String?>, onOpenPhoto:
             // Front: the picture, framed like a print, with the page number.
             Box(Modifier.fillMaxSize().padding(14.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE7DA)), contentAlignment = Alignment.Center) {
-                    if (paths.isNotEmpty()) PhotoGrid(paths, Modifier.fillMaxSize(), maxPx = if (paths.size == 1) 1400 else 700, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }, onTap = onOpenPhoto)
+                    if (paths.isNotEmpty()) PhotoGrid(paths, Modifier.fillMaxSize(), maxPx = if (paths.size == 1) 1400 else 700, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }, onLongTap = onLongPressPhoto, onTap = onOpenPhoto)
                     else Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(40.dp))
                 }
                 Text("%02d".format(number), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.align(Alignment.BottomStart))

@@ -843,6 +843,15 @@ fun EditorScreen(
         list[row] = list[row].withAnchors(emptyList())
         setCollectionEntries(list)
     }
+    // 2.4.1: long-press one picture/video of a page -> confirm (in CollectionBookEditor) -> remove just that anchor.
+    fun removeCollectionMedia(row: Int, mediaIndex: Int) {
+        val list = collectionRows()
+        if (row !in list.indices) return
+        val anchor = list[row].anchors.getOrNull(mediaIndex) ?: return
+        dropAttachmentByAnchor(anchor)
+        list[row] = list[row].withAnchors(list[row].anchors - anchor)
+        setCollectionEntries(list)
+    }
     fun removeCollectionPage(row: Int) {
         val list = collectionRows()
         if (row !in list.indices) return
@@ -1416,6 +1425,7 @@ fun EditorScreen(
                             else templateImagePicker.launchManyMedia("page:$row", room)
                         },
                         onClearImages = { row -> clearCollectionImages(row) },
+                        onRemoveMedia = { row, media -> removeCollectionMedia(row, media) },
                         onRemovePage = { row -> removeCollectionPage(row) },
                         textColor = effectiveTextColor,
                         modifier = Modifier.padding(horizontal = 4.dp),

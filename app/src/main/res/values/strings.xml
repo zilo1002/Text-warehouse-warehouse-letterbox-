@@ -1001,6 +1001,10 @@
     <string name="sort_created_desc">Created (newest first)</string>
     <string name="sort_created_asc">Created (oldest first)</string>
     <string name="sort_current_cd">Current order</string>
+    <string name="group_title">Group</string>
+    <string name="group_none">No grouping</string>
+    <string name="group_by_tag">By tag</string>
+    <string name="group_current_cd">Current grouping</string>
     <string name="template_name_26">Collection</string>
     <string name="template_desc_26">A picture on the left, its story on the right, as many pages as you like. Saved, it reads like a photo album: swipe page by page and tap a picture to turn it over.</string>
     <string name="collection_page_count">%1$d pages</string>
@@ -1272,6 +1276,9 @@
     <string name="tpl_color_default">Default</string>
     <string name="tpl_add_photo">＋ Add photo</string>
     <string name="collection_pick_media">Choose picture or video</string>
+    <string name="collection_delete_media_title_photo">Delete this picture?</string>
+    <string name="collection_delete_media_title_video">Delete this video?</string>
+    <string name="collection_delete_media_message">It will be removed from this page. The words on the page stay.</string>
     <string name="palette_eye_amber">Amber eye comfort</string>
     <string name="palette_eye_amber_dark">Amber night eye comfort</string>
     <string name="palette_group_eye">Eye-comfort themes</string>

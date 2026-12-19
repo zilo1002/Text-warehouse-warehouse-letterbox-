@@ -995,6 +995,10 @@
     <string name="sort_created_desc">建立時間（從新到舊）</string>
     <string name="sort_created_asc">建立時間（從舊到新）</string>
     <string name="sort_current_cd">目前排序</string>
+    <string name="group_title">分組</string>
+    <string name="group_none">不分組</string>
+    <string name="group_by_tag">按標籤</string>
+    <string name="group_current_cd">目前分組</string>
     <string name="template_name_26">收集冊</string>
     <string name="template_desc_26">左邊放圖片，右邊寫描述，想加幾頁都行。儲存後像相簿一樣一頁頁翻看，輕點圖片翻到背面讀描述。</string>
     <string name="collection_page_count">共 %1$d 頁</string>
@@ -1266,6 +1270,9 @@
     <string name="tpl_color_default">預設</string>
     <string name="tpl_add_photo">＋ 新增照片</string>
     <string name="collection_pick_media">選擇圖片或影片</string>
+    <string name="collection_delete_media_title_photo">刪除這張圖片？</string>
+    <string name="collection_delete_media_title_video">刪除這部影片？</string>
+    <string name="collection_delete_media_message">它會從這一頁移除，這一頁的文字保留。</string>
     <string name="palette_eye_amber">琥珀護眼</string>
     <string name="palette_eye_amber_dark">琥珀夜護眼</string>
     <string name="palette_group_eye">護眼主題</string>

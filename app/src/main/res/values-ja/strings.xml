@@ -995,6 +995,10 @@
     <string name="sort_created_desc">作成日時（新しい順）</string>
     <string name="sort_created_asc">作成日時（古い順）</string>
     <string name="sort_current_cd">現在の並び順</string>
+    <string name="group_title">グループ</string>
+    <string name="group_none">グループなし</string>
+    <string name="group_by_tag">タグ別</string>
+    <string name="group_current_cd">現在のグループ</string>
     <string name="template_name_26">コレクション帳</string>
     <string name="template_desc_26">左に写真、右に説明。ページはいくつでも。保存するとアルバムのように一枚ずつめくれて、写真をタップすると裏の説明が読めます。</string>
     <string name="collection_page_count">全 %1$d ページ</string>
@@ -1266,6 +1270,9 @@
     <string name="tpl_color_default">標準</string>
     <string name="tpl_add_photo">＋ 写真を追加</string>
     <string name="collection_pick_media">写真または動画を選ぶ</string>
+    <string name="collection_delete_media_title_photo">この写真を削除しますか？</string>
+    <string name="collection_delete_media_title_video">この動画を削除しますか？</string>
+    <string name="collection_delete_media_message">このページから取り除かれます。ページの文章はそのまま残ります。</string>
     <string name="palette_eye_amber">琥珀の目にやさしいテーマ</string>
     <string name="palette_eye_amber_dark">琥珀の夜用目にやさしいテーマ</string>
     <string name="palette_group_eye">目にやさしいテーマ</string>

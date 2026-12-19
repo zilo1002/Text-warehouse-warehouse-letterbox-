@@ -62,9 +62,11 @@ internal fun HomeTopBar(
     mindMapGrouping: String,
     /** 2.2.4 排序: the current order and a new choice from the 排序 popup. */
     homeSort: HomeSort,
+    homeGroup: HomeGroup,
     onViewModeChange: (String) -> Unit,
     onToggleMindMapGrouping: () -> Unit,
     onSortChange: (HomeSort) -> Unit,
+    onGroupChange: (HomeGroup) -> Unit,
     selectionMode: Boolean,
     selectedCount: Int,
     allCandidatesSelected: Boolean,
@@ -83,6 +85,7 @@ internal fun HomeTopBar(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
+    var groupOpen by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -147,8 +150,10 @@ internal fun HomeTopBar(
                     DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
                     // 2.2.4 排序: the last item (it was 最新在前 / 最早在前) opens the small 排序 popup.
                     DropdownMenuItem(text = { Text(tr(R.string.sort_title)) }, onClick = { menuExpanded = false; sortOpen = true })
+                    DropdownMenuItem(text = { Text(tr(R.string.group_title)) }, onClick = { menuExpanded = false; groupOpen = true })
                 }
                 HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
+                HomeGroupMenu(expanded = groupOpen, current = homeGroup, onDismiss = { groupOpen = false }, onPick = { onGroupChange(it); groupOpen = false })
             }
         }
         if (searchOpen) {
@@ -206,6 +211,23 @@ internal fun HomeSortMenu(expanded: Boolean, current: HomeSort, onDismiss: () ->
                     onClick = { onPick(option) },
                 )
             }
+        }
+    }
+}
+
+/** 2.4.1 grouping: one plain list (no grouping / by year / by month / by day / by tag), a tick beside the choice in use. */
+@Composable
+internal fun HomeGroupMenu(expanded: Boolean, current: HomeGroup, onDismiss: () -> Unit, onPick: (HomeGroup) -> Unit) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        HomeGroup.entries.forEach { option ->
+            val chosen = option == current
+            DropdownMenuItem(
+                text = { Text(tr(option.labelRes), color = CangxiaInk) },
+                trailingIcon = if (chosen) {
+                    { Icon(Icons.Default.Check, contentDescription = tr(R.string.group_current_cd), tint = com.zilo1002.cangxia.ui.theme.CangxiaAccentDark) }
+                } else null,
+                onClick = { onPick(option) },
+            )
         }
     }
 }

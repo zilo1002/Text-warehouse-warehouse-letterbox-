@@ -45,8 +45,9 @@ object TemplateArt {
         context.assets.open("templates/art/$name.webp").use { BitmapFactory.decodeStream(it) }?.let { scaleDown(it, maxPx) }
     }
 
-    /** A photo from the letter's media folder. 2.4.0: a video file gives its first frame (收集册 video covers). */
-    fun photo(context: Context, path: String, maxPx: Int = 1400): Bitmap? = load("photo:$path") {
+    /** A photo from the letter's media folder. 2.4.0: a video file gives its first frame (收集册 video covers).
+     *  2.4.1: the decode size is part of the cache key, so a small editor decode never serves a blurry export. */
+    fun photo(context: Context, path: String, maxPx: Int = 1400): Bitmap? = load("photo:$path@$maxPx") {
         val f = MediaFiles.file(context, path).takeIf { it.isFile } ?: return@load null
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, opts)

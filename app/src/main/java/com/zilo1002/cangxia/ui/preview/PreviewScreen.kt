@@ -1240,6 +1240,26 @@ fun PreviewScreen(
                                 photoOf = { anchors[it] },
                                 title = current.title,
                                 fontFamily = if (shownTemplate.fontOverride(current.fontFamily) != null) textFontFamily else null,
+                                // 2.4.1: long-press one picture/video in the album -> confirm dialog (in CollectionAlbum)
+                                // -> remove just that anchor from its page, delete its attachment and file, reload the letter.
+                                onDeleteMedia = { anchor ->
+                                    val att = attachments.firstOrNull { com.zilo1002.cangxia.data.InlineMediaAnchors.anchorIdFromExtra(it.extra) == anchor }
+                                    val parsed = com.zilo1002.cangxia.data.templates.CollectionBook.parse(current.body)
+                                    val eIdx = parsed.indexOfFirst { anchor in it.anchors }
+                                    if (att != null && eIdx >= 0) {
+                                        val newBody = com.zilo1002.cangxia.data.templates.CollectionBook.serialise(
+                                            parsed.toMutableList().also { it[eIdx] = it[eIdx].withAnchors(it[eIdx].anchors - anchor) },
+                                        )
+                                        scope.launch {
+                                            viewModel.saveNote(current.id, current.title, newBody, current.envelopeStyle)
+                                            viewModel.deleteAttachment(att)
+                                            runCatching { com.zilo1002.cangxia.data.MediaFiles.delete(context, att.path) }
+                                            val (loadedNote, loadedAttachments) = viewModel.loadNoteWithAttachments(noteId)
+                                            note = loadedNote
+                                            attachments = loadedAttachments
+                                        }
+                                    }
+                                },
                             )
                         } else androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.templates.TemplateLetter(
                             template = shownTemplate,
