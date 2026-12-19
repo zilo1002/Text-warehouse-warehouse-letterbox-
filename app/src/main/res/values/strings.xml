@@ -1160,6 +1160,11 @@
     <string name="splash_text_clear">Clear</string>
     <string name="splash_text_show">Show custom text</string>
     <string name="splash_text_hide">Hide custom text</string>
+    <string name="splash_text_size">Text size</string>
+    <string name="splash_text_size_small">Small</string>
+    <string name="splash_text_size_medium">Medium</string>
+    <string name="splash_text_size_large">Large</string>
+    <string name="splash_font">Font</string>
     <string name="splash_preview">Preview</string>
     <string name="splash_skip">Skip</string>
     <string name="splash_video_too_large">The video is larger than 80 MB</string>

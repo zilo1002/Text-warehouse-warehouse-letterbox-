@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -58,6 +57,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -91,7 +91,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
+import com.zilo1002.cangxia.data.UserFontStore
+import com.zilo1002.cangxia.ui.editor.features.FontChoiceKeys
 import com.zilo1002.cangxia.ui.editor.features.FontColors
+import com.zilo1002.cangxia.ui.editor.features.FontPicker
+import com.zilo1002.cangxia.ui.editor.features.SystemFontChoices
+import com.zilo1002.cangxia.ui.editor.features.bundledFont
+import com.zilo1002.cangxia.ui.editor.features.displayName
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.util.tr
@@ -129,9 +136,13 @@ data class SplashConfig(
     val textStripDp: Int = 0,
     /** 2.4.8.1: whether the custom text strip shows at playback; the preview's Tt font button toggles it. */
     val textVisible: Boolean = true,
+    /** 2.4.8.3: splash text size style (small / medium / large); medium is the long-standing default look. */
+    val textSize: Int = SplashConfig.TEXT_SIZE_MEDIUM,
+    /** 2.4.8.3: splash text font key, the same keys notes use (system / bundled / "user:..."); serif keeps the current look. */
+    val fontFamily: String = "serif",
 ) {
     fun encode(): String = JSONObject().put("enabled", enabled).put("type", type).put("file", file).put("sound", sound)
-        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).put("textVisible", textVisible).toString()
+        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).put("textVisible", textVisible).put("textSize", splashNormalizeTextSize(textSize)).put("fontFamily", splashNormalizeFontFamily(fontFamily)).toString()
 
     companion object {
         const val MIN_SEC = 1
@@ -143,6 +154,9 @@ data class SplashConfig(
         const val RATIO_ORIGINAL = "original"
         const val TEXT_STRIP_MIN = 56
         const val TEXT_STRIP_MAX = 260
+        const val TEXT_SIZE_SMALL = 0
+        const val TEXT_SIZE_MEDIUM = 1
+        const val TEXT_SIZE_LARGE = 2
 
         fun parse(raw: String?): SplashConfig = runCatching {
             if (raw.isNullOrBlank()) return SplashConfig()
@@ -161,6 +175,8 @@ data class SplashConfig(
                 offsetY = splashClampOffset(o.optDouble("offsetY", 0.0).toFloat()),
                 textStripDp = splashNormalizeTextStrip(o.optInt("textStripDp", 0)),
                 textVisible = o.optBoolean("textVisible", true),
+                textSize = splashNormalizeTextSize(o.optInt("textSize", TEXT_SIZE_MEDIUM)),
+                fontFamily = splashNormalizeFontFamily(o.optString("fontFamily", "serif")),
             )
         }.getOrDefault(SplashConfig())
     }
@@ -210,7 +226,7 @@ object SplashStore {
 /** The text in the strip under the picture, revealed character by character ([progress] 0..1), each one fading and rising in. 2.4.3: wraps and centres in that strip instead of one row that could run off the screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RevealText(text: String, progress: Float, color: Color) {
+fun RevealText(text: String, progress: Float, color: Color, textSize: Int = SplashConfig.TEXT_SIZE_MEDIUM, fontFamily: FontFamily = FontFamily.Serif, fontWeight: FontWeight = FontWeight.Medium) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -222,7 +238,7 @@ fun RevealText(text: String, progress: Float, color: Color) {
             val t = (progress * (n + 2) - i).coerceIn(0f, 1f)
             Text(
                 // 2.4.8.1: serif face with spaced characters, centred - the font display in her reference video.
-                ch.toString(), color = color, fontSize = 20.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Serif,
+                ch.toString(), color = color, fontSize = splashTextSizeSp(textSize).sp, fontWeight = fontWeight, fontFamily = fontFamily,
                 modifier = Modifier.alpha(t).graphicsLayer { translationY = (1f - t) * 18f },
             )
         }
@@ -256,6 +272,34 @@ fun splashClampOffset(v: Float): Float = if (v.isFinite()) v.coerceIn(-1f, 1f) e
 /** 2.4.6: the text strip height; 0 stays auto, anything else is kept inside the offered range. */
 fun splashNormalizeTextStrip(dp: Int): Int =
     if (dp <= 0) 0 else dp.coerceIn(SplashConfig.TEXT_STRIP_MIN, SplashConfig.TEXT_STRIP_MAX)
+
+/** 2.4.8.3: a stored splash text size style; anything unknown falls back to medium. */
+fun splashNormalizeTextSize(v: Int): Int =
+    if (v == SplashConfig.TEXT_SIZE_SMALL || v == SplashConfig.TEXT_SIZE_MEDIUM || v == SplashConfig.TEXT_SIZE_LARGE) v
+    else SplashConfig.TEXT_SIZE_MEDIUM
+
+/** 2.4.8.3: font size in sp for a splash text size style; medium keeps the long-standing default look. */
+fun splashTextSizeSp(v: Int): Float = when (splashNormalizeTextSize(v)) {
+    SplashConfig.TEXT_SIZE_SMALL -> 16f
+    SplashConfig.TEXT_SIZE_LARGE -> 26f
+    else -> 20f
+}
+
+/** 2.4.8.3: a stored splash text font key (the same keys notes use); unknown keys fall back to serif. */
+fun splashNormalizeFontFamily(raw: String?): String {
+    val key = raw?.trim().orEmpty()
+    return if (key in FontChoiceKeys || UserFontStore.isUserFontId(key)) key else "serif"
+}
+
+/** 2.4.8.3: display name of the currently chosen splash font (the same names the notes picker shows). */
+@Composable
+fun splashFontLabel(key: String): String {
+    val userFonts by UserFontStore.fonts.collectAsState()
+    return bundledFont(key)?.displayName()
+        ?: SystemFontChoices.firstOrNull { it.first == key }?.second?.let { tr(it) }
+        ?: userFonts.firstOrNull { it.id == key }?.name
+        ?: tr(R.string.font_sys_serif)
+}
 
 /** 2.4.6: width/height aspect of a crop ratio frame; "original" uses the picture's own aspect (1:1 if unknown). */
 fun splashRatioAspect(ratio: String, imageW: Int, imageH: Int): Float = when (splashNormalizeRatio(ratio)) {
@@ -353,42 +397,12 @@ fun splashCropDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: F
     return (w * s) to (h * s)
 }
 
-/** 2.4.8.2: how much the crop frame must grow to cover the whole playback area - the larger of the
- *  width/height ratios, so the scaled frame fills the area edge to edge (one axis exact, the other
- *  overflowing and cropped). Degenerate sizes keep the editor size (1:1). */
-fun splashFullscreenCoverScale(frameW: Dp, frameH: Dp, areaW: Dp, areaH: Dp): Float {
-    if (frameW <= 0.dp || frameH <= 0.dp || areaW <= 0.dp || areaH <= 0.dp) return 1f
-    val grown = maxOf(areaW.value / frameW.value, areaH.value / frameH.value)
-    return if (grown.isFinite() && grown > 0f) grown else 1f
-}
-
-/** 2.4.8.2: a picture's pan offset inside the frame ([splashImageOffset]) scaled up with the frame when
- *  the frame is cover-grown to fill the playback area, so the saved framing keeps its meaning fullscreen. */
-fun splashFullscreenOffset(editorDisplay: Dp, editorBox: Dp, frac: Float, coverScale: Float): Dp {
-    val k = if (coverScale.isFinite() && coverScale > 0f) coverScale else 1f
-    return splashImageOffset(editorDisplay, editorBox, frac) * k
-}
-
-/** 2.4.8.2: the size a splash picture is drawn at in fullscreen playback - its editor size inside the
- *  crop frame ([splashCropDisplaySize] for presets, [splashDisplaySize] for original) grown by
- *  [splashFullscreenCoverScale] so the frame covers the whole area. At scale 1 the picture therefore
- *  fills the area edge to edge with no canvas showing (overflow cropped like a wallpaper), whatever
- *  the picture's or frame's aspect; pinching below 1 in the crop page still shrinks it inside. */
-fun splashFullscreenDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, ratio: String, scale: Float): Pair<Dp, Dp> {
-    val preset = splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL
-    val (boxW, boxH) = splashCropBoxSize(maxW, maxH, splashRatioAspect(ratio, imageW, imageH))
-    val (editorW, editorH) = if (preset) splashCropDisplaySize(boxW, boxH, imageW, imageH, scale)
-        else splashDisplaySize(boxW, boxH, imageW, imageH, scale)
-    val k = splashFullscreenCoverScale(boxW, boxH, maxW, maxH)
-    return (editorW * k) to (editorH * k)
-}
-
-/** 2.4.5/2.4.8.2: a splash picture filling its whole area. The crop frame (the picture's own aspect for
- *  "original", the chosen [ratio] for presets) is grown to cover the area edge to edge - overflow cropped,
- *  like a wallpaper - and the picture inside it keeps the size and pan ([offsetX]/[offsetY]) the crop page
- *  saved, so playback shows no canvas border around the frame. The settings preview passes an area equal to
- *  the frame box, so the cover factor is 1 there and the preview is unchanged. The canvas colour only shows
- *  when the saved scale shrinks the picture inside the frame. */
+/** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
+ *  anything the enlargement pushes past its edges. 2.4.6: a preset [ratio] frames the picture in a crop box of
+ *  that aspect (the canvas colour shows around the box) and [offsetX]/[offsetY] pan the picture inside it -
+ *  exactly what the crop page below adjusts; "original" frames the picture in its own-aspect box.
+ *  2.4.8.3: playback shows exactly this editor framing - it never grows the frame to cover the area
+ *  or crops any more of the picture than the user's own saved zoom already does. */
 @Composable
 private fun SplashAdaptiveImage(
     bitmap: ImageBitmap,
@@ -404,27 +418,20 @@ private fun SplashAdaptiveImage(
         // 2.4.7: original also gets its own-aspect box (the picture fills it exactly at scale 1);
         // presets fill their box by cover. See splashCropDisplaySize.
         val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
-        val (editorW, editorH) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+        val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
             else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
-        // 2.4.8.2: grow the framed picture to cover the whole area (fullscreen playback). The old
-        // centred frame box letterboxed on the canvas colour whenever the frame's aspect differed
-        // from the screen area's, leaving black bars above/below (wide pictures) or a thin black
-        // border all round (pictures whose aspect was merely close), even at the saved scale.
-        // requiredSize lets the grown picture overflow the area and be cropped by the clip above;
-        // in the settings preview the area is the frame box itself, so the factor is 1 there.
-        val coverScale = splashFullscreenCoverScale(boxW, boxH, maxWidth, maxHeight)
-        val w = editorW * coverScale
-        val h = editorH * coverScale
-        val ox = splashFullscreenOffset(editorW, boxW, offsetX, coverScale)
-        val oy = splashFullscreenOffset(editorH, boxH, offsetY, coverScale)
+        val ox = splashImageOffset(w, boxW, offsetX)
+        val oy = splashImageOffset(h, boxH, offsetY)
         val density = LocalDensity.current
-        Image(
-            bitmap, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.requiredSize(w, h).graphicsLayer {
-                translationX = with(density) { ox.toPx() }
-                translationY = with(density) { oy.toPx() }
-            },
-        )
+        Box(Modifier.size(boxW, boxH).clip(RectangleShape), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.size(w, h).graphicsLayer {
+                    translationX = with(density) { ox.toPx() }
+                    translationY = with(density) { oy.toPx() }
+                },
+            )
+        }
     }
 }
 
@@ -437,6 +444,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     val fade = remember { Animatable(1f) }
     var done by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val (textFace, textWeight) = rememberFontFamily(cfg.fontFamily)
     fun finish() {
         if (done) return
         done = true
@@ -478,7 +486,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
             Modifier.fillMaxWidth().let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
                 .background(Color.White).padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 20.dp),
             contentAlignment = Alignment.Center,
-        ) { RevealText(cfg.text, reveal.value, Color(0xFF334155)) }
+        ) { RevealText(cfg.text, reveal.value, Color(0xFF334155), cfg.textSize, fontFamily = textFace, fontWeight = if (textWeight == FontWeight.Bold) FontWeight.Bold else FontWeight.Medium) }
     }
 }
 
@@ -532,8 +540,7 @@ private fun SplashPreviewFloatButtons(
  * 2.4.6: the crop page (点「裁剪调整」进来) - one screen, no scrolling: pinch to zoom and drag to pan the
  *  picture inside its frame, pick a ratio underneath (原图 / 3:2 / 9:16 / ...), then 保存 applies the frame
  *  back to the settings draft (the settings page's own ✓ still persists everything). Back discards here.
- *  What is framed here is what playback shows cover-grown to fill the screen ([SplashAdaptiveImage]
- *  with the same values, 2.4.8.2): the framed area fills the screen edge to edge, overflow cropped.
+ *  What is framed here is exactly what playback shows ([SplashAdaptiveImage] with the same values).
  */
 @Composable
 private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCancel: () -> Unit, onSave: (SplashConfig) -> Unit) {
@@ -679,7 +686,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
     var previewing by remember { mutableStateOf(false) }
     var cropOpen by remember { mutableStateOf(false) }
     var durationOpen by remember { mutableStateOf(false) }
+    var fontPickerOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    remember { UserFontStore.init(context) }
+    val (textFace, textWeight) = rememberFontFamily(cfg.fontFamily)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val video = context.contentResolver.getType(uri).orEmpty().startsWith("video")
@@ -704,6 +714,17 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
     if (previewing && cfg.file.isNotEmpty()) {
         Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             SplashOverlay(cfg) { previewing = false }
+        }
+    }
+    if (fontPickerOpen) {
+        Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                FontPicker(
+                    currentFamily = cfg.fontFamily,
+                    onFamily = { cfg = cfg.copy(fontFamily = it); fontPickerOpen = false },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
     if (cropOpen && cfg.type == "image") previewPicture?.let { bmp ->
@@ -829,7 +850,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     } else {
                         // 2.4.8.1: exactly the playback rendering (RevealText at rest) - serif, spaced,
                         // slate; dimmed while the Tt button has the custom text hidden.
-                        RevealText(cfg.text, 1f, Color(0xFF334155).copy(alpha = if (cfg.textVisible) 1f else .35f))
+                        RevealText(cfg.text, 1f, Color(0xFF334155).copy(alpha = if (cfg.textVisible) 1f else .35f), cfg.textSize, fontFamily = textFace, fontWeight = if (textWeight == FontWeight.Bold) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -898,6 +919,25 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 )
                 if (cfg.text.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.splash_text_size), modifier = Modifier.weight(1f))
+                        for ((sizeStyle, sizeLabel) in listOf(
+                            SplashConfig.TEXT_SIZE_SMALL to tr(R.string.splash_text_size_small),
+                            SplashConfig.TEXT_SIZE_MEDIUM to tr(R.string.splash_text_size_medium),
+                            SplashConfig.TEXT_SIZE_LARGE to tr(R.string.splash_text_size_large),
+                        )) {
+                            TextButton(onClick = { cfg = cfg.copy(textSize = sizeStyle) }) {
+                                Text(
+                                    sizeLabel,
+                                    fontWeight = if (splashNormalizeTextSize(cfg.textSize) == sizeStyle) FontWeight.Bold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.splash_font), modifier = Modifier.weight(1f))
+                        TextButton(onClick = { fontPickerOpen = true }) { Text(splashFontLabel(cfg.fontFamily)) }
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             tr(

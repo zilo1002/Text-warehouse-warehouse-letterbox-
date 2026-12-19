@@ -1154,6 +1154,11 @@
     <string name="splash_text_clear">清除</string>
     <string name="splash_text_show">显示自定义文字</string>
     <string name="splash_text_hide">隐藏自定义文字</string>
+    <string name="splash_text_size">文字大小</string>
+    <string name="splash_text_size_small">小</string>
+    <string name="splash_text_size_medium">中</string>
+    <string name="splash_text_size_large">大</string>
+    <string name="splash_font">字体</string>
     <string name="splash_preview">预览</string>
     <string name="splash_skip">跳过</string>
     <string name="splash_video_too_large">视频超过 80 MB，换一个短一点的吧</string>

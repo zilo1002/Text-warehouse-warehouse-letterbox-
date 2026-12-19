@@ -189,52 +189,87 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
-    fun splashPlaybackFillsTheScreenWithoutBlackBars() {
-        // 2.4.8.2, from her two playback screenshots: the framed box was centred in the screen
-        // area, so a wide picture showed huge canvas bars above/below and even a picture whose
-        // aspect was merely close to the screen's kept a thin black border all round. Playback
-        // now grows the crop frame to cover the whole area (overflow cropped), keeping the
-        // editor's saved scale/pan meaning. Area below is a portrait screen minus the text strip.
-        // Tall original picture: fills the width, height overflows.
-        val tall = splashFullscreenDisplaySize(360.dp, 640.dp, 1012, 2252, "original", 1f)
-        assertEquals(360f, tall.first.value, .2f)
-        assertEquals(801.18f, tall.second.value, .2f)
-        // A suitable portrait photo (3:4): no thin border - it fills the height, sides cropped.
-        val suitable = splashFullscreenDisplaySize(360.dp, 640.dp, 900, 1200, "original", 1f)
-        assertEquals(480f, suitable.first.value, .01f)
-        assertEquals(640f, suitable.second.value, .01f)
-        // Wide original picture: fills the height, width overflows (no top/bottom bars).
-        val wide = splashFullscreenDisplaySize(360.dp, 640.dp, 1600, 900, "original", 1f)
-        assertEquals(1137.78f, wide.first.value, .2f)
-        assertEquals(640f, wide.second.value, .2f)
-        // Preset ratios cover too: a 9:16 frame on this area already matches it, a 16:9 frame
-        // is grown until it covers the tall area (sides cropped).
-        val presetTall = splashFullscreenDisplaySize(360.dp, 640.dp, 1600, 900, "9:16", 1f)
-        assertEquals(1137.78f, presetTall.first.value, .2f)
-        assertEquals(640f, presetTall.second.value, .2f)
-        val presetWide = splashFullscreenDisplaySize(360.dp, 640.dp, 1012, 2252, "16:9", 1f)
-        assertTrue(presetWide.first.value >= 360f)
-        assertTrue(presetWide.second.value >= 640f)
-        assertEquals(1137.78f, presetWide.first.value, .2f)
-        assertEquals(2531.89f, presetWide.second.value, 1f)
-        // Every scale-1 case above covers the area, so no canvas colour can show as a border.
-        for (size in listOf(tall, suitable, wide, presetTall, presetWide)) {
-            assertTrue(size.first.value >= 360f - .01f)
-            assertTrue(size.second.value >= 640f - .01f)
+    fun splashPlaybackKeepsTheWholeFramedPictureWithoutAutoCropping() {
+        // 2.4.8.3, reverting 2.4.8.2: she installed it and a whole chunk of her 9:16 picture was
+        // missing - playback must never crop her photo on its own. What plays is exactly what the
+        // crop page framed (the editor size inside the frame box, centred in the area): at scale 1
+        // an "original" picture shows whole inside its own-aspect box, and only her own saved pinch
+        // zoom ever pushes picture past the frame. Area below is a portrait screen minus the text
+        // strip (360x640); where the frame's aspect differs from the area's, the chosen canvas
+        // colour fills the difference - the accepted price of no automatic cropping.
+        fun editorSize(areaW: Int, areaH: Int, imageW: Int, imageH: Int, ratio: String, scale: Float): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
+            val box = splashCropBoxSize(areaW.dp, areaH.dp, splashRatioAspect(ratio, imageW, imageH))
+            return if (splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL)
+                splashCropDisplaySize(box.first, box.second, imageW, imageH, scale)
+            else splashDisplaySize(box.first, box.second, imageW, imageH, scale)
         }
-        // The settings preview passes the frame box itself as the area, so the cover factor is
-        // 1 there and the preview rendering is unchanged; degenerate sizes fall back to 1 too.
-        assertEquals(1f, splashFullscreenCoverScale(350.dp, 196.875.dp, 350.dp, 196.875.dp), .01f)
-        assertEquals(1f, splashFullscreenCoverScale(0.dp, 640.dp, 360.dp, 640.dp), .01f)
-        // Saved pan offsets scale with the grown frame, in both overflow directions.
-        assertEquals(360f, splashFullscreenOffset(720.dp, 360.dp, 1f, 2f).value, .01f)
-        assertEquals(-360f, splashFullscreenOffset(720.dp, 360.dp, -1f, 2f).value, .01f)
-        assertEquals(180f, splashFullscreenOffset(180.dp, 360.dp, 1f, 2f).value, .01f)
-        // Shrinking below scale 1 in the crop page still shrinks the fullscreen picture too
-        // (the chosen canvas colour then fills the rest of the screen - her explicit choice).
-        val shrunk = splashFullscreenDisplaySize(360.dp, 640.dp, 900, 1200, "original", .5f)
-        assertEquals(240f, shrunk.first.value, .01f)
-        assertEquals(320f, shrunk.second.value, .01f)
+        // Tall original (1012x2252): whole picture inside its box, nothing cropped.
+        val tallBox = splashCropBoxSize(360.dp, 640.dp, splashRatioAspect("original", 1012, 2252))
+        val tall = editorSize(360, 640, 1012, 2252, "original", 1f)
+        assertEquals(tallBox.first, tall.first)
+        assertEquals(tallBox.second, tall.second)
+        // Wide original and a suitable portrait: likewise shown whole at scale 1.
+        for ((w, h) in listOf(1600 to 900, 900 to 1200)) {
+            val box = splashCropBoxSize(360.dp, 640.dp, splashRatioAspect("original", w, h))
+            val size = editorSize(360, 640, w, h, "original", 1f)
+            assertEquals(box.first, size.first)
+            assertEquals(box.second, size.second)
+        }
+        // Her own pinch zoom is honoured exactly: scale 2 draws the picture at twice the box,
+        // and only that saved zoom (never playback) crops the overflow.
+        val zoomed = editorSize(360, 640, 1012, 2252, "original", 2f)
+        assertEquals(tallBox.first * 2f, zoomed.first)
+        assertEquals(tallBox.second * 2f, zoomed.second)
+        // The 9:16 case she lost a chunk on: playback does not grow the frame - a wide picture's
+        // editor display keeps exactly the frame height she chose in the crop page, so no extra
+        // top/bottom chunk is removed beyond the 9:16 frame itself.
+        val frame916 = splashCropBoxSize(360.dp, 600.dp, splashRatioAspect("9:16", 1600, 900))
+        assertEquals(337.5f, frame916.first.value, .01f)
+        assertEquals(600f, frame916.second.value, .01f)
+        val preset = editorSize(360, 600, 1600, 900, "9:16", 1f)
+        assertEquals(600f, preset.second.value, .01f)
+        assertEquals(1066.67f, preset.first.value, .2f)
+        // Shrinking below scale 1 in the crop page still shrinks the played picture too (her
+        // explicit choice; the chosen canvas colour fills the rest of the frame).
+        val shrunk = editorSize(360, 640, 900, 1200, "original", .5f)
+        assertEquals(180f, shrunk.first.value, .01f)
+        assertEquals(240f, shrunk.second.value, .01f)
+    }
+    @Test
+    fun splashTextSizeStylesRoundTripAndNormalize() {
+        // 2.4.8.3: the splash text under the picture comes in small/medium/large styles;
+        // medium is the long-standing default look, unknown/legacy values fall back to it.
+        assertEquals(1, SplashConfig().textSize)
+        assertEquals(16f, splashTextSizeSp(SplashConfig.TEXT_SIZE_SMALL), .01f)
+        assertEquals(20f, splashTextSizeSp(SplashConfig.TEXT_SIZE_MEDIUM), .01f)
+        assertEquals(26f, splashTextSizeSp(SplashConfig.TEXT_SIZE_LARGE), .01f)
+        assertEquals(SplashConfig.TEXT_SIZE_MEDIUM, splashNormalizeTextSize(99))
+        assertEquals(20f, splashTextSizeSp(99), .01f)
+        for (sizeStyle in listOf(SplashConfig.TEXT_SIZE_SMALL, SplashConfig.TEXT_SIZE_MEDIUM, SplashConfig.TEXT_SIZE_LARGE)) {
+            val cfg = SplashConfig(text = "hi", textSize = sizeStyle)
+            assertEquals(sizeStyle, SplashConfig.parse(cfg.encode()).textSize)
+        }
+        // Legacy configs saved before this field existed parse as medium.
+        assertEquals(SplashConfig.TEXT_SIZE_MEDIUM, SplashConfig.parse("{\"text\":\"hi\"}").textSize)
+    }
+
+    @Test
+    fun splashFontChoiceRoundTripsAndNormalizes() {
+        // 2.4.8.3: the splash text font uses the same keys as notes; serif is the default look,
+        // bundled/system/user keys round-trip, anything unknown falls back to serif.
+        assertEquals("serif", SplashConfig().fontFamily)
+        assertEquals("serif", splashNormalizeFontFamily("nope"))
+        assertEquals("serif", splashNormalizeFontFamily(null))
+        assertEquals("maShanZheng", splashNormalizeFontFamily("maShanZheng"))
+        assertEquals("enLora", splashNormalizeFontFamily("enLora"))
+        val userKey = "user:123e4567-e89b-12d3-a456-426614174000"
+        assertEquals(userKey, splashNormalizeFontFamily(userKey))
+        for (key in listOf("serif", "default", "maShanZheng", userKey)) {
+            val cfg = SplashConfig(text = "hi", fontFamily = key)
+            assertEquals(key, SplashConfig.parse(cfg.encode()).fontFamily)
+        }
+        // Legacy configs saved before this field existed parse as serif.
+        assertEquals("serif", SplashConfig.parse("{\"text\":\"hi\"}").fontFamily)
     }
 
     @Test

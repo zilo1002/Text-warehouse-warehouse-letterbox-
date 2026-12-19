@@ -1154,6 +1154,11 @@
     <string name="splash_text_clear">消去</string>
     <string name="splash_text_show">カスタムテキストを表示</string>
     <string name="splash_text_hide">カスタムテキストを非表示</string>
+    <string name="splash_text_size">文字サイズ</string>
+    <string name="splash_text_size_small">小</string>
+    <string name="splash_text_size_medium">中</string>
+    <string name="splash_text_size_large">大</string>
+    <string name="splash_font">フォント</string>
     <string name="splash_preview">プレビュー</string>
     <string name="splash_skip">スキップ</string>
     <string name="splash_video_too_large">動画が 80 MB を超えています</string>
