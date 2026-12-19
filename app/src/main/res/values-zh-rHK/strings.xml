@@ -1152,6 +1152,8 @@
     <string name="splash_text_height_hint">拉高一點，文字多或想留白時更好看；選自動就按文字高度包住。</string>
     <string name="splash_text">下方文字（可不填）</string>
     <string name="splash_text_clear">清除</string>
+    <string name="splash_text_show">顯示自訂文字</string>
+    <string name="splash_text_hide">隱藏自訂文字</string>
     <string name="splash_preview">預覽</string>
     <string name="splash_skip">略過</string>
     <string name="splash_video_too_large">影片超過 80 MB，換一個短一點的吧</string>

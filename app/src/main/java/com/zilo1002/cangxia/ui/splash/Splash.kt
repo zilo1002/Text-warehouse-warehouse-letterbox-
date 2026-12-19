@@ -13,7 +13,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -66,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,6 +79,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -120,9 +126,11 @@ data class SplashConfig(
     val offsetY: Float = 0f,
     /** 2.4.6: height of the white text strip under the picture in dp; 0 = auto (wrap the text). */
     val textStripDp: Int = 0,
+    /** 2.4.8.1: whether the custom text strip shows at playback; the preview's Tt font button toggles it. */
+    val textVisible: Boolean = true,
 ) {
     fun encode(): String = JSONObject().put("enabled", enabled).put("type", type).put("file", file).put("sound", sound)
-        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).toString()
+        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).put("textVisible", textVisible).toString()
 
     companion object {
         const val MIN_SEC = 1
@@ -151,6 +159,7 @@ data class SplashConfig(
                 offsetX = splashClampOffset(o.optDouble("offsetX", 0.0).toFloat()),
                 offsetY = splashClampOffset(o.optDouble("offsetY", 0.0).toFloat()),
                 textStripDp = splashNormalizeTextStrip(o.optInt("textStripDp", 0)),
+                textVisible = o.optBoolean("textVisible", true),
             )
         }.getOrDefault(SplashConfig())
     }
@@ -203,7 +212,7 @@ object SplashStore {
 fun RevealText(text: String, progress: Float, color: Color) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.Center,
         maxItemsInEachRow = Int.MAX_VALUE,
     ) {
@@ -211,7 +220,8 @@ fun RevealText(text: String, progress: Float, color: Color) {
         text.forEachIndexed { i, ch ->
             val t = (progress * (n + 2) - i).coerceIn(0f, 1f)
             Text(
-                ch.toString(), color = color, fontSize = 20.sp, fontWeight = FontWeight.Medium,
+                // 2.4.8.1: serif face with spaced characters, centred - the font display in her reference video.
+                ch.toString(), color = color, fontSize = 20.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Serif,
                 modifier = Modifier.alpha(t).graphicsLayer { translationY = (1f - t) * 18f },
             )
         }
@@ -265,19 +275,21 @@ fun splashCropBoxSize(maxW: Dp, maxH: Dp, aspect: Float): Pair<Dp, Dp> {
     return if (aspect >= boxAspect) maxW to (maxW / aspect) else (maxH * aspect) to maxH
 }
 
-/** 2.4.6: how far a picture drawn at [display] sits from the centre of a [box] of size [box] - fraction
- *  [frac] of the half-overflow the enlargement creates, so the picture never pans past its own edges. */
+/** 2.4.6/2.4.8.1: how far a picture drawn at [display] sits from the centre of a [box] of size [box] -
+ *  fraction [frac] of half the size difference, so the picture never pans past its own edges: enlarged
+ *  past the box it still covers the frame, shrunk inside the box it stays wholly inside the frame. */
 fun splashImageOffset(display: Dp, box: Dp, frac: Float): Dp {
-    val overflow = if (display > box) display - box else 0.dp
-    return (overflow / 2f) * splashClampOffset(frac)
+    val diff = display - box
+    val range = (if (diff > 0.dp) diff else -diff) / 2f
+    return range * splashClampOffset(frac)
 }
 
 /** 2.4.8: new pan offsets after one pinch event, anchored at the fingers' centroid so the picture
  *  grows around the fingers instead of drifting with the pan. [centroidRel] is the gesture centroid
  *  relative to the frame centre (dp), [pan] how far it moved since the last event (dp); the point of
  *  the picture under the centroid before the event stays under the centroid after it. The result is
- *  a fraction of the new half-overflow per axis, clamped to -1..1 (0 when the picture fits the
- *  frame on that axis and there is nowhere to pan). */
+ *  a fraction of half the new size difference per axis, clamped to -1..1 (0 only when the picture
+ *  exactly fills the frame on that axis and there is nowhere to pan). */
 fun splashZoomOffsets(
     oldFracX: Float, oldFracY: Float,
     oldDispW: Dp, oldDispH: Dp, newDispW: Dp, newDispH: Dp,
@@ -285,12 +297,13 @@ fun splashZoomOffsets(
     centroidRelX: Dp, centroidRelY: Dp, panX: Dp, panY: Dp,
 ): Pair<Float, Float> {
     fun axis(oldFrac: Float, oldDisp: Dp, newDisp: Dp, box: Dp, centroidRel: Dp, pan: Dp): Float {
-        val newOverflow = if (newDisp > box) newDisp - box else 0.dp
-        if (newOverflow <= 0.dp) return 0f
+        val diff = newDisp - box
+        val range = (if (diff > 0.dp) diff else -diff) / 2f
+        if (range <= 0.dp) return 0f
         val oldOff = splashImageOffset(oldDisp, box, oldFrac)
         val r = if (oldDisp > 0.dp) newDisp.value / oldDisp.value else 1f
         val newOff = centroidRel - ((centroidRel - pan) - oldOff) * r
-        return splashClampOffset((newOff / (newOverflow / 2f)))
+        return splashClampOffset(newOff / range)
     }
     return axis(oldFracX, oldDispW, newDispW, boxW, centroidRelX, panX) to
         axis(oldFracY, oldDispH, newDispH, boxH, centroidRelY, panY)
@@ -421,7 +434,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                     .background(Color(0x66000000), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
-        if (cfg.text.isNotBlank()) Box(
+        if (cfg.text.isNotBlank() && cfg.textVisible) Box(
             Modifier.fillMaxWidth().let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
                 .background(Color.White).padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 20.dp),
             contentAlignment = Alignment.Center,
@@ -431,12 +444,48 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
 
 /** One of the small floating buttons on the right of the preview (2.4.3): duration, pick a picture, pick a video. */
 @Composable
-private fun SplashFloatButton(enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun SplashFloatButton(enabled: Boolean = true, active: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(48.dp).background(Color(0xE6FFFFFF), RoundedCornerShape(14.dp))
+        Modifier.size(48.dp).background(if (active) Color(0xFF5B6FA6) else Color(0xE6FFFFFF), RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
+}
+
+/** The preview's floating buttons (duration / picture / video / Tt font toggle), as in her reference video. */
+@Composable
+private fun SplashPreviewFloatButtons(
+    durationSec: Int,
+    busy: Boolean,
+    textVisible: Boolean,
+    onDuration: () -> Unit,
+    onPickImage: () -> Unit,
+    onPickVideo: () -> Unit,
+    onToggleText: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.padding(end = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SplashFloatButton(onClick = onDuration) {
+            Text("${durationSec}s", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+        SplashFloatButton(enabled = !busy, onClick = onPickImage) {
+            Icon(Icons.Default.PhotoLibrary, contentDescription = tr(R.string.splash_pick), tint = Color.Black)
+        }
+        SplashFloatButton(enabled = !busy, onClick = onPickVideo) {
+            Icon(Icons.Default.PlayArrow, contentDescription = tr(R.string.splash_pick), tint = Color.Black)
+        }
+        // 2.4.8.1: the Tt font button from the reference video - toggles the custom text strip;
+        // lit slate-blue while the text shows, plain while it is hidden.
+        SplashFloatButton(active = textVisible, onClick = onToggleText) {
+            Text(
+                "Tt", color = if (textVisible) Color.White else Color.Black,
+                fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = FontFamily.Serif,
+            )
+        }
+    }
 }
 
 /**
@@ -467,43 +516,60 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                     Icon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk)
                 }
             }
+            // 2.4.8.1: no canvas-coloured rectangle around the frame any more - the workspace is the
+            // page background, so a wide/short picture has no tall black bars above and below it.
+            // The chosen canvas colour only shows inside the frame when the picture is shrunk there.
             BoxWithConstraints(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(initial.bgColor), RoundedCornerShape(18.dp)),
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val preset = ratio != SplashConfig.RATIO_ORIGINAL
                 val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
-                val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
-                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                // 2.4.8.1: the picture's layout size never changes while gesturing - its scale-1 size
+                // (baseW/baseH) stays fixed and the pinch is applied with graphicsLayer, like the media
+                // viewers in this app. Resizing the layout mid-gesture (2.4.7/2.4.8) made the pinch
+                // feel dead/jumpy on the device, however correct the offset maths looked on paper.
+                val (baseW, baseH) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, 1f)
+                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, 1f)
+                val w = baseW * scale
+                val h = baseH * scale
                 val ox = splashImageOffset(w, boxW, offsetX)
                 val oy = splashImageOffset(h, boxH, offsetY)
-                // 2.4.8: the gesture area is the whole canvas, not just the frame strip - fingers
-                // landing on the canvas colour around the frame (above/below a wide picture, left/
-                // right of a tall one) still pinch and drag, and zooming anchors at the fingers'
-                // centroid instead of drifting with the pan.
+                // 2.4.8.1: custom two-finger handling - the same awaitEachGesture +
+                // calculateZoom/calculatePan/calculateCentroid pattern as the collection pager -
+                // instead of detectTransformGestures, whose touch-slop pan/zoom lock can swallow
+                // the pinch for a whole gesture on this page. No slop, no lock: every movement
+                // event zooms/pans at once, anchored at the fingers' centroid, and the gesture
+                // area is the whole workspace (fingers may land outside the frame).
                 Box(
                     Modifier.fillMaxSize()
-                        .pointerInput(ratio, boxW, boxH, maxWidth, maxHeight, bitmap.width, bitmap.height) {
-                            detectTransformGestures { centroid, pan, zoom, _ ->
-                                val oldScale = scale
-                                val newScale = (oldScale * zoom).coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)
-                                val (oldDw, oldDh) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, oldScale)
-                                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, oldScale)
-                                scale = newScale
-                                val (newDw, newDh) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, newScale)
-                                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, newScale)
-                                val centerX = with(density) { maxWidth.toPx() } / 2f
-                                val centerY = with(density) { maxHeight.toPx() } / 2f
-                                val (nx, ny) = splashZoomOffsets(
-                                    offsetX, offsetY, oldDw, oldDh, newDw, newDh, boxW, boxH,
-                                    ((centroid.x - centerX) / density.density).dp,
-                                    ((centroid.y - centerY) / density.density).dp,
-                                    (pan.x / density.density).dp,
-                                    (pan.y / density.density).dp,
-                                )
-                                offsetX = nx
-                                offsetY = ny
+                        .pointerInput(ratio, boxW, boxH, baseW, baseH, bitmap.width, bitmap.height) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.any { it.pressed }) {
+                                        val zoom = event.calculateZoom()
+                                        val pan = event.calculatePan()
+                                        val centroid = event.calculateCentroid()
+                                        val oldScale = scale
+                                        val newScale = (oldScale * zoom).coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)
+                                        val (nx, ny) = splashZoomOffsets(
+                                            offsetX, offsetY,
+                                            baseW * oldScale, baseH * oldScale,
+                                            baseW * newScale, baseH * newScale,
+                                            boxW, boxH,
+                                            ((centroid.x - size.width / 2f) / density.density).dp,
+                                            ((centroid.y - size.height / 2f) / density.density).dp,
+                                            (pan.x / density.density).dp,
+                                            (pan.y / density.density).dp,
+                                        )
+                                        scale = newScale
+                                        offsetX = nx
+                                        offsetY = ny
+                                    }
+                                    event.changes.forEach { if (it.position != it.previousPosition) it.consume() }
+                                } while (event.changes.any { it.pressed })
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -512,6 +578,7 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                     // the picture itself fills the area, nothing boxes it in visually.
                     Box(
                         Modifier.size(boxW, boxH).clip(RectangleShape)
+                            .background(splashCanvasColor(initial.bgColor))
                             .then(
                                 if (preset) Modifier.border(1.dp, Color.White.copy(alpha = .55f), RectangleShape)
                                 else Modifier,
@@ -520,7 +587,10 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                     ) {
                         Image(
                             bitmap, contentDescription = null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(w, h).graphicsLayer {
+                            modifier = Modifier.size(baseW, baseH).graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                transformOrigin = TransformOrigin(0.5f, 0.5f)
                                 translationX = with(density) { ox.toPx() }
                                 translationY = with(density) { oy.toPx() }
                             },
@@ -638,47 +708,71 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             ) {
-                Box(
-                    Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp))
-                        .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (cfg.file.isEmpty()) {
-                        Text(
-                            tr(R.string.splash_hint), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 24.dp),
-                        )
-                    } else if (cfg.type == "video") {
-                        key(cfg.file) {
-                            AndroidView(
-                                factory = { ctx ->
-                                    android.widget.VideoView(ctx).apply {
-                                        setVideoPath(previewFile?.absolutePath.orEmpty())
-                                        setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
-                                        setOnErrorListener { _, _, _ -> true }
-                                    }
+                // 2.4.8.1: the preview hugs the crop frame instead of a fixed 300dp black box - with
+                // a picture the preview area is exactly its frame box (at most 300dp tall), so no
+                // canvas shows above/below or at the sides of the picture at scale 1. Empty/video
+                // keep the old 300dp area.
+                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    val bmp = if (cfg.type == "image") previewPicture else null
+                    if (bmp != null) {
+                        val (pBoxW, pBoxH) = splashCropBoxSize(maxWidth, 300.dp, splashRatioAspect(cfg.ratio, bmp.width, bmp.height))
+                        Box(
+                            Modifier.size(pBoxW, pBoxH)
+                                .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SplashAdaptiveImage(bmp, cfg.scale, cfg.bgColor, Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY)
+                            SplashPreviewFloatButtons(
+                                durationSec = cfg.durationSec, busy = busy, textVisible = cfg.textVisible,
+                                onDuration = { durationOpen = true },
+                                onPickImage = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onPickVideo = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                                onToggleText = {
+                                    val nowVisible = !cfg.textVisible
+                                    cfg = cfg.copy(textVisible = nowVisible)
+                                    Toast.makeText(context, tr(if (nowVisible) R.string.splash_text_show else R.string.splash_text_hide), Toast.LENGTH_SHORT).show()
                                 },
-                                modifier = Modifier.fillMaxSize(),
-                                onRelease = { it.stopPlayback() },
+                                modifier = Modifier.align(Alignment.CenterEnd),
                             )
                         }
-                    } else previewPicture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY) }
-                    Column(
-                        Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SplashFloatButton(onClick = { durationOpen = true }) {
-                            Text("${cfg.durationSec}s", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        }
-                        SplashFloatButton(enabled = !busy, onClick = {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }) {
-                            Icon(Icons.Default.PhotoLibrary, contentDescription = tr(R.string.splash_pick), tint = Color.Black)
-                        }
-                        SplashFloatButton(enabled = !busy, onClick = {
-                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                        }) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = tr(R.string.splash_pick), tint = Color.Black)
+                    } else {
+                        Box(
+                            Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp))
+                                .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (cfg.file.isEmpty()) {
+                                Text(
+                                    tr(R.string.splash_hint), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 24.dp),
+                                )
+                            } else if (cfg.type == "video") {
+                                key(cfg.file) {
+                                    AndroidView(
+                                        factory = { ctx ->
+                                            android.widget.VideoView(ctx).apply {
+                                                setVideoPath(previewFile?.absolutePath.orEmpty())
+                                                setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
+                                                setOnErrorListener { _, _, _ -> true }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                        onRelease = { it.stopPlayback() },
+                                    )
+                                }
+                            }
+                            SplashPreviewFloatButtons(
+                                durationSec = cfg.durationSec, busy = busy, textVisible = cfg.textVisible,
+                                onDuration = { durationOpen = true },
+                                onPickImage = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onPickVideo = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                                onToggleText = {
+                                    val nowVisible = !cfg.textVisible
+                                    cfg = cfg.copy(textVisible = nowVisible)
+                                    Toast.makeText(context, tr(if (nowVisible) R.string.splash_text_show else R.string.splash_text_hide), Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
                         }
                     }
                 }
@@ -692,7 +786,9 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     if (cfg.text.isBlank()) {
                         Text(tr(R.string.splash_text), color = Color.Gray, fontSize = 15.sp, textAlign = TextAlign.Center)
                     } else {
-                        Text(cfg.text, color = Color(0xFF334155), fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                        // 2.4.8.1: exactly the playback rendering (RevealText at rest) - serif, spaced,
+                        // slate; dimmed while the Tt button has the custom text hidden.
+                        RevealText(cfg.text, 1f, Color(0xFF334155).copy(alpha = if (cfg.textVisible) 1f else .35f))
                     }
                 }
                 Spacer(Modifier.height(16.dp))

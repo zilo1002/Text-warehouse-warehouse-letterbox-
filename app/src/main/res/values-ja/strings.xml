@@ -1152,6 +1152,8 @@
     <string name="splash_text_height_hint">高くすると文字や余白にゆとりが出ます。自動は文字に合わせます。</string>
     <string name="splash_text">下に表示する文字（任意）</string>
     <string name="splash_text_clear">消去</string>
+    <string name="splash_text_show">カスタムテキストを表示</string>
+    <string name="splash_text_hide">カスタムテキストを非表示</string>
     <string name="splash_preview">プレビュー</string>
     <string name="splash_skip">スキップ</string>
     <string name="splash_video_too_large">動画が 80 MB を超えています</string>

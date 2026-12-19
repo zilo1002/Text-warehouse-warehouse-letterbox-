@@ -49,7 +49,7 @@ object Changelog {
         fun flush() { version?.let { result += ChangelogEntry(it, points) }; points = ArrayList() }
         for (raw in markdown.lines()) {
             val line = raw.trimEnd()
-            val heading = Regex("^## (\\d+\\.\\d+\\.\\d+)").find(line)
+            val heading = Regex("^## (\\d+(?:\\.\\d+)+)").find(line)
             if (heading != null) { flush(); version = heading.groupValues[1]; continue }
             if (version == null) continue
             val trimmed = line.trim()

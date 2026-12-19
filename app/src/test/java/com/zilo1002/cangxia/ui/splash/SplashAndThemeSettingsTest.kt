@@ -102,7 +102,8 @@ class SplashAndThemeSettingsTest {
         assertEquals(0f, dflt.offsetX, .01f)
         assertEquals(0f, dflt.offsetY, .01f)
         assertEquals(0, dflt.textStripDp)
-        val cfg = SplashConfig(scale = 2f, ratio = "9:16", offsetX = .5f, offsetY = -.25f, textStripDp = 120)
+        assertTrue(dflt.textVisible)
+        val cfg = SplashConfig(scale = 2f, ratio = "9:16", offsetX = .5f, offsetY = -.25f, textStripDp = 120, textVisible = false)
         assertEquals(cfg, SplashConfig.parse(cfg.encode()))
         val clamped = SplashConfig.parse("{\"ratio\":\"bogus\",\"offsetX\":5,\"offsetY\":-5,\"textStripDp\":999}")
         assertEquals("original", clamped.ratio)
@@ -110,6 +111,7 @@ class SplashAndThemeSettingsTest {
         assertEquals(-1f, clamped.offsetY, .01f)
         assertEquals(SplashConfig.TEXT_STRIP_MAX, clamped.textStripDp)
         assertEquals(SplashConfig.TEXT_STRIP_MIN, SplashConfig.parse("{\"textStripDp\":10}").textStripDp)
+        assertTrue(clamped.textVisible)
     }
 
     @Test
@@ -128,11 +130,11 @@ class SplashAndThemeSettingsTest {
         val wide169 = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("16:9", 1600, 900))
         assertEquals(360f, wide169.first.value, .01f)
         assertEquals(202.5f, wide169.second.value, .01f)
-        // Pan: a fraction of the half-overflow; no overflow means no room to move.
+        // Pan: a fraction of half the size difference - enlarged it covers the frame, shrunk it stays inside it.
         assertEquals(180f, splashImageOffset(720.dp, 360.dp, 1f).value, .01f)
         assertEquals(90f, splashImageOffset(720.dp, 360.dp, .5f).value, .01f)
         assertEquals(-90f, splashImageOffset(720.dp, 360.dp, -.5f).value, .01f)
-        assertEquals(0f, splashImageOffset(180.dp, 360.dp, 1f).value, .01f)
+        assertEquals(90f, splashImageOffset(180.dp, 360.dp, 1f).value, .01f)
     }
 
     @Test
@@ -174,6 +176,19 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashPreviewBoxHugsTheFrameWithoutBlackBars() {
+        // 2.4.8.1: the settings preview area is the crop frame box itself (computed from the
+        // available width, at most 300dp tall), not a fixed 300dp canvas - a wide picture's
+        // preview is short with nothing painted above/below it, a tall one's is narrow.
+        val wide = splashCropBoxSize(350.dp, 300.dp, splashRatioAspect("16:9", 1600, 900))
+        assertEquals(350f, wide.first.value, .01f)
+        assertEquals(196.875f, wide.second.value, .01f)
+        val tall = splashCropBoxSize(350.dp, 300.dp, splashRatioAspect("9:16", 1600, 900))
+        assertEquals(168.75f, tall.first.value, .01f)
+        assertEquals(300f, tall.second.value, .01f)
+    }
+
+    @Test
     fun splashZoomAnchorsAtTheFingers() {
         // 2.4.8: pinching grows the picture around the fingers' centroid instead of drifting.
         // Centre pinch, zoom 1 -> 2 inside a 360x640 frame: the picture stays centred.
@@ -195,12 +210,13 @@ class SplashAndThemeSettingsTest {
         )
         assertEquals(.5f, dragged.first, .01f)
         assertEquals(-.5f, dragged.second, .01f)
-        // Zooming back inside the frame leaves no overflow to pan in: offsets reset to centre.
+        // Zooming back inside the frame: the shrunk picture can still sit anywhere inside the
+        // frame, clamped so it never crosses the frame edges (x saturates; y is 150dp of its 160dp range).
         val shrunk = splashZoomOffsets(
             1f, 1f, 720.dp, 1280.dp, 180.dp, 320.dp, 360.dp, 640.dp, 90.dp, 90.dp, 10.dp, 10.dp,
         )
-        assertEquals(0f, shrunk.first, .01f)
-        assertEquals(0f, shrunk.second, .01f)
+        assertEquals(1f, shrunk.first, .01f)
+        assertEquals(.9375f, shrunk.second, .01f)
     }
 
     @Test

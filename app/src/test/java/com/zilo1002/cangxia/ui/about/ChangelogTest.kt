@@ -14,7 +14,7 @@ class ChangelogTest {
         val out = ArrayList<String>()
         var keep = false
         for (line in File("../CHANGELOG.md").readText().lines()) {
-            if (line.startsWith("## ")) keep = Regex("^## \\d+\\.\\d+\\.\\d+ ").containsMatchIn(line)
+            if (line.startsWith("## ")) keep = Regex("^## \\d+(?:\\.\\d+)+ ").containsMatchIn(line)
             if (keep) out += line
         }
         assertEquals("run tools/changelog.py", out.joinToString("\n").trim() + "\n", asset)
