@@ -272,6 +272,30 @@ fun splashImageOffset(display: Dp, box: Dp, frac: Float): Dp {
     return (overflow / 2f) * splashClampOffset(frac)
 }
 
+/** 2.4.8: new pan offsets after one pinch event, anchored at the fingers' centroid so the picture
+ *  grows around the fingers instead of drifting with the pan. [centroidRel] is the gesture centroid
+ *  relative to the frame centre (dp), [pan] how far it moved since the last event (dp); the point of
+ *  the picture under the centroid before the event stays under the centroid after it. The result is
+ *  a fraction of the new half-overflow per axis, clamped to -1..1 (0 when the picture fits the
+ *  frame on that axis and there is nowhere to pan). */
+fun splashZoomOffsets(
+    oldFracX: Float, oldFracY: Float,
+    oldDispW: Dp, oldDispH: Dp, newDispW: Dp, newDispH: Dp,
+    boxW: Dp, boxH: Dp,
+    centroidRelX: Dp, centroidRelY: Dp, panX: Dp, panY: Dp,
+): Pair<Float, Float> {
+    fun axis(oldFrac: Float, oldDisp: Dp, newDisp: Dp, box: Dp, centroidRel: Dp, pan: Dp): Float {
+        val newOverflow = if (newDisp > box) newDisp - box else 0.dp
+        if (newOverflow <= 0.dp) return 0f
+        val oldOff = splashImageOffset(oldDisp, box, oldFrac)
+        val r = if (oldDisp > 0.dp) newDisp.value / oldDisp.value else 1f
+        val newOff = centroidRel - ((centroidRel - pan) - oldOff) * r
+        return splashClampOffset((newOff / (newOverflow / 2f)))
+    }
+    return axis(oldFracX, oldDispW, newDispW, boxW, centroidRelX, panX) to
+        axis(oldFracY, oldDispH, newDispH, boxH, centroidRelY, panY)
+}
+
 /** 2.4.5: the size a splash picture takes inside a box of [maxW] x [maxH] - scaled to fit while keeping the
  *  picture's own aspect ratio, so the whole picture shows (a wide picture fills the width, a tall one fills
  *  the height, the rest letterboxes on the black background) instead of [ContentScale.Crop] cutting its edges
@@ -454,29 +478,54 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                     else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
                 val ox = splashImageOffset(w, boxW, offsetX)
                 val oy = splashImageOffset(h, boxH, offsetY)
+                // 2.4.8: the gesture area is the whole canvas, not just the frame strip - fingers
+                // landing on the canvas colour around the frame (above/below a wide picture, left/
+                // right of a tall one) still pinch and drag, and zooming anchors at the fingers'
+                // centroid instead of drifting with the pan.
                 Box(
-                    Modifier.size(boxW, boxH).clip(RectangleShape)
-                        .border(1.dp, Color.White.copy(alpha = .55f), RectangleShape)
-                        .pointerInput(ratio, boxW, boxH, bitmap.width, bitmap.height) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                scale = (scale * zoom).coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)
-                                val (dw, dh) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
-                                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
-                                val overX = with(density) { (dw - boxW).coerceAtLeast(0.dp).toPx() }
-                                val overY = with(density) { (dh - boxH).coerceAtLeast(0.dp).toPx() }
-                                if (overX > 0f) offsetX = splashClampOffset(offsetX + pan.x * 2f / overX)
-                                if (overY > 0f) offsetY = splashClampOffset(offsetY + pan.y * 2f / overY)
+                    Modifier.fillMaxSize()
+                        .pointerInput(ratio, boxW, boxH, maxWidth, maxHeight, bitmap.width, bitmap.height) {
+                            detectTransformGestures { centroid, pan, zoom, _ ->
+                                val oldScale = scale
+                                val newScale = (oldScale * zoom).coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)
+                                val (oldDw, oldDh) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, oldScale)
+                                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, oldScale)
+                                scale = newScale
+                                val (newDw, newDh) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, newScale)
+                                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, newScale)
+                                val centerX = with(density) { maxWidth.toPx() } / 2f
+                                val centerY = with(density) { maxHeight.toPx() } / 2f
+                                val (nx, ny) = splashZoomOffsets(
+                                    offsetX, offsetY, oldDw, oldDh, newDw, newDh, boxW, boxH,
+                                    ((centroid.x - centerX) / density.density).dp,
+                                    ((centroid.y - centerY) / density.density).dp,
+                                    (pan.x / density.density).dp,
+                                    (pan.y / density.density).dp,
+                                )
+                                offsetX = nx
+                                offsetY = ny
                             }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(
-                        bitmap, contentDescription = null, contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(w, h).graphicsLayer {
-                            translationX = with(density) { ox.toPx() }
-                            translationY = with(density) { oy.toPx() }
-                        },
-                    )
+                    // 2.4.8: preset ratios show the white frame line; original shows none -
+                    // the picture itself fills the area, nothing boxes it in visually.
+                    Box(
+                        Modifier.size(boxW, boxH).clip(RectangleShape)
+                            .then(
+                                if (preset) Modifier.border(1.dp, Color.White.copy(alpha = .55f), RectangleShape)
+                                else Modifier,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(w, h).graphicsLayer {
+                                translationX = with(density) { ox.toPx() }
+                                translationY = with(density) { oy.toPx() }
+                            },
+                        )
+                    }
                 }
             }
             Text(

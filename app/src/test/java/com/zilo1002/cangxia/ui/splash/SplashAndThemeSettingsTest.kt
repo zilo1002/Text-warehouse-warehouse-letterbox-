@@ -174,6 +174,36 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashZoomAnchorsAtTheFingers() {
+        // 2.4.8: pinching grows the picture around the fingers' centroid instead of drifting.
+        // Centre pinch, zoom 1 -> 2 inside a 360x640 frame: the picture stays centred.
+        val centred = splashZoomOffsets(
+            0f, 0f, 360.dp, 640.dp, 720.dp, 1280.dp, 360.dp, 640.dp, 0.dp, 0.dp, 0.dp, 0.dp,
+        )
+        assertEquals(0f, centred.first, .01f)
+        assertEquals(0f, centred.second, .01f)
+        // Off-centre pinch to the right: the picture shifts left so the point under the fingers
+        // stays under the fingers (frac = -90dp of the 180dp half-overflow).
+        val offCentre = splashZoomOffsets(
+            0f, 0f, 360.dp, 640.dp, 720.dp, 1280.dp, 360.dp, 640.dp, 90.dp, 0.dp, 0.dp, 0.dp,
+        )
+        assertEquals(-.5f, offCentre.first, .01f)
+        assertEquals(0f, offCentre.second, .01f)
+        // Pure drag (no zoom) moves the picture by the pan, clamped to the half-overflow.
+        val dragged = splashZoomOffsets(
+            0f, 0f, 720.dp, 1280.dp, 720.dp, 1280.dp, 360.dp, 640.dp, 0.dp, 0.dp, 90.dp, -160.dp,
+        )
+        assertEquals(.5f, dragged.first, .01f)
+        assertEquals(-.5f, dragged.second, .01f)
+        // Zooming back inside the frame leaves no overflow to pan in: offsets reset to centre.
+        val shrunk = splashZoomOffsets(
+            1f, 1f, 720.dp, 1280.dp, 180.dp, 320.dp, 360.dp, 640.dp, 90.dp, 90.dp, 10.dp, 10.dp,
+        )
+        assertEquals(0f, shrunk.first, .01f)
+        assertEquals(0f, shrunk.second, .01f)
+    }
+
+    @Test
     fun theUserThemeKeepsBuiltInIdsAndGroupsButtonColours() {
         val cfg = UserThemeConfig(base = "night", accent = 0xFF3E6FA8.toInt(), transparency = .3f)
         assertEquals(cfg, UserThemeConfig.parse(cfg.encode()))
