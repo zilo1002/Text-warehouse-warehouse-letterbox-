@@ -5,12 +5,15 @@ import com.zilo1002.cangxia.util.trPlural
 import com.zilo1002.cangxia.util.tr
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -31,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
@@ -122,35 +126,42 @@ internal fun HomeTopBar(
                     Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_options), tint = CangxiaInk)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                    if (twoPaneToggleVisible) {
-                        // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
-                        DropdownMenuItem(
-                            text = { Text(tr(R.string.two_pane)) },
-                            leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
-                            trailingIcon = {
-                                Icon(
-                                    if (twoPaneEnabled) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                                    contentDescription = if (twoPaneEnabled) tr(R.string.two_pane_on_cd) else tr(R.string.two_pane_off_cd),
-                                )
-                            },
-                            onClick = { onTwoPaneChange(!twoPaneEnabled); menuExpanded = false },
-                        )
-                        HorizontalDivider()
+                    // 2.4.2: the menu grew long (view modes + sort + grouping); cap its height and let it scroll.
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        if (twoPaneToggleVisible) {
+                            // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
+                            DropdownMenuItem(
+                                text = { Text(tr(R.string.two_pane)) },
+                                leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
+                                trailingIcon = {
+                                    Icon(
+                                        if (twoPaneEnabled) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                        contentDescription = if (twoPaneEnabled) tr(R.string.two_pane_on_cd) else tr(R.string.two_pane_off_cd),
+                                    )
+                                },
+                                onClick = { onTwoPaneChange(!twoPaneEnabled); menuExpanded = false },
+                            )
+                            HorizontalDivider()
+                        }
+                        DropdownMenuItem(text = { Text(tr(R.string.view_list)) }, onClick = { onViewModeChange("list"); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(R.string.view_grid)) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(R.string.view_waterfall)) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(R.string.view_cards)) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(R.string.view_table)) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(R.string.view_feed)) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(R.string.view_timeline)) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time)) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
+                        DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                        // 2.2.4 sort / 2.4.1 grouping: the last items open their small popups.
+                        DropdownMenuItem(text = { Text(tr(R.string.sort_title)) }, onClick = { menuExpanded = false; sortOpen = true })
+                        DropdownMenuItem(text = { Text(tr(R.string.group_title)) }, onClick = { menuExpanded = false; groupOpen = true })
                     }
-                    DropdownMenuItem(text = { Text(tr(R.string.view_list)) }, onClick = { onViewModeChange("list"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_grid)) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_waterfall)) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_cards)) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_table)) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_feed)) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(R.string.view_timeline)) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time)) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
-                    DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
-                    // 2.2.4 排序: the last item (it was 最新在前 / 最早在前) opens the small 排序 popup.
-                    DropdownMenuItem(text = { Text(tr(R.string.sort_title)) }, onClick = { menuExpanded = false; sortOpen = true })
-                    DropdownMenuItem(text = { Text(tr(R.string.group_title)) }, onClick = { menuExpanded = false; groupOpen = true })
                 }
                 HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
                 HomeGroupMenu(expanded = groupOpen, current = homeGroup, onDismiss = { groupOpen = false }, onPick = { onGroupChange(it); groupOpen = false })
