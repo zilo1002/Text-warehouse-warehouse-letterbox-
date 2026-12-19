@@ -292,10 +292,33 @@ fun splashDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float
     return (w * s) to (h * s)
 }
 
+/** 2.4.7: cover size inside a box - the picture fills the whole box (overflow cropped) instead of
+ *  [splashFitSize] letterboxing it. This is the gallery-editor behaviour the crop page now follows:
+ *  the frame has the picture's (or the chosen ratio's) aspect first, the picture fills it, and only
+ *  then does pinch/drag move the picture inside the fixed frame. Degenerate sizes fall back to the box. */
+fun splashCoverSize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int): Pair<Dp, Dp> {
+    if (imageW <= 0 || imageH <= 0 || maxW <= 0.dp || maxH <= 0.dp) return maxW to maxH
+    val imageAspect = imageW.toFloat() / imageH.toFloat()
+    val boxAspect = maxW.value / maxH.value
+    return if (imageAspect >= boxAspect) (maxH * imageAspect) to maxH else maxW to (maxW / imageAspect)
+}
+
+/** 2.4.7: the size a picture is drawn at inside a preset-ratio crop box - its cover size
+ *  ([splashCoverSize]) times the user's [scale]. At scale 1 the picture fills the frame exactly
+ *  (re-entering the crop page shows the saved framing, not a letterboxed thumbnail); pinching out
+ *  past 1 crops inside the frame like a gallery editor, pinching below 1 shows the whole picture
+ *  inside the frame on the canvas colour. For "original" the box already has the picture's aspect,
+ *  so cover and fit coincide and [splashDisplaySize] is used instead. */
+fun splashCropDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float): Pair<Dp, Dp> {
+    val (w, h) = splashCoverSize(maxW, maxH, imageW, imageH)
+    val s = if (scale.isFinite()) scale.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX) else 1f
+    return (w * s) to (h * s)
+}
+
 /** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
  *  anything the enlargement pushes past its edges. 2.4.6: a preset [ratio] frames the picture in a crop box of
  *  that aspect (the canvas colour shows around the box) and [offsetX]/[offsetY] pan the picture inside it -
- *  exactly what the crop page below adjusts; "original" keeps the 2.4.5 full-area behaviour. */
+ *  exactly what the crop page below adjusts; "original" frames the picture in its own-aspect box. */
 @Composable
 private fun SplashAdaptiveImage(
     bitmap: ImageBitmap,
@@ -308,8 +331,11 @@ private fun SplashAdaptiveImage(
 ) {
     BoxWithConstraints(modifier.clip(RectangleShape).background(splashCanvasColor(bgColor)), contentAlignment = Alignment.Center) {
         val preset = splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL
-        val (boxW, boxH) = if (preset) splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height)) else maxWidth to maxHeight
-        val (w, h) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+        // 2.4.7: original also gets its own-aspect box (the picture fills it exactly at scale 1);
+        // presets fill their box by cover. See splashCropDisplaySize.
+        val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
+        val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+            else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
         val ox = splashImageOffset(w, boxW, offsetX)
         val oy = splashImageOffset(h, boxH, offsetY)
         val density = LocalDensity.current
@@ -423,8 +449,9 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                 contentAlignment = Alignment.Center,
             ) {
                 val preset = ratio != SplashConfig.RATIO_ORIGINAL
-                val (boxW, boxH) = if (preset) splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height)) else maxWidth to maxHeight
-                val (w, h) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
+                val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
                 val ox = splashImageOffset(w, boxW, offsetX)
                 val oy = splashImageOffset(h, boxH, offsetY)
                 Box(
@@ -433,7 +460,8 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                         .pointerInput(ratio, boxW, boxH, bitmap.width, bitmap.height) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 scale = (scale * zoom).coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)
-                                val (dw, dh) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                                val (dw, dh) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
                                 val overX = with(density) { (dw - boxW).coerceAtLeast(0.dp).toPx() }
                                 val overY = with(density) { (dh - boxH).coerceAtLeast(0.dp).toPx() }
                                 if (overX > 0f) offsetX = splashClampOffset(offsetX + pan.x * 2f / overX)
@@ -461,7 +489,7 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
             ) {
                 for (r in SplashCropRatios) {
                     val selected = r == ratio
-                    OutlinedButton(onClick = { ratio = r }) {
+                    OutlinedButton(onClick = { ratio = r; scale = 1f; offsetX = 0f; offsetY = 0f }) {
                         Text(
                             if (r == SplashConfig.RATIO_ORIGINAL) tr(R.string.splash_ratio_original) else r,
                             color = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified,

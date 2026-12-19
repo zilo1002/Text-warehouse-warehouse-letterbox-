@@ -136,6 +136,44 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashCoverFillsTheFrameLikeAGalleryEditor() {
+        // 2.4.7, from her two screen recordings: in the gallery editor the frame is drawn first
+        // (the picture's own aspect for original, the chosen ratio otherwise) and the picture
+        // fills it; pinching then moves the picture inside the fixed frame instead of the
+        // fit-sized picture having to overflow the box (and look cropped) to get bigger.
+        // Her tall collage (1012x2252) in a 9:16 frame (360x640): fills the width, height overflows.
+        val tallBox = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("9:16", 1012, 2252))
+        val tallCover = splashCoverSize(tallBox.first, tallBox.second, 1012, 2252)
+        assertEquals(360f, tallCover.first.value, .01f)
+        assertEquals(801.18f, tallCover.second.value, .1f)
+        // A wide picture in the same tall frame: fills the height, width overflows.
+        val wideCover = splashCoverSize(tallBox.first, tallBox.second, 1600, 900)
+        assertEquals(1137.78f, wideCover.first.value, .1f)
+        assertEquals(640f, wideCover.second.value, .01f)
+        // Scale still multiplies the cover size and clamps to the offered range.
+        val zoomed = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, 2f)
+        assertEquals(720f, zoomed.first.value, .01f)
+        assertEquals(1602.37f, zoomed.second.value, .2f)
+        val shrunk = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, .5f)
+        assertEquals(180f, shrunk.first.value, .01f)
+        assertEquals(400.59f, shrunk.second.value, .1f)
+        val clamped = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, 9f)
+        assertEquals(1080f, clamped.first.value, .01f)
+        // Degenerate dimensions fall back to the full box.
+        val bad = splashCoverSize(360.dp, 640.dp, 0, 900)
+        assertEquals(360f, bad.first.value, .01f)
+        assertEquals(640f, bad.second.value, .01f)
+        // Original: the box has the picture's own aspect, so at scale 1 the picture fills it
+        // exactly - the whole picture is inside the frame with nothing letterboxed inside it.
+        val origBox = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("original", 1600, 900))
+        assertEquals(360f, origBox.first.value, .01f)
+        assertEquals(202.5f, origBox.second.value, .01f)
+        val origShown = splashDisplaySize(origBox.first, origBox.second, 1600, 900, 1f)
+        assertEquals(origBox.first.value, origShown.first.value, .01f)
+        assertEquals(origBox.second.value, origShown.second.value, .01f)
+    }
+
+    @Test
     fun theUserThemeKeepsBuiltInIdsAndGroupsButtonColours() {
         val cfg = UserThemeConfig(base = "night", accent = 0xFF3E6FA8.toInt(), transparency = .3f)
         assertEquals(cfg, UserThemeConfig.parse(cfg.encode()))
