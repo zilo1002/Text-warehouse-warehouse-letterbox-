@@ -8,8 +8,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
+enum class PaletteCategory { NORMAL, EYE }
+
 data class CangxiaPaletteOption(
     val key: String,
+    /** 2.4.0: eye-protection palettes are listed in their own group in 主题. */
+    val category: PaletteCategory = PaletteCategory.NORMAL,
     @androidx.annotation.StringRes val nameRes: Int,
     val background: Color,
     val paper: Color,
@@ -155,6 +159,19 @@ object CangxiaPalettes {
             accentSoft = Color(0xFFF3D9BC), border = Color(0xFFE6DDD0), pattern = ThemePattern.RIPPLE,
             card = ThemeCardStyle(16, Color(0x33A08C74), echoIcon = true, warmShadow = true, onAccent = Color.White),
         ),
+        // 2.4.0 护眼色主题: amber anti-blue-light themes, grouped separately in the appearance settings.
+        CangxiaPaletteOption(
+            key = "eye_amber", category = PaletteCategory.EYE, nameRes = R.string.palette_eye_amber,
+            background = Color(0xFFF7E8C8), paper = Color(0xFFFFF6E0), ink = Color(0xFF2E1F0E),
+            muted = Color(0xFF6E5636), accent = Color(0xFFD98A2B), accentDark = Color(0xFF8A5310),
+            accentSoft = Color(0xFFF3D9A3), border = Color(0xFFEAD9B0), pattern = ThemePattern.LINES,
+        ),
+        CangxiaPaletteOption(
+            key = "eye_amber_dark", category = PaletteCategory.EYE, nameRes = R.string.palette_eye_amber_dark,
+            background = Color(0xFF241A0E), paper = Color(0xFF332412), ink = Color(0xFFFFEBC2),
+            muted = Color(0xFFD8BC8A), accent = Color(0xFFF2A93B), accentDark = Color(0xFFF2A93B),
+            accentSoft = Color(0xFF4A3517), border = Color(0xFF57401F), isDark = true, pattern = ThemePattern.LINES,
+        ),
     )
 
     private var selected by mutableStateOf(options.first())
@@ -179,7 +196,7 @@ val CangxiaAccentSoft get() = CangxiaPalettes.current.accentSoft
 val CangxiaBorder get() = CangxiaPalettes.current.border
 
 /** Eye-protection is intentionally independent of the selected interface palette. */
-val CangxiaEyeProtectBackground = Color(0xFFF7ECD4)
+val CangxiaEyeProtectBackground = Color(0xFFF6C177)
 
 /** Soft rose tones for the lace envelope's satin rose (decorative only). */
 val CangxiaRoseLight = Color(0xFFF3E2E2)

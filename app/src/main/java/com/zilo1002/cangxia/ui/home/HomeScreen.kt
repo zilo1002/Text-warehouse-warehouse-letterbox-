@@ -147,6 +147,9 @@ fun HomeScreen(
     var userThemeOpen by remember { mutableStateOf(false) }
     var backupBusy by remember { mutableStateOf(false) }
     val backupStatus by viewModel.backupStatus.collectAsState()
+    val eyeAutoEnabled by viewModel.eyeAutoEnabled.collectAsState()
+    val eyeAutoStartMinute by viewModel.eyeAutoStartMinute.collectAsState()
+    val eyeAutoEndMinute by viewModel.eyeAutoEndMinute.collectAsState()
     var tagBrowserOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var settingsSection by remember { mutableStateOf("about") }
@@ -350,6 +353,12 @@ fun HomeScreen(
             onDiaryLockChange = onDiaryLockChange,
             onPaletteChange = onPaletteChange,
             onCustomTheme = { userThemeOpen = true },
+            eyeAutoEnabled = eyeAutoEnabled,
+            onEyeAutoEnabledChange = viewModel::setEyeAutoEnabled,
+            eyeAutoStartMinute = eyeAutoStartMinute,
+            eyeAutoEndMinute = eyeAutoEndMinute,
+            onEyeAutoStartChange = viewModel::setEyeAutoStartMinute,
+            onEyeAutoEndChange = viewModel::setEyeAutoEndMinute,
             signature = signature,
             onSignatureChange = { value ->
                 signature = value.take(SignaturePreference.MAX_LENGTH)

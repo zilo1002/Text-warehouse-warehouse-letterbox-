@@ -141,6 +141,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.luminance
 
 /** Parses "#RRGGBB" / "#AARRGGBB" (or the same without "#"); [fallback] on bad input. */
@@ -163,6 +177,12 @@ private fun tagsOf(note: Note): List<String> =
     note.tags.split(",")
         .map { it.trim().removePrefix("#") }
         .filter { it.isNotEmpty() }
+
+/** 2.4.0 阅读翻页方式 (ordinary notes; templates keep their own reading). */
+private enum class ReaderFlipMode { SCROLL, FLIP, PAN, VOLUME, SIMULATE }
+
+/** 2.4.0 左右翻页的覆盖效果. */
+private enum class ReaderFlipCover { SMOOTH, COVER, NONE }
 
 /**
  * Preview is the LAST step of the flow and is read-only.
@@ -345,6 +365,89 @@ fun PreviewScreen(
     val readerScroll = rememberScrollState()
     var viewportTop by remember { mutableStateOf(0f) }
     var viewportHeight by remember { mutableStateOf(0) }
+    // 2.4.0 阅读设置: flip mode, side-swipe cover effect, landscape and the remembered position (per note).
+    val readerPrefs = remember { context.getSharedPreferences("cangxia_prefs", Context.MODE_PRIVATE) }
+    var readingMode by remember { mutableStateOf(runCatching { ReaderFlipMode.valueOf(readerPrefs.getString("reader_mode", "SCROLL") ?: "SCROLL") }.getOrDefault(ReaderFlipMode.SCROLL)) }
+    var flipCover by remember { mutableStateOf(runCatching { ReaderFlipCover.valueOf(readerPrefs.getString("reader_cover", "SMOOTH") ?: "SMOOTH") }.getOrDefault(ReaderFlipCover.SMOOTH)) }
+    var landscapeReading by remember { mutableStateOf(readerPrefs.getBoolean("reader_landscape", false)) }
+    var rememberPosition by remember { mutableStateOf(readerPrefs.getBoolean("reader_remember_position", true)) }
+    var showReaderSettings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var showNoteInfo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var readerPage by remember(noteId) { mutableStateOf(0) }
+    var readerTotalHeightPx by remember(noteId) { mutableStateOf(0) }
+    var readerPageHeightPx by remember(noteId) { mutableStateOf(0) }
+    var readerPageWidthPx by remember(noteId) { mutableStateOf(0) }
+    var pendingReaderPage by remember(noteId) { mutableStateOf<Int?>(null) }
+    var readerDragPx by remember(noteId) { mutableStateOf(0f) }
+    var readerPosRestored by remember(noteId) { mutableStateOf(false) }
+    var primarySliceTopY by remember(noteId) { mutableStateOf(0f) }
+    val readerAnim = Animatable(0f)
+    fun readerPosKey(): String = "reader_pos_$noteId"
+    fun turnReaderPage(target: Int, animate: Boolean) {
+        val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+        val t = target.coerceIn(0, (count - 1).coerceAtLeast(0))
+        if (t == readerPage) return
+        if (!animate || (readingMode == ReaderFlipMode.FLIP && flipCover == ReaderFlipCover.NONE)) {
+            readerPage = t
+            pendingReaderPage = null
+            readerDragPx = 0f
+        } else {
+            pendingReaderPage = t
+            scope.launch {
+                readerAnim.snapTo(0f)
+                readerAnim.animateTo(1f, tween(280))
+                readerPage = t
+                pendingReaderPage = null
+            }
+        }
+    }
+    // 2.4.0 横屏阅读: landscape only for the full-screen reader; restored on exit.
+    DisposableEffect(landscapeReading, inPane) {
+        val activity = context as? android.app.Activity
+        if (landscapeReading && !inPane) {
+            activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        onDispose {
+            if (landscapeReading && !inPane) {
+                activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+    DisposableEffect(readingMode, readerPage, readerTotalHeightPx, readerPageHeightPx) {
+        if (readingMode == ReaderFlipMode.VOLUME) {
+            com.zilo1002.cangxia.data.VolumePageKeys.handler = { dir ->
+                val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                val t = com.zilo1002.cangxia.data.ReadingPaging.step(readerPage, dir, count)
+                if (t != readerPage) { turnReaderPage(t, true); true } else false
+            }
+        }
+        onDispose {
+            if (readingMode == ReaderFlipMode.VOLUME) com.zilo1002.cangxia.data.VolumePageKeys.handler = null
+        }
+    }
+    LaunchedEffect(readerScroll.maxValue, readerPageHeightPx, readerTotalHeightPx, readingMode, rememberPosition) {
+        if (!readerPosRestored && rememberPosition && readingMode == ReaderFlipMode.SCROLL && readerScroll.maxValue > 0) {
+            val saved = readerPrefs.getInt(readerPosKey(), 0)
+            if (saved > 0) readerScroll.scrollTo(saved.coerceIn(0, readerScroll.maxValue))
+            readerPosRestored = true
+        }
+        if (!readerPosRestored && rememberPosition && readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
+            val saved = readerPrefs.getInt(readerPosKey(), 0)
+            val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+            readerPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(saved, readerPageHeightPx, count)
+            readerPosRestored = true
+        }
+    }
+    LaunchedEffect(readerScroll.isScrollInProgress, readingMode, rememberPosition) {
+        if (!readerScroll.isScrollInProgress && readingMode == ReaderFlipMode.SCROLL && rememberPosition && note != null) {
+            readerPrefs.edit().putInt(readerPosKey(), readerScroll.value).apply()
+        }
+    }
+    LaunchedEffect(readerPage, readerPageHeightPx, readingMode, rememberPosition) {
+        if (readingMode != ReaderFlipMode.SCROLL && rememberPosition && readerPageHeightPx > 0 && note != null) {
+            readerPrefs.edit().putInt(readerPosKey(), readerPage * readerPageHeightPx).apply()
+        }
+    }
     var showHistoryDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var revisions by remember { mutableStateOf<List<NoteRevision>>(emptyList()) }
     var selectedRevision by remember { mutableStateOf<NoteRevision?>(null) }
@@ -576,6 +679,260 @@ fun PreviewScreen(
             onDismiss = { exportChooser = false },
         )
     }
+    // 2.4.0: a plain letter's header, paper and unanchored media as one reusable column — drawn once in
+    // scroll mode, and as clipped slices (only the committed page reports search matches) in paged modes.
+    @Composable
+    fun plainContent(primary: Boolean) {
+        val c = current ?: return
+        Column {
+                // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
+                val untitled = c.title.isBlank()
+                // 2.2.7 字数 after the creation time.
+                val readerWordCount = remember(c.body) { com.zilo1002.cangxia.data.WordCount.of(c) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
+                    if (untitled) Column(Modifier.weight(1f)) {
+                        Text(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                        Text(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                    } else Text(
+                        text = c.title,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            color = effectiveTextColor,
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
+                            fontSize = (fontSizeSp + 4).sp,
+                            textAlign = textAlignment,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    val moodIcon = moodEmoji(c.mood)
+                    if (moodIcon.isNotEmpty()) {
+                        Text(
+                            text = moodIcon,
+                            fontSize = 28.sp,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+                if (!untitled) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
+                    Text(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                }
+                val tags = tagsOf(c)
+                if (tags.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        for (tag in tags) {
+                            Box(
+                                modifier = Modifier
+                                    .border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "#$tag",
+                                    fontSize = 14.sp,
+                                    color = effectiveTextColor,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                val inlineSegments = searchSegments
+                val inlineAttachments = attachments.mapNotNull { attachment ->
+                    InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
+                }.toMap()
+                val referencedAnchorIds = inlineSegments.mapNotNull { it.anchorId }.toSet()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(foldPaperWidthFraction(c.foldPaperSize))
+                        .heightIn(min = foldPaperHeightDp(c.foldPaperSize))
+                        .align(Alignment.CenterHorizontally),
+                ) {
+                    // With an uploaded picture there is no boxed page: the text sits on the full-screen picture.
+                    if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
+                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = true)
+                    // 2.2.6 版面适配纸: below the last line the page goes on ruled, on the same grid as the text.
+                    var readerRulesBelow by remember { mutableStateOf(0f) }
+                    if (readerRuling != null) com.zilo1002.cangxia.ui.paper.PaperRowsBelow(readerRuling, readerRulesBelow, Modifier.matchParentSize())
+                    Column(modifier = Modifier.onSizeChanged { readerRulesBelow = it.height.toFloat() }.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp).padding(horizontal = paperWriting.sidePaddingDp.dp)) {
+                        val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
+                            color = effectiveTextColor,
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
+                            fontSize = fontSizeSp.sp,
+                            textAlign = textAlignment,
+                        ).let { st ->
+                            var out = st
+                            if (readerRuling != null) out = out.copy(
+                                lineHeight = with(readerDensity) { (readerRuling.lineHPx - .01f).toSp() },
+                                lineHeightStyle = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.LINE_STYLE,
+                            ) else if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
+                            if (paraSpec.letterSpacingAll == null) {
+                                val ls = com.zilo1002.cangxia.data.PaperWriting.letterSpacingEm(readerPaper, null, paraSpec.lineHeightAll)
+                                if (ls != 0f) out = out.copy(letterSpacing = ls.em)
+                            }
+                            out
+                        }
+                        var matchBase = 0
+                        for ((segIndex, segment) in inlineSegments.withIndex()) {
+                            val matches = segmentMatches.getOrElse(segIndex) { emptyList() }
+                            val base = matchBase
+                            matchBase += matches.size
+                            val divider = segment.divider
+                            if (divider != null) {
+                                // 1.8.6 分割线 (2.2.6: whole rows on 版面适配纸).
+                                com.zilo1002.cangxia.ui.editor.features.DividerLine(divider, Modifier.paperRowsBlock(readerRuling))
+                            } else if (segment.anchorId == null) {
+                                val text = segment.text.orEmpty()
+                                // 1.6.8 per-line alignment; 1.8.6 首行缩进 / 段落背景 / 字体高亮.
+                                // 2.2.7: long-press selects text (system handles + 复制).
+                                if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                    rawText = text,
+                                    firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, segment.start),
+                                    segmentStart = segment.start,
+                                    align = lineAlign,
+                                    para = paraSpec,
+                                    style = bodyStyle,
+                                    ruling = readerRuling,
+                                    onToggleChoice = { at ->
+                                        val id = c.id
+                                        val snapshot = !tickedSinceOpen
+                                        tickedSinceOpen = true
+                                        scope.launch {
+                                            viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
+                                        }
+                                    },
+                                    matches = matches,
+                                    currentMatch = if (searchIndex - base in matches.indices) searchIndex - base else -1,
+                                    onCurrentMatchTop = if (matches.isEmpty() || !primary) null else { top ->
+                                        if (readingMode != ReaderFlipMode.SCROLL) {
+                                            // 2.4.0 paged reading: jump straight to the page holding the match.
+                                            val off = (top - primarySliceTopY).toInt()
+                                            val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                                            val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
+                                            if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
+                                        } else {
+                                            // Bring the current match to about a third of the way down the screen.
+                                            val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
+                                            scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
+                                        }
+                                    },
+                                ) }
+                            } else Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
+                                val attachment = inlineAttachments[segment.anchorId]
+                                if (attachment == null) {
+                                    Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                } else {
+                                    when (attachment.kind) {
+                                        "voice" -> VoicePlayer(
+                                            fileName = attachment.path,
+                                            durationSec = voiceDurationFromExtra(attachment.extra),
+                                            onDelete = null,
+                                        )
+                                        "drawing", "photo", "video" -> ReaderMedia(
+                                            kind = attachment.kind, fileName = attachment.path,
+                                            layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
+                                            captionColor = effectiveTextColor.copy(alpha = .72f),
+                                            rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
+                                        )
+                                        "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
+                                        else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                            }
+                        }
+                    }
+                    if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
+                    // 1.6.6: real paper creases (not a dashed line), only when the letter was pulled from
+                    // 信封抽取 / 信封叠放 — the fold belongs to the letter-in-an-envelope experience.
+                    val panels = foldPanels(c.fold)
+                    if (showFold && panels > 1) {
+                        Box(Modifier.matchParentSize().paperCreases(panels, if (hasPhoto) Color(0xFF808080) else backgroundColor))
+                    }
+                    // 1.8.9 贴纸层: stickers placed over the letter, where they were put in the editor.
+                    val placedStickers = remember(c.stickers) { com.zilo1002.cangxia.data.StickerLayer.parse(c.stickers) }
+                    com.zilo1002.cangxia.ui.editor.features.StickerLayerView(placedStickers, Modifier.matchParentSize())
+                }
+                val unanchoredAttachments = attachments.filter { attachment ->
+                    InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it !in referencedAnchorIds } ?: true
+                }
+                if (unanchoredAttachments.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    for (attachment in unanchoredAttachments) {
+                        when (attachment.kind) {
+                            // Preview is read-only: voice playback is enabled,
+                            // but its editor-only delete action is hidden.
+                            "voice" -> VoicePlayer(
+                                fileName = attachment.path,
+                                durationSec = voiceDurationFromExtra(attachment.extra),
+                                onDelete = null,
+                            )
+                            "drawing", "photo", "video" -> ReaderMedia(
+                                kind = attachment.kind, fileName = attachment.path,
+                                layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
+                                captionColor = effectiveTextColor.copy(alpha = .72f),
+                                rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
+                            )
+                            "sticker" -> Text(
+                                text = attachment.extra.substringBefore("|"),
+                                fontSize = 48.sp,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
+        }
+    }
+
+    /** One clipped page of [plainContent]: the full column shifted so page [index] fills the paged viewport. */
+    @Composable
+    fun readerSlice(index: Int, primary: Boolean, xPx: Int, yPx: Int, rotY: Float, originX: Float) {
+        Box(Modifier.fillMaxSize().clipToBounds()) {
+            Box(
+                Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
+                    .offset { IntOffset(xPx, yPx - index * readerPageHeightPx) }
+                    .graphicsLayer {
+                        rotationY = rotY
+                        transformOrigin = TransformOrigin(originX, 0.5f)
+                        cameraDistance = 12f * readerDensity.density
+                    }
+                    .onGloballyPositioned { if (primary) primarySliceTopY = it.positionInRoot().y }
+                    .onSizeChanged { if (primary) readerTotalHeightPx = it.height }
+            ) { plainContent(primary) }
+        }
+    }
+
+    if (showReaderSettings) {
+        ReaderSettingsDialog(
+            mode = readingMode,
+            cover = flipCover,
+            landscape = landscapeReading,
+            rememberPos = rememberPosition,
+            onMode = { readingMode = it; readerPrefs.edit().putString("reader_mode", it.name).apply() },
+            onCover = { flipCover = it; readerPrefs.edit().putString("reader_cover", it.name).apply() },
+            onLandscape = { landscapeReading = it; readerPrefs.edit().putBoolean("reader_landscape", it).apply() },
+            onRememberPos = { rememberPosition = it; readerPrefs.edit().putBoolean("reader_remember_position", it).apply() },
+            onDismiss = { showReaderSettings = false },
+        )
+    }
+    if (showNoteInfo) {
+        current?.let { c ->
+            val infoTemplate by produceState<String?>(null, c.templateId) {
+                value = if (c.templateId.isEmpty()) null
+                else com.zilo1002.cangxia.ui.templates.TemplateCatalog.entry(c.templateId)?.let { context.getString(it.nameRes) }
+                    ?: withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, c.templateId)?.displayName?.takeIf { it.isNotEmpty() } }
+            }
+            val info = remember(c.id, c.updatedAt, attachments) { com.zilo1002.cangxia.data.NoteInfo.build(c, attachments) }
+            NoteInfoDialog(info = info, templateName = infoTemplate, onDismiss = { showNoteInfo = false })
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, current?.envelopeCropX ?: .5f, current?.envelopeCropY ?: .5f, fallback = pageBackground)
@@ -648,6 +1005,9 @@ fun PreviewScreen(
                             menuExpanded = false
                             searchOpen = true
                         })
+                        // 2.4.0 阅读设置 / 笔记信息.
+                        DropdownMenuItem(text = { Text(tr(R.string.reader_settings_title)) }, onClick = { menuExpanded = false; showReaderSettings = true })
+                        DropdownMenuItem(text = { Text(tr(R.string.note_info)) }, onClick = { menuExpanded = false; showNoteInfo = true })
                         // 1.8.6 置顶: pinned letters list first on every home view.
                         val pinned = (note?.pinnedAt ?: 0L) > 0L
                         DropdownMenuItem(text = { Text(tr(if (pinned) R.string.unpin_note else R.string.pin_note)) }, onClick = {
@@ -726,6 +1086,118 @@ fun PreviewScreen(
         } else {
             val bleedBounds = remember { MediaBleedBounds() }
             ProvideMediaBleed(bleedBounds) {
+            // 2.4.0: the template lookup sits above the scroll column so paged reading can tell plain letters apart.
+            val letterTemplate by produceState<com.zilo1002.cangxia.data.templates.LetterTemplate?>(null, current.templateId) {
+                value = if (current.templateId.isEmpty()) null
+                else withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, current.templateId) }
+            }
+            val shownTemplate = letterTemplate
+            val pagedReading = (shownTemplate == null || com.zilo1002.cangxia.ui.templates.TemplateRenderers.get(shownTemplate.id) == null) && !inPane && readingMode != ReaderFlipMode.SCROLL
+            if (pagedReading) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(horizontal = 16.dp)
+                        .onGloballyPositioned { viewportTop = it.positionInRoot().y; viewportHeight = it.size.height }
+                        .onSizeChanged { readerPageWidthPx = it.width; readerPageHeightPx = it.height }
+                        .pointerInput(readingMode, readerPage, readerTotalHeightPx) {
+                            when (readingMode) {
+                                ReaderFlipMode.FLIP, ReaderFlipMode.SIMULATE -> detectHorizontalDragGestures(
+                                    onDragEnd = {
+                                        if (kotlin.math.abs(readerDragPx) > readerPageWidthPx * .18f) {
+                                            turnReaderPage(readerPage - kotlin.math.sign(readerDragPx).toInt(), true)
+                                        }
+                                        readerDragPx = 0f
+                                    },
+                                    onDragCancel = { readerDragPx = 0f },
+                                ) { change, amount ->
+                                    change.consume()
+                                    readerDragPx += amount
+                                    val cand = readerPage - kotlin.math.sign(readerDragPx).toInt()
+                                    val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                                    if (cand !in 0 until count) readerDragPx = 0f
+                                }
+                                ReaderFlipMode.PAN -> detectVerticalDragGestures(
+                                    onDragEnd = {
+                                        if (kotlin.math.abs(readerDragPx) > readerPageHeightPx * .18f) {
+                                            turnReaderPage(readerPage - kotlin.math.sign(readerDragPx).toInt(), true)
+                                        }
+                                        readerDragPx = 0f
+                                    },
+                                    onDragCancel = { readerDragPx = 0f },
+                                ) { change, amount ->
+                                    change.consume()
+                                    readerDragPx += amount
+                                    val cand = readerPage - kotlin.math.sign(readerDragPx).toInt()
+                                    val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                                    if (cand !in 0 until count) readerDragPx = 0f
+                                }
+                                else -> Unit
+                            }
+                        },
+                ) {
+                    val pageCountNow = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                    val pending = pendingReaderPage
+                    val dragCand = if (readerDragPx != 0f) {
+                        (readerPage - kotlin.math.sign(readerDragPx).toInt()).coerceIn(0, (pageCountNow - 1).coerceAtLeast(0))
+                    } else readerPage
+                    val targetPage = pending ?: dragCand.takeIf { it != readerPage }
+                    var sourceX = 0
+                    var sourceY = 0
+                    var sourceRot = 0f
+                    var sourceOrigin = 0f
+                    var targetX = 0
+                    var targetY = 0
+                    var targetVisible = targetPage != null
+                    if (targetPage != null) {
+                        val dir = if (targetPage > readerPage) 1 else -1
+                        sourceOrigin = if (dir > 0) 0f else 1f
+                        if (pending != null) {
+                            val prog = readerAnim.value
+                            when (readingMode) {
+                                ReaderFlipMode.FLIP -> when (flipCover) {
+                                    ReaderFlipCover.SMOOTH -> { sourceX = (-dir * prog * readerPageWidthPx).toInt(); targetX = ((1f - prog) * dir * readerPageWidthPx).toInt() }
+                                    ReaderFlipCover.COVER -> { targetX = ((1f - prog) * dir * readerPageWidthPx).toInt() }
+                                    ReaderFlipCover.NONE -> { targetVisible = false }
+                                }
+                                ReaderFlipMode.SIMULATE -> { sourceRot = -dir * prog * 160f }
+                                else -> { sourceY = (-dir * prog * readerPageHeightPx).toInt(); targetY = ((1f - prog) * dir * readerPageHeightPx).toInt() }
+                            }
+                        } else {
+                            when (readingMode) {
+                                ReaderFlipMode.FLIP -> when (flipCover) {
+                                    ReaderFlipCover.SMOOTH -> { sourceX = readerDragPx.toInt(); targetX = (readerDragPx + dir * readerPageWidthPx).toInt() }
+                                    ReaderFlipCover.COVER -> { targetX = (readerDragPx + dir * readerPageWidthPx).toInt() }
+                                    ReaderFlipCover.NONE -> { targetVisible = false }
+                                }
+                                ReaderFlipMode.SIMULATE -> {
+                                    val frac = if (readerPageWidthPx > 0) (readerDragPx / readerPageWidthPx).coerceIn(-1f, 1f) else 0f
+                                    sourceRot = frac * 160f
+                                }
+                                ReaderFlipMode.PAN -> { sourceY = readerDragPx.toInt(); targetY = (readerDragPx + dir * readerPageHeightPx).toInt() }
+                                else -> Unit
+                            }
+                        }
+                    }
+                    if (readingMode == ReaderFlipMode.SIMULATE && targetPage != null && targetVisible) {
+                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f)
+                    }
+                    readerSlice(readerPage, true, sourceX, sourceY, sourceRot, sourceOrigin)
+                    if (readingMode != ReaderFlipMode.SIMULATE && targetPage != null && targetVisible) {
+                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f)
+                    }
+                    if (pageCountNow > 1) {
+                        Box(
+                            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+                                .background(pageBackground.copy(alpha = .85f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        ) {
+                            Text(tr(R.string.reader_page_of, (pending ?: readerPage) + 1, pageCountNow), color = effectiveTextColor, fontSize = 12.sp)
+                        }
+                    }
+                }
+            } else {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -738,11 +1210,6 @@ fun PreviewScreen(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
                 // 2.2.0 模板市集: a template letter is drawn by its template, edge to edge across the page.
-                val letterTemplate by produceState<com.zilo1002.cangxia.data.templates.LetterTemplate?>(null, current.templateId) {
-                    value = if (current.templateId.isEmpty()) null
-                    else withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, current.templateId) }
-                }
-                val shownTemplate = letterTemplate
                 // 2.2.0 月度回顾: the month's numbers come from the letters on this device (read again when they change).
                 val liveNotes by viewModel.notes.collectAsState()
                 val reviewMonth = remember(shownTemplate, current.title, current.body, current.createdAt) {
@@ -791,204 +1258,11 @@ fun PreviewScreen(
                         com.zilo1002.cangxia.ui.editor.features.StickerLayerView(placedStickers, Modifier.matchParentSize())
                     }
                 } else {
-                // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
-                val untitled = current.title.isBlank()
-                // 2.2.7 字数 after the creation time.
-                val readerWordCount = remember(current.body) { com.zilo1002.cangxia.data.WordCount.of(current) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
-                    if (untitled) Column(Modifier.weight(1f)) {
-                        Text(tr(R.string.created_at, formatDateTime(current.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
-                        Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
-                    } else Text(
-                        text = current.title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = effectiveTextColor,
-                            fontFamily = textFontFamily,
-                            fontWeight = textFontWeight,
-                            fontSize = (fontSizeSp + 4).sp,
-                            textAlign = textAlignment,
-                        ),
-                        modifier = Modifier.weight(1f),
-                    )
-                    val moodIcon = moodEmoji(current.mood)
-                    if (moodIcon.isNotEmpty()) {
-                        Text(
-                            text = moodIcon,
-                            fontSize = 28.sp,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-                if (!untitled) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(tr(R.string.created_at, formatDateTime(current.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
-                    Text(tr(R.string.modified_at, formatDateTime(current.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
-                }
-                val tags = tagsOf(current)
-                if (tags.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (tag in tags) {
-                            Box(
-                                modifier = Modifier
-                                    .border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "#$tag",
-                                    fontSize = 14.sp,
-                                    color = effectiveTextColor,
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                val inlineSegments = searchSegments
-                val inlineAttachments = attachments.mapNotNull { attachment ->
-                    InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
-                }.toMap()
-                val referencedAnchorIds = inlineSegments.mapNotNull { it.anchorId }.toSet()
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(foldPaperWidthFraction(current.foldPaperSize))
-                        .heightIn(min = foldPaperHeightDp(current.foldPaperSize))
-                        .align(Alignment.CenterHorizontally),
-                ) {
-                    // With an uploaded picture there is no boxed page: the text sits on the full-screen picture.
-                    if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
-                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = true)
-                    // 2.2.6 版面适配纸: below the last line the page goes on ruled, on the same grid as the text.
-                    var readerRulesBelow by remember { mutableStateOf(0f) }
-                    if (readerRuling != null) com.zilo1002.cangxia.ui.paper.PaperRowsBelow(readerRuling, readerRulesBelow, Modifier.matchParentSize())
-                    Column(modifier = Modifier.onSizeChanged { readerRulesBelow = it.height.toFloat() }.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp).padding(horizontal = paperWriting.sidePaddingDp.dp)) {
-                        val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = effectiveTextColor,
-                            fontFamily = textFontFamily,
-                            fontWeight = textFontWeight,
-                            fontSize = fontSizeSp.sp,
-                            textAlign = textAlignment,
-                        ).let { st ->
-                            var out = st
-                            if (readerRuling != null) out = out.copy(
-                                lineHeight = with(readerDensity) { (readerRuling.lineHPx - .01f).toSp() },
-                                lineHeightStyle = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.LINE_STYLE,
-                            ) else if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
-                            if (paraSpec.letterSpacingAll == null) {
-                                val ls = com.zilo1002.cangxia.data.PaperWriting.letterSpacingEm(readerPaper, null, paraSpec.lineHeightAll)
-                                if (ls != 0f) out = out.copy(letterSpacing = ls.em)
-                            }
-                            out
-                        }
-                        var matchBase = 0
-                        for ((segIndex, segment) in inlineSegments.withIndex()) {
-                            val matches = segmentMatches.getOrElse(segIndex) { emptyList() }
-                            val base = matchBase
-                            matchBase += matches.size
-                            val divider = segment.divider
-                            if (divider != null) {
-                                // 1.8.6 分割线 (2.2.6: whole rows on 版面适配纸).
-                                com.zilo1002.cangxia.ui.editor.features.DividerLine(divider, Modifier.paperRowsBlock(readerRuling))
-                            } else if (segment.anchorId == null) {
-                                val text = segment.text.orEmpty()
-                                // 1.6.8 per-line alignment; 1.8.6 首行缩进 / 段落背景 / 字体高亮.
-                                // 2.2.7: long-press selects text (system handles + 复制).
-                                if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.editor.features.ParaText(
-                                    rawText = text,
-                                    firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(current.body, segment.start),
-                                    segmentStart = segment.start,
-                                    align = lineAlign,
-                                    para = paraSpec,
-                                    style = bodyStyle,
-                                    ruling = readerRuling,
-                                    onToggleChoice = { at ->
-                                        val id = current.id
-                                        val snapshot = !tickedSinceOpen
-                                        tickedSinceOpen = true
-                                        scope.launch {
-                                            viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
-                                        }
-                                    },
-                                    matches = matches,
-                                    currentMatch = if (searchIndex - base in matches.indices) searchIndex - base else -1,
-                                    onCurrentMatchTop = if (matches.isEmpty()) null else { top ->
-                                        // Bring the current match to about a third of the way down the screen.
-                                        val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
-                                        scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
-                                    },
-                                ) }
-                            } else Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
-                                val attachment = inlineAttachments[segment.anchorId]
-                                if (attachment == null) {
-                                    Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
-                                } else {
-                                    when (attachment.kind) {
-                                        "voice" -> VoicePlayer(
-                                            fileName = attachment.path,
-                                            durationSec = voiceDurationFromExtra(attachment.extra),
-                                            onDelete = null,
-                                        )
-                                        "drawing", "photo", "video" -> ReaderMedia(
-                                            kind = attachment.kind, fileName = attachment.path,
-                                            layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
-                                            captionColor = effectiveTextColor.copy(alpha = .72f),
-                                            rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
-                                        )
-                                        "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
-                                        else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                }
-                            }
-                        }
-                    }
-                    if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
-                    // 1.6.6: real paper creases (not a dashed line), only when the letter was pulled from
-                    // 信封抽取 / 信封叠放 — the fold belongs to the letter-in-an-envelope experience.
-                    val panels = foldPanels(current.fold)
-                    if (showFold && panels > 1) {
-                        Box(Modifier.matchParentSize().paperCreases(panels, if (hasPhoto) Color(0xFF808080) else backgroundColor))
-                    }
-                    // 1.8.9 贴纸层: stickers placed over the letter, where they were put in the editor.
-                    val placedStickers = remember(current.stickers) { com.zilo1002.cangxia.data.StickerLayer.parse(current.stickers) }
-                    com.zilo1002.cangxia.ui.editor.features.StickerLayerView(placedStickers, Modifier.matchParentSize())
-                }
-                val unanchoredAttachments = attachments.filter { attachment ->
-                    InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it !in referencedAnchorIds } ?: true
-                }
-                if (unanchoredAttachments.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    for (attachment in unanchoredAttachments) {
-                        when (attachment.kind) {
-                            // Preview is read-only: voice playback is enabled,
-                            // but its editor-only delete action is hidden.
-                            "voice" -> VoicePlayer(
-                                fileName = attachment.path,
-                                durationSec = voiceDurationFromExtra(attachment.extra),
-                                onDelete = null,
-                            )
-                            "drawing", "photo", "video" -> ReaderMedia(
-                                kind = attachment.kind, fileName = attachment.path,
-                                layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
-                                captionColor = effectiveTextColor.copy(alpha = .72f),
-                                rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
-                            )
-                            "sticker" -> Text(
-                                text = attachment.extra.substringBefore("|"),
-                                fontSize = 48.sp,
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                }
+                plainContent(true)
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 Spacer(Modifier.navigationBarsPadding())
+            }
             }
             }
         }
@@ -1746,5 +2020,113 @@ private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss
         },
         confirmButton = {},
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+    )
+}
+
+/** 2.4.0 阅读设置: 翻页方式 (普通笔记), 左右翻页覆盖效果, 横屏阅读, 记住阅读位置. */
+@Composable
+private fun ReaderSettingsDialog(
+    mode: ReaderFlipMode,
+    cover: ReaderFlipCover,
+    landscape: Boolean,
+    rememberPos: Boolean,
+    onMode: (ReaderFlipMode) -> Unit,
+    onCover: (ReaderFlipCover) -> Unit,
+    onLandscape: (Boolean) -> Unit,
+    onRememberPos: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    @Composable
+    fun ModeRow(label: String, selected: Boolean, onPick: () -> Unit) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onPick).padding(vertical = 2.dp),
+        ) {
+            androidx.compose.material3.RadioButton(selected = selected, onClick = onPick)
+            Spacer(Modifier.size(6.dp))
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+    @Composable
+    fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.reader_settings_title)) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    ModeRow(tr(R.string.reading_mode_scroll), mode == ReaderFlipMode.SCROLL) { onMode(ReaderFlipMode.SCROLL) }
+                    ModeRow(tr(R.string.reading_mode_flip), mode == ReaderFlipMode.FLIP) { onMode(ReaderFlipMode.FLIP) }
+                    ModeRow(tr(R.string.reading_mode_pan), mode == ReaderFlipMode.PAN) { onMode(ReaderFlipMode.PAN) }
+                    ModeRow(tr(R.string.reading_mode_volume), mode == ReaderFlipMode.VOLUME) { onMode(ReaderFlipMode.VOLUME) }
+                    ModeRow(tr(R.string.reading_mode_simulate), mode == ReaderFlipMode.SIMULATE) { onMode(ReaderFlipMode.SIMULATE) }
+                    if (mode == ReaderFlipMode.FLIP) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(tr(R.string.reading_cover_title), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(2.dp))
+                        ModeRow(tr(R.string.reading_cover_smooth), cover == ReaderFlipCover.SMOOTH) { onCover(ReaderFlipCover.SMOOTH) }
+                        ModeRow(tr(R.string.reading_cover_cover), cover == ReaderFlipCover.COVER) { onCover(ReaderFlipCover.COVER) }
+                        ModeRow(tr(R.string.reading_cover_none), cover == ReaderFlipCover.NONE) { onCover(ReaderFlipCover.NONE) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    SwitchRow(tr(R.string.reader_landscape), landscape, onLandscape)
+                    SwitchRow(tr(R.string.reader_remember_position), rememberPos, onRememberPos)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
+    )
+}
+
+/** 2.4.0 笔记信息: the note's own details — title, times, words, tags, template, paper, mood, media, pin/lock. */
+@Composable
+private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateName: String?, onDismiss: () -> Unit) {
+    @Composable
+    fun InfoRow(label: String, value: String) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = CangxiaMuted, modifier = Modifier.weight(.38f))
+            Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(.62f))
+        }
+    }
+    fun yesNo(b: Boolean): String = tr(if (b) R.string.note_info_yes else R.string.note_info_no)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.note_info)) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                InfoRow(tr(R.string.note_info_title), info.title.ifBlank { tr(R.string.untitled_short) })
+                InfoRow(tr(R.string.created_at, ""), formatDateTime(info.createdAt))
+                InfoRow(tr(R.string.modified_at, ""), formatDateTime(info.updatedAt))
+                InfoRow(tr(R.string.word_count, info.wordCount), "")
+                InfoRow(tr(R.string.note_info_tags), if (info.tags.isEmpty()) "-" else info.tags.joinToString(" ") { "#$it" })
+                val tpl = templateName?.takeIf { it.isNotEmpty() } ?: info.templateId.takeIf { it.isNotEmpty() }
+                if (tpl != null) InfoRow(tr(R.string.note_info_template), tpl)
+                if (info.foldPaperSize.isNotEmpty()) InfoRow(tr(R.string.note_info_paper), info.foldPaperSize)
+                val mood = moodEmoji(info.mood)
+                if (mood.isNotEmpty()) InfoRow(tr(R.string.note_info_mood), mood)
+                val kindLabels = listOf(
+                    "photo" to R.string.kind_photo,
+                    "video" to R.string.kind_video,
+                    "voice" to R.string.kind_voice,
+                    "drawing" to R.string.kind_drawing,
+                    "sticker" to R.string.kind_sticker,
+                )
+                val parts = kindLabels.mapNotNull { (k, res) -> info.counts[k]?.takeIf { it > 0 }?.let { "${tr(res)} $it" } }
+                InfoRow(tr(R.string.note_info_attachments), if (parts.isEmpty()) "-" else parts.joinToString(" · "))
+                InfoRow(tr(R.string.note_info_pinned), yesNo(info.pinned))
+                InfoRow(tr(R.string.note_info_locked), yesNo(info.locked))
+            }
+        },
+        confirmButton = {},
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
     )
 }

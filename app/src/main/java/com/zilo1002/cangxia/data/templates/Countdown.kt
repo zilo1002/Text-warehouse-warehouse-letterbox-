@@ -31,17 +31,31 @@ object Countdown {
 
     private val stored = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
 
-    fun formatTarget(t: LocalDateTime): String = t.format(stored)
+    private val storedmonth = DateTimeFormatter.ofPattern("MM-dd HH:mm", Locale.ROOT)
+
+    /** Display only: a monthly date carries no year (05-20 13:14); storage keeps the full year (see formatMore/withField callers). */
+    fun formatTarget(t: LocalDateTime, repeat: Repeat = Repeat.NONE): String =
+        if (repeat == Repeat.MONTHLY) t.format(storedmonth) else t.format(stored)
 
     private val targetRegex = Regex("(\\d{4})\\s*[-./\\u5e74]\\s*(\\d{1,2})\\s*[-./\\u6708]\\s*(\\d{1,2})(?:\\D*?(\\d{1,2})\\s*[:\\uff1a]\\s*(\\d{2}))?")
 
-    /** "2027-05-20 13:14", "2027.5.20 9:00", "2027/05/20", "2027年5月20日 13:14" (no time = 00:00). */
+    private val yearlessRegex = Regex("""^\s*(\d{1,2})\s*[-./\u6708]\s*(\d{1,2})\s*\u65e5?(?:\s*\D*?(\d{1,2})\s*[:\uff1a]\s*(\d{2}))?\s*$""")
+
+    /** "2027-05-20 13:14", "2027.5.20 9:00", "2027/05/20", "2027年5月20日 13:14" (no time = 00:00); also yearless "05-20 13:14" (leap placeholder 2024, for monthly). */
     fun parseTarget(value: String): LocalDateTime? {
-        val m = targetRegex.find(value) ?: return null
-        val (y, mo, d) = m.destructured.let { Triple(it.component1().toInt(), it.component2().toInt(), it.component3().toInt()) }
-        val h = m.groupValues[4].toIntOrNull() ?: 0
-        val mi = m.groupValues[5].toIntOrNull() ?: 0
-        return runCatching { LocalDateTime.of(y, mo, d, h, mi) }.getOrNull()
+        val m = targetRegex.find(value)
+        if (m != null) {
+            val (y, mo, d) = m.destructured.let { Triple(it.component1().toInt(), it.component2().toInt(), it.component3().toInt()) }
+            val h = m.groupValues[4].toIntOrNull() ?: 0
+            val mi = m.groupValues[5].toIntOrNull() ?: 0
+            return runCatching { LocalDateTime.of(y, mo, d, h, mi) }.getOrNull()
+        }
+        val ym = yearlessRegex.matchEntire(value) ?: return null
+        val mo = ym.groupValues[1].toInt()
+        val d = ym.groupValues[2].toInt()
+        val h = ym.groupValues[3].toIntOrNull() ?: 0
+        val mi = ym.groupValues[4].toIntOrNull() ?: 0
+        return runCatching { LocalDateTime.of(2024, mo, d, h, mi) }.getOrNull()
     }
 
     /** 每年 / 毎年 / 매년 / every year → YEARLY; 每月 / 毎月 / 매월 / every month → MONTHLY; else NONE. */

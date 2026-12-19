@@ -244,6 +244,41 @@ class PaperAndExportShotsTest {
     }
 
     @Test
+    fun collectionVideoPagePlansAndDraws() {
+        org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
+        installFonts()
+        // 2.4.0: a collection page may be a video. Export must plan pages and draw (the video's first
+        // frame is its cover; a missing/unreadable file falls back to the placeholder, never a crash).
+        // PdfDocument itself cannot run under Robolectric here, so this asserts the plan + bitmap path
+        // that both the share picture and the raster PDF share.
+        val video = "a1b2c3d4e5f6"
+        val photo = "0123456789ab"
+        val body = com.zilo1002.cangxia.data.templates.CollectionBook.serialise(
+            listOf(
+                com.zilo1002.cangxia.data.templates.CollectionEntry(video, "video page words", videos = setOf(video)),
+                com.zilo1002.cangxia.data.templates.CollectionEntry(photo, "photo page words"),
+            ),
+        )
+        val note = Note(
+            id = 61, title = "收集册视频页", body = body, backgroundKey = "plain", templateId = "26",
+            createdAt = 1_700_000_000_000L,
+        )
+        val attachments = listOf(
+            com.zilo1002.cangxia.data.Attachment(noteId = 61, kind = "video", path = "missing.mp4", extra = "anchor=$video"),
+            com.zilo1002.cangxia.data.Attachment(noteId = 61, kind = "photo", path = "missing.jpg", extra = "anchor=$photo"),
+        )
+        val input = TemplateExport.prepare(context, note, attachments)!!
+        // The video anchor reaches the drawing input (first-frame cover lookup), not filtered out.
+        assertTrue(input.doc.anchorPhotos.containsKey(video))
+        assertTrue(input.doc.anchorPhotos.containsKey(photo))
+        val (plan, hDp) = TemplateExport.plan(context, input, note, com.zilo1002.cangxia.ui.preview.PdfPaper.A4)
+        assertTrue(hDp > 0f)
+        assertTrue(plan.pages.isNotEmpty())
+        val bmp = TemplateExport.bitmap(context, input, note, 540)
+        assertTrue(bmp.width > 0 && bmp.height > 0)
+    }
+
+    @Test
     fun layoutPapersAlignTheTextInShareCards() {
         org.robolectric.RuntimeEnvironment.setQualifiers("zh-rCN")
         installFonts()

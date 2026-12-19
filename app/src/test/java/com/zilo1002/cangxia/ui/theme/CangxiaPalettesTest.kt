@@ -10,7 +10,11 @@ class CangxiaPalettesTest {
         val keys = CangxiaPalettes.options.map { it.key }
         // Stored in preferences: the first three ids never change.
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
-        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo"), keys)
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "eye_amber", "eye_amber_dark"), keys)
+        // 2.4.0 护眼主题: the two amber themes form their own group; every other theme stays NORMAL.
+        assertEquals(listOf("eye_amber", "eye_amber_dark"), CangxiaPalettes.options.filter { it.category == PaletteCategory.EYE }.map { it.key })
+        assertTrue(CangxiaPalettes.options.filter { it.key != "eye_amber" && it.key != "eye_amber_dark" }.all { it.category == PaletteCategory.NORMAL })
+        assertTrue(CangxiaPalettes.options.first { it.key == "eye_amber_dark" }.isDark)
         // 1.9.0 主题: every theme has its own backdrop pattern.
         assertTrue(CangxiaPalettes.options.all { it.pattern != ThemePattern.NONE })
         assertTrue(CangxiaPalettes.options.first { it.key == "galaxy" }.isDark)

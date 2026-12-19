@@ -91,6 +91,20 @@ class MainActivity : ComponentActivity() {
         readOpenRequest(intent)
     }
 
+    // 2.4.0 音量键翻页: the reader registers VolumePageKeys.handler while it pages by volume keys.
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val handler = com.zilo1002.cangxia.data.VolumePageKeys.handler
+        if (handler != null) {
+            val direction = when (keyCode) {
+                android.view.KeyEvent.KEYCODE_VOLUME_UP -> 1
+                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> -1
+                else -> 0
+            }
+            if (direction != 0 && handler(direction)) return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -496,6 +510,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+            // 2.4.0 护眼模式全覆盖: a translucent amber sheet over every screen (no pointer input of its own,
+            // so touches still reach the screen underneath); dialogs are separate windows and stay uncovered.
+            val overlayViewModel: CangxiaViewModel = viewModel()
+            val eyeOn by overlayViewModel.eyeProtection.collectAsState()
+            if (eyeOn) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFFF9E2C).copy(alpha = 0.15f)))
             }
             // 2.2.9 开屏动画: over everything at a cold start when it is on (a tap skips it).
             var splashShowing by rememberSaveable { mutableStateOf(savedInstanceState == null && com.zilo1002.cangxia.ui.splash.SplashStore.shouldShow(this@MainActivity)) }

@@ -10,12 +10,13 @@ const val COLLECTION_TEMPLATE = "26"
  * One page of a 收集册: a picture (its media anchor, null while none is chosen) and the words on its back.
  * 2.2.7: up to [CollectionBook.MAX_PHOTOS] pictures — [anchorId] is the first, [more] the rest.
  */
-data class CollectionEntry(val anchorId: String? = null, val text: String = "", val more: List<String> = emptyList()) {
+data class CollectionEntry(val anchorId: String? = null, val text: String = "", val more: List<String> = emptyList(), val videos: Set<String> = emptySet()) {
+    fun isVideo(anchor: String): Boolean = anchor in videos
     /** Every picture of the page, in order. */
     val anchors: List<String> get() = listOfNotNull(anchorId) + more
 
     fun withAnchors(list: List<String>): CollectionEntry =
-        copy(anchorId = list.firstOrNull(), more = list.drop(1).take(CollectionBook.MAX_PHOTOS - 1))
+        copy(anchorId = list.firstOrNull(), more = list.drop(1).take(CollectionBook.MAX_PHOTOS - 1), videos = videos.filter { it in list }.toSet())
 }
 
 /**
@@ -56,28 +57,36 @@ object CollectionBook {
 
     /** The body for [entries]: the inverse of [parse]. */
     fun serialise(entries: List<CollectionEntry>): String =
-        entries.joinToString(separator) { e -> e.anchors.joinToString("") { InlineMediaAnchors.token("photo", it) + "\n" } + e.text }
+        entries.joinToString(separator) { e -> e.anchors.joinToString("") { InlineMediaAnchors.token(if (e.isVideo(it)) "video" else "photo", it) + "\n" } + e.text }
 
     /** Pages worth showing in the album: a picture or some words. */
     fun shown(entries: List<CollectionEntry>): List<CollectionEntry> = entries.filter { it.anchorId != null || it.text.isNotBlank() }
 
     /** A page as [serialise] writes it: picture tokens at the very start (each on its own line), then the description. */
+    private fun mediaKind(token: String?, anchor: String): String? = when (token) {
+        InlineMediaAnchors.token("photo", anchor) -> "photo"
+        InlineMediaAnchors.token("video", anchor) -> "video"
+        else -> null
+    }
+
     private fun exactPage(part: String): CollectionEntry {
         val anchors = ArrayList<String>()
+        val videos = HashSet<String>()
         var rest = part
         while (anchors.size < MAX_PHOTOS) {
             val segs = InlineMediaAnchors.parse(rest)
             val first = segs.getOrNull(1) ?: break
             if (segs[0].text != "") break
             val anchor = first.anchorId ?: break
-            if (first.token != InlineMediaAnchors.token("photo", anchor)) break
+            val kind = mediaKind(first.token, anchor) ?: break
             val after = rest.substring(first.endExclusive)
             // Only the first picture may end the page (its line break is optional when nothing follows).
             if (anchors.isNotEmpty() && !after.startsWith("\n")) break
             anchors += anchor
+            if (kind == "video") videos += anchor
             rest = after.removePrefix("\n")
         }
-        return CollectionEntry(null, rest).withAnchors(anchors)
+        return CollectionEntry(null, rest, videos = videos).withAnchors(anchors)
     }
 
     /**
@@ -91,9 +100,9 @@ object CollectionBook {
             val part = current.toString()
             current = StringBuilder()
             val segs = InlineMediaAnchors.parse(part)
-            val photo = segs.firstNotNullOfOrNull { s -> s.anchorId?.takeIf { a -> s.token == InlineMediaAnchors.token("photo", a) } }
+            val medias = segs.mapNotNull { s -> s.anchorId?.takeIf { a -> mediaKind(s.token, a) != null }?.let { it to mediaKind(s.token, it) } }
             val text = InlineMediaAnchors.withoutTokens(part).trim('\n', ' ', '\t')
-            if (photo != null || text.isNotEmpty()) pages += CollectionEntry(photo, text)
+            if (medias.isNotEmpty() || text.isNotEmpty()) pages += CollectionEntry(medias.firstOrNull()?.first, text, videos = medias.filter { it.second == "video" }.map { it.first }.toSet())
         }
         for (seg in InlineMediaAnchors.parse(body)) {
             when {
@@ -102,7 +111,7 @@ object CollectionBook {
                     val anchor = seg.anchorId.orEmpty()
                     // A second picture before any divider starts its own page.
                     val already = InlineMediaAnchors.parse(current.toString()).any { it.anchorId != null }
-                    if (already && seg.token == InlineMediaAnchors.token("photo", anchor)) flush()
+                    if (already && mediaKind(seg.token, anchor) != null) flush()
                     current.append(seg.token.orEmpty())
                 }
                 else -> current.append(seg.text.orEmpty())

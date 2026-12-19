@@ -45,14 +45,32 @@ object TemplateArt {
         context.assets.open("templates/art/$name.webp").use { BitmapFactory.decodeStream(it) }?.let { scaleDown(it, maxPx) }
     }
 
-    /** A photo from the letter's media folder. */
+    /** A photo from the letter's media folder. 2.4.0: a video file gives its first frame (收集册 video covers). */
     fun photo(context: Context, path: String, maxPx: Int = 1400): Bitmap? = load("photo:$path") {
         val f = MediaFiles.file(context, path).takeIf { it.isFile } ?: return@load null
         val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, opts)
-        var sample = 1
-        while (maxOf(opts.outWidth, opts.outHeight) / sample > maxPx * 2) sample *= 2
-        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.let { scaleDown(it, maxPx) }
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) {
+            // Not a still picture: take the video's first frame as its cover.
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(f.path)
+                val frame = if (android.os.Build.VERSION.SDK_INT >= 27) {
+                    retriever.getScaledFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, maxPx, maxPx)
+                } else {
+                    retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                }
+                frame?.let { scaleDown(it, maxPx) }
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        } else {
+            var sample = 1
+            while (maxOf(opts.outWidth, opts.outHeight) / sample > maxPx * 2) sample *= 2
+            BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })?.let { scaleDown(it, maxPx) }
+        }
     }
 
     private inline fun load(key: String, block: () -> Bitmap?): Bitmap? {
@@ -79,10 +97,12 @@ object TemplateArt {
 }
 
 /** The letter's photos in reading order: photos placed in the text first, then the others. */
-fun templatePhotoPaths(body: String, attachments: List<Attachment>): List<String> {
+fun templatePhotoPaths(body: String, attachments: List<Attachment>, includeVideo: Boolean = false): List<String> {
     // 2.3.2: 相框 pictures are drawn in the free space, not in the template's own picture places.
+    // 2.4.0: 收集册 pages may hold a video; its first frame is the cover, so its path joins the list there.
     val framed = com.zilo1002.cangxia.data.templates.frameAnchors(body)
-    val photos = attachments.filter { it.kind == "photo" && (framed.isEmpty() || InlineMediaAnchors.anchorIdFromExtra(it.extra) !in framed) }
+    val kinds = if (includeVideo) setOf("photo", "video") else setOf("photo")
+    val photos = attachments.filter { it.kind in kinds && (framed.isEmpty() || InlineMediaAnchors.anchorIdFromExtra(it.extra) !in framed) }
     val byAnchor = photos.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a } }.toMap()
     val inText = InlineMediaAnchors.parse(body).mapNotNull { seg -> seg.anchorId?.let { byAnchor[it] } }
     return (inText + (photos - inText.toSet())).map { it.path }
@@ -90,7 +110,8 @@ fun templatePhotoPaths(body: String, attachments: List<Attachment>): List<String
 
 /** 2.2.4: each photo's media anchor → its file, so image fields and 收集册 pages find their own picture. */
 fun templatePhotoAnchors(attachments: List<Attachment>): Map<String, String> =
-    attachments.filter { it.kind == "photo" }.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a.path } }.toMap()
+    // 2.4.0: videos included so 收集册 pages find their cover/playable file by anchor.
+    attachments.filter { it.kind == "photo" || it.kind == "video" }.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a.path } }.toMap()
 
 /** Where the n-th checklist mark (○ ◉ ☐ ☑ at a line start) sits in [body], for ticking it in the reader. */
 fun nthChoiceMarkOffset(body: String, n: Int): Int? {
@@ -221,7 +242,7 @@ fun TemplateLetter(
     /** 2.2.9: the letter's own background is dark (the reader's text turned light): draw dark text light. */
     lightInk: Boolean = false,
 ) {
-    val photos = remember(note.body, attachments) { templatePhotoPaths(note.body, attachments) }
+    val photos = remember(note.body, attachments) { templatePhotoPaths(note.body, attachments, includeVideo = template.id == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) }
     val tags = remember(note.tags) { note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() } }
     val anchors = remember(attachments) { templatePhotoAnchors(attachments) }
     val doc = remember(template, note.title, note.body, photos, note.createdAt, tags, note.mood, anchors) {

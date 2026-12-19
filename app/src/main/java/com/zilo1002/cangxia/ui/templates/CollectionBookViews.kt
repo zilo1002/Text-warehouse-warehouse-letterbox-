@@ -94,15 +94,30 @@ private val Dash = Color(0xFFB9AC97)
  * picture is copied into the app's media folder like any inserted photo and [onPicked] gets its file name.
  * Call [TemplateImagePicker.launch] with a tag saying where the picture goes; the tag comes back with the file.
  */
-class TemplateImagePicker internal constructor(private val start: (String) -> Unit, private val startMany: (String, Int) -> Unit = { t, _ -> start(t) }) {
+class TemplateImagePicker internal constructor(
+    private val start: (String) -> Unit,
+    private val startMany: (String, Int) -> Unit = { t, _ -> start(t) },
+    private val startMedia: (String) -> Unit = { t -> start(t) },
+    private val startManyMedia: (String, Int) -> Unit = { t, m -> startMany(t, m) },
+) {
     fun launch(tag: String) = start(tag)
 
     /** 2.2.7: up to [max] pictures at once (收集册 pages); [onPicked] gets each in order. */
     fun launchMany(tag: String, max: Int) = if (max <= 1) start(tag) else startMany(tag, max)
+
+    /** 2.4.0 收集册单页视频: pictures and videos (a page's first frame is a video's cover). */
+    fun launchMedia(tag: String) = startMedia(tag)
+
+    /** 2.4.0: up to [max] pictures/videos at once; the media callback reports each file's kind. */
+    fun launchManyMedia(tag: String, max: Int) = if (max <= 1) startMedia(tag) else startManyMedia(tag, max)
 }
 
 @Composable
-fun rememberTemplateImagePicker(onPicked: (tag: String, fileName: String) -> Unit): TemplateImagePicker {
+fun rememberTemplateImagePicker(
+    onPicked: (tag: String, fileName: String) -> Unit,
+    /** 2.4.0: picks made through the media launchers, with the file's kind (video or not). */
+    onPickedMedia: (tag: String, fileName: String, isVideo: Boolean) -> Unit = { t, f, _ -> onPicked(t, f) },
+): TemplateImagePicker {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingTag by rememberSaveable { mutableStateOf("") }
@@ -127,7 +142,27 @@ fun rememberTemplateImagePicker(onPicked: (tag: String, fileName: String) -> Uni
             if (failed) Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
         }
     }
-    return remember(launcher, many) {
+    fun copyMedia(uris: List<Uri>) {
+        val tag = pendingTag
+        if (uris.isEmpty() || tag.isEmpty()) return
+        scope.launch {
+            var failed = false
+            for (uri in uris.take(pendingMax)) {
+                val isVideo = context.contentResolver.getType(uri).orEmpty().startsWith("video")
+                val name = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
+                if (name != null) onPickedMedia(tag, name, isVideo) else failed = true
+            }
+            if (failed) Toast.makeText(context, tr(R.string.image_unreadable), Toast.LENGTH_SHORT).show()
+        }
+    }
+    val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        pendingMax = 1
+        if (uri != null) copyMedia(listOf(uri))
+    }
+    val manyMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS)) { uris: List<Uri> ->
+        copyMedia(uris)
+    }
+    return remember(launcher, many, mediaLauncher, manyMedia) {
         TemplateImagePicker({ tag ->
             pendingTag = tag
             launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -135,6 +170,14 @@ fun rememberTemplateImagePicker(onPicked: (tag: String, fileName: String) -> Uni
             pendingTag = tag
             pendingMax = max
             many.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }, { tag ->
+            pendingTag = tag
+            pendingMax = 1
+            mediaLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        }, { tag, max ->
+            pendingTag = tag
+            pendingMax = max
+            manyMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         })
     }
 }
@@ -187,9 +230,9 @@ fun CollectionBookEditor(
                 Column(Modifier.width(112.dp)) {
                     Text(tr(R.string.collection_page_n, i + 1), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.padding(bottom = 4.dp))
                     val paths = entry.anchors.map(photoOf)
-                    if (paths.size <= 1) PictureSlot(path = paths.firstOrNull(), label = tr(R.string.collection_pick_image), onClick = { onPickImage(i) },
+                    if (paths.size <= 1) PictureSlot(path = paths.firstOrNull(), label = tr(R.string.collection_pick_media), isVideo = entry.anchors.firstOrNull()?.let { entry.isVideo(it) } == true, onClick = { onPickImage(i) },
                         modifier = Modifier.width(112.dp).aspectRatio(1f))
-                    else PhotoGrid(paths, Modifier.width(112.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)), maxPx = 300) { onPickImage(i) }
+                    else PhotoGrid(paths, Modifier.width(112.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)), maxPx = 300, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }) { onPickImage(i) }
                     // 2.2.7: tap adds pictures (up to 9); this clears them.
                     if (paths.isNotEmpty()) Text(
                         tr(R.string.collection_clear_images), fontSize = 11.sp, color = Sub,
@@ -230,7 +273,7 @@ fun CollectionBookEditor(
  * [CollectionBook.gridOf]); the place keeps its size. [onTap] gets the tapped picture's index.
  */
 @Composable
-internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxPx: Int = 700, onTap: (Int) -> Unit) {
+internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxPx: Int = 700, isVideo: (Int) -> Boolean = { false }, onTap: (Int) -> Unit) {
     val (cols, rows) = CollectionBook.gridOf(paths.size)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (r in 0 until rows) Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -240,6 +283,7 @@ internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxP
                     if (k < paths.size) {
                         val bmp = rememberMediaBitmap(paths[k], maxPx)
                         if (bmp != null) Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        if (bmp != null && isVideo(k)) VideoBadge(Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -249,7 +293,7 @@ internal fun PhotoGrid(paths: List<String?>, modifier: Modifier = Modifier, maxP
 
 /** A picture place: the chosen picture, or a dashed frame with a picture icon and [label]. */
 @Composable
-internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, isVideo: Boolean = false) {
     val bmp = rememberMediaBitmap(path, 600)
     Box(
         modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)
@@ -258,12 +302,24 @@ internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modi
     ) {
         if (bmp != null) {
             Image(bmp.asImageBitmap(), contentDescription = label, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (isVideo) VideoBadge(Modifier.align(Alignment.Center))
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(28.dp))
                 Text(label, fontSize = 11.sp, color = Sub, modifier = Modifier.padding(top = 4.dp))
             }
         }
+    }
+}
+
+/** 2.4.0: the play mark on a video tile (its first frame shows behind it). */
+@Composable
+internal fun VideoBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xAAFBF8F2)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("▶", fontSize = 13.sp, color = Rust)
     }
 }
 
@@ -293,6 +349,9 @@ fun CollectionAlbum(
         viewing?.let { (files, start) ->
             if (files.isNotEmpty()) com.zilo1002.cangxia.ui.editor.features.FullscreenPhotoPager(files, start.coerceIn(0, files.size - 1)) { viewing = null }
         }
+        // 2.4.0: a tapped video page plays full screen instead of opening the photo pager.
+        var viewingVideo by remember { mutableStateOf<String?>(null) }
+        viewingVideo?.let { file -> com.zilo1002.cangxia.ui.editor.features.FullscreenVideoPlayer(file) { viewingVideo = null } }
         val flipped = remember(body) { mutableStateMapOf<Int, Boolean>() }
         HorizontalPager(
             state = pager,
@@ -303,7 +362,12 @@ fun CollectionAlbum(
             AlbumLeaf(
                 entry = pages[index],
                 paths = pages[index].anchors.map(photoOf),
-                onOpenPhoto = { k -> viewing = pages[index].anchors.mapNotNull(photoOf) to k },
+                onOpenPhoto = { k ->
+                    val anchor = pages[index].anchors.getOrNull(k)
+                    val file = anchor?.let(photoOf)
+                    if (anchor != null && file != null && pages[index].isVideo(anchor)) viewingVideo = file
+                    else viewing = pages[index].anchors.mapNotNull(photoOf) to k
+                },
                 number = index + 1,
                 showBack = flipped[index] == true,
                 onFlip = { flipped[index] = flipped[index] != true },
@@ -336,7 +400,7 @@ private fun AlbumLeaf(entry: CollectionEntry, paths: List<String?>, onOpenPhoto:
             // Front: the picture, framed like a print, with the page number.
             Box(Modifier.fillMaxSize().padding(14.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(Color(0xFFEFE7DA)), contentAlignment = Alignment.Center) {
-                    if (paths.isNotEmpty()) PhotoGrid(paths, Modifier.fillMaxSize(), maxPx = if (paths.size == 1) 1400 else 700, onTap = onOpenPhoto)
+                    if (paths.isNotEmpty()) PhotoGrid(paths, Modifier.fillMaxSize(), maxPx = if (paths.size == 1) 1400 else 700, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }, onTap = onOpenPhoto)
                     else Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(40.dp))
                 }
                 Text("%02d".format(number), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.align(Alignment.BottomStart))

@@ -140,6 +140,13 @@ internal fun SettingsDialog(
     onSignatureChange: (String) -> Unit = {},
     /** 2.2.9 自定义主题: opens the editor. */
     onCustomTheme: () -> Unit = {},
+    /** 2.4.0 定时护眼: minutes of day for the scheduled window (default 21:00-07:00). */
+    eyeAutoEnabled: Boolean = false,
+    onEyeAutoEnabledChange: (Boolean) -> Unit = {},
+    eyeAutoStartMinute: Int = 1260,
+    eyeAutoEndMinute: Int = 420,
+    onEyeAutoStartChange: (Int) -> Unit = {},
+    onEyeAutoEndChange: (Int) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val selectedPalette = CangxiaPalettes.current.key
@@ -160,7 +167,7 @@ internal fun SettingsDialog(
                         Text(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f))
                         androidx.compose.material3.TextButton(onClick = onCustomTheme) { Text(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit)) }
                     }
-                    CangxiaPalettes.options.forEach { palette ->
+                    CangxiaPalettes.options.filter { it.category != com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE }.forEach { palette ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -169,6 +176,47 @@ internal fun SettingsDialog(
                             PaletteSwatch(palette)
                             Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
                         }
+                    }
+                    // 2.4.0 护眼色主题: the amber anti-blue-light themes, grouped on their own.
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr(R.string.palette_group_eye), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
+                    CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE }.forEach { palette ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
+                            PaletteSwatch(palette)
+                            Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
+                        }
+                    }
+                    // 2.4.0 定时护眼: eye protection follows this window instead of the manual switch.
+                    Spacer(Modifier.height(16.dp))
+                    Text(tr(R.string.eye_schedule_title), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr(R.string.eye_schedule_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.eye_schedule_title), modifier = Modifier.weight(1f))
+                        Switch(checked = eyeAutoEnabled, onCheckedChange = onEyeAutoEnabledChange)
+                    }
+                    if (eyeAutoEnabled) {
+                        val eyeContext = androidx.compose.ui.platform.LocalContext.current
+                        fun fmtMinute(minute: Int): String = "%02d:%02d".format(minute.coerceIn(0, 1439) / 60, minute.coerceIn(0, 1439) % 60)
+                        Text(
+                            tr(R.string.eye_schedule_start, fmtMinute(eyeAutoStartMinute)),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                android.app.TimePickerDialog(eyeContext, { _, h, m -> onEyeAutoStartChange(h * 60 + m) },
+                                    eyeAutoStartMinute.coerceIn(0, 1439) / 60, eyeAutoStartMinute.coerceIn(0, 1439) % 60, true).show()
+                            }.padding(vertical = 10.dp),
+                        )
+                        Text(
+                            tr(R.string.eye_schedule_end, fmtMinute(eyeAutoEndMinute)),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                android.app.TimePickerDialog(eyeContext, { _, h, m -> onEyeAutoEndChange(h * 60 + m) },
+                                    eyeAutoEndMinute.coerceIn(0, 1439) / 60, eyeAutoEndMinute.coerceIn(0, 1439) % 60, true).show()
+                            }.padding(vertical = 10.dp),
+                        )
                     }
                     // 2.3.0 时间显示: how note dates and times are written everywhere (cards, reader, table, calendar, feed).
                     Spacer(Modifier.height(16.dp))

@@ -629,15 +629,18 @@ fun EditorScreen(
                     continue
                 }
                 // 2.2.4 收集册: every picture picked from the media bar is a new page of its own.
-                if (templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE && !mime.startsWith("video")) {
+                // 2.4.0: a video picked the same way becomes a video page (first frame as its cover).
+                if (templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE) {
                     var anchorId: String
                     do {
                         anchorId = UUID.randomUUID().toString().replace("-", "").take(12)
                     } while (attachments.any { it.anchorId == anchorId })
-                    attachments.add(EditorAttachment(kind = "photo", path = name, anchorId = anchorId))
+                    val isVideo = mime.startsWith("video")
+                    attachments.add(EditorAttachment(kind = if (isVideo) "video" else "photo", path = name, anchorId = anchorId))
                     val pages = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text)
                         .filter { it.anchorId != null || it.text.isNotEmpty() }
-                    val text = com.zilo1002.cangxia.data.templates.CollectionBook.serialise(pages + com.zilo1002.cangxia.data.templates.CollectionEntry(anchorId))
+                    val entry = com.zilo1002.cangxia.data.templates.CollectionEntry(anchorId, videos = if (isVideo) setOf(anchorId) else emptySet())
+                    val text = com.zilo1002.cangxia.data.templates.CollectionBook.serialise(pages + entry)
                     bodyState = TextFieldValue(text, TextRange(text.length))
                     continue
                 }
@@ -822,13 +825,15 @@ fun EditorScreen(
         com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text)
             .ifEmpty { listOf(com.zilo1002.cangxia.data.templates.CollectionEntry()) }.toMutableList()
     // 2.2.7: a picked picture joins the page's pictures (at most CollectionBook.MAX_PHOTOS).
-    fun setCollectionImage(row: Int, path: String) {
+    // 2.4.0: a page may hold a video instead; its first frame is its cover everywhere (saved as a video attachment).
+    fun setCollectionImage(row: Int, path: String, isVideo: Boolean = false) {
         val list = collectionRows()
         while (list.size <= row) list += com.zilo1002.cangxia.data.templates.CollectionEntry()
         if (list[row].anchors.size >= com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS) return
         val anchor = newAnchorId()
-        attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
-        list[row] = list[row].withAnchors(list[row].anchors + anchor)
+        attachments.add(EditorAttachment(kind = if (isVideo) "video" else "photo", path = path, anchorId = anchor))
+        val joined = list[row].withAnchors(list[row].anchors + anchor)
+        list[row] = if (isVideo) joined.copy(videos = joined.videos + anchor) else joined
         setCollectionEntries(list)
     }
     fun clearCollectionImages(row: Int) {
@@ -854,7 +859,8 @@ fun EditorScreen(
         bodyState = TextFieldValue(text, TextRange(text.length))
         showBodyError = false
     }
-    val templateImagePicker = com.zilo1002.cangxia.ui.templates.rememberTemplateImagePicker { tag, path ->
+    val templateImagePicker = com.zilo1002.cangxia.ui.templates.rememberTemplateImagePicker(
+        onPicked = { tag, path ->
         when {
             tag.startsWith("page:") -> tag.removePrefix("page:").toIntOrNull()?.let { setCollectionImage(it, path) }
             tag.startsWith("field:") -> setFieldImage(tag.removePrefix("field:"), path)
@@ -868,7 +874,13 @@ fun EditorScreen(
                 showBodyError = false
             }
         }
-    }
+        },
+        // 2.4.0: 收集册 pages pick pictures or videos; image fields and frames stay pictures (media launchers are page-only).
+        onPickedMedia = { tag, path, isVideo ->
+            if (tag.startsWith("page:")) tag.removePrefix("page:").toIntOrNull()?.let { setCollectionImage(it, path, isVideo) }
+            else Unit
+        },
+    )
 
     // 2.2.0 换模板: only the look changes (template, paper, font, ink); the text and pictures stay exactly as they are.
     // 上一步 takes it back like any other change.
@@ -1401,7 +1413,7 @@ fun EditorScreen(
                             val have = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text).getOrNull(row)?.anchors?.size ?: 0
                             val room = com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS - have
                             if (room <= 0) Toast.makeText(context, context.getString(R.string.collection_max_images, com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS), Toast.LENGTH_SHORT).show()
-                            else templateImagePicker.launchMany("page:$row", room)
+                            else templateImagePicker.launchManyMedia("page:$row", room)
                         },
                         onClearImages = { row -> clearCollectionImages(row) },
                         onRemovePage = { row -> removeCollectionPage(row) },

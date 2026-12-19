@@ -65,6 +65,24 @@ class CountdownTest {
         assertEquals(listOf("Date & time: 2027-01-01 10:00", "Remind: On time", "\u91cd\u590d\uff1a\u6bcf\u5e74", "Hello"), added.lines())
     }
 
+    @Test fun monthlyDatesDropTheYear() {
+        val t = at("2027-05-20T13:14")
+        // 2.4.0: a monthly date is shown without its year; other repeats keep the full stored form.
+        assertEquals("05-20 13:14", Countdown.formatTarget(t, Countdown.Repeat.MONTHLY))
+        assertEquals("2027-05-20 13:14", Countdown.formatTarget(t, Countdown.Repeat.YEARLY))
+        assertEquals("2027-05-20 13:14", Countdown.formatTarget(t))
+        assertEquals("2027-05-20 13:14", Countdown.formatTarget(t, Countdown.Repeat.NONE))
+        // Yearless values read back (leap placeholder year 2024, so 29 February stays valid).
+        assertEquals(at("2024-05-20T13:14"), Countdown.parseTarget("05-20 13:14"))
+        assertEquals(at("2024-02-29T00:00"), Countdown.parseTarget("02-29"))
+        assertEquals(at("2024-05-20T13:14"), Countdown.parseTarget("5\u670820\u65e5 13\uff1a14"))
+        assertNull(Countdown.parseTarget("02-30 10:00"))
+        assertNull(Countdown.parseTarget("13-01 10:00"))
+        // A yearless monthly target still rolls to the next month's moment.
+        val spec = Countdown.Spec(Countdown.parseTarget("05-20 13:14"), Countdown.Repeat.MONTHLY)
+        assertEquals(at("2026-12-20T13:14"), Countdown.nextOccurrence(spec, at("2026-12-17T20:00")))
+    }
+
     @Test fun nextMomentReminderAndTimeLeft() {
         val now = at("2026-12-17T20:00")
         val once = Countdown.Spec(at("2026-12-18T21:30"), remindMinutes = 60)

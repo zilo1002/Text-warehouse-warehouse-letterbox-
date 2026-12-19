@@ -58,9 +58,52 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** "yyyy-MM-dd" keys of days that have at least one letter. */
     val daysWithNotes: StateFlow<Set<String>> = _daysWithNotes
 
-    private val _eyeProtection =
+    private val _eyeManual =
         MutableStateFlow(prefs.getBoolean("eye_protection", false))
+    private val _eyeAutoEnabled =
+        MutableStateFlow(prefs.getBoolean("eye_auto_enabled", false))
+    private val _eyeAutoStartMinute =
+        MutableStateFlow(prefs.getInt("eye_auto_start_minute", 1260))
+    private val _eyeAutoEndMinute =
+        MutableStateFlow(prefs.getInt("eye_auto_end_minute", 420))
+    private val _eyeProtection = MutableStateFlow(false)
+    /** 2.4.0: the effective state every screen reads — scheduled while 定时护眼 is on, else the manual switch. */
     val eyeProtection: StateFlow<Boolean> = _eyeProtection
+    val eyeAutoEnabled: StateFlow<Boolean> = _eyeAutoEnabled
+    val eyeAutoStartMinute: StateFlow<Int> = _eyeAutoStartMinute
+    val eyeAutoEndMinute: StateFlow<Int> = _eyeAutoEndMinute
+
+    private fun refreshEyeProtection() {
+        val now = java.time.LocalDateTime.now()
+        _eyeProtection.value = if (_eyeAutoEnabled.value) {
+            com.zilo1002.cangxia.data.EyeSchedule.shouldBeOn(
+                com.zilo1002.cangxia.data.EyeSchedule.minuteOfDay(now.hour, now.minute),
+                true, _eyeAutoStartMinute.value, _eyeAutoEndMinute.value,
+            )
+        } else {
+            _eyeManual.value
+        }
+    }
+
+    fun setEyeAutoEnabled(enabled: Boolean) {
+        _eyeAutoEnabled.value = enabled
+        prefs.edit().putBoolean("eye_auto_enabled", enabled).apply()
+        refreshEyeProtection()
+    }
+
+    fun setEyeAutoStartMinute(minute: Int) {
+        val v = minute.coerceIn(0, 1439)
+        _eyeAutoStartMinute.value = v
+        prefs.edit().putInt("eye_auto_start_minute", v).apply()
+        refreshEyeProtection()
+    }
+
+    fun setEyeAutoEndMinute(minute: Int) {
+        val v = minute.coerceIn(0, 1439)
+        _eyeAutoEndMinute.value = v
+        prefs.edit().putInt("eye_auto_end_minute", v).apply()
+        refreshEyeProtection()
+    }
 
     private val _backupStatus = MutableStateFlow<AutoBackup.Status?>(null)
     /** Auto-backup settings, last backup times and whether the home reminder shows. */
@@ -90,6 +133,13 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     }
 
     init {
+        refreshEyeProtection()
+        viewModelScope.launch {
+            while (true) {
+                refreshEyeProtection()
+                kotlinx.coroutines.delay(30_000)
+            }
+        }
         // 回收站: letters deleted more than 30 days ago are removed for good.
         purgeExpiredTrash()
         // 安装更新包: at most once a day, and only when a folder was granted earlier, look for a newer package.
@@ -149,9 +199,11 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleEyeProtection() {
-        val next = !_eyeProtection.value
-        _eyeProtection.value = next
+        // 2.4.0: flips the manual switch; while 定时护眼 is on the schedule decides what is shown.
+        val next = !_eyeManual.value
+        _eyeManual.value = next
         prefs.edit().putBoolean("eye_protection", next).apply()
+        refreshEyeProtection()
     }
 
     fun notesOnDay(date: LocalDate): Flow<List<Note>> =

@@ -75,6 +75,27 @@ class CollectionBookTest {
     }
 
     @Test
+    fun videoPagesRoundTrip() {
+        val c = "fedcba987654"
+        // 2.4.0: a page may hold a video; its token says so, and the words read back exactly.
+        val pages = listOf(
+            CollectionEntry(a, "a clip", videos = setOf(a)),
+            CollectionEntry(b, "mixed", listOf(c), videos = setOf(c)),
+            CollectionEntry(b, "photo only"),
+        )
+        val body = CollectionBook.serialise(pages)
+        assertEquals(pages, CollectionBook.parse(body))
+        assertEquals(body, CollectionBook.serialise(CollectionBook.parse(body)))
+        assertTrue(body.startsWith(InlineMediaAnchors.token("video", a) + "\n"))
+        assertTrue(body.contains(InlineMediaAnchors.token("photo", b) + "\n" + InlineMediaAnchors.token("video", c) + "\n"))
+        assertTrue(CollectionBook.parse(body).first().isVideo(a))
+        assertTrue(!CollectionBook.parse(body).first().isVideo(b))
+        // Replacing the page's media drops video marks for anchors that are no longer there.
+        assertEquals(emptySet<String>(), CollectionEntry(null, "", videos = setOf(a)).withAnchors(listOf(b)).videos)
+        assertEquals(setOf(b), CollectionEntry(null, "", videos = setOf(a, b)).withAnchors(listOf(b)).videos)
+    }
+
+    @Test
     fun theTemplateNumber() {
         assertEquals("26", COLLECTION_TEMPLATE)
     }

@@ -141,7 +141,7 @@ fun CountdownEditorBar(
             if (i > 0) androidx.compose.material3.HorizontalDivider(color = CangxiaBorder)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Chip(e.name.ifEmpty { tr(R.string.countdown_date_name) }, e.name.isNotEmpty()) { renaming = i }
-                Chip(e.spec.target?.let { Countdown.formatTarget(it) } ?: tr(R.string.countdown_pick), e.spec.target != null) { pickMoment(i) }
+                Chip(e.spec.target?.let { Countdown.formatTarget(it, e.spec.repeat) } ?: tr(R.string.countdown_pick), e.spec.target != null) { pickMoment(i) }
                 if (rows.size > 1 || e.spec.target != null || e.name.isNotEmpty()) {
                     Text("\u2715", fontSize = 15.sp, color = hintColor, modifier = Modifier.clickable {
                         // Removing the first row moves the next one up; removing the only row clears it.

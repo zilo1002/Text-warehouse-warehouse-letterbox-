@@ -41,7 +41,7 @@ object TemplateExport {
 
     fun input(context: Context, template: LetterTemplate, note: Note, attachments: List<Attachment>, month: MonthStats?): TplInput {
         TplFonts.init(context)
-        val photos = templatePhotoPaths(note.body, attachments)
+        val photos = templatePhotoPaths(note.body, attachments, includeVideo = template.id == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE)
         val tags = note.tags.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }
         val doc = TemplateDoc.parse(template, note.title, note.body, photos, note.createdAt, tags, note.mood, templatePhotoAnchors(attachments))
         val bitmaps = photos.map { TemplateArt.photo(context, it) }
@@ -232,13 +232,19 @@ object TemplateExport {
         }
         // Raster first: the reader and share card prove this drawing on a bitmap, while drawing it straight onto
         // a PDF page can silently drop layer/shadow work without throwing (preview looked invalid, no fallback).
+        // 2.4.0 收集册导出失败: a full-size page bitmap can fail on device (very tall page / picture work), so retry
+        // the raster pass at half scale before giving up on pictures entirely; vector pages are the last resort.
+        val stop = { e: Throwable -> e is CancellationException || e is InterruptedException || e.message == "newer PDF wanted" }
         try {
-            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true)
+            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 1f)
         } catch (e: Throwable) {
-            // A job the pipeline stopped (superseded / cancelled / interrupted) stays stopped.
-            if (e is CancellationException || e is InterruptedException || e.message == "newer PDF wanted") throw e
-            // Only a drawing failure falls back to vector pages; anything else is the raster attempt's own error.
-            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
+            if (stop(e)) throw e
+            try {
+                writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 0.5f)
+            } catch (e2: Throwable) {
+                if (stop(e2)) throw e2
+                writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
+            }
         }
         return true
     }
@@ -258,6 +264,7 @@ object TemplateExport {
     private fun writeDocument(
         context: Context, destination: android.net.Uri, input: TplInput, note: Note, pages: List<TemplatePagination.Page>,
         widthPt: Int, s: Float, hDp: Float, keepMax: Float, checkpoint: () -> Unit, firstPageOnly: Boolean, rasterize: Boolean,
+        scaleFactor: Float = 1f,
     ) {
         val pdf = android.graphics.pdf.PdfDocument()
         // 2.3.1: the letter's own paper (when not the template's, and not a photo) as one picture for the whole drawing.
@@ -271,7 +278,7 @@ object TemplateExport {
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
                 if (rasterize) {
-                    val scale = templateRasterScale(widthPt, hPt)
+                    val scale = templateRasterScale(widthPt, hPt) * scaleFactor
                     val bmpW = (widthPt * scale).toInt().coerceAtLeast(1)
                     val bmpH = (hPt * scale).toInt().coerceAtLeast(1)
                     val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)

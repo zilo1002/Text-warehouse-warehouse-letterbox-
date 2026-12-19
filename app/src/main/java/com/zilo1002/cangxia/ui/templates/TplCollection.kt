@@ -15,15 +15,20 @@ import com.zilo1002.cangxia.util.tr
 private const val W = 340f
 
 /** One page as drawn: its picture (null when none was chosen) and its words. */
-internal data class CollectionPage(val photo: Bitmap?, val text: String, val photos: List<Bitmap> = listOfNotNull(photo))
+internal data class CollectionPage(val photo: Bitmap?, val text: String, val photos: List<Bitmap> = listOfNotNull(photo), val videoCovers: Set<Int> = emptySet())
 
 /** The pages of [d]: the letter's pages with their photos, or in the market the sample text with the sample pictures. */
 internal fun collectionPages(d: TplInput): List<CollectionPage> {
     val entries = CollectionBook.shown(CollectionBook.parse(d.doc.raw))
     return entries.mapIndexed { k, e ->
         // 2.2.7: every picture of the page (up to 9), drawn as a grid in the same place.
-        val photos = if (d.sample) listOfNotNull(d.photo(k)) else e.anchors.mapNotNull { a -> d.doc.anchorPhotos[a]?.let { d.photo(it) } }
-        CollectionPage(photos.firstOrNull(), InlineMediaAnchors.withoutTokens(e.text).trim(), photos)
+        // 2.4.0: a video's first frame stands in for its cover here too (share picture and PDF included).
+        val resolved = if (d.sample) emptyList() else e.anchors.mapNotNull { a -> d.doc.anchorPhotos[a]?.let { a to d.photo(it) } }
+        // Indices run over the pictures actually drawn, so a missing cover cannot shift a later video's play mark.
+        val pairs = resolved.filter { it.second != null }
+        val photos = if (d.sample) listOfNotNull(d.photo(k)) else pairs.map { it.second!! }
+        val videoCovers = if (d.sample) emptySet() else pairs.mapIndexedNotNull { idx, (a, _) -> if (e.isVideo(a)) idx else null }.toSet()
+        CollectionPage(photos.firstOrNull(), InlineMediaAnchors.withoutTokens(e.text).trim(), photos, videoCovers)
     }
 }
 
@@ -66,10 +71,14 @@ internal fun drawT26(p: TplPainter, d: TplInput): Float {
             val g = 2f
             val cw = (photoS - g * (cols - 1)) / cols; val chh = (photoS - g * (rows - 1)) / rows
             pg.photos.forEachIndexed { k, bmp ->
-                p.cover(bmp, px + (k % cols) * (cw + g), py + (k / cols) * (chh + g), cw, chh, radius = 1f)
+                val gx = px + (k % cols) * (cw + g); val gy = py + (k / cols) * (chh + g)
+                p.cover(bmp, gx, gy, cw, chh, radius = 1f)
+                if (k in pg.videoCovers) drawPlayMark(p, gx + cw / 2f, gy + chh / 2f, minOf(cw, chh) * 0.22f)
             }
-        } else if (pg.photo != null) p.cover(pg.photo, px, py, photoS, photoS, radius = 2f)
-        else drawPicturePlaceholder(p, px, py, photoS, photoS)
+        } else if (pg.photo != null) {
+            p.cover(pg.photo, px, py, photoS, photoS, radius = 2f)
+            if (0 in pg.videoCovers) drawPlayMark(p, px + photoS / 2f, py + photoS / 2f, photoS * 0.2f)
+        } else drawPicturePlaceholder(p, px, py, photoS, photoS)
         p.text(textX, y + 14f, "%02d".format(i + 1), numFont, Tv.RUST)
         p.hline(textX, cardR - 14f, y + 30f, Tv.LINE, .7f)
         wrapped[i].forEachIndexed { k, line -> p.text(textX, y + 38f + k * 19f, line, bodyFont, Tv.INK) }
@@ -77,6 +86,14 @@ internal fun drawT26(p: TplPainter, d: TplInput): Float {
     }
     p.text(W - m, footerY, d.name, p.serif(10.5f), Tv.SUB, "ra")
     return h
+}
+
+/** 2.4.0: the little play mark on a video cover (still drawing, share picture and PDF). */
+internal fun drawPlayMark(p: TplPainter, cx: Float, cy: Float, r: Float) {
+    val ink = TplPainter.hex("#B5523B")
+    val fill = TplPainter.hex("#FBF8F2")
+    p.circle(cx, cy, r, fill = fill)
+    p.polygon(listOf(cx - r * 0.32f to cy - r * 0.45f, cx - r * 0.32f to cy + r * 0.45f, cx + r * 0.55f to cy), fill = ink)
 }
 
 /** An empty picture place: a pale frame with a small mountain-and-sun mark and 图片 under it. */

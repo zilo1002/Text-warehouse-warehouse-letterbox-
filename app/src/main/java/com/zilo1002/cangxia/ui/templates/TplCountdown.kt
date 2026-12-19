@@ -134,7 +134,7 @@ internal fun drawT28(p: TplPainter, d: TplInput): Float {
 
     // The moment, its repeat and its reminder.
     val meta = listOfNotNull(
-        spec.target?.let { Countdown.formatTarget(it) },
+        spec.target?.let { Countdown.formatTarget(it, spec.repeat) },
         countdownRepeatLabel(spec.repeat),
         if (spec.target != null) countdownRemindLabel(spec.remindMinutes) else null,
     ).joinToString("  \u00B7  ")
@@ -143,10 +143,10 @@ internal fun drawT28(p: TplPainter, d: TplInput): Float {
     p.hline(m, W - m, 368f, line, .8f)
     more.forEachIndexed { k, (name, sp) ->
         val y = 368f + k * morePitch
-        val label = name.ifEmpty { sp.target?.let { Countdown.formatTarget(it) } ?: "--" }
+        val label = name.ifEmpty { sp.target?.let { Countdown.formatTarget(it, sp.repeat) } ?: "--" }
         p.text(m + 4f, y + 16f, p.wrap(label, p.serif(12f, 600), W / 2 - m).firstOrNull().orEmpty(), p.serif(12f, 600), ink, "ls")
         p.text(W - m - 4f, y + 16f, countdownText(Countdown.left(sp, now)), p.serif(11.5f), rose, "rs")
-        val sub2 = listOfNotNull(sp.target?.let { Countdown.formatTarget(it) }, countdownRepeatLabel(sp.repeat)).joinToString("  \u00B7  ")
+        val sub2 = listOfNotNull(sp.target?.let { Countdown.formatTarget(it, sp.repeat) }, countdownRepeatLabel(sp.repeat)).joinToString("  \u00B7  ")
         p.text(m + 4f, y + 29f, sub2, p.mono(8.5f), sub, "ls")
         p.hline(m, W - m, y + morePitch, line, .6f)
     }
