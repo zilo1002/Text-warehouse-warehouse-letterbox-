@@ -193,52 +193,66 @@ class SplashAndThemeSettingsTest {
 
     @Test
     fun splashPlaybackKeepsTheWholeFramedPictureWithoutAutoCropping() {
-        // 2.4.8.3, reverting 2.4.8.2: she installed it and a whole chunk of her 9:16 picture was
-        // missing - playback must never crop her photo on its own. What plays is exactly what the
-        // crop page framed (the editor size inside the frame box, centred in the area): at scale 1
-        // an "original" picture shows whole inside its own-aspect box, and only her own saved pinch
-        // zoom ever pushes picture past the frame. Area below is a portrait screen minus the text
-        // strip (360x640); where the frame's aspect differs from the area's, the chosen canvas
-        // colour fills the difference - the accepted price of no automatic cropping.
-        fun editorSize(areaW: Int, areaH: Int, imageW: Int, imageH: Int, ratio: String, scale: Float): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> {
-            val box = splashCropBoxSize(areaW.dp, areaH.dp, splashRatioAspect(ratio, imageW, imageH))
-            return if (splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL)
-                splashCropDisplaySize(box.first, box.second, imageW, imageH, scale)
-            else splashDisplaySize(box.first, box.second, imageW, imageH, scale)
-        }
-        // Tall original (1012x2252): whole picture inside its box, nothing cropped.
+        // 2.4.8.5, from her 2.4.8.4 device recording and her follow-up rules: the system must not
+        // crop her picture - it may only auto-scale it. For original, the picture plays as much of
+        // the canvas as it occupies in preview (the whole picture need not be complete once she has
+        // pinched: whatever the crop canvas shows plays), and 9:16 is the splash canvas's own size,
+        // so both play on the whole canvas instead of a box inside it. Switching to any other preset
+        // also never crops: the picture is re-scaled whole into the new display area and the preview
+        // shows exactly what the crop page framed. Only her saved pinch zoom ever crops.
+        fun playbackSize(areaW: Int, areaH: Int, imageW: Int, imageH: Int, ratio: String, scale: Float): Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp> =
+            splashPlaybackDisplaySize(areaW.dp, areaH.dp, imageW, imageH, ratio, scale)
+        // Original and 9:16: the playback box is the whole canvas area.
+        assertEquals(360.dp, splashPlaybackBoxSize(360.dp, 640.dp, 1012, 2252, "original").first)
+        assertEquals(640.dp, splashPlaybackBoxSize(360.dp, 640.dp, 1012, 2252, "original").second)
+        assertEquals(360.dp, splashPlaybackBoxSize(360.dp, 800.dp, 1600, 900, "9:16").first)
+        assertEquals(800.dp, splashPlaybackBoxSize(360.dp, 800.dp, 1600, 900, "9:16").second)
+        // Tall original (1012x2252): whole picture maximally fit into the full 360x640 canvas.
         val tallBox = splashCropBoxSize(360.dp, 640.dp, splashRatioAspect("original", 1012, 2252))
-        val tall = editorSize(360, 640, 1012, 2252, "original", 1f)
+        val tall = playbackSize(360, 640, 1012, 2252, "original", 1f)
         assertEquals(tallBox.first, tall.first)
         assertEquals(tallBox.second, tall.second)
         // Wide original and a suitable portrait: likewise shown whole at scale 1.
         for ((w, h) in listOf(1600 to 900, 900 to 1200)) {
             val box = splashCropBoxSize(360.dp, 640.dp, splashRatioAspect("original", w, h))
-            val size = editorSize(360, 640, w, h, "original", 1f)
+            val size = playbackSize(360, 640, w, h, "original", 1f)
             assertEquals(box.first, size.first)
             assertEquals(box.second, size.second)
         }
-        // Her own pinch zoom is honoured exactly: scale 2 draws the picture at twice the box,
-        // and only that saved zoom (never playback) crops the overflow.
-        val zoomed = editorSize(360, 640, 1012, 2252, "original", 2f)
+        // Her own pinch zoom is honoured exactly: scale 2 draws the picture at twice the fit
+        // size, and only that saved zoom (never playback) crops the overflow.
+        val zoomed = playbackSize(360, 640, 1012, 2252, "original", 2f)
         assertEquals(tallBox.first * 2f, zoomed.first)
         assertEquals(tallBox.second * 2f, zoomed.second)
-        // The 9:16 case she lost a chunk on: 2.4.8.4 - the preset area only shapes where the
-        // picture plays; at scale 1 a wide picture shows whole inside the 9:16 area (width
-        // fills it, height inside it), never cover-cropped by the area itself.
-        val frame916 = splashCropBoxSize(360.dp, 600.dp, splashRatioAspect("9:16", 1600, 900))
-        assertEquals(337.5f, frame916.first.value, .01f)
-        assertEquals(600f, frame916.second.value, .01f)
-        val preset = editorSize(360, 600, 1600, 900, "9:16", 1f)
-        assertEquals(337.5f, preset.first.value, .01f)
-        assertEquals(189.84f, preset.second.value, .1f)
-        assertTrue(preset.first <= frame916.first && preset.second <= frame916.second)
+        // 9:16 on a 360x600 canvas: fits the full canvas (360x202.5 for a wide picture), not an
+        // inner 9:16 box (337.5x600 -> 337.5x189.84) centred inside it.
+        val preset916 = playbackSize(360, 600, 1600, 900, "9:16", 1f)
+        assertEquals(360f, preset916.first.value, .01f)
+        assertEquals(202.5f, preset916.second.value, .01f)
+        assertTrue(preset916.first <= 360.dp && preset916.second <= 600.dp)
+        // 9:16 on a taller-than-9:16 canvas (360x800): the tall picture fills all 800dp of the
+        // canvas instead of being capped at an inner box's 640dp.
+        val tallFull = playbackSize(360, 800, 1012, 2252, "9:16", 1f)
+        assertEquals(359.5f, tallFull.first.value, .1f)
+        assertEquals(800f, tallFull.second.value, .01f)
+        // Other presets: switching ratio re-scales the whole picture into that preset's maximal
+        // box inside the canvas - no cropping, and the framed slice (incl. her zoom) matches the
+        // crop page exactly. 4:3 box in 360x640 is 360x270; the tall picture fits it whole.
+        assertEquals(360.dp, splashPlaybackBoxSize(360.dp, 640.dp, 1012, 2252, "4:3").first)
+        assertEquals(270.dp, splashPlaybackBoxSize(360.dp, 640.dp, 1012, 2252, "4:3").second)
+        val preset43 = playbackSize(360, 640, 1012, 2252, "4:3", 1f)
+        assertEquals(121.3f, preset43.first.value, .1f)
+        assertEquals(270f, preset43.second.value, .01f)
+        val preset43Zoomed = playbackSize(360, 640, 1012, 2252, "4:3", 2f)
+        assertEquals(242.6f, preset43Zoomed.first.value, .2f)
+        assertEquals(540f, preset43Zoomed.second.value, .01f)
         // Shrinking below scale 1 in the crop page still shrinks the played picture too (her
-        // explicit choice; the chosen canvas colour fills the rest of the frame).
-        val shrunk = editorSize(360, 640, 900, 1200, "original", .5f)
+        // explicit choice; the chosen canvas colour fills the rest of the canvas).
+        val shrunk = playbackSize(360, 640, 900, 1200, "original", .5f)
         assertEquals(180f, shrunk.first.value, .01f)
         assertEquals(240f, shrunk.second.value, .01f)
     }
+
     @Test
     fun splashTextSizeStylesRoundTripAndNormalize() {
         // 2.4.8.3: the splash text under the picture comes in small/medium/large styles;

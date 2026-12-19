@@ -384,15 +384,35 @@ fun splashDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float
 fun splashCropDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float): Pair<Dp, Dp> =
     splashDisplaySize(maxW, maxH, imageW, imageH, scale)
 
+/** 2.4.8.5: the box a picture plays/previews in inside a given area. Original and 9:16 play on the
+ *  whole canvas itself (9:16 is the splash canvas's own size; for original the uploaded picture shows
+ *  in playback as much of the canvas as it occupies in preview, the whole picture need not be complete
+ *  once she has pinched - whatever the crop canvas shows plays). Every other preset plays in a maximal
+ *  box of its own aspect inside the area, so switching ratio only re-scales the picture into the new
+ *  display area (never crops it) and the preview shows exactly what the crop page framed. */
+fun splashPlaybackBoxSize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, ratio: String): Pair<Dp, Dp> {
+    val r = splashNormalizeRatio(ratio)
+    return if (r == SplashConfig.RATIO_ORIGINAL || r == "9:16") maxW to maxH
+    else splashCropBoxSize(maxW, maxH, splashRatioAspect(r, imageW, imageH))
+}
+
+/** 2.4.8.5: a picture's played size in [splashPlaybackBoxSize] - maximally fit at scale 1 (the whole
+ *  picture, auto-scaled to the box) times her saved pinch [scale]; playback never crops beyond her
+ *  own saved zoom. */
+fun splashPlaybackDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, ratio: String, scale: Float): Pair<Dp, Dp> {
+    val (boxW, boxH) = splashPlaybackBoxSize(maxW, maxH, imageW, imageH, ratio)
+    return splashDisplaySize(boxW, boxH, imageW, imageH, scale)
+}
+
 /** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
- *  anything the enlargement pushes past its edges. 2.4.6: a preset [ratio] frames the picture in a crop box of
- *  that aspect (the canvas colour shows around the box) and [offsetX]/[offsetY] pan the picture inside it -
- *  exactly what the crop page below adjusts; "original" frames the picture in its own-aspect box.
- *  2.4.8.3: playback shows exactly this editor framing - it never grows the frame to cover the area
- *  or crops any more of the picture than the user's own saved zoom already does.
- *  2.4.8.4: the ratio presets only shape the display area ([splashCropDisplaySize] now fits the whole
- *  picture at scale 1) - the cover sizing of 2.4.7-2.4.8.3 cropped the picture whenever its aspect
- *  differed from the chosen area's, before she ever pinched. */
+ *  anything the enlargement pushes past its edges.
+ *  2.4.8.5: playback/preview shows the crop page's framing auto-scaled, never cropped by the system.
+ *  The display box is [splashPlaybackBoxSize]: the whole canvas for original and for 9:16 (the splash
+ *  canvas's own size - original fills the fullscreen canvas rather than a box inside it, and whatever
+ *  slice her pinch framed on the crop canvas is what plays, whole picture or not), and a maximal box
+ *  of the chosen aspect for every other preset, so switching ratio re-scales the whole picture into
+ *  the new area and the preview matches the crop page exactly. Pan offsets are fractions of the
+ *  overflow against that box. (2.4.6-2.4.8.4 framed every ratio, original included, in its crop box.) */
 @Composable
 private fun SplashAdaptiveImage(
     bitmap: ImageBitmap,
@@ -404,12 +424,12 @@ private fun SplashAdaptiveImage(
     offsetY: Float = 0f,
 ) {
     BoxWithConstraints(modifier.clip(RectangleShape).background(splashCanvasColor(bgColor)), contentAlignment = Alignment.Center) {
-        val preset = splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL
-        // 2.4.7: original also gets its own-aspect box (the picture fills it exactly at scale 1).
-        // 2.4.8.4: presets fit the whole picture inside their area at scale 1 (see splashCropDisplaySize).
-        val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
-        val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
-            else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+        // 2.4.8.5: box from splashPlaybackBoxSize (whole canvas for original/9:16, the preset's own
+        // maximal box otherwise); fit-maximal at scale 1, only her saved pinch past 1 crops, and pan
+        // offsets are fractions of the overflow against that box - exactly the crop page's framing,
+        // auto-scaled to this area.
+        val (boxW, boxH) = splashPlaybackBoxSize(maxWidth, maxHeight, bitmap.width, bitmap.height, ratio)
+        val (w, h) = splashPlaybackDisplaySize(maxWidth, maxHeight, bitmap.width, bitmap.height, ratio, scale)
         val ox = splashImageOffset(w, boxW, offsetX)
         val oy = splashImageOffset(h, boxH, offsetY)
         val density = LocalDensity.current
@@ -530,7 +550,7 @@ private fun SplashPreviewFloatButtons(
  * 2.4.6: the crop page (点「裁剪调整」进来) - one screen, no scrolling: pinch to zoom and drag to pan the
  *  picture inside its frame, pick a ratio underneath (原图 / 3:2 / 9:16 / ...), then 保存 applies the frame
  *  back to the settings draft (the settings page's own ✓ still persists everything). Back discards here.
- *  What is framed here is exactly what playback shows ([SplashAdaptiveImage] with the same values).
+ *  What is framed here is what playback shows on the full canvas ([SplashAdaptiveImage] with the same scale/offsets).
  */
 @Composable
 private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCancel: () -> Unit, onSave: (SplashConfig) -> Unit) {
