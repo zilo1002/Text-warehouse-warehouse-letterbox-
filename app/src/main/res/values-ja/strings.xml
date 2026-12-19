@@ -1144,6 +1144,12 @@
     <string name="splash_scale_hint">100% では画像全体を表示します。拡大すると、はみ出した部分はスクリーンショットのように切り取られます。</string>
     <string name="splash_bg">キャンバスの背景色</string>
     <string name="splash_bg_hint">画像を縮小したとき、周囲に見える部分はこの色です。</string>
+    <string name="splash_crop">画像を切り抜く／調整</string>
+    <string name="splash_crop_hint">ピンチで拡大縮小、ドラッグで移動、下で比率を選んで保存。</string>
+    <string name="splash_ratio_original">元のまま</string>
+    <string name="splash_text_height">テキスト欄の高さ：%1$s</string>
+    <string name="splash_text_height_auto">自動</string>
+    <string name="splash_text_height_hint">高くすると文字や余白にゆとりが出ます。自動は文字に合わせます。</string>
     <string name="splash_text">下に表示する文字（任意）</string>
     <string name="splash_text_clear">消去</string>
     <string name="splash_preview">プレビュー</string>

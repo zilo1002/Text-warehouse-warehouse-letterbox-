@@ -96,6 +96,46 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashCropDefaultsClampsAndRoundTrips() {
+        val dflt = SplashConfig.parse("{}")
+        assertEquals("original", dflt.ratio)
+        assertEquals(0f, dflt.offsetX, .01f)
+        assertEquals(0f, dflt.offsetY, .01f)
+        assertEquals(0, dflt.textStripDp)
+        val cfg = SplashConfig(scale = 2f, ratio = "9:16", offsetX = .5f, offsetY = -.25f, textStripDp = 120)
+        assertEquals(cfg, SplashConfig.parse(cfg.encode()))
+        val clamped = SplashConfig.parse("{\"ratio\":\"bogus\",\"offsetX\":5,\"offsetY\":-5,\"textStripDp\":999}")
+        assertEquals("original", clamped.ratio)
+        assertEquals(1f, clamped.offsetX, .01f)
+        assertEquals(-1f, clamped.offsetY, .01f)
+        assertEquals(SplashConfig.TEXT_STRIP_MAX, clamped.textStripDp)
+        assertEquals(SplashConfig.TEXT_STRIP_MIN, SplashConfig.parse("{\"textStripDp\":10}").textStripDp)
+    }
+
+    @Test
+    fun splashRatioAndCropBoxMath() {
+        assertEquals(1.5f, splashRatioAspect("3:2", 1600, 900), .01f)
+        assertEquals(.5625f, splashRatioAspect("9:16", 1600, 900), .01f)
+        assertEquals(1600f / 900f, splashRatioAspect("original", 1600, 900), .01f)
+        assertEquals(1600f / 900f, splashRatioAspect("bogus", 1600, 900), .01f)
+        assertEquals(1f, splashRatioAspect("original", 0, 0), .01f)
+        val tall = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("9:16", 1600, 900))
+        assertEquals(360f, tall.first.value, .01f)
+        assertEquals(640f, tall.second.value, .01f)
+        val wide = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("3:2", 1600, 900))
+        assertEquals(360f, wide.first.value, .01f)
+        assertEquals(240f, wide.second.value, .01f)
+        val wide169 = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("16:9", 1600, 900))
+        assertEquals(360f, wide169.first.value, .01f)
+        assertEquals(202.5f, wide169.second.value, .01f)
+        // Pan: a fraction of the half-overflow; no overflow means no room to move.
+        assertEquals(180f, splashImageOffset(720.dp, 360.dp, 1f).value, .01f)
+        assertEquals(90f, splashImageOffset(720.dp, 360.dp, .5f).value, .01f)
+        assertEquals(-90f, splashImageOffset(720.dp, 360.dp, -.5f).value, .01f)
+        assertEquals(0f, splashImageOffset(180.dp, 360.dp, 1f).value, .01f)
+    }
+
+    @Test
     fun theUserThemeKeepsBuiltInIdsAndGroupsButtonColours() {
         val cfg = UserThemeConfig(base = "night", accent = 0xFF3E6FA8.toInt(), transparency = .3f)
         assertEquals(cfg, UserThemeConfig.parse(cfg.encode()))

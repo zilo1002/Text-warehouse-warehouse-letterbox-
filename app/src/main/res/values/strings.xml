@@ -1150,6 +1150,12 @@
     <string name="splash_scale_hint">100% shows the whole picture; enlarge and the overflow is cropped, like a screenshot.</string>
     <string name="splash_bg">Canvas background color</string>
     <string name="splash_bg_hint">When the picture is shrunk, the area showing around it is this color.</string>
+    <string name="splash_crop">Adjust / crop picture</string>
+    <string name="splash_crop_hint">Pinch to zoom, drag to move the picture; pick a ratio below, then save.</string>
+    <string name="splash_ratio_original">Original</string>
+    <string name="splash_text_height">Text strip height: %1$s</string>
+    <string name="splash_text_height_auto">Auto</string>
+    <string name="splash_text_height_hint">Pull it higher for more text or bigger breathing room; Auto wraps the text.</string>
     <string name="splash_text">Text under it (optional)</string>
     <string name="splash_text_clear">Clear</string>
     <string name="splash_preview">Preview</string>

@@ -1144,6 +1144,12 @@
     <string name="splash_scale_hint">100% 完整显示整张图；放大后超出部分会像截图一样裁掉。</string>
     <string name="splash_bg">画布背景颜色</string>
     <string name="splash_bg_hint">图片缩小时，露出的那块就是这个颜色。</string>
+    <string name="splash_crop">裁剪调整图片</string>
+    <string name="splash_crop_hint">双指缩放、拖动移动图片，下方选比例，调好点保存。</string>
+    <string name="splash_ratio_original">原图</string>
+    <string name="splash_text_height">文字区高度：%1$s</string>
+    <string name="splash_text_height_auto">自动</string>
+    <string name="splash_text_height_hint">拉高一点，文字多或想留白时更好看；选自动就按文字高度包住。</string>
     <string name="splash_text">下方文字（可不填）</string>
     <string name="splash_text_clear">清除</string>
     <string name="splash_preview">预览</string>

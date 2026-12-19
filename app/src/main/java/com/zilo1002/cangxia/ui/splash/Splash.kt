@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +70,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -109,9 +113,16 @@ data class SplashConfig(
     val scale: Float = 1f,
     /** 2.4.5: canvas colour shown around the picture when it is shrunk below the fit size (#RRGGBB). */
     val bgColor: String = "#000000",
+    /** 2.4.6: crop frame ratio from the crop page ("original", "3:2", "9:16", ...; see [SplashCropRatios]). */
+    val ratio: String = "original",
+    /** 2.4.6: where the picture sits inside the crop frame, as a fraction of the overflow (-1..1; 0 = centred). */
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+    /** 2.4.6: height of the white text strip under the picture in dp; 0 = auto (wrap the text). */
+    val textStripDp: Int = 0,
 ) {
     fun encode(): String = JSONObject().put("enabled", enabled).put("type", type).put("file", file).put("sound", sound)
-        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).toString()
+        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).toString()
 
     companion object {
         const val MIN_SEC = 1
@@ -120,6 +131,9 @@ data class SplashConfig(
         const val SCALE_MIN = 0.5f
         const val SCALE_MAX = 3f
         const val DEFAULT_BG = "#000000"
+        const val RATIO_ORIGINAL = "original"
+        const val TEXT_STRIP_MIN = 56
+        const val TEXT_STRIP_MAX = 260
 
         fun parse(raw: String?): SplashConfig = runCatching {
             if (raw.isNullOrBlank()) return SplashConfig()
@@ -133,6 +147,10 @@ data class SplashConfig(
                 text = o.optString("text", "").take(MAX_TEXT),
                 scale = o.optDouble("scale", 1.0).toFloat().coerceIn(SCALE_MIN, SCALE_MAX),
                 bgColor = splashNormalizeBgColor(o.optString("bgColor", DEFAULT_BG)),
+                ratio = splashNormalizeRatio(o.optString("ratio", RATIO_ORIGINAL)),
+                offsetX = splashClampOffset(o.optDouble("offsetX", 0.0).toFloat()),
+                offsetY = splashClampOffset(o.optDouble("offsetY", 0.0).toFloat()),
+                textStripDp = splashNormalizeTextStrip(o.optInt("textStripDp", 0)),
             )
         }.getOrDefault(SplashConfig())
     }
@@ -214,6 +232,46 @@ fun splashCanvasColor(hex: String): Color =
 /** 2.4.5: preset canvas colours offered in the splash settings (pure black first, then the font colours). */
 val SplashBgSwatches: List<Pair<String, Color>> = listOf("#000000" to Color.Black) + FontColors
 
+/** 2.4.6: crop frame ratios offered on the crop page, in display order ("original" = the picture's own ratio). */
+val SplashCropRatios = listOf("original", "3:2", "2:3", "9:16", "16:9", "1:1", "4:3", "3:4")
+
+/** 2.4.6: a stored crop ratio; anything unknown falls back to the picture's own ratio. */
+fun splashNormalizeRatio(raw: String?): String =
+    raw?.trim()?.takeIf { it in SplashCropRatios } ?: SplashConfig.RATIO_ORIGINAL
+
+/** 2.4.6: a picture offset inside its crop frame, kept within the overflow either way (-1..1). */
+fun splashClampOffset(v: Float): Float = if (v.isFinite()) v.coerceIn(-1f, 1f) else 0f
+
+/** 2.4.6: the text strip height; 0 stays auto, anything else is kept inside the offered range. */
+fun splashNormalizeTextStrip(dp: Int): Int =
+    if (dp <= 0) 0 else dp.coerceIn(SplashConfig.TEXT_STRIP_MIN, SplashConfig.TEXT_STRIP_MAX)
+
+/** 2.4.6: width/height aspect of a crop ratio frame; "original" uses the picture's own aspect (1:1 if unknown). */
+fun splashRatioAspect(ratio: String, imageW: Int, imageH: Int): Float = when (splashNormalizeRatio(ratio)) {
+    "3:2" -> 3f / 2f
+    "2:3" -> 2f / 3f
+    "16:9" -> 16f / 9f
+    "9:16" -> 9f / 16f
+    "4:3" -> 4f / 3f
+    "3:4" -> 3f / 4f
+    "1:1" -> 1f
+    else -> if (imageW > 0 && imageH > 0) imageW.toFloat() / imageH.toFloat() else 1f
+}
+
+/** 2.4.6: the largest box of [aspect] that fits inside [maxW] x [maxH] (the crop frame on screen). */
+fun splashCropBoxSize(maxW: Dp, maxH: Dp, aspect: Float): Pair<Dp, Dp> {
+    if (maxW <= 0.dp || maxH <= 0.dp || !aspect.isFinite() || aspect <= 0f) return maxW to maxH
+    val boxAspect = maxW.value / maxH.value
+    return if (aspect >= boxAspect) maxW to (maxW / aspect) else (maxH * aspect) to maxH
+}
+
+/** 2.4.6: how far a picture drawn at [display] sits from the centre of a [box] of size [box] - fraction
+ *  [frac] of the half-overflow the enlargement creates, so the picture never pans past its own edges. */
+fun splashImageOffset(display: Dp, box: Dp, frac: Float): Dp {
+    val overflow = if (display > box) display - box else 0.dp
+    return (overflow / 2f) * splashClampOffset(frac)
+}
+
 /** 2.4.5: the size a splash picture takes inside a box of [maxW] x [maxH] - scaled to fit while keeping the
  *  picture's own aspect ratio, so the whole picture shows (a wide picture fills the width, a tall one fills
  *  the height, the rest letterboxes on the black background) instead of [ContentScale.Crop] cutting its edges
@@ -235,13 +293,34 @@ fun splashDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float
 }
 
 /** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
- *  anything the enlargement pushes past its edges. */
+ *  anything the enlargement pushes past its edges. 2.4.6: a preset [ratio] frames the picture in a crop box of
+ *  that aspect (the canvas colour shows around the box) and [offsetX]/[offsetY] pan the picture inside it -
+ *  exactly what the crop page below adjusts; "original" keeps the 2.4.5 full-area behaviour. */
 @Composable
-private fun SplashAdaptiveImage(bitmap: ImageBitmap, scale: Float = 1f, bgColor: String = SplashConfig.DEFAULT_BG, modifier: Modifier = Modifier) {
+private fun SplashAdaptiveImage(
+    bitmap: ImageBitmap,
+    scale: Float = 1f,
+    bgColor: String = SplashConfig.DEFAULT_BG,
+    modifier: Modifier = Modifier,
+    ratio: String = SplashConfig.RATIO_ORIGINAL,
+    offsetX: Float = 0f,
+    offsetY: Float = 0f,
+) {
     BoxWithConstraints(modifier.clip(RectangleShape).background(splashCanvasColor(bgColor)), contentAlignment = Alignment.Center) {
-        val (w, h) = splashDisplaySize(maxWidth, maxHeight, bitmap.width, bitmap.height, scale)
-        Box(Modifier.fillMaxSize().wrapContentSize(Alignment.Center, unbounded = true), contentAlignment = Alignment.Center) {
-            Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(w, h))
+        val preset = splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL
+        val (boxW, boxH) = if (preset) splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height)) else maxWidth to maxHeight
+        val (w, h) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+        val ox = splashImageOffset(w, boxW, offsetX)
+        val oy = splashImageOffset(h, boxH, offsetY)
+        val density = LocalDensity.current
+        Box(Modifier.size(boxW, boxH).clip(RectangleShape), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.size(w, h).graphicsLayer {
+                    translationX = with(density) { ox.toPx() }
+                    translationY = with(density) { oy.toPx() }
+                },
+            )
         }
     }
 }
@@ -285,7 +364,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     onRelease = { it.stopPlayback() },
                 )
-            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize()) }
+            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY) }
             Text(
                 tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
@@ -293,7 +372,8 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
             )
         }
         if (cfg.text.isNotBlank()) Box(
-            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 20.dp),
+            Modifier.fillMaxWidth().let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
+                .background(Color.White).padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 20.dp),
             contentAlignment = Alignment.Center,
         ) { RevealText(cfg.text, reveal.value, Color(0xFF334155)) }
     }
@@ -310,6 +390,94 @@ private fun SplashFloatButton(enabled: Boolean = true, onClick: () -> Unit, cont
 }
 
 /**
+ * 2.4.6: the crop page (点「裁剪调整」进来) - one screen, no scrolling: pinch to zoom and drag to pan the
+ *  picture inside its frame, pick a ratio underneath (原图 / 3:2 / 9:16 / ...), then 保存 applies the frame
+ *  back to the settings draft (the settings page's own ✓ still persists everything). Back discards here.
+ *  What is framed here is exactly what playback shows ([SplashAdaptiveImage] with the same values).
+ */
+@Composable
+private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCancel: () -> Unit, onSave: (SplashConfig) -> Unit) {
+    var scale by remember { mutableStateOf(initial.scale) }
+    var ratio by remember { mutableStateOf(splashNormalizeRatio(initial.ratio)) }
+    var offsetX by remember { mutableStateOf(splashClampOffset(initial.offsetX)) }
+    var offsetY by remember { mutableStateOf(splashClampOffset(initial.offsetY)) }
+    val density = LocalDensity.current
+    fun save() = onSave(initial.copy(scale = scale, ratio = ratio, offsetX = offsetX, offsetY = offsetY))
+    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onCancel) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
+                }
+                Text(tr(R.string.splash_crop), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
+                IconButton(onClick = { save() }) {
+                    Icon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk)
+                }
+            }
+            BoxWithConstraints(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(initial.bgColor), RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val preset = ratio != SplashConfig.RATIO_ORIGINAL
+                val (boxW, boxH) = if (preset) splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height)) else maxWidth to maxHeight
+                val (w, h) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                val ox = splashImageOffset(w, boxW, offsetX)
+                val oy = splashImageOffset(h, boxH, offsetY)
+                Box(
+                    Modifier.size(boxW, boxH).clip(RectangleShape)
+                        .border(1.dp, Color.White.copy(alpha = .55f), RectangleShape)
+                        .pointerInput(ratio, boxW, boxH, bitmap.width, bitmap.height) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                scale = (scale * zoom).coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)
+                                val (dw, dh) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
+                                val overX = with(density) { (dw - boxW).coerceAtLeast(0.dp).toPx() }
+                                val overY = with(density) { (dh - boxH).coerceAtLeast(0.dp).toPx() }
+                                if (overX > 0f) offsetX = splashClampOffset(offsetX + pan.x * 2f / overX)
+                                if (overY > 0f) offsetY = splashClampOffset(offsetY + pan.y * 2f / overY)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(w, h).graphicsLayer {
+                            translationX = with(density) { ox.toPx() }
+                            translationY = with(density) { oy.toPx() }
+                        },
+                    )
+                }
+            }
+            Text(
+                tr(R.string.splash_crop_hint), fontSize = 12.sp, color = Color.Gray,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (r in SplashCropRatios) {
+                    val selected = r == ratio
+                    OutlinedButton(onClick = { ratio = r }) {
+                        Text(
+                            if (r == SplashConfig.RATIO_ORIGINAL) tr(R.string.splash_ratio_original) else r,
+                            color = if (selected) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                }
+            }
+            Button(onClick = { save() }, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(tr(R.string.save))
+            }
+        }
+    }
+}
+
+/**
  * Settings for the opening animation (drawer → 开屏动画), on its own full-screen page (2.4.3, replacing the
  * 2.2.9 dialog): back at the top left, save (✓) at the top right, a large preview with floating buttons for
  * duration / picture / video on its right, and under the preview a separate strip showing the text exactly as
@@ -321,6 +489,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(SplashStore.load(context)) }
     var previewing by remember { mutableStateOf(false) }
+    var cropOpen by remember { mutableStateOf(false) }
     var durationOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -348,6 +517,9 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             SplashOverlay(cfg) { previewing = false }
         }
+    }
+    if (cropOpen && cfg.type == "image") previewPicture?.let { bmp ->
+        SplashCropScreen(bmp, cfg, onCancel = { cropOpen = false }) { updated -> cfg = updated; cropOpen = false }
     }
     if (durationOpen) {
         AlertDialog(
@@ -413,7 +585,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                 onRelease = { it.stopPlayback() },
                             )
                         }
-                    } else previewPicture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize()) }
+                    } else previewPicture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY) }
                     Column(
                         Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -436,7 +608,8 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 // The text's own strip, exactly as playback shows it under the picture (2.4.3).
                 Box(
-                    Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                    Modifier.fillMaxWidth().let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
+                        .background(Color.White, RoundedCornerShape(14.dp)).padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (cfg.text.isBlank()) {
@@ -469,12 +642,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 )
                 if (cfg.type == "image") {
                     Text(tr(R.string.splash_scale, (cfg.scale * 100).toInt()))
-                    Slider(
-                        value = cfg.scale,
-                        valueRange = SplashConfig.SCALE_MIN..SplashConfig.SCALE_MAX,
-                        onValueChange = { cfg = cfg.copy(scale = it.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX)) },
-                    )
-                    Text(tr(R.string.splash_scale_hint), fontSize = 12.sp, color = Color.Gray)
+                    OutlinedButton(onClick = { cropOpen = true }, enabled = cfg.file.isNotEmpty() && previewPicture != null) {
+                        Text(tr(R.string.splash_crop))
+                    }
+                    Text(tr(R.string.splash_crop_hint), fontSize = 12.sp, color = Color.Gray)
                     Spacer(Modifier.height(12.dp))
                     Text(tr(R.string.splash_bg))
                     Spacer(Modifier.height(8.dp))
@@ -511,6 +682,27 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     label = { Text(tr(R.string.splash_text)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     trailingIcon = { if (cfg.text.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(text = "") }) { Text(tr(R.string.splash_text_clear)) } },
                 )
+                if (cfg.text.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tr(
+                                R.string.splash_text_height,
+                                if (cfg.textStripDp > 0) "${cfg.textStripDp}dp" else tr(R.string.splash_text_height_auto),
+                            ),
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (cfg.textStripDp > 0) TextButton(onClick = { cfg = cfg.copy(textStripDp = 0) }) {
+                            Text(tr(R.string.splash_text_height_auto))
+                        }
+                    }
+                    Slider(
+                        value = (if (cfg.textStripDp > 0) cfg.textStripDp else 72).toFloat(),
+                        valueRange = SplashConfig.TEXT_STRIP_MIN.toFloat()..SplashConfig.TEXT_STRIP_MAX.toFloat(),
+                        onValueChange = { cfg = cfg.copy(textStripDp = it.toInt().coerceIn(SplashConfig.TEXT_STRIP_MIN, SplashConfig.TEXT_STRIP_MAX)) },
+                    )
+                    Text(tr(R.string.splash_text_height_hint), fontSize = 12.sp, color = Color.Gray)
+                }
                 if (cfg.file.isNotEmpty()) TextButton(onClick = { previewing = true }) { Text(tr(R.string.splash_preview)) }
             }
         }
