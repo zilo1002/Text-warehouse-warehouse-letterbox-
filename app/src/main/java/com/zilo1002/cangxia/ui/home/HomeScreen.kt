@@ -347,7 +347,7 @@ fun HomeScreen(
             dismissButton = { androidx.compose.material3.TextButton(onClick = { clearCacheSize = null }) { Text(tr(R.string.cancel)) } },
         )
     }
-    if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsDialog(onDismiss = { splashOpen = false })
+    if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsScreen(onDismiss = { splashOpen = false })
     if (userThemeOpen) UserThemeDialog(onSaved = { userThemeOpen = false; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false })
     if (settingsOpen) {
         SettingsDialog(

@@ -14,19 +14,31 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -36,6 +48,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,12 +63,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.CangxiaBackground
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.util.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -143,10 +159,16 @@ object SplashStore {
     }.getOrNull()
 }
 
-/** The text under the picture, revealed character by character ([progress] 0..1), each one fading and rising in. */
+/** The text in the strip under the picture, revealed character by character ([progress] 0..1), each one fading and rising in. 2.4.3: wraps and centres in that strip instead of one row that could run off the screen. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RevealText(text: String, progress: Float, color: Color) {
-    Row {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center,
+        maxItemsInEachRow = Int.MAX_VALUE,
+    ) {
         val n = text.length.coerceAtLeast(1)
         text.forEachIndexed { i, ch ->
             val t = (progress * (n + 2) - i).coerceIn(0f, 1f)
@@ -158,7 +180,7 @@ fun RevealText(text: String, progress: Float, color: Color) {
     }
 }
 
-/** The opening animation over everything; [onFinish] when its time is up or on a tap. */
+/** The opening animation over everything; [onFinish] when its time is up or on a tap. 2.4.3: the picture/video area and the text strip below it are separate regions - the text no longer floats over (and hides part of) the picture; with no text there is no strip and the picture fills the screen as before. */
 @Composable
 fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     val context = LocalContext.current
@@ -180,42 +202,60 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     val picture by produceState<ImageBitmap?>(null, file, cfg.type) {
         value = if (cfg.type == "image") withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.decode(file) } else null
     }
-    Box(
+    Column(
         Modifier.fillMaxSize().alpha(fade.value).background(Color.Black)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
-        contentAlignment = Alignment.Center,
     ) {
-        if (cfg.type == "video") {
-            AndroidView(
-                factory = { ctx ->
-                    android.widget.VideoView(ctx).apply {
-                        setVideoPath(file.absolutePath)
-                        setOnPreparedListener { mp -> mp.isLooping = true; if (!cfg.sound) mp.setVolume(0f, 0f); start() }
-                        setOnErrorListener { _, _, _ -> true }
-                    }
-                },
-                modifier = Modifier.fillMaxSize(),
-                onRelease = { it.stopPlayback() },
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            if (cfg.type == "video") {
+                AndroidView(
+                    factory = { ctx ->
+                        android.widget.VideoView(ctx).apply {
+                            setVideoPath(file.absolutePath)
+                            setOnPreparedListener { mp -> mp.isLooping = true; if (!cfg.sound) mp.setVolume(0f, 0f); start() }
+                            setOnErrorListener { _, _, _ -> true }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    onRelease = { it.stopPlayback() },
+                )
+            } else picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            Text(
+                tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
+                    .background(Color(0x66000000), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
             )
-        } else picture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+        }
         if (cfg.text.isNotBlank()) Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp).background(Color(0x55000000), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
-        ) { RevealText(cfg.text, reveal.value, Color.White) }
-        Text(
-            tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,
-            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
-                .background(Color(0x66000000), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+            Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 20.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) { RevealText(cfg.text, reveal.value, Color(0xFF334155)) }
     }
 }
 
-/** Settings for the opening animation (drawer → 开屏动画). */
+/** One of the small floating buttons on the right of the preview (2.4.3): duration, pick a picture, pick a video. */
 @Composable
-fun SplashSettingsDialog(onDismiss: () -> Unit) {
+private fun SplashFloatButton(enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.size(48.dp).background(Color(0xE6FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/**
+ * Settings for the opening animation (drawer → 开屏动画), on its own full-screen page (2.4.3, replacing the
+ * 2.2.9 dialog): back at the top left, save (✓) at the top right, a large preview with floating buttons for
+ * duration / picture / video on its right, and under the preview a separate strip showing the text exactly as
+ * playback shows it. The controls themselves stay below. Back discards, ✓ saves - same contract as the dialog.
+ */
+@Composable
+fun SplashSettingsScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(SplashStore.load(context)) }
     var previewing by remember { mutableStateOf(false) }
+    var durationOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -233,16 +273,113 @@ fun SplashSettingsDialog(onDismiss: () -> Unit) {
             else cfg = cfg.copy(file = name, type = if (video) "video" else "image", enabled = true)
         }
     }
+    val previewFile = remember(cfg.file) { if (cfg.file.isEmpty()) null else File(SplashStore.dir(context), cfg.file) }
+    val previewPicture by produceState<ImageBitmap?>(null, cfg.file, cfg.type) {
+        val f = previewFile
+        value = if (cfg.type == "image" && f != null) withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.decode(f) } else null
+    }
     if (previewing && cfg.file.isNotEmpty()) {
         Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             SplashOverlay(cfg) { previewing = false }
         }
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(tr(R.string.splash_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+    if (durationOpen) {
+        AlertDialog(
+            onDismissRequest = { durationOpen = false },
+            title = { Text(tr(R.string.splash_duration, cfg.durationSec)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for (sec in SplashConfig.MIN_SEC..SplashConfig.MAX_SEC) {
+                        TextButton(
+                            onClick = { cfg = cfg.copy(durationSec = sec); durationOpen = false },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                tr(R.string.splash_duration, sec),
+                                color = if (sec == cfg.durationSec) MaterialTheme.colorScheme.primary else Color.Unspecified,
+                                fontWeight = if (sec == cfg.durationSec) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { durationOpen = false }) { Text(tr(R.string.cancel)) } },
+        )
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
+                }
+                Text(tr(R.string.splash_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
+                IconButton(onClick = { SplashStore.save(context, cfg); onDismiss() }) {
+                    Icon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk)
+                }
+            }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().height(300.dp).background(Color.Black, RoundedCornerShape(18.dp))
+                        .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (cfg.file.isEmpty()) {
+                        Text(
+                            tr(R.string.splash_hint), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
+                    } else if (cfg.type == "video") {
+                        key(cfg.file) {
+                            AndroidView(
+                                factory = { ctx ->
+                                    android.widget.VideoView(ctx).apply {
+                                        setVideoPath(previewFile?.absolutePath.orEmpty())
+                                        setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
+                                        setOnErrorListener { _, _, _ -> true }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                                onRelease = { it.stopPlayback() },
+                            )
+                        }
+                    } else previewPicture?.let { Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    Column(
+                        Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        SplashFloatButton(onClick = { durationOpen = true }) {
+                            Text("${cfg.durationSec}s", color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                        SplashFloatButton(enabled = !busy, onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) {
+                            Icon(Icons.Default.PhotoLibrary, contentDescription = tr(R.string.splash_pick), tint = Color.Black)
+                        }
+                        SplashFloatButton(enabled = !busy, onClick = {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        }) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = tr(R.string.splash_pick), tint = Color.Black)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                // The text's own strip, exactly as playback shows it under the picture (2.4.3).
+                Box(
+                    Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (cfg.text.isBlank()) {
+                        Text(tr(R.string.splash_text), color = Color.Gray, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    } else {
+                        Text(cfg.text, color = Color(0xFF334155), fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(R.string.splash_enable), modifier = Modifier.weight(1f))
                     Switch(checked = cfg.enabled, onCheckedChange = { cfg = cfg.copy(enabled = it) }, enabled = cfg.file.isNotEmpty())
@@ -271,8 +408,6 @@ fun SplashSettingsDialog(onDismiss: () -> Unit) {
                 )
                 if (cfg.file.isNotEmpty()) TextButton(onClick = { previewing = true }) { Text(tr(R.string.splash_preview)) }
             }
-        },
-        confirmButton = { TextButton(onClick = { SplashStore.save(context, cfg); onDismiss() }) { Text(tr(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
-    )
+        }
+    }
 }
