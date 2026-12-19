@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -313,6 +314,24 @@ fun splashRatioAspect(ratio: String, imageW: Int, imageH: Int): Float = when (sp
     else -> if (imageW > 0 && imageH > 0) imageW.toFloat() / imageH.toFloat() else 1f
 }
 
+/** 2.4.8.6: width/height of the canvas the picture plays on (the screen above the text strip). Original and 9:16
+ *  play on this whole canvas, so the crop page frames them in a box of this aspect - what is framed there is
+ *  what plays, scaled up uniformly (2.4.8.5 framed original in the picture's own box, so a pinch played
+ *  differently). */
+fun splashPlayCanvasAspect(screenWpx: Int, screenHpx: Int, density: Float, cfg: SplashConfig): Float {
+    if (screenWpx <= 0 || screenHpx <= 0 || density <= 0f) return 9f / 16f
+    val stripDp = if (cfg.text.isBlank() || !cfg.textVisible) 0f
+        else if (cfg.textStripDp > 0) cfg.textStripDp.toFloat() else splashTextSizeSp(cfg.textSize) * 1.4f + 40f
+    val h = (screenHpx - stripDp * density).coerceAtLeast(screenHpx * .3f)
+    return screenWpx / h
+}
+
+/** 2.4.8.6: the crop frame aspect for a ratio - the play canvas for original and 9:16, the preset otherwise. */
+fun splashCropFrameAspect(ratio: String, imageW: Int, imageH: Int, canvasAspect: Float): Float {
+    val r = splashNormalizeRatio(ratio)
+    return if (r == SplashConfig.RATIO_ORIGINAL || r == "9:16") canvasAspect else splashRatioAspect(r, imageW, imageH)
+}
+
 /** 2.4.6: the largest box of [aspect] that fits inside [maxW] x [maxH] (the crop frame on screen). */
 fun splashCropBoxSize(maxW: Dp, maxH: Dp, aspect: Float): Pair<Dp, Dp> {
     if (maxW <= 0.dp || maxH <= 0.dp || !aspect.isFinite() || aspect <= 0f) return maxW to maxH
@@ -493,8 +512,10 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
             )
         }
         if (cfg.text.isNotBlank() && cfg.textVisible) Box(
-            Modifier.fillMaxWidth().let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
-                .background(Color.White).padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 20.dp),
+            // 2.4.8.6: white reaches under the navigation bar, the text stays centred in the visible strip at any height.
+            Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding()
+                .let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
+                .padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 20.dp),
             contentAlignment = Alignment.Center,
         ) { RevealText(cfg.text, reveal.value, Color(0xFF334155), cfg.textSize, fontFamily = textFace, fontWeight = if (textWeight == FontWeight.Bold) FontWeight.Bold else FontWeight.Medium) }
     }
@@ -559,6 +580,14 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
     var offsetX by remember { mutableStateOf(splashClampOffset(initial.offsetX)) }
     var offsetY by remember { mutableStateOf(splashClampOffset(initial.offsetY)) }
     val density = LocalDensity.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val canvasAspect = remember(initial.text, initial.textVisible, initial.textStripDp, initial.textSize) {
+        val root = view.rootView
+        val dm = view.resources.displayMetrics
+        val w = root.width.takeIf { it > 0 } ?: dm.widthPixels
+        val h = root.height.takeIf { it > 0 } ?: dm.heightPixels
+        splashPlayCanvasAspect(w, h, dm.density, initial)
+    }
     fun save() = onSave(initial.copy(scale = scale, ratio = ratio, offsetX = offsetX, offsetY = offsetY))
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
@@ -582,13 +611,12 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                 contentAlignment = Alignment.Center,
             ) {
                 val preset = ratio != SplashConfig.RATIO_ORIGINAL
-                val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
+                val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashCropFrameAspect(ratio, bitmap.width, bitmap.height, canvasAspect))
                 // 2.4.8.1: the picture's layout size never changes while gesturing - its scale-1 size
                 // (baseW/baseH) stays fixed and the pinch is applied with graphicsLayer, like the media
                 // viewers in this app. Resizing the layout mid-gesture (2.4.7/2.4.8) made the pinch
                 // feel dead/jumpy on the device, however correct the offset maths looked on paper.
-                val (baseW, baseH) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, 1f)
-                    else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, 1f)
+                val (baseW, baseH) = splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, 1f)
                 val w = baseW * scale
                 val h = baseH * scale
                 val ox = splashImageOffset(w, boxW, offsetX)
@@ -787,7 +815,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val bmp = if (cfg.type == "image") previewPicture else null
                     if (bmp != null) {
-                        val (pBoxW, pBoxH) = splashCropBoxSize(maxWidth, 300.dp, splashRatioAspect(cfg.ratio, bmp.width, bmp.height))
+                        val pv = androidx.compose.ui.platform.LocalView.current
+                        val pDm = pv.resources.displayMetrics
+                        val pCanvas = splashPlayCanvasAspect(pv.rootView.width.takeIf { it > 0 } ?: pDm.widthPixels, pv.rootView.height.takeIf { it > 0 } ?: pDm.heightPixels, pDm.density, cfg)
+                        val (pBoxW, pBoxH) = splashCropBoxSize(maxWidth, 300.dp, splashCropFrameAspect(cfg.ratio, bmp.width, bmp.height, pCanvas))
                         Box(
                             Modifier.size(pBoxW, pBoxH)
                                 .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
