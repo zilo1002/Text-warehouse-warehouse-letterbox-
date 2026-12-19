@@ -138,31 +138,34 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
-    fun splashCoverFillsTheFrameLikeAGalleryEditor() {
-        // 2.4.7, from her two screen recordings: in the gallery editor the frame is drawn first
-        // (the picture's own aspect for original, the chosen ratio otherwise) and the picture
-        // fills it; pinching then moves the picture inside the fixed frame instead of the
-        // fit-sized picture having to overflow the box (and look cropped) to get bigger.
-        // Her tall collage (1012x2252) in a 9:16 frame (360x640): fills the width, height overflows.
+    fun splashPresetRatioAreaShowsTheWholePictureAtScaleOne() {
+        // 2.4.8.4, from her crop-page recording on 2.4.8.3: picking a ratio still cropped her
+        // picture by itself. 2.4.7-2.4.8.3 sized preset pictures by cover, so at scale 1 any
+        // picture whose aspect differed from the area's was auto-cropped before she ever
+        // pinched. The presets only shape the display area now: at scale 1 the whole picture
+        // shows inside it, and only her own pinch past 1 crops.
+        // Her tall collage (1012x2252) in a 9:16 area (360x640): whole picture, height fills, width inside.
         val tallBox = splashCropBoxSize(360.dp, 800.dp, splashRatioAspect("9:16", 1012, 2252))
-        val tallCover = splashCoverSize(tallBox.first, tallBox.second, 1012, 2252)
-        assertEquals(360f, tallCover.first.value, .01f)
-        assertEquals(801.18f, tallCover.second.value, .1f)
-        // A wide picture in the same tall frame: fills the height, width overflows.
-        val wideCover = splashCoverSize(tallBox.first, tallBox.second, 1600, 900)
-        assertEquals(1137.78f, wideCover.first.value, .1f)
-        assertEquals(640f, wideCover.second.value, .01f)
-        // Scale still multiplies the cover size and clamps to the offered range.
+        val tallShown = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, 1f)
+        assertEquals(287.57f, tallShown.first.value, .1f)
+        assertEquals(640f, tallShown.second.value, .01f)
+        assertTrue(tallShown.first <= tallBox.first && tallShown.second <= tallBox.second)
+        // A wide picture in the same tall area: whole picture, width fills, height inside.
+        val wideShown = splashCropDisplaySize(tallBox.first, tallBox.second, 1600, 900, 1f)
+        assertEquals(360f, wideShown.first.value, .01f)
+        assertEquals(202.5f, wideShown.second.value, .01f)
+        assertTrue(wideShown.first <= tallBox.first && wideShown.second <= tallBox.second)
+        // Only her own pinch crops: scale multiplies the fit size and clamps to the offered range.
         val zoomed = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, 2f)
-        assertEquals(720f, zoomed.first.value, .01f)
-        assertEquals(1602.37f, zoomed.second.value, .2f)
+        assertEquals(575.15f, zoomed.first.value, .2f)
+        assertEquals(1280f, zoomed.second.value, .01f)
         val shrunk = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, .5f)
-        assertEquals(180f, shrunk.first.value, .01f)
-        assertEquals(400.59f, shrunk.second.value, .1f)
+        assertEquals(143.79f, shrunk.first.value, .1f)
+        assertEquals(320f, shrunk.second.value, .01f)
         val clamped = splashCropDisplaySize(tallBox.first, tallBox.second, 1012, 2252, 9f)
-        assertEquals(1080f, clamped.first.value, .01f)
+        assertEquals(862.72f, clamped.first.value, .2f)
         // Degenerate dimensions fall back to the full box.
-        val bad = splashCoverSize(360.dp, 640.dp, 0, 900)
+        val bad = splashCropDisplaySize(360.dp, 640.dp, 0, 900, 1f)
         assertEquals(360f, bad.first.value, .01f)
         assertEquals(640f, bad.second.value, .01f)
         // Original: the box has the picture's own aspect, so at scale 1 the picture fills it
@@ -220,15 +223,16 @@ class SplashAndThemeSettingsTest {
         val zoomed = editorSize(360, 640, 1012, 2252, "original", 2f)
         assertEquals(tallBox.first * 2f, zoomed.first)
         assertEquals(tallBox.second * 2f, zoomed.second)
-        // The 9:16 case she lost a chunk on: playback does not grow the frame - a wide picture's
-        // editor display keeps exactly the frame height she chose in the crop page, so no extra
-        // top/bottom chunk is removed beyond the 9:16 frame itself.
+        // The 9:16 case she lost a chunk on: 2.4.8.4 - the preset area only shapes where the
+        // picture plays; at scale 1 a wide picture shows whole inside the 9:16 area (width
+        // fills it, height inside it), never cover-cropped by the area itself.
         val frame916 = splashCropBoxSize(360.dp, 600.dp, splashRatioAspect("9:16", 1600, 900))
         assertEquals(337.5f, frame916.first.value, .01f)
         assertEquals(600f, frame916.second.value, .01f)
         val preset = editorSize(360, 600, 1600, 900, "9:16", 1f)
-        assertEquals(600f, preset.second.value, .01f)
-        assertEquals(1066.67f, preset.first.value, .2f)
+        assertEquals(337.5f, preset.first.value, .01f)
+        assertEquals(189.84f, preset.second.value, .1f)
+        assertTrue(preset.first <= frame916.first && preset.second <= frame916.second)
         // Shrinking below scale 1 in the crop page still shrinks the played picture too (her
         // explicit choice; the chosen canvas colour fills the rest of the frame).
         val shrunk = editorSize(360, 640, 900, 1200, "original", .5f)

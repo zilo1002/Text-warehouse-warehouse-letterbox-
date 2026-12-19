@@ -374,35 +374,25 @@ fun splashDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float
     return (w * s) to (h * s)
 }
 
-/** 2.4.7: cover size inside a box - the picture fills the whole box (overflow cropped) instead of
- *  [splashFitSize] letterboxing it. This is the gallery-editor behaviour the crop page now follows:
- *  the frame has the picture's (or the chosen ratio's) aspect first, the picture fills it, and only
- *  then does pinch/drag move the picture inside the fixed frame. Degenerate sizes fall back to the box. */
-fun splashCoverSize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int): Pair<Dp, Dp> {
-    if (imageW <= 0 || imageH <= 0 || maxW <= 0.dp || maxH <= 0.dp) return maxW to maxH
-    val imageAspect = imageW.toFloat() / imageH.toFloat()
-    val boxAspect = maxW.value / maxH.value
-    return if (imageAspect >= boxAspect) (maxH * imageAspect) to maxH else maxW to (maxW / imageAspect)
-}
 
-/** 2.4.7: the size a picture is drawn at inside a preset-ratio crop box - its cover size
- *  ([splashCoverSize]) times the user's [scale]. At scale 1 the picture fills the frame exactly
- *  (re-entering the crop page shows the saved framing, not a letterboxed thumbnail); pinching out
- *  past 1 crops inside the frame like a gallery editor, pinching below 1 shows the whole picture
- *  inside the frame on the canvas colour. For "original" the box already has the picture's aspect,
- *  so cover and fit coincide and [splashDisplaySize] is used instead. */
-fun splashCropDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float): Pair<Dp, Dp> {
-    val (w, h) = splashCoverSize(maxW, maxH, imageW, imageH)
-    val s = if (scale.isFinite()) scale.coerceIn(SplashConfig.SCALE_MIN, SplashConfig.SCALE_MAX) else 1f
-    return (w * s) to (h * s)
-}
+/** 2.4.8.4: the size a picture is drawn at inside a preset-ratio display area - its fit size
+ *  ([splashDisplaySize]) times the user's [scale]. The ratio presets (9:16, 4:3, ...) only shape the
+ *  display area; they never crop the picture by themselves: at scale 1 the whole picture shows inside
+ *  the area (the canvas colour fills any leftover), and only the user's own pinch past 1 pushes picture
+ *  past the area - she decides what part of the photo shows. 2.4.7-2.4.8.3 used cover sizing here, which
+ *  auto-cropped the picture at scale 1 whenever its aspect differed from the area's. */
+fun splashCropDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, scale: Float): Pair<Dp, Dp> =
+    splashDisplaySize(maxW, maxH, imageW, imageH, scale)
 
 /** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
  *  anything the enlargement pushes past its edges. 2.4.6: a preset [ratio] frames the picture in a crop box of
  *  that aspect (the canvas colour shows around the box) and [offsetX]/[offsetY] pan the picture inside it -
  *  exactly what the crop page below adjusts; "original" frames the picture in its own-aspect box.
  *  2.4.8.3: playback shows exactly this editor framing - it never grows the frame to cover the area
- *  or crops any more of the picture than the user's own saved zoom already does. */
+ *  or crops any more of the picture than the user's own saved zoom already does.
+ *  2.4.8.4: the ratio presets only shape the display area ([splashCropDisplaySize] now fits the whole
+ *  picture at scale 1) - the cover sizing of 2.4.7-2.4.8.3 cropped the picture whenever its aspect
+ *  differed from the chosen area's, before she ever pinched. */
 @Composable
 private fun SplashAdaptiveImage(
     bitmap: ImageBitmap,
@@ -415,8 +405,8 @@ private fun SplashAdaptiveImage(
 ) {
     BoxWithConstraints(modifier.clip(RectangleShape).background(splashCanvasColor(bgColor)), contentAlignment = Alignment.Center) {
         val preset = splashNormalizeRatio(ratio) != SplashConfig.RATIO_ORIGINAL
-        // 2.4.7: original also gets its own-aspect box (the picture fills it exactly at scale 1);
-        // presets fill their box by cover. See splashCropDisplaySize.
+        // 2.4.7: original also gets its own-aspect box (the picture fills it exactly at scale 1).
+        // 2.4.8.4: presets fit the whole picture inside their area at scale 1 (see splashCropDisplaySize).
         val (boxW, boxH) = splashCropBoxSize(maxWidth, maxHeight, splashRatioAspect(ratio, bitmap.width, bitmap.height))
         val (w, h) = if (preset) splashCropDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
             else splashDisplaySize(boxW, boxH, bitmap.width, bitmap.height, scale)
