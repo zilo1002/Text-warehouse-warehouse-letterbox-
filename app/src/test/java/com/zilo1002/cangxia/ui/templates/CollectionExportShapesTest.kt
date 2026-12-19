@@ -91,6 +91,8 @@ class CollectionExportShapesTest {
         checkShape("textonly", (0 until 12).map { CollectionEntry(null, "只有文字没有图片的一页说明内容。".repeat(3)) }, papers)
         // videos mixed + missing covers
         checkShape("videos", (0 until 6).map { i -> CollectionEntry(a(4000 + i), "视频页 $i 的说明", videos = setOf(a(4000 + i))) }, papers)
+        // 2.4.4: a big booklet (60 long pages) — the culled redraw + wrap cache keep its draw pass short
+        checkShape("big60", (0 until 60).map { i -> CollectionEntry(a(10000 + i), "第${i}页。".plus("这是一段很长的收集册背面文字，记录了当时的心情和来龙去脉。".repeat(20))) }, listOf(PdfPaper.A4))
         // empty-ish entries
         checkShape("empty", listOf(CollectionEntry(), CollectionEntry(null, ""), CollectionEntry(a(5000), "")), papers)
     }

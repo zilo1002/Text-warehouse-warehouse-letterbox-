@@ -87,6 +87,11 @@ object TemplateExport {
         chrome: Boolean = false, keepMax: Float = 360f,
         /** 2.3.1 (PDF): the letter's own paper drawn once as a picture, reused for every strip of every page. */
         paper: com.zilo1002.cangxia.ui.paper.PaperRaster? = null,
+        /** 2.4.4 (PDF): dp 范围本条要画的内容（收集册据此跳过条带外的卡片）；默认整篇。 */
+        visibleTop: Float = Float.NEGATIVE_INFINITY,
+        visibleBottom: Float = Float.POSITIVE_INFINITY,
+        /** 2.4.4 (PDF): 画的过程中定期调用，作业被停时在这里中断，不必等画完整页。 */
+        checkpoint: (() -> Unit)? = null,
     ) {
         val renderer = TemplateRenderers.get(input.template.id) ?: return
         val s = widthPx / 340f
@@ -110,7 +115,10 @@ object TemplateExport {
             }
             canvas.restore()
         }
-        val p = TplPainter(canvas, s).also { it.pageH = heightDp; it.chromeOnly = chrome; it.keepMax = keepMax; it.lightInk = input.lightInk }
+        val p = TplPainter(canvas, s).also {
+            it.pageH = heightDp; it.chromeOnly = chrome; it.keepMax = keepMax; it.lightInk = input.lightInk
+            it.visibleTop = visibleTop; it.visibleBottom = visibleBottom; it.tick = checkpoint
+        }
         renderer.draw(p, input)
         if (chrome) return
         val placed = StickerLayer.parse(note.stickers)
@@ -189,6 +197,8 @@ object TemplateExport {
     fun drawPage(
         context: Context, canvas: Canvas, input: TplInput, note: Note, page: TemplatePagination.Page, widthPx: Float, totalDp: Float, keepMax: Float,
         paper: com.zilo1002.cangxia.ui.paper.PaperRaster? = null,
+        /** 2.4.4: 画到一半的停止检查，透传给每条的绘制。 */
+        checkpoint: (() -> Unit)? = null,
     ) {
         val s = widthPx / 340f
         page.segments.forEachIndexed { i, seg ->
@@ -198,7 +208,8 @@ object TemplateExport {
             val extra = if (i < page.segments.lastIndex) 1f else 0f
             canvas.clipRect(0f, seg.dstTop * s, widthPx, (seg.dstTop + seg.height) * s + extra)
             canvas.translate(0f, (seg.dstTop - seg.srcTop) * s)
-            draw(context, canvas, input, note, widthPx, totalDp, chrome = seg.chrome, keepMax = keepMax, paper = paper)
+            draw(context, canvas, input, note, widthPx, totalDp, chrome = seg.chrome, keepMax = keepMax, paper = paper,
+                visibleTop = seg.srcTop, visibleBottom = seg.srcTop + seg.height, checkpoint = checkpoint)
             canvas.restore()
         }
     }
@@ -224,13 +235,13 @@ object TemplateExport {
         fun decodePxFor(budgetBytes: Double): Int {
             val n = templatePhotoPaths(note.body, attachments, includeVideo = note.templateId == com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE).size
             if (n <= 0) return 1400
-            return sqrt(budgetBytes / (4.0 * n)).toInt().coerceIn(300, 1400)
+            return sqrt(budgetBytes / (4.0 * n)).toInt().coerceIn(240, 1400)
         }
         val input = try {
-            prepare(context, note, attachments, decodePxFor(128_000_000.0))
+            prepare(context, note, attachments, decodePxFor(72_000_000.0))
         } catch (e: Throwable) {
             if (stop(e)) throw e
-            prepare(context, note, attachments, decodePxFor(36_000_000.0))
+            prepare(context, note, attachments, decodePxFor(24_000_000.0))
         } ?: return false
         checkpoint()
         val (plan, hDp) = runCatching { plan(context, input, note, paper) }.getOrElse { e ->
@@ -250,23 +261,39 @@ object TemplateExport {
             val h = hDp.takeIf { it > 0f } ?: 600f
             listOf(TemplatePagination.Page(h, listOf(TemplatePagination.Segment(0f, h, 0f)), long = true))
         }
+        // 2.4.4: 收集册大册子在真机仍失败。计时探针确认：分页后每页都把整册重画一遍（换行按字测量、阴影和图片都重做），
+        // 80 页长文光绘制就要 60 多秒、撞导出超时还占着队列。修法是按条带范围跳过画不到的卡片、缓存换行结果、
+        // 绘制中途定期停检，并把首档解码总量从 128MB 降到 72MB。
         // Raster first: the reader and share card prove this drawing on a bitmap, while drawing it straight onto
         // a PDF page can silently drop layer/shadow work without throwing (preview looked invalid, no fallback).
         // 2.4.0 收集册导出失败: a full-size page bitmap can fail on device (very tall page / picture work), so retry
         // the raster pass at half scale before giving up on pictures entirely; vector pages are the last resort.
         // 2.4.1: the half-scale retry also re-decodes the pictures smaller, in case the first decode was the failure.
-        try {
-            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 1f)
+        // 2.4.4: 每档写完都在这儿用 PdfRenderer 读回来校验——真机上出现过写完不报错、读的时候才报
+        // "Unable to load the document!" 的坏文件，旧逻辑直接 return true 让预览当场失败。读不回来的换下一档，
+        // 矢量档也读不回来才把错抛给上层（作业被停的错除外，仍立刻停）。
+        fun tier(block: () -> Unit): Throwable? = try {
+            block()
+            verifyPdfFile(destination)
+            null
         } catch (e: Throwable) {
             if (stop(e)) throw e
-            try {
-                val light = runCatching { prepare(context, note, attachments, decodePxFor(36_000_000.0)) }.getOrNull() ?: input
+            e
+        }
+        var failure = tier {
+            writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 1f)
+        }
+        if (failure != null) {
+            failure = tier {
+                val light = runCatching { prepare(context, note, attachments, decodePxFor(24_000_000.0)) }.getOrNull() ?: input
                 checkpoint()
                 writeDocument(context, destination, light, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = true, scaleFactor = 0.5f)
-            } catch (e2: Throwable) {
-                if (stop(e2)) throw e2
-                writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
             }
+        }
+        if (failure != null) {
+            tier {
+                writeDocument(context, destination, input, note, pages, widthPt, s, hDp, keepMax, checkpoint, firstPageOnly, rasterize = false)
+            }?.let { throw it }
         }
         return true
     }
@@ -280,6 +307,23 @@ object TemplateExport {
         if (widthPt <= 0 || heightPt <= 0) return 2f
         val cap = sqrt(16_000_000.0 / (widthPt.toDouble() * heightPt.toDouble())).toFloat()
         return cap.coerceAtMost(2f).coerceAtLeast(0.1f)
+    }
+
+    /**
+     * 2.4.4: 写完后就地读回来一次（只对本 App 缓存的 file:// 文件做）。PdfRenderer 打不开的坏文件在这里就当失败、
+     * 换下一档兜底，而不是等预览时才报 "Unable to load the document!"。在 PdfJobs 锁内读，和应用里的其他读页串行。
+     */
+    private fun verifyPdfFile(destination: android.net.Uri) {
+        if (destination.scheme != "file") return
+        val file = java.io.File(destination.path ?: return)
+        com.zilo1002.cangxia.ui.preview.PdfJobs.run {
+            check(file.isFile && file.length() > 0L) { "PDF file empty" }
+            android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                android.graphics.pdf.PdfRenderer(fd).use { renderer ->
+                    check(renderer.pageCount > 0) { "PDF has no pages" }
+                }
+            }
+        }
     }
 
     /** Writes [pages] to [destination]: drawn straight onto the PDF pages, or ([rasterize]) page by page as pictures. */
@@ -299,38 +343,43 @@ object TemplateExport {
             val h = hDp.takeIf { it > 0f } ?: 600f
             listOf(TemplatePagination.Page(h, listOf(TemplatePagination.Segment(0f, h, 0f)), long = true))
         }
+        // 2.4.4: 页面位图留到整个 PDF 写完后统一回收（见循环内说明）。
+        val retained = ArrayList<Bitmap>()
+        var retainedBytes = 0L
         try {
             for ((i, pg) in safePages.withIndex()) {
                 checkpoint()
                 val hPt = Math.round(pg.heightDp * s).coerceIn(1, 14400)
                 val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(widthPt, hPt, i + 1).create())
-                var pageBmp: Bitmap? = null
                 if (rasterize) {
                     val scale = templateRasterScale(widthPt, hPt) * scaleFactor
                     val bmpW = (widthPt * scale).toInt().coerceAtLeast(1)
                     val bmpH = (hPt * scale).toInt().coerceAtLeast(1)
                     val bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
-                    pageBmp = bmp
                     try {
                         val bmpCanvas = Canvas(bmp)
                         bmpCanvas.scale(scale, scale)
-                        drawPage(context, bmpCanvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, null)
+                        drawPage(context, bmpCanvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, null, checkpoint)
                         page.canvas.drawBitmap(bmp, null, RectF(0f, 0f, widthPt.toFloat(), hPt.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
                     } catch (e: Throwable) {
                         bmp.recycle()
-                        pageBmp = null
                         throw e
                     }
+                    // 2.4.4: 页面位图留到 pdf.writeTo 写完后统一回收。真机出现过写出的 PDF 读不回来
+                    // ("Unable to load the document!")，而 PdfDocument 是在写文件时才编码页面图片的，
+                    // finishPage 后就回收可能让编码读到已释放的像素。留存超约 96MB 时回收最旧的防爆内存，
+                    // 真被回收影响到的页会由写完后的读回校验发现并换档兜底。
+                    retained += bmp
+                    retainedBytes += bmp.byteCount.toLong()
+                    while (retainedBytes > 96L * 1024 * 1024 && retained.size > 1) {
+                        val old = retained.removeAt(0)
+                        retainedBytes -= old.byteCount.toLong()
+                        old.recycle()
+                    }
                 } else {
-                    drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster)
+                    drawPage(context, page.canvas, input, note, pg, widthPt.toFloat(), hDp, keepMax, raster, checkpoint)
                 }
-                try {
-                    pdf.finishPage(page)
-                } finally {
-                    // 2.4.1: recycle only after finishPage. PdfDocument encodes the page at finish/write time
-                    // and still reads the drawn bitmap until then; recycling earlier can blank the page on device.
-                    pageBmp?.recycle()
-                }
+                pdf.finishPage(page)
                 if (firstPageOnly) break
             }
             checkpoint()
@@ -339,6 +388,7 @@ object TemplateExport {
         } finally {
             pdf.close()
             raster?.release()
+            retained.forEach { it.recycle() }
         }
     }
 }

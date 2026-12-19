@@ -61,6 +61,12 @@ internal fun drawT26(p: TplPainter, d: TplInput): Float {
     var y = top
     pages.forEachIndexed { i, pg ->
         val ch = heights[i]
+        // 2.4.4: PDF 按页写时只画当前条带里的卡片，条带外的整张跳过（画布本来就裁掉，阴影/图片/文字白算）。
+        // 测量与记录时 canvas 为 null、不跳；留 16dp 余量让跨界卡片的阴影边完整画出。
+        if (p.canvas != null && (y + ch < p.visibleTop - 16f || y > p.visibleBottom + 16f)) {
+            y += ch + gap
+            return@forEachIndexed
+        }
         p.shadow(cardL, y, cardR, y + ch, 5f, 2f, 26, 8f)
         p.rect(cardL, y, cardR, y + ch, fill = Tv.CARD, stroke = Tv.LINE, strokeW = 1f, radius = 8f)
         // The picture, framed like a print; an empty frame until one is chosen.

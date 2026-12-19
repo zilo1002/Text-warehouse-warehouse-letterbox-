@@ -47,6 +47,14 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     /** 2.2.6: a shape taller than this (dp) is the page's frame / card, not content (it may run across pages). */
     var keepMax: Float = 360f
 
+    /** 2.4.4 PDF 分页: dp 范围本页条带要画的内容（默认整篇）。收集册据此跳过条带外的卡片，不再每页重画整册。 */
+    var visibleTop: Float = Float.NEGATIVE_INFINITY
+    var visibleBottom: Float = Float.POSITIVE_INFINITY
+
+    /** 2.4.4: PDF 作业画到一半的停止检查（定期调用），作业被停时立刻中断，不必等整页画完。 */
+    var tick: (() -> Unit)? = null
+    private var tickCount = 0
+
     private var backgroundDepth = 0
     private var columnDepth = 0
     private var decorDepth = 0
@@ -143,6 +151,8 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     /** PIL-style text: [anchor] two letters, x (l, m, r) then y (a, m, s, d). Returns the drawn width in dp. */
     fun text(x: Float, y: Float, str: String, font: Font, color: Int, anchor: String = "la", spacing: Float = 0f): Float {
         if (str.isEmpty()) return 0f
+        val t = tick
+        if (t != null && (++tickCount and 255) == 0) t.invoke()
         val p = use(font, color)
         if (spacing != 0f) p.letterSpacing = spacing / font.size
         val w = p.measureText(str)
@@ -175,6 +185,11 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     /** PIL's wrap(): breaks between characters, never before closing punctuation; '\n' starts a new line. */
     fun wrap(str: String, font: Font, maxW: Float): List<String> {
         val p = use(font, Color.BLACK)
+        // 2.4.4: 同一段文字在测量、记录和每一页绘制时都要换行，逐字测量重复几百遍（大册子导出的大头）。
+        // 结果只取决于文字、字体、字号、行宽和缩放，按这些缓存；自定义字体按其 Typeface 身份区分。
+        val faceKey = fontOverride?.let { System.identityHashCode(it) } ?: (p.typeface?.hashCode() ?: 0)
+        val wrapKey = WrapKey(str, font.family, font.size, font.weight, maxW, s, faceKey)
+        synchronized(wrapCache) { wrapCache[wrapKey]?.let { return ArrayList(it) } }
         val lines = ArrayList<String>()
         val cur = StringBuilder()
         for (ch in str) {
@@ -193,6 +208,7 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
             } else cur.append(ch)
         }
         if (cur.isNotEmpty()) lines += cur.toString()
+        synchronized(wrapCache) { wrapCache[wrapKey] = ArrayList(lines) }
         return lines
     }
 
@@ -456,6 +472,14 @@ class TplPainter(val canvas: Canvas?, val s: Float, val width: Float = 340f) {
     }
 
     companion object {
+        /** 2.4.4: 换行结果缓存键（见 wrap）。 */
+        private data class WrapKey(val str: String, val family: TplFonts.Family, val size: Float, val weight: Int, val maxW: Float, val scale: Float, val face: Int)
+
+        /** 2.4.4: 最近的换行结果，超上限淘汰最旧的。导出在 IO 线程、阅读在主线程，用 synchronized 保护。 */
+        private val wrapCache = object : LinkedHashMap<WrapKey, List<String>>(1024, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<WrapKey, List<String>>?): Boolean = size > 2048
+        }
+
         /** A letter or digit of a Latin-style word (kept together when wrapping). */
         fun isWordChar(c: Char): Boolean = (c.isLetterOrDigit() && c.code < 0x2E80) || c == '\'' || c == '\u2019' || c == '-'
 
