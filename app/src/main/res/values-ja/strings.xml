@@ -1321,4 +1321,6 @@
     <string name="note_info_locked">ロック済み</string>
     <string name="note_info_yes">はい</string>
     <string name="note_info_no">いいえ</string>
+    <string name="palette_paper_minimal">紙箋ミニマル</string>
+    <string name="palette_group_global">全体テーマ</string>
 </resources>

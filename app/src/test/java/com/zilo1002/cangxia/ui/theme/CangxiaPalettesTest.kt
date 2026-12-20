@@ -10,8 +10,9 @@ class CangxiaPalettesTest {
         val keys = CangxiaPalettes.options.map { it.key }
         // Stored in preferences: the first three ids never change.
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
-        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "eye_amber", "eye_amber_dark"), keys)
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "paper_minimal", "eye_amber", "eye_amber_dark"), keys)
         // 2.4.0 护眼主题: the two amber themes form their own group; every other theme stays NORMAL.
+        assertEquals(listOf("paper_minimal"), CangxiaPalettes.options.filter { it.category == PaletteCategory.GLOBAL }.map { it.key })
         assertEquals(listOf("eye_amber", "eye_amber_dark"), CangxiaPalettes.options.filter { it.category == PaletteCategory.EYE }.map { it.key })
         assertTrue(CangxiaPalettes.options.filter { it.key != "eye_amber" && it.key != "eye_amber_dark" }.all { it.category == PaletteCategory.NORMAL })
         assertTrue(CangxiaPalettes.options.first { it.key == "eye_amber_dark" }.isDark)
@@ -43,7 +44,7 @@ class CangxiaPalettesTest {
     @Test
     fun twoPointOhFiveThemesHaveCardStylesAndReadableText() {
         val fresh = CangxiaPalettes.options.filter { it.card.onAccent != null }
-        assertEquals(6, fresh.size)
+        assertEquals(7, fresh.size)
         fresh.forEach { p ->
             assertTrue(p.key, contrastRatio(p.ink, p.background) >= 7.0)
             assertTrue(p.key, contrastRatio(p.ink, p.paper) >= 7.0)

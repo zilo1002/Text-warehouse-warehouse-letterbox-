@@ -1321,4 +1321,6 @@
     <string name="note_info_locked">잠김</string>
     <string name="note_info_yes">예</string>
     <string name="note_info_no">아니요</string>
+    <string name="palette_paper_minimal">종이 편지 미니멀</string>
+    <string name="palette_group_global">전체 테마</string>
 </resources>
