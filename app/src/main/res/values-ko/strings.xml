@@ -757,7 +757,9 @@
     <string name="palette_newsprint">옛 신문</string>
     <string name="palette_terminal">터미널</string>
     <string name="palette_frosted">반투명 유리</string>
-    <string name="palette_hark_echo">Hark 에코</string>
+    <string name="palette_hark_echo">에코</string>
+    <string name="palette_cat_day">낮 고양이 편지</string>
+    <string name="palette_cat_night">밤 고양이 편지</string>
     <string name="pdf_options_title">PDF 내보내기</string>
     <string name="pdf_columns">단 나누기</string>
     <string name="pdf_columns_1">1단</string>
@@ -1323,4 +1325,7 @@
     <string name="note_info_no">아니요</string>
     <string name="palette_paper_minimal">종이 편지 미니멀</string>
     <string name="palette_group_global">전체 테마</string>
+    <string name="palette_group_custom">사용자 지정</string>
+    <string name="palette_group_solid">단색</string>
+    <string name="palette_group_series">시리즈 테마</string>
 </resources>

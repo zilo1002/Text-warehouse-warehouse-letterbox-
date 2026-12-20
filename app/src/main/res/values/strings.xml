@@ -763,7 +763,9 @@
     <string name="palette_newsprint">Newsprint</string>
     <string name="palette_terminal">Terminal</string>
     <string name="palette_frosted">Frosted</string>
-    <string name="palette_hark_echo">Hark Echo</string>
+    <string name="palette_hark_echo">Echo</string>
+    <string name="palette_cat_day">Day cat letter</string>
+    <string name="palette_cat_night">Night cat letter</string>
     <string name="pdf_options_title">Export PDF</string>
     <string name="pdf_columns">Columns</string>
     <string name="pdf_columns_1">One</string>
@@ -1329,4 +1331,7 @@
     <string name="note_info_no">No</string>
     <string name="palette_paper_minimal">Paper minimal</string>
     <string name="palette_group_global">Global themes</string>
+    <string name="palette_group_custom">Custom</string>
+    <string name="palette_group_solid">Solid colors</string>
+    <string name="palette_group_series">Series themes</string>
 </resources>

@@ -757,7 +757,9 @@
     <string name="palette_newsprint">古新聞</string>
     <string name="palette_terminal">ターミナル</string>
     <string name="palette_frosted">すりガラス</string>
-    <string name="palette_hark_echo">Hark・エコー</string>
+    <string name="palette_hark_echo">エコー</string>
+    <string name="palette_cat_day">白日の猫信</string>
+    <string name="palette_cat_night">夜の猫信</string>
     <string name="pdf_options_title">PDFを書き出す</string>
     <string name="pdf_columns">段組み</string>
     <string name="pdf_columns_1">1段</string>
@@ -1323,4 +1325,7 @@
     <string name="note_info_no">いいえ</string>
     <string name="palette_paper_minimal">紙箋ミニマル</string>
     <string name="palette_group_global">全体テーマ</string>
+    <string name="palette_group_custom">カスタム</string>
+    <string name="palette_group_solid">単色</string>
+    <string name="palette_group_series">シリーズテーマ</string>
 </resources>

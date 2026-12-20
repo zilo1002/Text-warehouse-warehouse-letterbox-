@@ -757,7 +757,9 @@
     <string name="palette_newsprint">舊報紙</string>
     <string name="palette_terminal">終端綠</string>
     <string name="palette_frosted">毛玻璃</string>
-    <string name="palette_hark_echo">Hark·回響</string>
+    <string name="palette_hark_echo">回響</string>
+    <string name="palette_cat_day">白日咪信</string>
+    <string name="palette_cat_night">夜裡咪信</string>
     <string name="pdf_options_title">匯出 PDF</string>
     <string name="pdf_columns">分欄</string>
     <string name="pdf_columns_1">一欄</string>
@@ -1323,4 +1325,7 @@
     <string name="note_info_no">否</string>
     <string name="palette_paper_minimal">紙箋極簡</string>
     <string name="palette_group_global">全局主題</string>
+    <string name="palette_group_custom">自訂</string>
+    <string name="palette_group_solid">純色</string>
+    <string name="palette_group_series">系列主題</string>
 </resources>

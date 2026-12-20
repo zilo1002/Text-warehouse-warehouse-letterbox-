@@ -9,6 +9,7 @@ import com.zilo1002.cangxia.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
@@ -158,53 +160,51 @@ internal fun SettingsDialog(
                 "appearance" -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                     Text(tr(R.string.appearance_hint))
                     Spacer(Modifier.height(8.dp))
+                    Text(tr(R.string.palette_group_custom), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(4.dp))
                     // 2.2.9 自定义主题: the writer's own theme first (choose it, or open its editor).
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         val user = CangxiaPalettes.userPalette
                         RadioButton(selected = selectedPalette == com.zilo1002.cangxia.ui.theme.UserTheme.KEY, enabled = user != null,
-                            onClick = { onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) })
+                            onClick = {
+                                if (selectedPalette != com.zilo1002.cangxia.ui.theme.UserTheme.KEY) {
+                                    onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
+                                }
+                            })
                         if (user != null) PaletteSwatch(user)
                         Text(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f))
                         androidx.compose.material3.TextButton(onClick = onCustomTheme) { Text(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit)) }
                     }
-                    CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.NORMAL }.forEach { palette ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
-                            PaletteSwatch(palette)
-                            Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
-                        }
-                    }
-                    // 2.4.9.4 全局主题: whole-app looks, grouped on their own.
                     Spacer(Modifier.height(12.dp))
-                    Text(tr(R.string.palette_group_global), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(4.dp))
-                    CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL }.forEach { palette ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
-                            PaletteSwatch(palette)
-                            Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
-                        }
-                    }
-                    // 2.4.0 护眼色主题: the amber anti-blue-light themes, grouped on their own.
+                    // 2.4.9.5 主题分类: 纯色 is warm..matcha, 系列主题 is kraft..hark_echo plus the two cat themes;
+                    // the existing 全局主题 and 护眼主题 groups stay below so no theme is lost. Two per row in each group.
+                    PaletteChoiceGroup(
+                        titleRes = R.string.palette_group_solid,
+                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.SOLID },
+                        selectedPalette = selectedPalette,
+                        onPaletteChange = onPaletteChange,
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Text(tr(R.string.palette_group_eye), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(4.dp))
-                    CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE }.forEach { palette ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
-                            PaletteSwatch(palette)
-                            Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
-                        }
-                    }
+                    PaletteChoiceGroup(
+                        titleRes = R.string.palette_group_series,
+                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.SERIES },
+                        selectedPalette = selectedPalette,
+                        onPaletteChange = onPaletteChange,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    PaletteChoiceGroup(
+                        titleRes = R.string.palette_group_global,
+                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL },
+                        selectedPalette = selectedPalette,
+                        onPaletteChange = onPaletteChange,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    PaletteChoiceGroup(
+                        titleRes = R.string.palette_group_eye,
+                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE },
+                        selectedPalette = selectedPalette,
+                        onPaletteChange = onPaletteChange,
+                    )
                     // 2.4.0 定时护眼: eye protection follows this window instead of the manual switch.
                     Spacer(Modifier.height(16.dp))
                     Text(tr(R.string.eye_schedule_title), style = MaterialTheme.typography.titleSmall)
@@ -286,6 +286,42 @@ internal fun SettingsDialog(
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
     )
+}
+
+/**
+ * 2.4.9.5: one theme group in the appearance settings, two choices per row.
+ * The row is the single selectable surface (the radio is display-only), and re-tapping the
+ * palette already selected does nothing, so switching themes cannot fire twice and flash.
+ */
+@Composable
+private fun PaletteChoiceGroup(
+    titleRes: Int,
+    palettes: List<CangxiaPaletteOption>,
+    selectedPalette: String,
+    onPaletteChange: (String) -> Unit,
+) {
+    if (palettes.isEmpty()) return
+    Text(tr(titleRes), style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    palettes.chunked(2).forEach { pair ->
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            pair.forEach { palette ->
+                val selected = selectedPalette == palette.key
+                Row(
+                    modifier = Modifier.weight(1f)
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = { if (!selected) onPaletteChange(palette.key) })
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected, onClick = null, modifier = Modifier.size(24.dp))
+                    PaletteSwatch(palette, compact = true)
+                    Text(tr(palette.nameRes), modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false))
+                }
+            }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(2.dp))
+    }
 }
 
 /** One place for everything backup: export, restore and the weekly automatic backup. */
@@ -374,18 +410,19 @@ internal fun RestoreSummaryDialog(
 
 /** Small preview of a palette: its background, a sheet of its paper with an ink line, and its accent. */
 @Composable
-internal fun PaletteSwatch(palette: CangxiaPaletteOption) {
+internal fun PaletteSwatch(palette: CangxiaPaletteOption, compact: Boolean = false) {
     Box(
-        Modifier.size(width = 52.dp, height = 32.dp).clip(RoundedCornerShape(7.dp))
+        Modifier.size(width = if (compact) 38.dp else 52.dp, height = if (compact) 24.dp else 32.dp).clip(RoundedCornerShape(7.dp))
             .themeBackdrop(palette).border(1.dp, palette.border, RoundedCornerShape(7.dp)),
     ) {
         Box(
-            Modifier.padding(start = 6.dp, top = 6.dp).size(width = 30.dp, height = 20.dp)
+            Modifier.padding(start = if (compact) 4.dp else 6.dp, top = if (compact) 4.dp else 6.dp)
+                .size(width = if (compact) 22.dp else 30.dp, height = if (compact) 14.dp else 20.dp)
                 .clip(RoundedCornerShape(3.dp)).background(palette.paper),
         ) {
-            Box(Modifier.padding(start = 4.dp, top = 5.dp).size(width = 18.dp, height = 2.dp).background(palette.ink))
-            Box(Modifier.padding(start = 4.dp, top = 11.dp).size(width = 12.dp, height = 2.dp).background(palette.muted))
+            Box(Modifier.padding(start = if (compact) 3.dp else 4.dp, top = if (compact) 3.dp else 5.dp).size(width = if (compact) 12.dp else 18.dp, height = 2.dp).background(palette.ink))
+            Box(Modifier.padding(start = if (compact) 3.dp else 4.dp, top = if (compact) 7.dp else 11.dp).size(width = if (compact) 8.dp else 12.dp, height = 2.dp).background(palette.muted))
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp).size(11.dp).clip(CircleShape).background(palette.accent))
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = if (compact) 3.dp else 5.dp, bottom = if (compact) 3.dp else 5.dp).size(if (compact) 8.dp else 11.dp).clip(CircleShape).background(palette.accent))
     }
 }
