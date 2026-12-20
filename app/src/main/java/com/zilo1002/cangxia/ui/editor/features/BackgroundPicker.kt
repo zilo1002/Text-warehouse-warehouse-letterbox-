@@ -1,6 +1,8 @@
 package com.zilo1002.cangxia.ui.editor.features
 
 import com.zilo1002.cangxia.util.tr
+import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
+import com.zilo1002.cangxia.ui.theme.ThemePattern
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -167,6 +169,15 @@ fun backgroundColors(key: String): Pair<Color, Color> {
     }
     return background to text
 }
+
+// 2.4.9.6 sheets replication: cat theme + default paper -> theme ground/panel + ink.
+// panel=true: editor panel colour; false: reader ground. Other papers keep their own colours.
+fun catThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Boolean): Pair<Color, Color>? =
+    if (palette.pattern == ThemePattern.CATS &&
+        com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
+    ) {
+        (if (panel) palette.paper else palette.background) to palette.ink
+    } else null
 
 /**
  * Bottom sheet for picking the letter-paper background.

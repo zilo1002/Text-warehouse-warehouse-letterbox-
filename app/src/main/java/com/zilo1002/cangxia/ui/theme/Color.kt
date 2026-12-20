@@ -43,6 +43,8 @@ data class ThemeCardStyle(
     val warmShadow: Boolean = false,
     val glass: Boolean = false,
     val onAccent: Color? = null,
+    /** 2.4.9.6 小猫主题: draw the small paw mark on home cards so the cat identity shows on every letter. */
+    val pawMark: Boolean = false,
 )
 
 /** Appearance is a local preference; all record data remains unchanged. */
@@ -166,15 +168,15 @@ object CangxiaPalettes {
             key = "cat_day", category = PaletteCategory.SERIES, nameRes = R.string.palette_cat_day,
             background = Color(0xFFFAF7EF), paper = Color(0xFFFFFEFA), ink = Color(0xFF1D1D1B),
             muted = Color(0xFF655F55), accent = Color(0xFFD3D92B), accentDark = Color(0xFF4C5A18),
-            accentSoft = Color(0xFFEEF0CE), border = Color(0xFFDDD7C8), pattern = ThemePattern.FIBER,
-            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x331D1D1B), stripe = listOf(Color(0xFFD3D92B)), warmShadow = true, onAccent = Color(0xFF1D1D1B)),
+            accentSoft = Color(0xFFEEF0CE), border = Color(0xFFDDD7C8), pattern = ThemePattern.CATS,
+            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x331D1D1B), stripe = listOf(Color(0xFFD3D92B)), warmShadow = true, onAccent = Color(0xFF1D1D1B), pawMark = true),
         ),
         CangxiaPaletteOption(
             key = "cat_night", category = PaletteCategory.SERIES, nameRes = R.string.palette_cat_night,
             background = Color(0xFF222124), paper = Color(0xFF2E2D30), ink = Color(0xFFF5EDDC),
             muted = Color(0xFFC9BFA9), accent = Color(0xFFDCE33A), accentDark = Color(0xFFB7BE2A),
-            accentSoft = Color(0xFF3C3C28), border = Color(0xFF48443E), isDark = true, pattern = ThemePattern.FIBER,
-            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x33F5EDDC), stripe = listOf(Color(0xFFDCE33A)), onAccent = Color(0xFF211C12)),
+            accentSoft = Color(0xFF3C3C28), border = Color(0xFF48443E), isDark = true, pattern = ThemePattern.CATS,
+            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x33F5EDDC), stripe = listOf(Color(0xFFDCE33A)), onAccent = Color(0xFF211C12), pawMark = true),
         ),
         // 2.4.9.4 全局主题 · 纸笺极简 (UI scheme A): warm paper white, ink, one caramel accent,
         // soft shadows instead of outlines, larger corners, faint letter lines.

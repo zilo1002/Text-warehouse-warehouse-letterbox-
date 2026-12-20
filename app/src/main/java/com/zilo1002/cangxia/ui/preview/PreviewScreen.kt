@@ -129,6 +129,8 @@ import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.CangxiaBackground
+import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
@@ -174,6 +176,14 @@ private fun parseHexColor(hex: String, fallback: Color): Color {
     }
 }
 
+/** 2.4.9.6: the already-loaded copy of a letter, so the reader's first frame is the letter itself
+ *  instead of a blank default-paper frame that flips when the database read lands. */
+internal fun seedNoteFor(noteId: Long, notes: List<Note>): Note? = notes.firstOrNull { it.id == noteId }
+
+/** 2.4.9.6: one letter's attachments from the already-loaded stream, in display order. */
+internal fun seedAttachmentsFor(noteId: Long, all: List<Attachment>): List<Attachment> =
+    all.filter { it.noteId == noteId }.sortedBy { it.position }
+
 /** Split a note's comma-joined tags into a clean list (no '#', no blanks). */
 private fun tagsOf(note: Note): List<String> =
     note.tags.split(",")
@@ -210,10 +220,10 @@ fun PreviewScreen(
     /** 1.6.6: show the paper's fold creases (only for a letter opened from 信封抽取 / 信封叠放). */
     showFold: Boolean = false,
 ) {
-    var note by remember { mutableStateOf<Note?>(null) }
+    var note by remember(noteId) { mutableStateOf(seedNoteFor(noteId, viewModel.notes.value)) }
     // 2.0.8: the first tick after opening keeps one history version of the letter before it.
     var tickedSinceOpen by remember { mutableStateOf(false) }
-    var attachments by remember { mutableStateOf<List<Attachment>>(emptyList()) }
+    var attachments by remember(noteId) { mutableStateOf(seedAttachmentsFor(noteId, viewModel.allAttachments.value)) }
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -529,10 +539,15 @@ fun PreviewScreen(
 
     val current = note
     val backgroundKey = current?.backgroundKey ?: "paper"
-    val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)
+    val (plainBackgroundColor, plainPaperTextColor) = backgroundColors(backgroundKey)
+    // 2.4.9.6 sheets replication: default paper follows the cat theme ground + ink.
+    val catPaperColors = com.zilo1002.cangxia.ui.editor.features.catThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
+    val backgroundColor = catPaperColors?.first ?: plainBackgroundColor
+    val paperTextColor = catPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole reader (the whole pane in 双栏阅读), fixed behind the scrolling text.
     val photoPath = current?.envelopeBackgroundPath.orEmpty()
     val hasPhoto = hasPhotoBackground(backgroundKey, photoPath)
+    val catFollow = catPaperColors != null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(photoPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
@@ -542,7 +557,9 @@ fun PreviewScreen(
     // 1.9.1: full screen always goes edge to edge, like the editor (1.9.0), so both top bars sit at the same height.
     EdgeToEdgeWhile(enabled = !inPane, lightIcons = photoColors?.lightText ?: com.zilo1002.cangxia.ui.editor.features.isSoftPaper(paperTextColor))
     // Keep the selected paper while applying the warm eye-protection tint to every background.
-    val pageBackground = if (eyeProtection) {
+    // 2.4.9.6: with no letter seeded yet, start from the theme background (not the default paper
+    // colour) so the first frame cannot flash a different paper before the letter arrives.
+    val pageBackground = if (current == null) CangxiaBackground else if (eyeProtection) {
         Color(
             red = backgroundColor.red * 0.64f + CangxiaEyeProtectBackground.red * 0.36f,
             green = backgroundColor.green * 0.64f + CangxiaEyeProtectBackground.green * 0.36f,
@@ -821,10 +838,11 @@ fun PreviewScreen(
                     modifier = Modifier
                         .fillMaxWidth(foldPaperWidthFraction(c.foldPaperSize))
                         .heightIn(min = foldPaperHeightDp(c.foldPaperSize))
-                        .align(Alignment.CenterHorizontally),
+                        .align(Alignment.CenterHorizontally)
+                        .then(if (catFollow) Modifier.themeBackdrop(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, drawBackground = false, catLedgeInsetDp = 22f, catAlpha = .96f) else Modifier),
                 ) {
                     // With an uploaded picture there is no boxed page: the text sits on the full-screen picture.
-                    if (!hasPhoto) Box(Modifier.matchParentSize().background(backgroundColor))
+                    if (!hasPhoto && !catFollow) Box(Modifier.matchParentSize().background(backgroundColor))
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = true)
                     // 2.2.6 版面适配纸: below the last line the page goes on ruled, on the same grid as the text.
                     var readerRulesBelow by remember { mutableStateOf(0f) }
@@ -1201,7 +1219,9 @@ fun PreviewScreen(
             val bleedBounds = remember { MediaBleedBounds() }
             ProvideMediaBleed(bleedBounds) {
             // 2.4.0: the template lookup sits above the scroll column so paged reading can tell plain letters apart.
-            val letterTemplate by produceState<com.zilo1002.cangxia.data.templates.LetterTemplate?>(null, current.templateId) {
+            val letterTemplate by produceState<com.zilo1002.cangxia.data.templates.LetterTemplate?>(
+                com.zilo1002.cangxia.ui.templates.TemplateCatalog.peekLoaded(current.templateId), current.templateId,
+            ) {
                 value = if (current.templateId.isEmpty()) null
                 else withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.templates.TemplateCatalog.get(context, current.templateId) }
             }

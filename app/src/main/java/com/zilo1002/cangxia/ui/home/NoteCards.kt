@@ -62,6 +62,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
@@ -215,6 +216,7 @@ internal fun NoteCard(
                 Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
             }
             if (style.echoIcon) EchoMark(palette.accent, Modifier.padding(end = 6.dp))
+            if (style.pawMark) PawMark(readableInk(palette.accent, surface), Modifier.padding(end = 6.dp))
             if (note.pinnedAt > 0) PinnedMark(noteTextColor.copy(alpha = .78f), Modifier.padding(end = 6.dp))
             val moodIcon = moodEmoji(note.mood)
             if (moodIcon.isNotEmpty()) {
@@ -302,6 +304,18 @@ private fun Modifier.themeCardStripe(colors: List<Color>): Modifier = if (colors
         }
     }
     onDrawBehind { rects.forEach { (c, r) -> drawRect(c, r.topLeft, r.size) } }
+}
+
+/** 2.4.9.6 小猫主题: a small paw in the card's top row, so every letter carries the cat identity. */
+@Composable
+private fun PawMark(color: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.size(15.dp)) {
+        val w = size.width; val h = size.height
+        drawOval(color, androidx.compose.ui.geometry.Offset(w * .22f, h * .48f), androidx.compose.ui.geometry.Size(w * .56f, h * .42f))
+        drawOval(color, androidx.compose.ui.geometry.Offset(w * .02f, h * .20f), androidx.compose.ui.geometry.Size(w * .24f, h * .32f))
+        drawOval(color, androidx.compose.ui.geometry.Offset(w * .38f, h * .08f), androidx.compose.ui.geometry.Size(w * .24f, h * .34f))
+        drawOval(color, androidx.compose.ui.geometry.Offset(w * .74f, h * .20f), androidx.compose.ui.geometry.Size(w * .24f, h * .32f))
+    }
 }
 
 /** 2.0.5 Hark·回响: three orange sound-wave arcs. */

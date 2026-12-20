@@ -479,6 +479,12 @@ class MainActivity : ComponentActivity() {
                             navArgument("noteId") { type = NavType.LongType },
                             navArgument("originView") { type = NavType.StringType; defaultValue = "home" },
                         ),
+                        // 2.4.9.6: opening a letter is instant too — the 120ms cross-fade showed the
+                        // leaving screen over the reader's first frame and read as a flash.
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
                     ) { backStackEntry -> LeavingScreenGuard {
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
                         val originView = backStackEntry.arguments?.getString("originView") ?: "home"
@@ -581,4 +587,5 @@ private fun returnPickedTemplate(navController: androidx.navigation.NavHostContr
 
 /** 1.8.8: the 关于 page route ("about?update={update}"). */
 /** Screens opened from the drawer that appear at once, with no cross-fade over home (关于, 使用手册). */
-internal fun String?.isInstantRoute(): Boolean = this?.startsWith("about") == true || this == "manual"
+internal fun String?.isInstantRoute(): Boolean =
+    this?.startsWith("about") == true || this == "manual" || this?.startsWith("preview/") == true

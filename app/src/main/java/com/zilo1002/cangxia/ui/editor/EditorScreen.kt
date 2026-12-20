@@ -31,6 +31,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -1059,9 +1060,14 @@ fun EditorScreen(
     val useBlockLayout = needsBlockLayout || blockLayoutSticky
 
     // Page background + text colour (see the precedence note above).
-    val (backgroundColor, paperTextColor) = backgroundColors(backgroundKey)
+    val (plainBackgroundColor, plainPaperTextColor) = backgroundColors(backgroundKey)
+    // 2.4.9.6 sheets replication: default paper follows the cat theme panel + ink.
+    val catPaperColors = com.zilo1002.cangxia.ui.editor.features.catThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
+    val backgroundColor = catPaperColors?.first ?: plainBackgroundColor
+    val paperTextColor = catPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole screen behind the editor; text colour follows the picture.
     val hasPhoto = hasPhotoBackground(backgroundKey, envelopeBackgroundPath)
+    val catFollow = catPaperColors != null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(envelopeBackgroundPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
@@ -1199,6 +1205,20 @@ fun EditorScreen(
             )
         },
         bottomBar = {
+            Column {
+            if (catFollow) {
+                // 2.4.9.6: the sheet's wobbly rule above the toolbar.
+                Box(Modifier.fillMaxWidth().height(12.dp).drawBehind {
+                    val wave = androidx.compose.ui.graphics.Path()
+                    var xx = 0f
+                    wave.moveTo(0f, size.height / 2)
+                    while (xx < size.width) {
+                        xx += 22.dp.toPx()
+                        wave.lineTo(xx, size.height / 2 + kotlin.math.sin(xx * .05f) * 1.6.dp.toPx())
+                    }
+                    drawPath(wave, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.accent.copy(alpha = .6f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                })
+            }
             when (panel) {
                 "emoji" -> EmojiPanel(
                     onPicked = { insertAtCursor(it) },
@@ -1227,6 +1247,7 @@ fun EditorScreen(
                     onRedo = ::redo,
                     onChangeTemplate = onChangeTemplate,
                 )
+            }
             }
         },
     ) { padding ->
@@ -1403,7 +1424,19 @@ fun EditorScreen(
                     .heightIn(min = 640.dp)
                     .onGloballyPositioned { layoutRefs[1] = it }
                     // With an uploaded picture the page is transparent: the picture behind the whole screen shows.
-                    .background(if (hasPhoto) Color.Transparent else backgroundColors(backgroundKey).first),
+                    .background(if (hasPhoto) Color.Transparent else backgroundColor)
+                    // 2.4.9.6: the sheet's yellow wobbly margin line inside the paper.
+                    .then(if (catFollow) Modifier.drawBehind {
+                        val margin = androidx.compose.ui.graphics.Path()
+                        var yy = 0f
+                        margin.moveTo(30.dp.toPx(), 0f)
+                        while (yy < size.height) {
+                            yy += 26.dp.toPx()
+                            margin.lineTo(30.dp.toPx() + kotlin.math.sin(yy * .02f) * 2.dp.toPx(), minOf(yy, size.height))
+                        }
+                        drawPath(margin, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.accent.copy(alpha = .55f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    } else Modifier),
+
             ) {
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE)

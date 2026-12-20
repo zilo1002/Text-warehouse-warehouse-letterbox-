@@ -4,6 +4,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -17,13 +18,15 @@ import kotlin.random.Random
 
 /** 1.9.0 主题: the pattern a theme draws behind the home screen (quiet, under the letters). */
 enum class ThemePattern { NONE, LINES, GRID, DOTS, CROSS, GINGHAM, WAVES, PETALS, STARS, GALAXY,
-    /** 2.0.5 */ AIRMAIL, FIBER, NEWSPRINT, SCANLINES, GLASS_BLOBS, RIPPLE }
+    /** 2.0.5 */ AIRMAIL, FIBER, NEWSPRINT, SCANLINES, GLASS_BLOBS, RIPPLE,
+    /** 2.4.9.6 小猫主题: rough scribbles, sparse paw prints and (on a full screen) a cat peeking over the bottom edge. */
+    CATS }
 
 /**
  * Paints the theme's background colour and its pattern. The pattern's path is built once per size (drawWithCache),
  * so scrolling and recomposition cost nothing extra.
  */
-fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolean = true): Modifier = drawWithCache {
+fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolean = true, catLedgeInsetDp: Float = 72f, catAlpha: Float = 1f): Modifier = drawWithCache {
     // Theme-list thumbnails are tiny: shrink the pattern so it still reads as the theme.
     val unit = density * (if (size.width < 160f * density) .45f else 1f)
     val w = size.width
@@ -84,6 +87,142 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
             extras += {
                 drawPath(red, redC); drawPath(blue, blueC)
                 drawPath(stamp, stampC, style = stampStroke)
+            }
+        }
+        ThemePattern.CATS -> {
+            // Stronger, wobbly hand-drawn fibres than FIBER so the sketch surface actually reads.
+            val count = ((w * h) / (18f * unit).let { it * it }).toInt().coerceIn(40, 1400)
+            repeat(count) {
+                var x = random.nextFloat() * w
+                var y = random.nextFloat() * h
+                val a = random.nextFloat() * 2 * PI.toFloat()
+                line.moveTo(x, y)
+                repeat(3) {
+                    val len = (3f + random.nextFloat() * 5f) * unit
+                    x += cos(a) * len + (random.nextFloat() - .5f) * 2.4f * unit
+                    y += sin(a) * len + (random.nextFloat() - .5f) * 2.4f * unit
+                    line.lineTo(x, y)
+                }
+            }
+            lineColor = palette.ink.copy(alpha = if (palette.isDark) .20f else .15f)
+            lineWidth = 1.05f * unit
+            // Sparse paw prints: one main pad with three toes each.
+            val pawStep = 150f * unit
+            var py = pawStep * .7f
+            var prow = 0
+            while (py < h) {
+                var px = if (prow % 2 == 0) pawStep * .45f else pawStep * .95f
+                while (px < w) {
+                    val s = (9f + random.nextFloat() * 3f) * unit
+                    fill.addOval(Rect(Offset(px - s * .55f, py - s * .1f), Size(s * 1.1f, s * .85f)))
+                    fill.addOval(Rect(Offset(px - s * .85f, py - s * .95f), Size(s * .42f, s * .55f)))
+                    fill.addOval(Rect(Offset(px - s * .21f, py - s * 1.15f), Size(s * .42f, s * .58f)))
+                    fill.addOval(Rect(Offset(px + s * .43f, py - s * .95f), Size(s * .42f, s * .55f)))
+                    px += pawStep
+                }
+                py += pawStep; prow++
+            }
+            fillColor = (if (palette.isDark) palette.accent else palette.accentDark).copy(alpha = if (palette.isDark) .30f else .20f)
+            // Full screens only (not thumbnails): the design sheets' big filled cat peeking over a wobbly
+            // ledge line at the bottom — black scribbled fur, white muzzle, paws draped on the line,
+            // yellow-green eyes, pink inner ears and nose. The top of the screen stays mostly empty.
+            if (w > 300f * density && h > 300f * density) {
+                val ledgeY = h - catLedgeInsetDp * unit
+                val cx = w * .54f
+                val headW = minOf(w * .62f, 350f * unit)
+                val headH = headW * .74f
+                val top = ledgeY - headH * .80f
+                val left = cx - headW / 2
+                val right = cx + headW / 2
+                val head = Path()
+                head.moveTo(left + headW * .07f, ledgeY)
+                head.quadraticTo(left - headW * .01f, top + headH * .55f, left + headW * .13f, top + headH * .14f)
+                head.lineTo(left + headW * .20f, top)
+                head.quadraticTo(left + headW * .27f, top + headH * .16f, left + headW * .36f, top + headH * .17f)
+                head.quadraticTo(cx, top + headH * .07f, right - headW * .36f, top + headH * .17f)
+                head.quadraticTo(right - headW * .27f, top + headH * .16f, right - headW * .20f, top)
+                head.lineTo(right - headW * .13f, top + headH * .14f)
+                head.quadraticTo(right + headW * .01f, top + headH * .55f, right - headW * .07f, ledgeY)
+                head.close()
+                val furStrokes = Path()
+                repeat(26) {
+                    val sx = left + headW * (.08f + random.nextFloat() * .84f)
+                    val sy = top + headH * (.10f + random.nextFloat() * .55f)
+                    val a = random.nextFloat() * PI.toFloat()
+                    val len = headW * (.05f + random.nextFloat() * .07f)
+                    furStrokes.moveTo(sx, sy)
+                    furStrokes.lineTo(sx + cos(a) * len, sy + sin(a) * len)
+                }
+                val ledge = Path()
+                ledge.moveTo(0f, ledgeY + (random.nextFloat() - .5f) * 3f * unit)
+                var lx = 0f
+                while (lx < w) {
+                    val nx = minOf(w, lx + 26f * unit)
+                    ledge.lineTo(nx, ledgeY + (random.nextFloat() - .5f) * 4f * unit)
+                    lx = nx
+                }
+                val whiskers = Path()
+                val muzzleY = top + headH * .66f
+                listOf(-1, 0, 1).forEach { i ->
+                    val wy = muzzleY + i * headH * .05f
+                    whiskers.moveTo(cx - headW * .18f, wy); whiskers.lineTo(cx - headW * .44f, wy - headH * .10f - i * headH * .05f)
+                    whiskers.moveTo(cx + headW * .18f, wy); whiskers.lineTo(cx + headW * .44f, wy - headH * .10f - i * headH * .05f)
+                }
+                val innerEar = Path()
+                innerEar.moveTo(left + headW * .185f, top + headH * .07f); innerEar.lineTo(left + headW * .235f, top + headH * .20f); innerEar.lineTo(left + headW * .15f, top + headH * .22f); innerEar.close()
+                innerEar.moveTo(right - headW * .185f, top + headH * .07f); innerEar.lineTo(right - headW * .235f, top + headH * .20f); innerEar.lineTo(right - headW * .15f, top + headH * .22f); innerEar.close()
+                val nose = Path()
+                nose.moveTo(cx - headW * .04f, top + headH * .58f); nose.lineTo(cx + headW * .04f, top + headH * .58f); nose.lineTo(cx, top + headH * .66f); nose.close()
+                val mouth = Path()
+                val my = top + headH * .70f
+                mouth.moveTo(cx - headW * .055f, my)
+                mouth.quadraticTo(cx - headW * .027f, my + headH * .05f, cx, my)
+                mouth.quadraticTo(cx + headW * .027f, my + headH * .05f, cx + headW * .055f, my)
+                val pawW = headW * .30f
+                val pawH = headH * .20f
+                val leftPaw = Path(); leftPaw.addOval(Rect(Offset(cx - headW * .52f - pawW / 2, ledgeY - pawH * .35f), Size(pawW, pawH)))
+                val rightPaw = Path(); rightPaw.addOval(Rect(Offset(cx + headW * .52f - pawW / 2, ledgeY - pawH * .35f), Size(pawW, pawH)))
+                val toes = Path()
+                listOf(cx - headW * .52f, cx + headW * .52f).forEach { pc ->
+                    listOf(-1, 0, 1).forEach { i ->
+                        val tx = pc + i * pawW * .22f
+                        toes.moveTo(tx, ledgeY + pawH * .18f); toes.lineTo(tx + i * pawW * .04f, ledgeY + pawH * .52f)
+                    }
+                }
+                val furC = (if (palette.isDark) Color(0xFF17171A) else Color(0xFF21211F)).copy(alpha = .96f * catAlpha)
+                val furLineC = (if (palette.isDark) palette.ink else Color(0xFFFFFFFF)).copy(alpha = if (palette.isDark) .28f else .16f)
+                val outlineC = palette.ink.copy(alpha = .85f * catAlpha)
+                val muzzleC = (if (palette.isDark) palette.ink else Color(0xFFFFFCF4)).copy(alpha = .97f * catAlpha)
+                val eyeC = palette.accent.copy(alpha = .97f * catAlpha)
+                val pupilC = Color(0xFF141412).copy(alpha = .95f * catAlpha)
+                val pinkC = Color(0xFFE58AA5).copy(alpha = .92f * catAlpha)
+                val whiskerC = palette.ink.copy(alpha = if (palette.isDark) .55f else .45f)
+                val headStroke = Stroke(2.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                val thinStroke = Stroke(1.3f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                extras += {
+                    drawPath(head, furC)
+                    drawPath(furStrokes, furLineC, style = thinStroke)
+                    drawPath(head, outlineC, style = headStroke)
+                    drawOval(muzzleC, Offset(cx - headW * .26f, top + headH * .50f), Size(headW * .52f, headH * .36f))
+                    drawPath(innerEar, pinkC)
+                    val erx = headW * .105f
+                    val ery = headH * .17f
+                    val ey = top + headH * .44f
+                    listOf(cx - headW * .205f, cx + headW * .205f).forEach { ex ->
+                        drawOval(eyeC, Offset(ex - erx, ey - ery), Size(erx * 2, ery * 2))
+                        drawOval(pupilC, Offset(ex - erx * .34f, ey - ery * .68f), Size(erx * .68f, ery * 1.36f))
+                        drawOval(Color.White.copy(alpha = .9f * catAlpha), Offset(ex - erx * .55f, ey - ery * .78f), Size(erx * .34f, ery * .3f))
+                    }
+                    drawPath(nose, pinkC)
+                    drawPath(mouth, outlineC.copy(alpha = .65f), style = thinStroke)
+                    drawPath(whiskers, whiskerC, style = thinStroke)
+                    drawPath(ledge, outlineC.copy(alpha = .6f), style = Stroke(2.2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawPath(leftPaw, muzzleC)
+                    drawPath(leftPaw, outlineC, style = headStroke)
+                    drawPath(rightPaw, muzzleC)
+                    drawPath(rightPaw, outlineC, style = headStroke)
+                    drawPath(toes, outlineC.copy(alpha = .7f), style = thinStroke)
+                }
             }
         }
         ThemePattern.FIBER -> {

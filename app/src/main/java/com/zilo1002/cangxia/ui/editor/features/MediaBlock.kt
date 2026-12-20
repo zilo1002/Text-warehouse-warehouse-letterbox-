@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
@@ -86,6 +87,7 @@ import java.io.File
 fun MediaPickerButton(
     onPicked: (uris: List<Uri>) -> Unit,
     tint: androidx.compose.ui.graphics.Color = CangxiaInk,
+    detailTint: androidx.compose.ui.graphics.Color = CangxiaAccentDark,
     labelColor: androidx.compose.ui.graphics.Color = CangxiaMuted,
 ) {
     val launcher = rememberLauncherForActivityResult(
@@ -93,10 +95,11 @@ fun MediaPickerButton(
     ) { uris -> if (uris.isNotEmpty()) onPicked(uris) }
     // 1.8.8: same cell, icon size and label as the other toolbar tools, with a single icon.
     com.zilo1002.cangxia.ui.editor.EditorToolButton(
-        icon = com.zilo1002.cangxia.ui.editor.EditorActionIcons.media,
+        glyph = com.zilo1002.cangxia.ui.editor.EditorToolGlyph.IMAGE,
         label = tr(R.string.media_library),
         onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         tint = tint,
+        detailTint = detailTint,
     )
 }
 

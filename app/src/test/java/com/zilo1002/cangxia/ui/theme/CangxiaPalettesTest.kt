@@ -60,6 +60,12 @@ class CangxiaPalettesTest {
         assertTrue(CangxiaPalettes.options.first { it.key == "terminal" }.isDark)
         assertTrue(CangxiaPalettes.options.first { it.key == "cat_day" }.card.stripe.size == 1)
         assertTrue(CangxiaPalettes.options.first { it.key == "cat_night" }.card.stripe.size == 1)
+        // 2.4.9.6: the cat themes carry their own visible motif — CATS backdrop and the card paw — and no other theme does.
+        assertEquals(ThemePattern.CATS, CangxiaPalettes.options.first { it.key == "cat_day" }.pattern)
+        assertEquals(ThemePattern.CATS, CangxiaPalettes.options.first { it.key == "cat_night" }.pattern)
+        assertTrue(CangxiaPalettes.options.first { it.key == "cat_day" }.card.pawMark)
+        assertTrue(CangxiaPalettes.options.first { it.key == "cat_night" }.card.pawMark)
+        assertTrue(CangxiaPalettes.options.none { it.key != "cat_day" && it.key != "cat_night" && it.card.pawMark })
         assertEquals(5, glassBlobs(1080f, 2400f).size)
     }
 

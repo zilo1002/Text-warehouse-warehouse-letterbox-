@@ -46,6 +46,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -160,6 +161,7 @@ internal fun EditorToolbar(
     // 1.6.5: over an uploaded picture the bar is a translucent scrim (not an opaque slab) and its tint is
     // painted under the gesture / navigation bar too, so the picture still reads as full screen.
     val tint = photoPalette?.text ?: CangxiaInk
+    val detailTint = editorToolbarDetailTint(CangxiaPalettes.current, photoPalette?.text)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -182,100 +184,115 @@ internal fun EditorToolbar(
         ) {
             // 1.8.9: 上一步 / 下一步, grey when there is nothing to undo / redo.
             EditorToolButton(
-                icon = EditorActionIcons.undo,
+                glyph = EditorToolGlyph.UNDO,
                 label = tr(R.string.tool_undo),
                 onClick = onUndo,
                 tint = tint,
+                detailTint = detailTint,
                 enabled = canUndo,
             )
             EditorToolButton(
-                icon = EditorActionIcons.redo,
+                glyph = EditorToolGlyph.REDO,
                 label = tr(R.string.tool_redo),
                 onClick = onRedo,
                 tint = tint,
+                detailTint = detailTint,
                 enabled = canRedo,
             )
             EditorToolButton(
-                icon = EditorActionIcons.voice,
+                glyph = EditorToolGlyph.VOICE,
                 label = stringResource(R.string.m2_tool_voice),
                 onClick = onVoice,
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.draw,
+                glyph = EditorToolGlyph.DRAW,
                 label = stringResource(R.string.m2_tool_draw),
                 onClick = { onOpenSheet("drawChooser") },
                 tint = tint,
+                detailTint = detailTint,
             )
             // The photo/video picker owns its own launcher, so the
             // button itself is the toolbar item (not a plain icon).
-            MediaPickerButton(onPicked = onMediaPicked, tint = tint, labelColor = if (photoPalette != null) photoPalette.muted else CangxiaMuted)
+            MediaPickerButton(onPicked = onMediaPicked, tint = tint, detailTint = detailTint, labelColor = if (photoPalette != null) photoPalette.muted else CangxiaMuted)
             if (onChangeTemplate != null) EditorToolButton(
-                icon = EditorActionIcons.template,
+                glyph = EditorToolGlyph.TEMPLATE,
                 label = tr(R.string.tool_change_template),
                 onClick = onChangeTemplate,
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.background,
+                glyph = EditorToolGlyph.BACKGROUND,
                 label = tr(R.string.tool_background),
                 onClick = { onOpenSheet("noteBackground") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.paper,
+                glyph = EditorToolGlyph.PAPER,
                 label = tr(R.string.tool_paper),
                 onClick = { onOpenSheet("paper") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.fold,
+                glyph = EditorToolGlyph.FOLD,
                 label = tr(R.string.tool_fold),
                 onClick = { onOpenSheet("fold") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.bullet,
+                glyph = EditorToolGlyph.BULLET,
                 label = stringResource(R.string.m2_tool_bullet),
                 onClick = { onOpenSheet("bullet") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.emoji,
+                glyph = EditorToolGlyph.EMOJI,
                 label = stringResource(R.string.m2_tool_emoji),
                 onClick = { onOpenSheet("emoji") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.divider,
+                glyph = EditorToolGlyph.DIVIDER,
                 label = tr(R.string.tool_divider),
                 onClick = { onOpenSheet("divider") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.tag,
+                glyph = EditorToolGlyph.TAG,
                 label = stringResource(R.string.m2_tool_tag),
                 onClick = onToggleTags,
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.font,
+                glyph = EditorToolGlyph.FONT,
                 label = stringResource(R.string.m2_tool_font),
                 onClick = { onOpenSheet("font") },
                 tint = tint,
+                detailTint = detailTint,
             )
             // 2.0.0 段落, right of 字体.
             EditorToolButton(
-                icon = EditorActionIcons.paragraph,
+                glyph = EditorToolGlyph.PARAGRAPH,
                 label = tr(R.string.para_title),
                 onClick = { onOpenSheet("paragraph") },
                 tint = tint,
+                detailTint = detailTint,
             )
             EditorToolButton(
-                icon = EditorActionIcons.sticker,
+                glyph = EditorToolGlyph.STICKER,
                 label = stringResource(R.string.m2_tool_sticker),
                 onClick = { onOpenSheet("sticker") },
                 tint = tint,
+                detailTint = detailTint,
             )
         }
     }

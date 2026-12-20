@@ -69,6 +69,10 @@ object TemplateCatalog {
         }.toMap().also { loaded = it }
     }
 
+    /** 2.4.9.6: the built-in template if the assets were already read once, without reading them on the
+     *  calling thread — lets the reader's first frame use the loaded template instead of flipping to it. */
+    fun peekLoaded(id: String): LetterTemplate? = loaded?.get(id)
+
     /** A built-in template, or one the writer made (2.2.2, ids "u…"). */
     fun get(context: Context, id: String): LetterTemplate? = when {
         id.isEmpty() -> null
