@@ -472,4 +472,50 @@ class SplashAndThemeSettingsTest {
         assertTrue(media.exists())
         assertTrue(restoring.exists())
     }
+    @Test
+    fun measuredMediaAspectFillsTheMediaAreaExactly() {
+        // 2.4.8.9: with the measured media aspect, the original/9:16 playback box is the whole
+        // media area (no canvas-colour side bars), at any size; degenerate areas give NaN.
+        for (size in listOf(360f to 640f, 411f to 891f, 320f to 1200f)) {
+            val aspect = splashMeasuredMediaAspect(size.first, size.second)
+            val box = splashPlaybackBoxSize(size.first.dp, size.second.dp, 800, 600, SplashConfig.RATIO_ORIGINAL, aspect)
+            assertEquals(size.first, box.first.value, .01f)
+            assertEquals(size.second, box.second.value, .01f)
+            val box916 = splashPlaybackBoxSize(size.first.dp, size.second.dp, 800, 600, "9:16", aspect)
+            assertEquals(size.first, box916.first.value, .01f)
+            assertEquals(size.second, box916.second.value, .01f)
+        }
+        assertTrue(splashMeasuredMediaAspect(0f, 640f).isNaN())
+        assertTrue(splashMeasuredMediaAspect(360f, 0f).isNaN())
+    }
+
+    @Test
+    fun playbackCanvasFallbackCountsTheNavigationInset() {
+        // 2.4.8.9: before any measured playback, the fallback strip is the custom strip height
+        // plus the real navigation inset (what SplashOverlay draws); no strip means full screen.
+        val custom = SplashConfig(text = "hi", textVisible = true, textStripDp = 72)
+        val withNav = splashPlayCanvasAspect(1080, 2400, 3f, custom, 120)
+        assertEquals(1080f / (2400f - 72f * 3f - 120f), withNav, .001f)
+        val noNav = splashPlayCanvasAspect(1080, 2400, 3f, custom, 0)
+        assertEquals(1080f / (2400f - 72f * 3f), noNav, .001f)
+        val hidden = splashPlayCanvasAspect(1080, 2400, 3f, custom.copy(textVisible = false), 120)
+        assertEquals(1080f / 2400f, hidden, .001f)
+    }
+
+    @Test
+    fun mediaAspectKeyAndCacheSeparateStripConfigs() {
+        val base = SplashConfig(text = "hi", textVisible = true, textStripDp = 72, textSize = 1)
+        val key = splashMediaAspectKey(1080, 2400, base)
+        assertEquals(key, splashMediaAspectKey(1080, 2400, base.copy()))
+        assertFalse(key == splashMediaAspectKey(1080, 2400, base.copy(textStripDp = 90)))
+        assertFalse(key == splashMediaAspectKey(1080, 2400, base.copy(textVisible = false)))
+        assertFalse(key == splashMediaAspectKey(1080, 2400, base.copy(textSize = 2)))
+        assertFalse(key == splashMediaAspectKey(720, 1600, base))
+        SplashStore.saveMeasuredMediaAspect(context, key, .45f)
+        assertEquals(.45f, SplashStore.loadMeasuredMediaAspect(context, key)!!, .001f)
+        assertTrue(SplashStore.loadMeasuredMediaAspect(context, key + "x") == null)
+        SplashStore.saveMeasuredMediaAspect(context, key, Float.NaN)
+        assertEquals(.45f, SplashStore.loadMeasuredMediaAspect(context, key)!!, .001f)
+    }
+
 }

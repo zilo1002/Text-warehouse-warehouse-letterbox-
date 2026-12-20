@@ -35,4 +35,16 @@ class ReadingPagingTest {
         assertEquals(2, ReadingPaging.step(1, 1, 4))
         assertEquals(0, ReadingPaging.step(1, -1, 4))
     }
+    @Test
+    fun switchingModeLandsOnThePageHoldingTheScrollOffset() {
+        // 2.4.8.9: carrying the place across a mode switch uses the same page maths - the paged
+        // reader starts on the page holding the old scroll offset, and that page's top offset
+        // maps back to the same page (no passage skipped at the boundary).
+        assertEquals(3, ReadingPaging.pageOf(2500, 800, 13))
+        assertEquals(2400, ReadingPaging.offsetForPage(3, 800))
+        assertEquals(3, ReadingPaging.pageOf(ReadingPaging.offsetForPage(3, 800), 800, 13))
+        assertEquals(0, ReadingPaging.pageOf(0, 800, 13))
+        assertEquals(12, ReadingPaging.pageOf(99999, 800, 13))
+    }
+
 }

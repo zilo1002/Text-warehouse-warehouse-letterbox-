@@ -1,12 +1,16 @@
 package com.zilo1002.cangxia.ui.splash
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -197,6 +201,25 @@ object SplashStore {
         dir(context).listFiles().orEmpty().filter { it.name != cfg.file }.forEach { it.delete() }
     }
 
+    private const val MEDIA_ASPECT_PREF = "media_aspect"
+    private const val MEDIA_ASPECT_KEY_PREF = "media_aspect_key"
+
+    /** 2.4.8.9: the media aspect [SplashOverlay] actually measured at its last playback/preview,
+     *  keyed by [splashMediaAspectKey]. Crop/settings read this back so their frame matches the
+     *  real playback media area instead of an estimate from a different (Dialog) window. */
+    fun loadMeasuredMediaAspect(context: Context, key: String): Float? {
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        if (prefs.getString(MEDIA_ASPECT_KEY_PREF, null) != key) return null
+        val v = prefs.getFloat(MEDIA_ASPECT_PREF, Float.NaN)
+        return v.takeIf { it > 0f && it.isFinite() }
+    }
+
+    fun saveMeasuredMediaAspect(context: Context, key: String, aspect: Float) {
+        if (!(aspect > 0f) || !aspect.isFinite()) return
+        context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit()
+            .putString(MEDIA_ASPECT_KEY_PREF, key).putFloat(MEDIA_ASPECT_PREF, aspect).apply()
+    }
+
     fun dir(context: Context): File = File(context.filesDir, DIR).apply { mkdirs() }
 
     /** Whether the opening animation shows at this start: on, and its picture / video is there. */
@@ -314,15 +337,23 @@ fun splashRatioAspect(ratio: String, imageW: Int, imageH: Int): Float = when (sp
     else -> if (imageW > 0 && imageH > 0) imageW.toFloat() / imageH.toFloat() else 1f
 }
 
-/** 2.4.8.6: width/height of the canvas the picture plays on (the screen above the text strip). Original and 9:16
+/** 2.4.8.6: width/height of the canvas the picture plays on (the screen above the text strip).
+ *  2.4.8.9: fallback only, before any measured playback - [SplashOverlay] now measures its real
+ *  media area and caches it (see [rememberSplashCanvasAspect]). The navigation inset the old
+ *  estimate missed (the side-bar bug) is now passed in as [navInsetPx]: the real strip is the
+ *  custom height plus that inset, or the auto height plus it, and with no text there is no strip.
+ *  With a custom strip height this fallback is exact; the auto strip still estimates its text
+ *  height, and the first playback/preview measurement replaces it either way. Original and 9:16
  *  play on this whole canvas, so the crop page frames them in a box of this aspect - what is framed there is
  *  what plays, scaled up uniformly (2.4.8.5 framed original in the picture's own box, so a pinch played
  *  differently). */
-fun splashPlayCanvasAspect(screenWpx: Int, screenHpx: Int, density: Float, cfg: SplashConfig): Float {
+fun splashPlayCanvasAspect(screenWpx: Int, screenHpx: Int, density: Float, cfg: SplashConfig, navInsetPx: Int = 0): Float {
     if (screenWpx <= 0 || screenHpx <= 0 || density <= 0f) return 9f / 16f
-    val stripDp = if (cfg.text.isBlank() || !cfg.textVisible) 0f
-        else if (cfg.textStripDp > 0) cfg.textStripDp.toFloat() else splashTextSizeSp(cfg.textSize) * 1.4f + 40f
-    val h = (screenHpx - stripDp * density).coerceAtLeast(screenHpx * .3f)
+    val hasStrip = cfg.text.isNotBlank() && cfg.textVisible
+    val stripPx = if (!hasStrip) 0f
+        else if (cfg.textStripDp > 0) cfg.textStripDp * density + navInsetPx
+        else (splashTextSizeSp(cfg.textSize) * 1.4f + 40f) * density + navInsetPx
+    val h = (screenHpx - stripPx).coerceAtLeast(screenHpx * .3f)
     return screenWpx / h
 }
 
@@ -438,18 +469,41 @@ fun splashPlaybackDisplaySize(maxW: Dp, maxH: Dp, imageW: Int, imageH: Int, rati
     return splashDisplaySize(boxW, boxH, imageW, imageH, scale)
 }
 
-/** 2.4.8.8: the play-canvas aspect ([splashPlayCanvasAspect]) for [cfg], read the same way at every
- *  call site - crop page frame, settings preview box, fullscreen playback box - so original/9:16
- *  are framed in exactly the same shape everywhere. Computed fresh on each composition (cheap
- *  integer reads); the crop page/settings previously inlined this with the dialog/activity roots. */
+/** 2.4.8.9: aspect of a media area measured where it is actually laid out (width/height in dp);
+ *  NaN for a degenerate area, which callers treat as no measured aspect. */
+fun splashMeasuredMediaAspect(wDp: Float, hDp: Float): Float =
+    if (wDp > 0f && hDp > 0f && wDp.isFinite() && hDp.isFinite()) wDp / hDp else Float.NaN
+
+/** 2.4.8.9: identity of a measured playback media area - physical screen plus every config field
+ *  that changes the real text-strip height (explicit strip dp, whether a strip shows at all, and
+ *  the auto strip's text size). A changed strip therefore misses the cache and re-measures at the
+ *  next playback/preview instead of reusing a stale shape. */
+fun splashMediaAspectKey(screenWpx: Int, screenHpx: Int, cfg: SplashConfig): String =
+    "$screenWpx|$screenHpx|${cfg.textStripDp}|${cfg.text.isNotBlank() && cfg.textVisible}|${cfg.textSize}"
+
+/** 2.4.8.8: the play-canvas aspect for [cfg] at crop/settings call sites.
+ *  2.4.8.9: physical display size, not this window's root size - crop and settings live in inset
+ *  Dialog windows whose roots exclude the status/navigation bars, so a root-based aspect matched
+ *  the Dialog, not the edge-to-edge playback window (her 2.4.8.8 device screenshots: preview
+ *  full-width, actual playback with canvas-colour bars at both sides). The measured playback
+ *  aspect cached by [SplashOverlay] wins when present; [splashPlayCanvasAspect] (physical size
+ *  minus the strip, now including the real navigation inset) is only the before-first-playback
+ *  fallback. */
 @Composable
 private fun rememberSplashCanvasAspect(cfg: SplashConfig): Float {
-    val view = androidx.compose.ui.platform.LocalView.current
-    val root = view.rootView
-    val dm = view.resources.displayMetrics
-    val w = root.width.takeIf { it > 0 } ?: dm.widthPixels
-    val h = root.height.takeIf { it > 0 } ?: dm.heightPixels
-    return splashPlayCanvasAspect(w, h, dm.density, cfg)
+    val context = LocalContext.current
+    val dm = context.resources.displayMetrics
+    val key = splashMediaAspectKey(dm.widthPixels, dm.heightPixels, cfg)
+    val cached = SplashStore.loadMeasuredMediaAspect(context, key)
+    if (cached != null) return cached
+    // 2.4.8.9: the host activity's real navigation inset (the decor view of the edge-to-edge
+    // activity window), so the fallback strip matches the strip SplashOverlay actually draws.
+    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+        .firstOrNull { it is Activity } as? Activity
+    val navPx = activity?.window?.decorView
+        ?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom }
+        ?: 0
+    return splashPlayCanvasAspect(dm.widthPixels, dm.heightPixels, dm.density, cfg, navPx)
 }
 
 /** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
@@ -528,7 +582,8 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     var done by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val (textFace, textWeight) = rememberFontFamily(cfg.fontFamily)
-    val canvasAspect = rememberSplashCanvasAspect(cfg)
+    val displayMetrics = context.resources.displayMetrics
+    val mediaKey = splashMediaAspectKey(displayMetrics.widthPixels, displayMetrics.heightPixels, cfg)
     fun finish() {
         if (done) return
         done = true
@@ -546,7 +601,17 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
         Modifier.fillMaxSize().alpha(fade.value).background(splashCanvasColor(cfg.bgColor))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
     ) {
-        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            // 2.4.8.9: measure this media area itself - the root-minus-estimated-strip aspect
+            // ([rememberSplashCanvasAspect]'s fallback) missed the navigation inset in the real
+            // text strip, so actual playback (edge-to-edge activity window) framed narrower than
+            // the screen and showed canvas-colour bars at both sides, while the inset Dialog
+            // preview framed full-width. The measured aspect makes the original/9:16 box exactly
+            // this area in both windows, and caching it lets crop/settings frame to the same shape.
+            val mediaAspect = splashMeasuredMediaAspect(maxWidth.value, maxHeight.value)
+            LaunchedEffect(mediaAspect) {
+                SplashStore.saveMeasuredMediaAspect(context, mediaKey, mediaAspect)
+            }
             if (cfg.type == "video") {
                 AndroidView(
                     factory = { ctx ->
@@ -559,7 +624,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                     onRelease = { it.stopPlayback() },
                 )
-            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = canvasAspect) }
+            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
             Text(
                 tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)
@@ -797,7 +862,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         value = if (cfg.type == "image" && f != null) withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.decode(f) } else null
     }
     if (previewing && cfg.file.isNotEmpty()) {
-        Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // 2.4.8.9: edge-to-edge like actual playback in MainActivity (decorFitsSystemWindows
+        // false there, transparent status bar), so the preview media area SplashOverlay measures
+        // is the same size as the real one instead of an inset Dialog rectangle below the bars.
+        Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             SplashOverlay(cfg) { previewing = false }
         }
     }

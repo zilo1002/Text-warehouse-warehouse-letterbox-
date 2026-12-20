@@ -138,6 +138,8 @@ import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -381,24 +383,45 @@ fun PreviewScreen(
     var readerDragPx by remember(noteId) { mutableStateOf(0f) }
     var readerPosRestored by remember(noteId) { mutableStateOf(false) }
     var primarySliceTopY by remember(noteId) { mutableStateOf(0f) }
-    val readerAnim = Animatable(0f)
+    // 2.4.8.9: px offset to carry into the next reading mode (set by onMode below); applied once
+    // the new mode has measured, so switching modes lands on the same passage.
+    var readerAnchorOffset by remember(noteId) { mutableStateOf<Int?>(null) }
+    var readerTurnJob by remember { mutableStateOf<Job?>(null) }
+    // 2.4.8.9: must be remembered - a fresh Animatable per composition reset the turn progress
+    // to 0 on every frame, so FLIP/PAN/SIMULATE turns never animated in the UI and jumped.
+    val readerAnim = remember { Animatable(0f) }
     fun readerPosKey(): String = "reader_pos_$noteId"
     fun turnReaderPage(target: Int, animate: Boolean) {
         val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
         val t = target.coerceIn(0, (count - 1).coerceAtLeast(0))
-        if (t == readerPage) return
+        if (t == readerPage && pendingReaderPage == null) return
         if (!animate || (readingMode == ReaderFlipMode.FLIP && flipCover == ReaderFlipCover.NONE)) {
+            readerTurnJob?.cancel()
+            readerTurnJob = null
             readerPage = t
             pendingReaderPage = null
             readerDragPx = 0f
         } else {
+            // 2.4.8.9: cancel any turn still running, and always clear the pending page when this
+            // turn ends (committed or cancelled) while it is still the current turn, so a cancelled
+            // animation can never leave the source and target slices stuck overlapped on screen.
+            readerTurnJob?.cancel()
             pendingReaderPage = t
-            scope.launch {
-                readerAnim.snapTo(0f)
-                readerAnim.animateTo(1f, tween(280))
-                readerPage = t
-                pendingReaderPage = null
+            val job = scope.launch {
+                val mine = currentCoroutineContext()[Job]
+                try {
+                    readerAnim.snapTo(0f)
+                    readerAnim.animateTo(1f, tween(280))
+                    readerPage = t
+                } finally {
+                    if (readerTurnJob == mine) {
+                        pendingReaderPage = null
+                        readerTurnJob = null
+                        readerDragPx = 0f
+                    }
+                }
             }
+            readerTurnJob = job
         }
     }
     // 2.4.0 横屏阅读: landscape only for the full-screen reader; restored on exit.
@@ -436,6 +459,22 @@ fun PreviewScreen(
             val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
             readerPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(saved, readerPageHeightPx, count)
             readerPosRestored = true
+        }
+    }
+    // 2.4.8.9: carry the reading place across a mode switch (anchor set in onMode). The one-shot
+    // restore above only runs on first open, so switching SCROLL/paged used to land at page 0 /
+    // scroll 0 and the passage being read vanished. Applied once the new mode can measure: page
+    // height and total height for paged modes, the scroll range for SCROLL.
+    LaunchedEffect(readingMode, readerPageHeightPx, readerTotalHeightPx, readerScroll.maxValue, readerAnchorOffset) {
+        val anchor = readerAnchorOffset ?: return@LaunchedEffect
+        if (readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
+            val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+            pendingReaderPage = null
+            readerPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(anchor, readerPageHeightPx, count)
+            readerAnchorOffset = null
+        } else if (readingMode == ReaderFlipMode.SCROLL && readerScroll.maxValue > 0) {
+            readerScroll.scrollTo(anchor.coerceIn(0, readerScroll.maxValue))
+            readerAnchorOffset = null
         }
     }
     LaunchedEffect(readerScroll.isScrollInProgress, readingMode, rememberPosition) {
@@ -915,7 +954,21 @@ fun PreviewScreen(
             cover = flipCover,
             landscape = landscapeReading,
             rememberPos = rememberPosition,
-            onMode = { readingMode = it; readerPrefs.edit().putString("reader_mode", it.name).apply() },
+            onMode = { mode ->
+                if (mode != readingMode) {
+                    // 2.4.8.9: remember where the reader currently is, in px, so the new mode lands
+                    // on the same passage instead of jumping to the start.
+                    readerAnchorOffset = if (readingMode == ReaderFlipMode.SCROLL) readerScroll.value
+                        else if (readerPageHeightPx > 0) readerPage * readerPageHeightPx
+                        else readerPrefs.getInt(readerPosKey(), 0)
+                    readerTurnJob?.cancel()
+                    readerTurnJob = null
+                    pendingReaderPage = null
+                    readerDragPx = 0f
+                    readingMode = mode
+                    readerPrefs.edit().putString("reader_mode", mode.name).apply()
+                }
+            },
             onCover = { flipCover = it; readerPrefs.edit().putString("reader_cover", it.name).apply() },
             onLandscape = { landscapeReading = it; readerPrefs.edit().putBoolean("reader_landscape", it).apply() },
             onRememberPos = { rememberPosition = it; readerPrefs.edit().putBoolean("reader_remember_position", it).apply() },
@@ -1101,7 +1154,11 @@ fun PreviewScreen(
                         .padding(horizontal = 16.dp)
                         .onGloballyPositioned { viewportTop = it.positionInRoot().y; viewportHeight = it.size.height }
                         .onSizeChanged { readerPageWidthPx = it.width; readerPageHeightPx = it.height }
-                        .pointerInput(readingMode, readerPage, readerTotalHeightPx) {
+                        // 2.4.8.9: do not key on the total height - it changes while slice content
+                        // settles (async images), and restarting the gesture detector mid-drag
+                        // cancelled the drag (page snapped back; SIMULATE vibration). State reads
+                        // inside the detector stay current without the key.
+                        .pointerInput(readingMode, readerPage) {
                             when (readingMode) {
                                 ReaderFlipMode.FLIP, ReaderFlipMode.SIMULATE -> detectHorizontalDragGestures(
                                     onDragEnd = {
