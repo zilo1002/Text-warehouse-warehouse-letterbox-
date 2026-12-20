@@ -318,6 +318,57 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashPlaybackBoxForOriginalUsesTheCanvasAspectWhenGiven() {
+        // 2.4.8.8: original/9:16 playback used the whole area as its box, whose aspect (the
+        // fullscreen media area, sized by the actual text strip) can differ from the crop
+        // frame's canvas aspect (sized by the strip estimate) - so a saved pinch framed
+        // identically in the crop page and the small preview could still slice differently
+        // fullscreen. With the canvas aspect passed, the box is a maximal box of that aspect
+        // inside the area: exactly the crop frame's shape, centred, canvas colour around it.
+        val wide = splashPlaybackBoxSize(400.dp, 800.dp, 1600, 900, "original", 360f / 640f)
+        assertEquals(400.dp, wide.first)
+        assertEquals(400f / (360f / 640f), wide.second.value, .01f)
+        val tall = splashPlaybackBoxSize(400.dp, 800.dp, 1600, 900, "9:16", 360f / 800f)
+        assertEquals(360f, tall.first.value, .01f)
+        assertEquals(800.dp, tall.second)
+        // Without a canvas aspect the whole area stays the box (older callers/tests), and
+        // preset ratios ignore the canvas aspect entirely.
+        assertEquals(400.dp to 800.dp, splashPlaybackBoxSize(400.dp, 800.dp, 1600, 900, "original"))
+        assertEquals(360f, splashPlaybackBoxSize(400.dp, 800.dp, 1600, 900, "original", 360f / 800f).first.value, .01f)
+        val preset = splashPlaybackBoxSize(400.dp, 800.dp, 1600, 900, "4:3", 360f / 800f)
+        assertEquals(400.dp, preset.first)
+        assertEquals(300.dp, preset.second)
+        // The displayed size follows the same box: fit inside the canvas-aspect box, times scale.
+        val disp = splashPlaybackDisplaySize(400.dp, 800.dp, 1000, 1000, "original", 2f, 360f / 640f)
+        assertEquals(800f, disp.first.value, .01f)
+        assertEquals(800f, disp.second.value, .01f)
+    }
+
+    @Test
+    fun everySurfaceFramesInTheSameBoxAtAnyZoom() {
+        // 2.4.8.8 album style: crop page, settings small preview and fullscreen playback all
+        // frame in splashPlaybackBoxSize with the shared canvas aspect, and the crop page draws
+        // through SplashAdaptiveImage at that frame - so for every ratio the frame aspect and
+        // the drawn-size/box ratio at a saved zoom are identical on all three surfaces, only
+        // the absolute size differs. (Simulated areas: crop workspace, 300dp-capped settings
+        // preview, fullscreen media area above the text strip.)
+        val canvas = 360f / 640f
+        val areas = listOf(328f to 640f, 320f to 300f, 360f to 700f)
+        for (ratio in listOf("original", "9:16", "3:2", "4:3", "3:4", "1:1")) {
+            val expectedAspect = splashCropFrameAspect(ratio, 2000, 1500, canvas)
+            var firstFitRatio: Float? = null
+            for ((aw, ah) in areas) {
+                val box = splashPlaybackBoxSize(aw.dp, ah.dp, 2000, 1500, ratio, canvas)
+                assertEquals(expectedAspect, box.first.value / box.second.value, .001f)
+                val disp = splashPlaybackDisplaySize(aw.dp, ah.dp, 2000, 1500, ratio, 1.56f, canvas)
+                assertEquals(2000f / 1500f, disp.first.value / disp.second.value, .001f)
+                val fitRatio = disp.first.value / box.first.value
+                if (firstFitRatio == null) firstFitRatio = fitRatio else assertEquals(firstFitRatio!!, fitRatio, .001f)
+            }
+        }
+    }
+
+    @Test
     fun splashTextSizeStylesRoundTripAndNormalize() {
         // 2.4.8.3: the splash text under the picture comes in small/medium/large styles;
         // medium is the long-standing default look, unknown/legacy values fall back to it.
