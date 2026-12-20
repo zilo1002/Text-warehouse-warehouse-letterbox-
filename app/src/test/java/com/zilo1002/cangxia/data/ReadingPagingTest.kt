@@ -47,4 +47,19 @@ class ReadingPagingTest {
         assertEquals(12, ReadingPaging.pageOf(99999, 800, 13))
     }
 
+    @Test
+    fun anchorSliceKeepsThePassageInsideItsPage() {
+        // 2.4.9.1: a carried offset lands on its page shifted by the in-page remainder, so switching
+        // modes keeps the passage that was at the top of the viewport there, not back at a page top.
+        assertEquals(3 to 100, ReadingPaging.anchorSlice(2500, 800, 13))
+        assertEquals(3 to 0, ReadingPaging.anchorSlice(2400, 800, 13))
+        assertEquals(0 to 0, ReadingPaging.anchorSlice(0, 800, 13))
+        assertEquals(0 to 0, ReadingPaging.anchorSlice(-400, 800, 13))
+        assertEquals(0 to 0, ReadingPaging.anchorSlice(1600, 0, 3))
+        assertEquals(12 to 799, ReadingPaging.anchorSlice(99999, 800, 13))
+        // Round trip: page top + in-page remainder is the carried offset again.
+        val (page, inPage) = ReadingPaging.anchorSlice(2500, 800, 13)
+        assertEquals(2500, ReadingPaging.offsetForPage(page, 800) + inPage)
+    }
+
 }

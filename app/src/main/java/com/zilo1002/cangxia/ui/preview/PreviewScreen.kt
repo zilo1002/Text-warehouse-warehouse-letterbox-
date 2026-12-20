@@ -48,6 +48,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -367,7 +368,12 @@ fun PreviewScreen(
     // 2.4.9.0: the search match the reader last jumped to; a re-layout (switching reading mode,
     // opening 阅读设置) re-reports the same match and must not pull the page back to it.
     var jumpedMatch by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    val readerScroll = rememberScrollState()
+    // 2.4.9.1: the SCROLL branch owns its ScrollState, recreated on each entry and seeded with the
+    // carried offset (scrollSessionInitial, or the saved place on first open), so re-entering SCROLL
+    // draws the right passage on the first frame.
+    var readerScroll by remember { mutableStateOf(ScrollState(0)) }
+    var scrollSession by remember { mutableStateOf(0) }
+    var scrollSessionInitial by remember { mutableStateOf(0) }
     var viewportTop by remember { mutableStateOf(0f) }
     var viewportHeight by remember { mutableStateOf(0) }
     // 2.4.0 阅读设置: flip mode, side-swipe cover effect, landscape and the remembered position (per note).
@@ -389,6 +395,9 @@ fun PreviewScreen(
     // 2.4.8.9: px offset to carry into the next reading mode (set by onMode below); applied once
     // the new mode has measured, so switching modes lands on the same passage.
     var readerAnchorOffset by remember(noteId) { mutableStateOf<Int?>(null) }
+    // 2.4.9.1: px inside the current page where a carried anchor landed; the source slice is shifted
+    // by it so the anchored passage sits at the viewport top. Cleared when a page turn commits.
+    var readerAnchorInPagePx by remember(noteId) { mutableStateOf(0) }
     var readerTurnJob by remember { mutableStateOf<Job?>(null) }
     // 2.4.8.9: must be remembered - a fresh Animatable per composition reset the turn progress
     // to 0 on every frame, so FLIP/PAN/SIMULATE turns never animated in the UI and jumped.
@@ -401,6 +410,8 @@ fun PreviewScreen(
         if (!animate || (readingMode == ReaderFlipMode.FLIP && flipCover == ReaderFlipCover.NONE)) {
             readerTurnJob?.cancel()
             readerTurnJob = null
+            readerAnchorOffset = null
+            readerAnchorInPagePx = 0
             readerPage = t
             pendingReaderPage = null
             readerDragPx = 0f
@@ -416,6 +427,8 @@ fun PreviewScreen(
                     readerAnim.snapTo(0f)
                     readerAnim.animateTo(1f, tween(280))
                     readerPage = t
+                    readerAnchorOffset = null
+                    readerAnchorInPagePx = 0
                 } finally {
                     if (readerTurnJob == mine) {
                         pendingReaderPage = null
@@ -460,7 +473,9 @@ fun PreviewScreen(
         if (!readerPosRestored && rememberPosition && readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
             val saved = readerPrefs.getInt(readerPosKey(), 0)
             val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-            readerPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(saved, readerPageHeightPx, count)
+            val (page, inPage) = com.zilo1002.cangxia.data.ReadingPaging.anchorSlice(saved, readerPageHeightPx, count)
+            readerAnchorInPagePx = inPage
+            readerPage = page
             readerPosRestored = true
         }
     }
@@ -472,22 +487,26 @@ fun PreviewScreen(
         val anchor = readerAnchorOffset ?: return@LaunchedEffect
         if (readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
             val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+            val (page, inPage) = com.zilo1002.cangxia.data.ReadingPaging.anchorSlice(anchor, readerPageHeightPx, count)
             pendingReaderPage = null
-            readerPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(anchor, readerPageHeightPx, count)
-            readerAnchorOffset = null
-        } else if (readingMode == ReaderFlipMode.SCROLL && readerScroll.maxValue > 0) {
-            readerScroll.scrollTo(anchor.coerceIn(0, readerScroll.maxValue))
+            readerAnchorInPagePx = inPage
+            readerPage = page
+            // 2.4.9.1: applied once, then cleared. Re-applying on every height change made the
+            // landing jump again and again while async fonts/images sized the content - the
+            // repeated jumping itself. onMode already landed synchronously when the page height
+            // was known, so this pass only covers the height-was-unknown case and clamping.
             readerAnchorOffset = null
         }
+        // Entering SCROLL needs no effect: onMode seeds a fresh ScrollState with the carried offset.
     }
     LaunchedEffect(readerScroll.isScrollInProgress, readingMode, rememberPosition) {
         if (!readerScroll.isScrollInProgress && readingMode == ReaderFlipMode.SCROLL && rememberPosition && note != null) {
             readerPrefs.edit().putInt(readerPosKey(), readerScroll.value).apply()
         }
     }
-    LaunchedEffect(readerPage, readerPageHeightPx, readingMode, rememberPosition) {
+    LaunchedEffect(readerPage, readerPageHeightPx, readingMode, rememberPosition, readerAnchorInPagePx) {
         if (readingMode != ReaderFlipMode.SCROLL && rememberPosition && readerPageHeightPx > 0 && note != null) {
-            readerPrefs.edit().putInt(readerPosKey(), readerPage * readerPageHeightPx).apply()
+            readerPrefs.edit().putInt(readerPosKey(), readerPage * readerPageHeightPx + readerAnchorInPagePx).apply()
         }
     }
     var showHistoryDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -861,6 +880,10 @@ fun PreviewScreen(
                                             val off = (top - primarySliceTopY).toInt()
                                             val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
                                             val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
+                                            // 2.4.9.1: a genuine search jump lands on the match page top; drop any
+                                            // carried-anchor shift/pending anchor from a mode switch first.
+                                            readerAnchorOffset = null
+                                            readerAnchorInPagePx = 0
                                             if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
                                         } else {
                                             // Bring the current match to about a third of the way down the screen.
@@ -942,7 +965,7 @@ fun PreviewScreen(
         Box(Modifier.fillMaxSize().clipToBounds()) {
             Box(
                 Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
-                    .offset { IntOffset(xPx, yPx - index * readerPageHeightPx) }
+                    .offset { IntOffset(xPx, yPx - index * readerPageHeightPx - if (primary) readerAnchorInPagePx else 0) }
                     .graphicsLayer {
                         rotationY = rotY
                         transformOrigin = TransformOrigin(originX, 0.5f)
@@ -962,11 +985,33 @@ fun PreviewScreen(
             rememberPos = rememberPosition,
             onMode = { mode ->
                 if (mode != readingMode) {
-                    // 2.4.8.9: remember where the reader currently is, in px, so the new mode lands
-                    // on the same passage instead of jumping to the start.
-                    readerAnchorOffset = if (readingMode == ReaderFlipMode.SCROLL) readerScroll.value
-                        else if (readerPageHeightPx > 0) readerPage * readerPageHeightPx
-                        else readerPrefs.getInt(readerPosKey(), 0)
+                    // 2.4.9.1: carry the exact content offset at the top of the viewport. Into a
+                    // paged mode the effect lands on its page shifted by the in-page remainder;
+                    // into SCROLL a fresh ScrollState is seeded with it, so neither direction first
+                    // flashes a stale position or restarts at a page top.
+                    if (mode == ReaderFlipMode.SCROLL) {
+                        scrollSessionInitial = if (readerPageHeightPx > 0) readerPage * readerPageHeightPx + readerAnchorInPagePx
+                            else readerPrefs.getInt(readerPosKey(), 0)
+                        scrollSession++
+                        readerAnchorOffset = null
+                        readerAnchorInPagePx = 0
+                    } else {
+                        val carried = if (readingMode == ReaderFlipMode.SCROLL) readerScroll.value
+                            else if (readerPageHeightPx > 0) readerPage * readerPageHeightPx + readerAnchorInPagePx
+                            else readerPrefs.getInt(readerPosKey(), 0)
+                        readerAnchorOffset = carried
+                        // 2.4.9.1: land on the carried passage right now, not in the effect after
+                        // the first frame - the first paged frame otherwise drew the stale page
+                        // slice, whose text covered the passage being read. The effect above then
+                        // only clamps/repairs once heights are measured.
+                        if (readerPageHeightPx > 0) {
+                            val (page, inPage) = com.zilo1002.cangxia.data.ReadingPaging.anchorSlice(
+                                carried, readerPageHeightPx, Int.MAX_VALUE
+                            )
+                            readerAnchorInPagePx = inPage
+                            readerPage = page
+                        }
+                    }
                     readerTurnJob?.cancel()
                     readerTurnJob = null
                     pendingReaderPage = null
@@ -1167,6 +1212,7 @@ fun PreviewScreen(
                         .pointerInput(readingMode, readerPage) {
                             when (readingMode) {
                                 ReaderFlipMode.FLIP, ReaderFlipMode.SIMULATE -> detectHorizontalDragGestures(
+                                    onDragStart = { readerAnchorOffset = null },
                                     onDragEnd = {
                                         if (kotlin.math.abs(readerDragPx) > readerPageWidthPx * .18f) {
                                             turnReaderPage(readerPage - kotlin.math.sign(readerDragPx).toInt(), true)
@@ -1182,6 +1228,7 @@ fun PreviewScreen(
                                     if (cand !in 0 until count) readerDragPx = 0f
                                 }
                                 ReaderFlipMode.PAN -> detectVerticalDragGestures(
+                                    onDragStart = { readerAnchorOffset = null },
                                     onDragEnd = {
                                         if (kotlin.math.abs(readerDragPx) > readerPageHeightPx * .18f) {
                                             turnReaderPage(readerPage - kotlin.math.sign(readerDragPx).toInt(), true)
@@ -1261,13 +1308,22 @@ fun PreviewScreen(
                     }
                 }
             } else {
+            // 2.4.9.1: one ScrollState per SCROLL entry, seeded so the first frame already shows the
+            // carried passage (the saved place on first open); publishes itself as readerScroll.
+            val scrollState = remember(scrollSession) {
+                ScrollState(
+                    if (scrollSession == 0 && rememberPosition) readerPrefs.getInt(readerPosKey(), 0).coerceAtLeast(0)
+                    else scrollSessionInitial.coerceAtLeast(0)
+                )
+            }
+            LaunchedEffect(scrollSession) { readerScroll = scrollState }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .mediaBleedHost(bleedBounds)
                     .padding(padding)
                     .onGloballyPositioned { viewportTop = it.positionInRoot().y; viewportHeight = it.size.height }
-                    .verticalScroll(readerScroll)
+                    .verticalScroll(scrollState)
                     .readableWidth()
                     .padding(horizontal = 16.dp),
             ) {
