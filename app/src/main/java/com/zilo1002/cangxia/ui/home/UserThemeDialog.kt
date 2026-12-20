@@ -56,6 +56,7 @@ import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.readableInk
+import com.zilo1002.cangxia.ui.theme.themeBackdropInk
 import com.zilo1002.cangxia.ui.theme.themePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
@@ -80,9 +81,16 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(UserTheme.config ?: UserThemeConfig(base = CangxiaPalettes.current.key.takeIf { k -> CangxiaPalettes.options.any { it.key == k } } ?: "warm")) }
     var picture by remember { mutableStateOf<ImageBitmap?>(UserTheme.image) }
+    // 2.4.9.9: the preview title sits on backdrop + picture, so it is judged against the picture's
+    // average colour blended over the base background — a dark photo keeps a chosen white white.
+    var pictureAverage by remember { mutableStateOf(UserTheme.imageAverageColor) }
     var fontPickerOpen by remember { mutableStateOf(false) }
     LaunchedEffect(cfg.image) {
-        picture = if (cfg.image.isEmpty()) null else withContext(Dispatchers.IO) { UserTheme.decode(File(UserTheme.dir(context), cfg.image)) }
+        if (cfg.image.isEmpty()) { picture = null; pictureAverage = null } else withContext(Dispatchers.IO) {
+            val decoded = UserTheme.decodeDetailed(File(UserTheme.dir(context), cfg.image))
+            picture = decoded?.first
+            pictureAverage = decoded?.second
+        }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -93,7 +101,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
     val palette = UserTheme.palette(cfg, hasImage = picture != null)
     // 2.4.9.8: the preview already wears the theme's own font and its ink flipped for display
     // (a light ink on a light ground shows dark here, while the saved choice stays as picked).
-    val previewInkOnBackground = readableInk(palette.ink, palette.background)
+    val previewInkOnBackground = themeBackdropInk(palette, pictureAverage, cfg.transparency)
     val previewInkOnPaper = readableInk(palette.ink, palette.paper)
     val (previewFontFamily, _) = rememberFontFamily(palette.themeFontKey.ifBlank { "default" })
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

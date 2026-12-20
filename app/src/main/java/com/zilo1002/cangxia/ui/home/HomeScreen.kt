@@ -105,6 +105,7 @@ import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.util.formatDateTime
 import android.net.Uri
@@ -623,7 +624,7 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 ) {
-                    Text(text = stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+                    Text(text = stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInkOnThemeBackdrop)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(text = stringResource(R.string.home_empty_body), style = MaterialTheme.typography.bodyLarge, color = CangxiaMuted)
                 }
@@ -763,7 +764,7 @@ fun HomeScreen(
                         }
                         timelineGroups(visibleNotes, timelineGranularity).forEach { group ->
                             item(key = "timeline-head-${group.key}") {
-                                Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                                Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                             }
                             items(group.notes, key = { "timeline-${group.key}-${it.id}" }) { note ->
                                 NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
@@ -804,7 +805,7 @@ fun HomeScreen(
                             branches.forEach { branch -> groups.getOrPut(branch) { mutableListOf() }.add(note) }
                         }
                         item(key = "mindmap-root") {
-                            Text(tr(R.string.my_letters), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.padding(vertical = 12.dp))
+                            Text(tr(R.string.my_letters), style = MaterialTheme.typography.titleMedium, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(vertical = 12.dp))
                         }
                         groups.forEach { (branch, branchNotes) ->
                             item(key = "mindmap-branch-$branch") {
@@ -837,7 +838,7 @@ fun HomeScreen(
                             }
                             homeGroups(groupedNotes, homeGroup, tr(R.string.untagged)).forEach { group ->
                                 item(key = "home-group-head-${homeGroup.key}-${group.key}") {
-                                    Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                                    Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                                 }
                                 items(group.notes, key = { "home-group-${homeGroup.key}-${group.key}-${it.id}" }) { note ->
                                     NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)

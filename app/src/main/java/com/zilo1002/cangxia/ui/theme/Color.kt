@@ -238,6 +238,14 @@ val CangxiaPaper get() = CangxiaPalettes.current.paper
  * the threshold, so they display exactly as before.
  */
 val CangxiaInk get() = readableInk(CangxiaPalettes.current.ink, CangxiaPalettes.current.paper)
+/**
+ * 2.4.9.9: like [CangxiaInk] but for surfaces sitting directly on the theme backdrop and any user
+ * picture — home top bar, group headers, empty state (and the settings preview, which computes the
+ * same via [themeBackdropInk] for its not-yet-saved picture). Judged against the picture's average
+ * colour blended over the base background, so white ink on a dark photo stays white; without a
+ * picture it is judged against the base background. Paper/card/dialog surfaces keep [CangxiaInk].
+ */
+val CangxiaInkOnThemeBackdrop get() = UserTheme.backdropInk()
 val CangxiaMuted get() = CangxiaPalettes.current.muted
 val CangxiaAccent get() = CangxiaPalettes.current.accent
 val CangxiaAccentDark get() = CangxiaPalettes.current.accentDark

@@ -11,6 +11,9 @@ import com.zilo1002.cangxia.ui.theme.contrastRatio
 import com.zilo1002.cangxia.ui.theme.iconNeedsOutline
 import com.zilo1002.cangxia.ui.theme.iconOutlineColor
 import com.zilo1002.cangxia.ui.theme.readableInk
+import com.zilo1002.cangxia.ui.theme.averageColorOfPixels
+import com.zilo1002.cangxia.ui.theme.themeBackdropInk
+import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
 import com.zilo1002.cangxia.util.CacheCleaner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -531,6 +534,47 @@ class SplashAndThemeSettingsTest {
         assertTrue(iconOutlineColor(Color(0xFF1F1E1D), Color(0xFFFBFAF6)) == null)
         assertTrue(iconOutlineColor(Color(0xFFFBFAF6), Color(0xFF1B1B1B)) == null)
         assertFalse(iconNeedsOutline(Color(0xFF1F1E1D), Color(0xFFFBFAF6)))
+    }
+
+    @Test
+    fun themePictureBackdropKeepsLightInkOnDarkPhotos() {
+        // 2.4.9.9 真机反馈: 自定义主题背景图是深色时，白色字体颜色显示黑色。根源是判定只看基础
+        // 主题的浅底色、从不看图片。修复后 backdrop 面按图片平均色混合后的有效底色判定。
+        val warm = CangxiaPalettes.options.first { it.key == "warm" }
+        val darkPhotoAvg = Color(0xFF14181F)
+        val lightPhotoAvg = Color(0xFFF5EFE2)
+        val whiteInk = UserTheme.palette(UserThemeConfig(base = "warm", textColor = 0xFFFFFFFF.toInt()))
+        val darkInk = UserTheme.palette(UserThemeConfig(base = "warm", textColor = 0xFF232323.toInt()))
+
+        // No picture: judged against the light base background, exactly as before (white flips dark).
+        assertEquals(warm.background, themeEffectiveBackdropColor(warm.background, null, .4f))
+        assertEquals(Color(0xFF1F1E1D), themeBackdropInk(whiteInk, null, .4f))
+        // Fully transparent picture: same base judgement again.
+        assertEquals(Color(0xFF1F1E1D), themeBackdropInk(whiteInk, darkPhotoAvg, 1f))
+        // Dark photo (default transparency): white is readable on the blended ground and stays white.
+        assertEquals(Color.White, themeBackdropInk(whiteInk, darkPhotoAvg, .4f))
+        assertEquals(Color.White, themeBackdropInk(whiteInk, darkPhotoAvg, 0f))
+        // Light photo: white still flips dark; a dark ink stays dark there and flips light on the dark photo.
+        assertEquals(Color(0xFF1F1E1D), themeBackdropInk(whiteInk, lightPhotoAvg, .4f))
+        assertEquals(Color(0xFF232323), themeBackdropInk(darkInk, lightPhotoAvg, .4f))
+        assertEquals(Color(0xFFFBFAF6), themeBackdropInk(darkInk, darkPhotoAvg, 0f))
+
+        // Same root for icons judged against the effective ground: dark icon on a dark photo gets the
+        // white outline, a white icon there needs none.
+        val darkGround = themeEffectiveBackdropColor(warm.background, darkPhotoAvg, 0f)
+        assertEquals(Color.White, iconOutlineColor(Color(0xFF232323), darkGround))
+        assertTrue(iconOutlineColor(Color.White, darkGround) == null)
+        val lightGround = themeEffectiveBackdropColor(warm.background, lightPhotoAvg, .4f)
+        assertEquals(Color.Black, iconOutlineColor(Color.White, lightGround))
+
+        // The picture average helper itself.
+        assertEquals(Color(0xFF000000), averageColorOfPixels(intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt())))
+        assertEquals(Color(0xFFBFBFBF), averageColorOfPixels(intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt())))
+
+        // Saving/displaying never rewrites the chosen colour.
+        val cfg = UserThemeConfig(base = "warm", textColor = 0xFFFFFFFF.toInt())
+        themeBackdropInk(UserTheme.palette(cfg), darkPhotoAvg, .4f)
+        assertEquals(0xFFFFFFFF.toInt(), cfg.textColor)
     }
 
     @Test

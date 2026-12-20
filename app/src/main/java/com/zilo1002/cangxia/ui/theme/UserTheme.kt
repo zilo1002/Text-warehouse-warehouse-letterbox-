@@ -1,6 +1,7 @@
 package com.zilo1002.cangxia.ui.theme
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -11,6 +12,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.zilo1002.cangxia.R
@@ -72,6 +74,23 @@ object UserTheme {
     var image by mutableStateOf<ImageBitmap?>(null)
         private set
 
+    /**
+     * 2.4.9.9: average colour of [image] (null while it loads / when there is none). The theme picture
+     * itself is a backdrop, so text sitting on it must be judged against the picture blended over the
+     * base background ([themeEffectiveBackdropColor]) — judging a dark photo against the light base
+     * palette flipped a chosen white ink to black (真机反馈).
+     */
+    var imageAverageColor by mutableStateOf<Color?>(null)
+        private set
+
+    /** The ink to display on the theme backdrop + picture for [palette] (see [themeBackdropInk]). */
+    fun backdropInk(palette: CangxiaPaletteOption = CangxiaPalettes.current): Color =
+        themeBackdropInk(
+            palette,
+            if (palette.key == KEY) imageAverageColor else null,
+            config?.transparency ?: 1f,
+        )
+
     fun buttonSet(accent: Color, base: CangxiaPaletteOption): ButtonColorSet {
         fun mix(a: Color, b: Color, t: Float) = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)
         val dark = if (base.isDark) accent else mix(accent, Color.Black, .35f)
@@ -101,7 +120,12 @@ object UserTheme {
         config = cfg
         CangxiaPalettes.userPalette = cfg?.let { palette(it) }
         image = null
-        if (cfg != null && cfg.image.isNotEmpty()) Thread { image = decode(File(dir(context), cfg.image)) }.start()
+        imageAverageColor = null
+        if (cfg != null && cfg.image.isNotEmpty()) Thread {
+            val decoded = decodeDetailed(File(dir(context), cfg.image))
+            image = decoded?.first
+            imageAverageColor = decoded?.second
+        }.start()
     }
 
     fun save(context: Context, cfg: UserThemeConfig) {
@@ -120,15 +144,63 @@ object UserTheme {
         name
     }.getOrNull()
 
-    fun decode(file: File): ImageBitmap? = runCatching {
+    fun decode(file: File): ImageBitmap? = decodeDetailed(file)?.first
+
+    /** [decode] plus the picture's average colour (2.4.9.9, for [themeBackdropInk]). */
+    fun decodeDetailed(file: File): Pair<ImageBitmap, Color>? = runCatching {
         if (!file.isFile) return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
         var sample = 1
         while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
-        BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        bitmap.asImageBitmap() to averageColorOfBitmap(bitmap)
     }.getOrNull()
+
+    private fun averageColorOfBitmap(bitmap: Bitmap): Color {
+        val small = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+        val pixels = IntArray(24 * 24)
+        small.getPixels(pixels, 0, 24, 0, 0, 24, 24)
+        if (small !== bitmap) small.recycle()
+        return averageColorOfPixels(pixels)
+    }
 }
+
+/**
+ * 2.4.9.9: average opaque colour of ARGB [pixels] (alpha ignored, like photo average luminance).
+ * Empty input counts as mid-grey. This is a whole-picture representative only — never a per-pixel
+ * or per-region judgement.
+ */
+fun averageColorOfPixels(pixels: IntArray): Color {
+    if (pixels.isEmpty()) return Color(0xFF808080)
+    var r = 0L; var g = 0L; var b = 0L
+    for (p in pixels) {
+        r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF
+    }
+    val n = pixels.size.toLong()
+    fun avg(sum: Long): Float = ((sum + n / 2) / n).toFloat() / 255f
+    return Color(avg(r), avg(g), avg(b), 1f)
+}
+
+/**
+ * 2.4.9.9: the colour actually behind text on the theme backdrop: the base [background] with the
+ * picture's average colour laid over it at opacity 1 − [transparency] — exactly how [themePicture]
+ * draws. Without a picture (or fully transparent) it is just the base background.
+ */
+fun themeEffectiveBackdropColor(background: Color, pictureAverage: Color?, transparency: Float): Color {
+    if (pictureAverage == null) return background.copy(alpha = 1f)
+    val alpha = (1f - transparency).coerceIn(0f, 1f)
+    return lerp(background.copy(alpha = 1f), pictureAverage.copy(alpha = 1f), alpha)
+}
+
+/**
+ * 2.4.9.9: display ink for surfaces sitting directly on the theme backdrop + user picture (home top
+ * bar, group headers, the settings preview) — judged against [themeEffectiveBackdropColor], so a
+ * chosen white on a dark photo stays white instead of flipping black. Paper surfaces keep using
+ * [readableInk] against the paper; the saved choice is never rewritten either way.
+ */
+fun themeBackdropInk(palette: CangxiaPaletteOption, pictureAverage: Color?, transparency: Float): Color =
+    readableInk(palette.ink, themeEffectiveBackdropColor(palette.background, pictureAverage, transparency))
 
 /** Draws [image] cropped to fill, at opacity 1 − [transparency], over what the modifier before it painted. */
 fun Modifier.themePicture(image: ImageBitmap?, transparency: Float): Modifier = if (image == null) this else drawBehind {

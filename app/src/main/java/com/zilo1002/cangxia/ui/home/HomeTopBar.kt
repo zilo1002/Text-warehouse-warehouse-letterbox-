@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
@@ -103,7 +104,8 @@ internal fun HomeTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onOpenDrawer) {
-                Icon(Icons.Default.Menu, contentDescription = tr(R.string.open_menu), tint = CangxiaInk)
+                // 2.4.9.9: this row sits on the theme backdrop (+ user picture), not on a paper card.
+                Icon(Icons.Default.Menu, contentDescription = tr(R.string.open_menu), tint = CangxiaInkOnThemeBackdrop)
             }
             // 2.4.9.7 方案 A: 纸笺极简 brings the 32sp serif title + month/count line; other themes keep the 28sp title alone.
             val paperMinimal = CangxiaPalettes.current.isPaperMinimal
@@ -111,7 +113,7 @@ internal fun HomeTopBar(
                 Text(
                     text = stringResource(R.string.home_title),
                     style = if (paperMinimal) MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp) else MaterialTheme.typography.displaySmall,
-                    color = CangxiaInk,
+                    color = CangxiaInkOnThemeBackdrop,
                 )
                 if (paperMinimal && paperMinimalSubtitle != null) {
                     Text(
@@ -127,19 +129,19 @@ internal fun HomeTopBar(
                 Icon(
                     if (searchOpen) Icons.Default.SearchOff else Icons.Default.Search,
                     contentDescription = if (searchOpen) tr(R.string.search_close) else tr(R.string.search),
-                    tint = CangxiaInk,
+                    tint = CangxiaInkOnThemeBackdrop,
                 )
             }
             IconButton(onClick = onCalendarClick) {
                 Icon(
                     Icons.Default.CalendarMonth,
                     contentDescription = stringResource(R.string.calendar_title),
-                    tint = CangxiaInk,
+                    tint = CangxiaInkOnThemeBackdrop,
                 )
             }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_options), tint = CangxiaInk)
+                    Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_options), tint = CangxiaInkOnThemeBackdrop)
                 }
                 DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                     // 2.4.2: the menu grew long (view modes + sort + grouping); cap its height and let it scroll.
@@ -198,9 +200,9 @@ internal fun HomeTopBar(
         if (selectionMode) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onExitSelection) {
-                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection))
+                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = CangxiaInkOnThemeBackdrop)
                 }
-                Text(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInk)
+                Text(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop)
                 androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { Text(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all)) }
                 IconButton(onClick = onDeleteSelected) {
                     Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)
