@@ -1189,6 +1189,13 @@
     <string name="user_theme_buttons_hint">한 가지 색으로 버튼, 태그, 선택, + 버튼이 한 세트로 바뀌어요</string>
     <string name="user_theme_hue">색상</string>
     <string name="user_theme_lightness">밝기</string>
+    <string name="user_theme_font">글꼴</string>
+    <string name="user_theme_font_hint">테마 글꼴은 화면 글자에 적용됩니다. 메모에서 직접 고른 글꼴이 우선합니다.</string>
+    <string name="user_theme_font_choose">글꼴 선택</string>
+    <string name="user_theme_font_follow_base">기본 테마 따르기</string>
+    <string name="user_theme_text_color">글자 색</string>
+    <string name="user_theme_text_color_hint">화면 글자 색입니다. 실제 배경에서 읽기 어려우면 표시할 때 읽기 쉬운 쪽으로 자동 전환되며, 저장한 색은 바뀌지 않습니다.</string>
+    <string name="user_theme_text_follow_base">기본 잉크 색 따르기</string>
     <!-- 2.3.0 -->
     <string name="export_menu">내보내기</string>
     <string name="export_choose_hint">형식을 고르세요. PDF는 용지를 고르고 미리 볼 수 있어요.</string>

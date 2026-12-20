@@ -1,11 +1,13 @@
 package com.zilo1002.cangxia.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 
 /** On-accent ink for dark palettes (accent is a light tone there). */
 internal val CangxiaDarkOnAccent = Color(0xFF211C12)
@@ -21,29 +23,32 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
     val c2 = lerp(palette.paper, palette.background, 0.6f)
     val c3 = lerp(palette.paper, palette.background, 0.85f)
     val c4 = palette.background
+    // 2.4.9.8: a custom-theme ink that cannot be read on the paper flips for display only; the stored
+    // palette colour (and the saved choice behind it) is untouched. Built-in inks never flip.
+    val displayInk = readableInk(palette.ink, palette.paper)
     val scheme = if (palette.isDark) {
         darkColorScheme(
             primary = palette.accent,
             onPrimary = CangxiaDarkOnAccent,
             primaryContainer = palette.accentSoft,
-            onPrimaryContainer = palette.ink,
+            onPrimaryContainer = displayInk,
             inversePrimary = palette.accentDark,
             secondary = palette.accent,
             onSecondary = CangxiaDarkOnAccent,
             secondaryContainer = palette.accentSoft,
-            onSecondaryContainer = palette.ink,
+            onSecondaryContainer = displayInk,
             tertiary = palette.accent,
             onTertiary = CangxiaDarkOnAccent,
             tertiaryContainer = palette.accentSoft,
-            onTertiaryContainer = palette.ink,
+            onTertiaryContainer = displayInk,
             background = palette.background,
-            onBackground = palette.ink,
+            onBackground = displayInk,
             surface = palette.paper,
-            onSurface = palette.ink,
+            onSurface = displayInk,
             surfaceVariant = palette.background,
             onSurfaceVariant = palette.muted,
             surfaceTint = palette.accent,
-            inverseSurface = palette.ink,
+            inverseSurface = displayInk,
             inverseOnSurface = palette.background,
             outline = palette.border,
             outlineVariant = palette.border,
@@ -60,26 +65,26 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
     } else {
         lightColorScheme(
             primary = palette.accent,
-            onPrimary = palette.ink,
+            onPrimary = displayInk,
             primaryContainer = palette.accentSoft,
-            onPrimaryContainer = palette.ink,
+            onPrimaryContainer = displayInk,
             inversePrimary = palette.accentSoft,
             secondary = palette.accentDark,
             onSecondary = palette.paper,
             secondaryContainer = palette.accentSoft,
-            onSecondaryContainer = palette.ink,
+            onSecondaryContainer = displayInk,
             tertiary = palette.accentDark,
             onTertiary = palette.paper,
             tertiaryContainer = palette.accentSoft,
-            onTertiaryContainer = palette.ink,
+            onTertiaryContainer = displayInk,
             background = palette.background,
-            onBackground = palette.ink,
+            onBackground = displayInk,
             surface = palette.paper,
-            onSurface = palette.ink,
+            onSurface = displayInk,
             surfaceVariant = palette.background,
             onSurfaceVariant = palette.muted,
             surfaceTint = palette.accent,
-            inverseSurface = palette.ink,
+            inverseSurface = displayInk,
             inverseOnSurface = palette.paper,
             outline = palette.border,
             outlineVariant = palette.border,
@@ -94,5 +99,36 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
             onError = palette.paper,
         )
     }
-    MaterialTheme(colorScheme = scheme, typography = CangxiaTypography, content = content)
+    MaterialTheme(colorScheme = scheme, typography = themedTypography(palette.themeFontKey), content = content)
+}
+
+/**
+ * 2.4.9.8 自定义主题字体: when the (custom) theme carries a chosen font, every text style uses that
+ * family (sizes, weights and line heights stay as in [CangxiaTypography]); a font that still has to
+ * download shows the default family until it arrives, exactly like note text. Blank = the built-in
+ * editorial pairing, unchanged.
+ */
+@Composable
+private fun themedTypography(fontKey: String): Typography {
+    if (fontKey.isBlank()) return CangxiaTypography
+    val (family, _) = rememberFontFamily(fontKey)
+    val d = Typography()
+    fun TextStyleCopy(style: androidx.compose.ui.text.TextStyle) = style.copy(fontFamily = family)
+    return Typography(
+        displayLarge = TextStyleCopy(d.displayLarge),
+        displayMedium = TextStyleCopy(d.displayMedium),
+        displaySmall = TextStyleCopy(CangxiaTypography.displaySmall),
+        headlineLarge = TextStyleCopy(d.headlineLarge),
+        headlineMedium = TextStyleCopy(d.headlineMedium),
+        headlineSmall = TextStyleCopy(d.headlineSmall),
+        titleLarge = TextStyleCopy(CangxiaTypography.titleLarge),
+        titleMedium = TextStyleCopy(CangxiaTypography.titleMedium),
+        titleSmall = TextStyleCopy(d.titleSmall),
+        bodyLarge = TextStyleCopy(CangxiaTypography.bodyLarge),
+        bodyMedium = TextStyleCopy(CangxiaTypography.bodyMedium),
+        bodySmall = TextStyleCopy(d.bodySmall),
+        labelLarge = TextStyleCopy(d.labelLarge),
+        labelMedium = TextStyleCopy(CangxiaTypography.labelMedium),
+        labelSmall = TextStyleCopy(d.labelSmall),
+    )
 }

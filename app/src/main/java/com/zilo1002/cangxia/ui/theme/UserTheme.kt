@@ -30,8 +30,13 @@ data class UserThemeConfig(
     val image: String = "",
     /** 透明度 of the picture, 0 (solid) – 1 (invisible). */
     val transparency: Float = .4f,
+    /** 2.4.9.8: font key chosen for the theme ("" / "default" = follow the base theme's typography). */
+    val fontFamily: String = "",
+    /** 2.4.9.8: text colour (ARGB) chosen for the theme; null (absent) = follow the base theme's ink. */
+    val textColor: Int? = null,
 ) {
-    fun encode(): String = JSONObject().put("base", base).put("accent", accent).put("image", image).put("transparency", transparency.toDouble()).toString()
+    fun encode(): String = JSONObject().put("base", base).put("accent", accent).put("image", image).put("transparency", transparency.toDouble())
+        .put("fontFamily", fontFamily).apply { if (textColor != null) put("textColor", textColor) }.toString()
 
     companion object {
         fun parse(raw: String?): UserThemeConfig? = runCatching {
@@ -42,6 +47,10 @@ data class UserThemeConfig(
                 accent = o.optInt("accent", 0xFFD97757.toInt()),
                 image = o.optString("image", ""),
                 transparency = o.optDouble("transparency", .4).toFloat().coerceIn(0f, 1f),
+                // 2.4.9.8: settings saved before fonts/text colours existed parse to the defaults
+                // (follow the base theme) — the old theme itself is kept exactly as it was.
+                fontFamily = o.optString("fontFamily", ""),
+                textColor = if (!o.has("textColor") || o.isNull("textColor")) null else o.optInt("textColor"),
             )
         }.getOrNull()
     }
@@ -75,8 +84,12 @@ object UserTheme {
     fun palette(cfg: UserThemeConfig, hasImage: Boolean = cfg.image.isNotEmpty()): CangxiaPaletteOption {
         val base = CangxiaPalettes.options.firstOrNull { it.key == cfg.base } ?: CangxiaPalettes.options.first()
         val set = buttonSet(Color(cfg.accent), base)
+        val chosenInk = cfg.textColor?.let { Color(it) }
         return base.copy(
             key = KEY, nameRes = R.string.palette_user,
+            ink = chosenInk ?: base.ink,
+            themeFontKey = cfg.fontFamily.takeIf { it.isNotBlank() && it != "default" } ?: "",
+            themeTextColor = chosenInk,
             accent = set.accent, accentDark = set.accentDark, accentSoft = set.accentSoft,
             pattern = if (hasImage) ThemePattern.NONE else base.pattern,
             card = base.card.copy(onAccent = set.onAccent, stripe = base.card.stripe.map { set.accent }),

@@ -111,6 +111,15 @@ fun BundledFont.displayName(): String = nameRes?.let { tr(it) } ?: label
 
 fun BundledFont.displayStyle(): String = tr(styleRes)
 
+/** 2.4.9.8: the picker's display name for any stored font key ("" / "default" = the system default). */
+fun fontChoiceLabel(key: String): String {
+    if (key.isBlank() || key == "default") return tr(R.string.font_sys_default)
+    bundledFont(key)?.let { return it.displayName() }
+    SystemFontChoices.firstOrNull { it.first == key }?.let { return tr(it.second) }
+    UserFontStore.fonts.value.firstOrNull { it.id == key }?.let { return it.name }
+    return key
+}
+
 /** Keys of the bundled fonts (each needs its own licence in assets/licenses/fonts). */
 val BundledFontKeys: Set<String> = BundledFonts.mapTo(LinkedHashSet()) { it.key }
 

@@ -1189,6 +1189,13 @@
     <string name="user_theme_buttons_hint">1 色を選ぶと、ボタン・タグ・選択・＋ボタンがまとめて変わります</string>
     <string name="user_theme_hue">色相</string>
     <string name="user_theme_lightness">明るさ</string>
+    <string name="user_theme_font">フォント</string>
+    <string name="user_theme_font_hint">テーマのフォントは画面の文字に適用されます。各メモで選んだフォントが優先されます。</string>
+    <string name="user_theme_font_choose">フォントを選ぶ</string>
+    <string name="user_theme_font_follow_base">基本テーマに従う</string>
+    <string name="user_theme_text_color">文字色</string>
+    <string name="user_theme_text_color_hint">画面の文字色です。実際の背景で読みにくい場合は表示時に読みやすい側へ自動で切り替わります。保存した色は変わりません。</string>
+    <string name="user_theme_text_follow_base">基本の墨色に従う</string>
     <!-- 2.3.0 -->
     <string name="export_menu">エクスポート</string>
     <string name="export_choose_hint">形式を選んでください。PDF は用紙を選んでプレビューできます。</string>

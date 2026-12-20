@@ -48,6 +48,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
+import com.zilo1002.cangxia.ui.theme.readableInk
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -66,10 +68,15 @@ internal fun EditorTopBar(
     onToggleTitle: () -> Unit = {},
     /** 1.6.4: icon and title colour; over an uploaded picture it follows the picture (light or ink). */
     contentColor: Color = CangxiaInk,
+    /** 2.4.9.8: 顶栏实际底色——标题/保存文字看不清时自动翻色显示，图标原色看不清时细描边。照片时传 scrim 近似色。 */
+    background: Color = CangxiaPaper,
     modifier: Modifier = Modifier,
 ) {
     // 2.4.9.7 方案 A: 纸笺极简时顶栏只留返回与焦糖「完成」，其余动作收进右上角菜单（不丢入口）。
     val paperMinimal = CangxiaPalettes.current.isPaperMinimal
+    // 2.4.9.8 字体自动翻色: 顶栏文字（标题、保存）与底色对比不足时显示翻到可读一侧，保存的主题色不变。
+    val displayContentColor = readableInk(contentColor, background)
+    val saveColor = readableInk(if (paperMinimal) CangxiaPalettes.current.accent else CangxiaAccentDark, background)
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -77,10 +84,11 @@ internal fun EditorTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(
+            OutlinedThemeIcon(
                 Icons.Default.ArrowBack,
                 contentDescription = stringResource(R.string.back),
                 tint = contentColor,
+                background = background,
             )
         }
         if (!paperMinimal) Text(
@@ -90,7 +98,7 @@ internal fun EditorTopBar(
                 stringResource(R.string.create_note)
             },
             style = MaterialTheme.typography.titleLarge,
-            color = contentColor,
+            color = displayContentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -108,21 +116,23 @@ internal fun EditorTopBar(
             )
         } else {
             IconButton(onClick = onMoodClick) {
-                Icon(
+                OutlinedThemeIcon(
                     EditorActionIcons.mood,
                     contentDescription = stringResource(R.string.m2_mood_button),
                     tint = contentColor,
+                    background = background,
                 )
             }
         }
         IconButton(onClick = onPreviewClick) {
-            Icon(EditorActionIcons.preview, contentDescription = tr(R.string.preview_saved_look), tint = contentColor)
+            OutlinedThemeIcon(EditorActionIcons.preview, contentDescription = tr(R.string.preview_saved_look), tint = contentColor, background = background)
         }
         IconButton(onClick = onToggleEyeProtection) {
-            Icon(
+            OutlinedThemeIcon(
                 EditorActionIcons.eyeProtection(eyeProtection),
                 contentDescription = stringResource(R.string.eye_protection),
                 tint = contentColor,
+                background = background,
             )
         }
         }
@@ -130,13 +140,13 @@ internal fun EditorTopBar(
             Text(
                 text = stringResource(if (paperMinimal) R.string.done else R.string.save),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (paperMinimal) CangxiaPalettes.current.accent else CangxiaAccentDark,
+                color = saveColor,
             )
         }
         var menuOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         Box {
             IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.media_tool_more), tint = contentColor)
+                OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.media_tool_more), tint = contentColor, background = background)
             }
             androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 // 纸笺极简：顶栏上收起的心情 / 预览保存效果 / 护眼都收进这张现有菜单，入口不丢。
@@ -182,10 +192,12 @@ internal fun EditorToolbar(
     // painted under the gesture / navigation bar too, so the picture still reads as full screen.
     val tint = photoPalette?.text ?: CangxiaInk
     val detailTint = editorToolbarDetailTint(CangxiaPalettes.current, photoPalette?.text)
+    // 2.4.9.8: 工具栏实际底色（照片时为 scrim 近似色，否则纸色）——字形看不清时细描边、标签文字自动翻色。
+    val toolbarBackground = if (photoPalette != null) com.zilo1002.cangxia.ui.photo.toolbarScrimOver(photoPalette) else CangxiaPaper
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (photoPalette != null) com.zilo1002.cangxia.ui.photo.toolbarScrimOver(photoPalette) else CangxiaPaper)
+            .background(toolbarBackground)
             // Edge to edge (uploaded picture) the bar keeps clear of the navigation bar; otherwise these are zero.
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
@@ -209,6 +221,7 @@ internal fun EditorToolbar(
                 onClick = onUndo,
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
                 enabled = canUndo,
             )
             EditorToolButton(
@@ -217,6 +230,7 @@ internal fun EditorToolbar(
                 onClick = onRedo,
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
                 enabled = canRedo,
             )
             EditorToolButton(
@@ -225,6 +239,7 @@ internal fun EditorToolbar(
                 onClick = onVoice,
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.DRAW,
@@ -232,16 +247,18 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("drawChooser") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             // The photo/video picker owns its own launcher, so the
             // button itself is the toolbar item (not a plain icon).
-            MediaPickerButton(onPicked = onMediaPicked, tint = tint, detailTint = detailTint, labelColor = if (photoPalette != null) photoPalette.muted else CangxiaMuted)
+            MediaPickerButton(onPicked = onMediaPicked, tint = tint, detailTint = detailTint, background = toolbarBackground, labelColor = if (photoPalette != null) photoPalette.muted else CangxiaMuted)
             if (onChangeTemplate != null) EditorToolButton(
                 glyph = EditorToolGlyph.TEMPLATE,
                 label = tr(R.string.tool_change_template),
                 onClick = onChangeTemplate,
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.BACKGROUND,
@@ -249,6 +266,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("noteBackground") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.PAPER,
@@ -256,6 +274,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("paper") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.FOLD,
@@ -263,6 +282,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("fold") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.BULLET,
@@ -270,6 +290,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("bullet") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.EMOJI,
@@ -277,6 +298,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("emoji") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.DIVIDER,
@@ -284,6 +306,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("divider") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.TAG,
@@ -291,6 +314,7 @@ internal fun EditorToolbar(
                 onClick = onToggleTags,
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.FONT,
@@ -298,6 +322,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("font") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             // 2.0.0 段落, right of 字体.
             EditorToolButton(
@@ -306,6 +331,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("paragraph") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
             EditorToolButton(
                 glyph = EditorToolGlyph.STICKER,
@@ -313,6 +339,7 @@ internal fun EditorToolbar(
                 onClick = { onOpenSheet("sticker") },
                 tint = tint,
                 detailTint = detailTint,
+                background = toolbarBackground,
             )
         }
     }

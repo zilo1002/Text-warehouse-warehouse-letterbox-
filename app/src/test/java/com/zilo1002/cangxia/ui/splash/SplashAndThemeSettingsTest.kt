@@ -8,6 +8,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.contrastRatio
+import com.zilo1002.cangxia.ui.theme.iconNeedsOutline
+import com.zilo1002.cangxia.ui.theme.iconOutlineColor
 import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.util.CacheCleaner
 import org.junit.Assert.assertEquals
@@ -459,6 +461,76 @@ class SplashAndThemeSettingsTest {
         assertTrue(readableInk(ink, Color(0xFF1B1B1B)).red > .9f)
         assertEquals(ink, readableInk(ink, Color(0xFFFBFAF6)))
         assertTrue(readableInk(Color(0xFFFFFFFF), Color(0xFFFFFFF0)).red < .2f)
+    }
+
+    @Test
+    fun customThemeFontAndTextColourRoundTripAndOldConfigStillParses() {
+        // 2.4.9.8: a theme saved before fonts/text colours existed parses to "follow the base"
+        // and keeps every original field — nothing is lost.
+        val oldJson = """{"base":"night","accent":${0xFF3E6FA8.toInt()},"image":"","transparency":0.3}"""
+        val parsedOld = UserThemeConfig.parse(oldJson)!!
+        assertEquals("night", parsedOld.base)
+        assertEquals(0xFF3E6FA8.toInt(), parsedOld.accent)
+        assertEquals("", parsedOld.fontFamily)
+        assertTrue(parsedOld.textColor == null)
+        val oldPalette = UserTheme.palette(parsedOld)
+        val night = CangxiaPalettes.options.first { it.key == "night" }
+        assertEquals(night.ink, oldPalette.ink)
+        assertEquals("", oldPalette.themeFontKey)
+        assertTrue(oldPalette.themeTextColor == null)
+
+        // New fields survive a save/load round-trip and reach the palette.
+        val cfg = UserThemeConfig(base = "night", accent = 0xFF3E6FA8.toInt(), fontFamily = "notoSerifSc", textColor = 0xFF123456.toInt())
+        assertEquals(cfg, UserThemeConfig.parse(cfg.encode()))
+        val palette = UserTheme.palette(cfg)
+        assertEquals("notoSerifSc", palette.themeFontKey)
+        assertEquals(Color(0xFF123456), palette.themeTextColor)
+        assertEquals(Color(0xFF123456), palette.ink)
+
+        // Following the base: no chosen colour means the base ink; a stored "default" font follows too.
+        val warm = CangxiaPalettes.options.first { it.key == "warm" }
+        val follow = UserTheme.palette(UserThemeConfig(base = "warm"))
+        assertEquals(warm.ink, follow.ink)
+        assertTrue(follow.themeTextColor == null)
+        assertEquals("", follow.themeFontKey)
+        assertEquals("", UserTheme.palette(cfg.copy(fontFamily = "default")).themeFontKey)
+    }
+
+    @Test
+    fun themeTextAutoFlipsForDisplayOnlyWhenUnreadable() {
+        // 2.4.9.8 字体自动翻色 (no outline on text): the display colour flips to the readable side
+        // only when the chosen colour cannot be read on the actual background.
+        val shallow = Color(0xFFF3EDE2)
+        val deep = Color(0xFF232323)
+        val shallowBg = Color(0xFFFBF8F1)
+        val deepBg = Color(0xFF1B1B1B)
+        // Light chosen on a light ground -> shows dark; dark on dark -> shows light.
+        assertEquals(Color(0xFF1F1E1D), readableInk(shallow, shallowBg))
+        assertEquals(Color(0xFFFBFAF6), readableInk(deep, deepBg))
+        assertTrue(contrastRatio(readableInk(shallow, shallowBg), shallowBg) >= 3.0)
+        assertTrue(contrastRatio(readableInk(deep, deepBg), deepBg) >= 3.0)
+        // Readable pairings keep the chosen colour exactly.
+        assertEquals(shallow, readableInk(shallow, deepBg))
+        assertEquals(deep, readableInk(deep, shallowBg))
+        // The saved choice itself is never rewritten by the display flip.
+        val cfg = UserThemeConfig(textColor = 0xFFF3EDE2.toInt())
+        readableInk(Color(cfg.textColor!!), shallowBg)
+        assertEquals(0xFFF3EDE2.toInt(), cfg.textColor)
+    }
+
+    @Test
+    fun iconOutlineOnlyWhenTheIconCannotBeRead() {
+        // 2.4.9.8 图标细描边: unreadable icon/ground pairs get a thin outline colour (black on light
+        // grounds, white on dark ones); readable icons get none and keep their exact colour.
+        val shallow = Color(0xFFF3EDE2)
+        val deep = Color(0xFF232323)
+        assertEquals(Color.Black, iconOutlineColor(shallow, Color(0xFFFBF8F1)))
+        assertEquals(Color.White, iconOutlineColor(deep, Color(0xFF1B1B1B)))
+        assertTrue(iconNeedsOutline(shallow, Color(0xFFFBF8F1)))
+        assertTrue(iconNeedsOutline(deep, Color(0xFF1B1B1B)))
+        assertTrue(iconOutlineColor(Color(0xFF1F1E1D), Color(0xFFFBFAF6)) == null)
+        assertTrue(iconOutlineColor(Color(0xFFFBFAF6), Color(0xFF1B1B1B)) == null)
+        assertFalse(iconNeedsOutline(Color(0xFF1F1E1D), Color(0xFFFBFAF6)))
     }
 
     @Test

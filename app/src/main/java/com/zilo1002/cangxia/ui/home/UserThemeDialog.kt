@@ -23,6 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -40,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -51,7 +55,15 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
+import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.themePicture
+import com.zilo1002.cangxia.ui.theme.toHexRgb
+import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
+import com.zilo1002.cangxia.ui.editor.features.FONT_COLOR_ROW
+import com.zilo1002.cangxia.ui.editor.features.FontColors
+import com.zilo1002.cangxia.ui.editor.features.FontPicker
+import com.zilo1002.cangxia.ui.editor.features.fontChoiceLabel
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.util.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,6 +80,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(UserTheme.config ?: UserThemeConfig(base = CangxiaPalettes.current.key.takeIf { k -> CangxiaPalettes.options.any { it.key == k } } ?: "warm")) }
     var picture by remember { mutableStateOf<ImageBitmap?>(UserTheme.image) }
+    var fontPickerOpen by remember { mutableStateOf(false) }
     LaunchedEffect(cfg.image) {
         picture = if (cfg.image.isEmpty()) null else withContext(Dispatchers.IO) { UserTheme.decode(File(UserTheme.dir(context), cfg.image)) }
     }
@@ -78,6 +91,11 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
         }
     }
     val palette = UserTheme.palette(cfg, hasImage = picture != null)
+    // 2.4.9.8: the preview already wears the theme's own font and its ink flipped for display
+    // (a light ink on a light ground shows dark here, while the saved choice stays as picked).
+    val previewInkOnBackground = readableInk(palette.ink, palette.background)
+    val previewInkOnPaper = readableInk(palette.ink, palette.paper)
+    val (previewFontFamily, _) = rememberFontFamily(palette.themeFontKey.ifBlank { "default" })
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding(),
@@ -94,7 +112,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                     .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(tr(R.string.drawer_title), color = palette.ink, fontSize = 18.sp)
+                    Text(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = 18.sp)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontSize = 12.sp,
@@ -102,8 +120,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                     )
                     Spacer(Modifier.height(10.dp))
                     Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(palette.paper).padding(12.dp)) {
-                        Text(tr(R.string.user_theme_sample_title), color = palette.ink, fontSize = 15.sp)
-                        Text(tr(R.string.user_theme_sample_body), color = palette.muted, fontSize = 12.sp)
+                        Text(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = 15.sp)
+                        Text(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = 12.sp)
                     }
                 }
                 Box(
@@ -162,8 +180,69 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                     listOf(set.accent, set.accentDark, set.accentSoft).forEach { Box(Modifier.size(width = 40.dp, height = 22.dp).clip(RoundedCornerShape(6.dp)).background(it)) }
                     Text("#%06X".format(Color(cfg.accent).toArgb() and 0xFFFFFF), fontSize = 12.sp)
                 }
+                Spacer(Modifier.height(16.dp))
+                // 2.4.9.8 自定义主题字体: 同一套字体列表，单独开一层全屏选择器（LazyColumn 不能嵌进滚动列）。
+                Text(tr(R.string.user_theme_font), style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.user_theme_font_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { fontPickerOpen = true }) { Text(tr(R.string.user_theme_font_choose)) }
+                    Text(fontChoiceLabel(cfg.fontFamily), fontFamily = previewFontFamily, fontSize = 14.sp)
+                }
+                if (cfg.fontFamily.isNotBlank() && cfg.fontFamily != "default") {
+                    TextButton(onClick = { cfg = cfg.copy(fontFamily = "") }) { Text(tr(R.string.user_theme_font_follow_base)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                // 2.4.9.8 自定义主题字色: 笔记同款 21 色色板 + 自由取色；不选（null）= 跟随基础墨色。
+                Text(tr(R.string.user_theme_text_color), style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.user_theme_text_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                val chosenHex = cfg.textColor?.let { Color(it).toHexRgb() }
+                for ((rowIndex, rowColors) in FontColors.chunked(FONT_COLOR_ROW).withIndex()) {
+                    if (rowIndex > 0) Spacer(Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for ((hex, color) in rowColors) {
+                            val isChosen = chosenHex?.equals(hex, ignoreCase = true) == true
+                            Box(
+                                modifier = Modifier.size(36.dp).clip(CircleShape).background(color)
+                                    .border(if (isChosen) 2.dp else 1.dp, if (isChosen) palette.accentDark else palette.border, CircleShape)
+                                    .clickable { cfg = cfg.copy(textColor = android.graphics.Color.parseColor(hex)) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isChosen) {
+                                    Icon(
+                                        Icons.Default.Check, contentDescription = hex,
+                                        tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                CustomFontColor(
+                    currentColorHex = chosenHex ?: "#1F1E1D",
+                    onColor = { hex -> cfg = cfg.copy(textColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
+                )
+                if (cfg.textColor != null) {
+                    TextButton(onClick = { cfg = cfg.copy(textColor = null) }) { Text(tr(R.string.user_theme_text_follow_base)) }
+                }
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
+    // 2.4.9.8: 同笔记 / 开屏那套字体选择器，单独一层全屏 Dialog；选中即存进 cfg，选系统默认存 ""（跟随基础）。
+    if (fontPickerOpen) {
+        Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                FontPicker(
+                    currentFamily = cfg.fontFamily.ifBlank { "default" },
+                    onFamily = { key -> cfg = cfg.copy(fontFamily = if (key == "default") "" else key); fontPickerOpen = false },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+
 }

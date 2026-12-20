@@ -89,6 +89,8 @@ fun MediaPickerButton(
     tint: androidx.compose.ui.graphics.Color = CangxiaInk,
     detailTint: androidx.compose.ui.graphics.Color = CangxiaAccentDark,
     labelColor: androidx.compose.ui.graphics.Color = CangxiaMuted,
+    /** 2.4.9.8: 工具栏底色，传给字形描边/标签翻色判定（null = 不处理，与旧行为一致）。 */
+    background: androidx.compose.ui.graphics.Color? = null,
 ) {
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
@@ -100,6 +102,7 @@ fun MediaPickerButton(
         onClick = { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         tint = tint,
         detailTint = detailTint,
+        background = background,
     )
 }
 

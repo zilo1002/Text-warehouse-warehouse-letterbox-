@@ -29,6 +29,10 @@ data class CangxiaPaletteOption(
     val pattern: ThemePattern = ThemePattern.NONE,
     /** 2.0.5 主题: how home cards, the selected chip and the + button look in this theme. */
     val card: ThemeCardStyle = ThemeCardStyle(),
+    /** 2.4.9.8 自定义主题: font key chosen for this theme ("" = follow the built-in typography; only "user" sets it). */
+    val themeFontKey: String = "",
+    /** 2.4.9.8 自定义主题: text colour chosen for this theme (null = follow [ink] of the base; also stored into [ink]). */
+    val themeTextColor: Color? = null,
 )
 
 /**
@@ -227,7 +231,13 @@ object CangxiaPalettes {
 // These getters read snapshot state, so existing screens recompose using the chosen palette.
 val CangxiaBackground get() = CangxiaPalettes.current.background
 val CangxiaPaper get() = CangxiaPalettes.current.paper
-val CangxiaInk get() = CangxiaPalettes.current.ink
+/**
+ * 2.4.9.8: the ink as displayed against the theme paper. A custom theme colour that cannot be read on
+ * the paper (light on light, dark on dark) flips to the readable side for display; the palette's stored
+ * [CangxiaPaletteOption.ink] (and the user's saved choice) never changes. Built-in palettes are far past
+ * the threshold, so they display exactly as before.
+ */
+val CangxiaInk get() = readableInk(CangxiaPalettes.current.ink, CangxiaPalettes.current.paper)
 val CangxiaMuted get() = CangxiaPalettes.current.muted
 val CangxiaAccent get() = CangxiaPalettes.current.accent
 val CangxiaAccentDark get() = CangxiaPalettes.current.accentDark
@@ -258,6 +268,34 @@ fun contrastRatio(a: Color, b: Color): Double {
  * 2.2.9 深色背景自动浅色字: the colour text is drawn in on [background] — [chosen] while it reads (contrast ≥ 3:1),
  * else whichever of [light] / [dark] stands out more. So a dark colour or a dark picture turns the text light.
  */
+/** 2.4.9.8: the one contrast threshold shared by text auto-flip and icon outlining (WCAG ratio). */
+const val READABLE_CONTRAST_MIN = 3.0
+
 fun readableInk(chosen: Color, background: Color, light: Color = Color(0xFFFBFAF6), dark: Color = Color(0xFF1F1E1D)): Color =
-    if (contrastRatio(chosen.copy(alpha = 1f), background.copy(alpha = 1f)) >= 3.0) chosen
+    if (contrastRatio(chosen.copy(alpha = 1f), background.copy(alpha = 1f)) >= READABLE_CONTRAST_MIN) chosen
     else if (contrastRatio(light, background.copy(alpha = 1f)) >= contrastRatio(dark, background.copy(alpha = 1f))) light else dark
+
+/**
+ * 2.4.9.8 图标细描边: the outline colour for an icon drawn in [foreground] on [background], or null
+ * when the icon already reads (contrast >= [READABLE_CONTRAST_MIN]) and must stay untouched. The original
+ * icon colour is never changed — callers draw thin offset copies in this colour underneath it. The
+ * outline is black on light backgrounds and white on dark ones (whichever of black/white contrasts
+ * more with the background; the crossover is a background luminance of about 0.179).
+ */
+fun iconOutlineColor(foreground: Color, background: Color): Color? {
+    val bg = background.copy(alpha = 1f)
+    if (contrastRatio(foreground.copy(alpha = 1f), bg) >= READABLE_CONTRAST_MIN) return null
+    val black = Color.Black
+    val white = Color.White
+    return if (contrastRatio(black, bg) >= contrastRatio(white, bg)) black else white
+}
+
+/** True when an icon in [foreground] on [background] needs the thin outline from [iconOutlineColor]. */
+fun iconNeedsOutline(foreground: Color, background: Color): Boolean = iconOutlineColor(foreground, background) != null
+
+/**
+ * 2.4.9.8: width of the icon outline in density-independent units — one thin step. Offset copies of the
+ * glyph at this distance (diagonals scaled by 0.7071) leave roughly a 1dp line showing around the
+ * original strokes at real toolbar sizes: thin, but still visible. The glyph itself is never thickened.
+ */
+const val ICON_OUTLINE_STEP_DP = 1f

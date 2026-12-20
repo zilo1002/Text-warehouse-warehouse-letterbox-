@@ -1189,6 +1189,13 @@
     <string name="user_theme_buttons_hint">选一个颜色，按钮、标签、选中和 + 按钮成套跟着变</string>
     <string name="user_theme_hue">色相</string>
     <string name="user_theme_lightness">明暗</string>
+    <string name="user_theme_font">字体</string>
+    <string name="user_theme_font_hint">主题字体会应用到界面文字；笔记自己选过的字体优先。</string>
+    <string name="user_theme_font_choose">选择字体</string>
+    <string name="user_theme_font_follow_base">跟随基础配色</string>
+    <string name="user_theme_text_color">字体颜色</string>
+    <string name="user_theme_text_color_hint">界面文字的颜色。若在实际背景上看不清，显示时会自动翻到可读的一侧；已保存的选择不会被改。</string>
+    <string name="user_theme_text_follow_base">跟随基础墨色</string>
     <!-- 2.3.0 -->
     <string name="export_menu">导出</string>
     <string name="export_choose_hint">选择格式。PDF 会先让你选纸张并预览。</string>

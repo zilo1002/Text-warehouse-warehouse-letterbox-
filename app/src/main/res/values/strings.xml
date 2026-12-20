@@ -1196,6 +1196,13 @@
     <string name="user_theme_buttons_hint">One colour sets the whole group: buttons, chips, selection and the + button</string>
     <string name="user_theme_hue">Hue</string>
     <string name="user_theme_lightness">Lightness</string>
+    <string name="user_theme_font">Font</string>
+    <string name="user_theme_font_hint">The theme font applies to interface text. A note\'s own font choice still wins.</string>
+    <string name="user_theme_font_choose">Choose font</string>
+    <string name="user_theme_font_follow_base">Follow base theme</string>
+    <string name="user_theme_text_color">Text colour</string>
+    <string name="user_theme_text_color_hint">Interface text colour. If it is hard to read on the actual background, the display flips to the readable side; your saved choice does not change.</string>
+    <string name="user_theme_text_follow_base">Follow base ink</string>
     <!-- 2.3.0 -->
     <string name="export_menu">Export</string>
     <string name="export_choose_hint">Choose a format. PDF lets you pick the paper and preview first.</string>

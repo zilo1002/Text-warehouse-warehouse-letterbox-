@@ -137,6 +137,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.runtime.produceState
@@ -579,14 +580,22 @@ fun PreviewScreen(
     // Same rule as the editor: on a dark background the default ink is
     // unreadable, so fall back to the background's light text colour
     // unless the user picked a font colour.
+    // 2.4.9.8 自定义主题层: 与编辑器同一口径——没自选过字色（哨兵）时主题自选字色优先于背景自带色，
+    // 笔记显式选过的颜色优先；只改显示，保存的 fontColorHex 不被改写。
+    val themeTextColor = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeTextColor
     val chosenTextColor =
-        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
+        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) && themeTextColor != null) {
+            themeTextColor
+        } else if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
             backgroundTextColor != CangxiaInk
         ) {
             backgroundTextColor
         } else {
             fontColor
         }
+    // 2.4.9.8: 顶栏实际背景（照片时取 scrim 近似色）——标题文字在它上面翻色，图标看不清时细描边。
+    val chromeBackground = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground
+    val chromeDisplayColor = com.zilo1002.cangxia.ui.theme.readableInk(chromeColor, chromeBackground)
     // 2.2.9: whatever colour was chosen, on a dark paper / picture the text turns light (and dark on a light one).
     val effectiveTextColor = com.zilo1002.cangxia.ui.theme.readableInk(
         chosenTextColor,
@@ -597,7 +606,12 @@ fun PreviewScreen(
     } else {
         CangxiaMuted
     }
-    val (textFontFamily, textFontWeight) = rememberFontFamily(current?.fontFamily ?: "default")
+    // 2.4.9.8: 与编辑器同一口径——笔记没自选字体时用自定义主题字体；笔记自选字体优先。
+    val noteFontKey = current?.fontFamily ?: "default"
+    val effectiveFontKey = if (noteFontKey == "default") {
+        com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeFontKey.ifBlank { "default" }
+    } else noteFontKey
+    val (textFontFamily, textFontWeight) = rememberFontFamily(effectiveFontKey)
     val lineAlign = remember(current?.textAlign) { com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign) }
     val paraSpec = remember(current?.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(current?.paraStyle) }
     val textAlignment = com.zilo1002.cangxia.ui.editor.features.textAlignOf(lineAlign.base)
@@ -794,7 +808,7 @@ fun PreviewScreen(
                         // 2.4.9.7 方案 A: 纸笺极简下标题约 22sp；没选过字体时用系统衬线回退（思源宋体未随包内置）。
                         style = MaterialTheme.typography.titleLarge.copy(
                             color = effectiveTextColor,
-                            fontFamily = if (paperMinimalFollow && c.fontFamily == "default") FontFamily.Serif else textFontFamily,
+                            fontFamily = if (paperMinimalFollow && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
                             fontWeight = textFontWeight,
                             fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
                             textAlign = textAlignment,
@@ -1096,16 +1110,17 @@ fun PreviewScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(
+                    OutlinedThemeIcon(
                         if (inPane) Icons.Default.Close else Icons.Default.ArrowBack,
                         contentDescription = if (inPane) tr(R.string.close_reader) else stringResource(R.string.back),
                         tint = chromeColor,
+                        background = chromeBackground,
                     )
                 }
                 Text(
                     text = tr(R.string.reader_title),
                     style = MaterialTheme.typography.titleLarge,
-                    color = chromeColor,
+                    color = chromeDisplayColor,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
@@ -1121,10 +1136,11 @@ fun PreviewScreen(
                         Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     },
                 ) {
-                    Icon(
+                    OutlinedThemeIcon(
                         if (eyeProtection) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = stringResource(R.string.eye_protection),
                         tint = chromeColor,
+                        background = chromeBackground,
                     )
                 }
                 IconButton(onClick = {
@@ -1133,14 +1149,14 @@ fun PreviewScreen(
                         showHistoryDialog = true
                     }
                 }) {
-                    Icon(Icons.Default.History, contentDescription = tr(R.string.history_cd), tint = chromeColor)
+                    OutlinedThemeIcon(Icons.Default.History, contentDescription = tr(R.string.history_cd), tint = chromeColor, background = chromeBackground)
                 }
                 IconButton(onClick = { if (note != null) onEdit() }) {
-                    Icon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = if (hasPhoto) chromeColor else CangxiaAccentDark)
+                    OutlinedThemeIcon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = if (hasPhoto) chromeColor else CangxiaAccentDark, background = chromeBackground)
                 }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor)
+                        OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor, background = chromeBackground)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                         DropdownMenuItem(text = { Text(tr(R.string.search)) }, onClick = {
@@ -1203,7 +1219,7 @@ fun PreviewScreen(
                     onQuery = { searchQuery = it; searchIndex = 0 },
                     position = if (searchMatchCount == 0) 0 else searchIndex + 1,
                     count = searchMatchCount,
-                    color = chromeColor,
+                    color = chromeDisplayColor,
                     onPrevious = { searchIndex = com.zilo1002.cangxia.data.TextSearch.step(searchIndex, searchMatchCount, -1).coerceAtLeast(0) },
                     onNext = { searchIndex = com.zilo1002.cangxia.data.TextSearch.step(searchIndex, searchMatchCount, 1).coerceAtLeast(0) },
                     onClose = { searchOpen = false; searchQuery = ""; searchIndex = 0 },

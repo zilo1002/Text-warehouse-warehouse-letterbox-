@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,9 @@ import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
+import com.zilo1002.cangxia.ui.theme.ICON_OUTLINE_STEP_DP
+import com.zilo1002.cangxia.ui.theme.iconOutlineColor
+import com.zilo1002.cangxia.ui.theme.readableInk
 
 /**
  * 2.4.9.6: the daytime C+E composite (A1910242) landed in code at last, as drawn glyphs.
@@ -75,10 +79,15 @@ internal fun EditorToolButton(
     tint: Color = CangxiaInk,
     detailTint: Color = CangxiaAccentDark,
     enabled: Boolean = true,
+    /** 2.4.9.8: the ground the glyph and label sit on (toolbar scrim / paper); null = no outline or flip. */
+    background: Color? = null,
 ) {
     // 1.8.9: a tool that can't be used right now (上一步 / 下一步 with nothing to undo or redo) is greyed out.
     val shown = if (enabled) tint else tint.copy(alpha = tint.alpha * .32f)
     val shownDetail = if (enabled) detailTint else detailTint.copy(alpha = detailTint.alpha * .32f)
+    // 2.4.9.8 字体自动翻色: the label is text, so on a ground it cannot be read on it flips for display
+    // (the glyph itself keeps its colour and gains a thin outline instead — see EditorToolGlyphIcon).
+    val labelColor = if (enabled && background != null) readableInk(shown, background) else shown
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -87,24 +96,30 @@ internal fun EditorToolButton(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp))
+        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), background = if (enabled) background else null)
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontSize = 11.sp,
-            color = shown,
+            color = labelColor,
             maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier) {
+private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, background: Color? = null) {
     Canvas(modifier) {
         val s = minOf(size.width, size.height)
         fun p(x: Float, y: Float) = Offset(size.width * x, size.height * y)
         val lw = s * .085f
         val stroke = Stroke(lw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        // 2.4.9.8: one pass of the glyph in [gInk]/[gDetail], shifted by ([dx], [dy]) px. The outline
+        // pass below replays it eight times in the outline colour; the helpers read the local ink/detail.
+        fun drawGlyph(gInk: Color, gDetail: Color, dx: Float, dy: Float) {
+            withTransform({ translate(dx, dy) }) {
+                val ink = gInk
+                val detail = gDetail
         fun line(x1: Float, y1: Float, x2: Float, y2: Float, c: Color = ink, wdt: Float = lw) =
             drawLine(c, p(x1, y1), p(x2, y2), wdt, cap = StrokeCap.Round)
         fun dot(x: Float, y: Float, r: Float, c: Color) = drawCircle(c, s * r, p(x, y))
@@ -225,6 +240,28 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
                 poly(listOf(.74f to .18f, .78f to .30f, .90f to .34f, .78f to .38f, .74f to .50f, .70f to .38f, .58f to .34f, .70f to .30f), c = detail, close = true, filled = true)
                 dot(.24f, .74f, .048f, detail)
             }
+            }
+            }
+        }
+        // 2.4.9.8 图标细描边: 本色或细节色在实际底色上看不清时，先在八个方向各垫一遍细线副本
+        // （浅底黑线、深底白线，色由 iconOutlineColor 按底色定），再画原字形——原色、形状、粗细不变；
+        // 对比足够时副本色与原色相同被盖住，画面与以前完全一致。禁用态不描边（background 传 null）。
+        if (background == null) {
+            drawGlyph(ink, detail, 0f, 0f)
+        } else {
+            val inkOutline = iconOutlineColor(ink, background)
+            val detailOutline = iconOutlineColor(detail, background)
+            if (inkOutline != null || detailOutline != null) {
+                val stepPx = ICON_OUTLINE_STEP_DP.dp.toPx()
+                val diagPx = stepPx * .7071f
+                for ((dx, dy) in listOf(
+                    stepPx to 0f, -stepPx to 0f, 0f to stepPx, 0f to -stepPx,
+                    diagPx to diagPx, diagPx to -diagPx, -diagPx to diagPx, -diagPx to -diagPx,
+                )) {
+                    drawGlyph(inkOutline ?: ink, detailOutline ?: detail, dx, dy)
+                }
+            }
+            drawGlyph(ink, detail, 0f, 0f)
         }
     }
 }

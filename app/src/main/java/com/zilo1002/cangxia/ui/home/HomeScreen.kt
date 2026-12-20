@@ -93,6 +93,8 @@ import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.userThemePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
+import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.PaperMinimalEnvelopeBackground
 import com.zilo1002.cangxia.ui.theme.PaperMinimalWaxSeal
 import com.zilo1002.cangxia.ui.theme.PaperMinimalDate
@@ -582,8 +584,9 @@ fun HomeScreen(
                                         else paperMinimalNavMode(dest)?.let { chooseViewMode(it) }
                                     }.padding(horizontal = 14.dp, vertical = 2.dp),
                                 ) {
-                                    Icon(icon, contentDescription = stringResource(labelRes), tint = if (selected) palette.paper else palette.paper.copy(alpha = .58f), modifier = Modifier.size(22.dp))
-                                    Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = if (selected) palette.paper else palette.paper.copy(alpha = .58f), maxLines = 1)
+                                    OutlinedThemeIcon(icon, contentDescription = stringResource(labelRes), tint = if (selected) palette.paper else palette.paper.copy(alpha = .58f), background = palette.ink, modifier = Modifier.size(22.dp))
+                                    // 2.4.9.8: 标签是文字，胶囊底色（palette.ink）上看不清时自动翻色；图标走细描边、原色不变。
+                                    Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = readableInk(if (selected) palette.paper else palette.paper.copy(alpha = .58f), palette.ink), maxLines = 1)
                                 }
                             }
                         }

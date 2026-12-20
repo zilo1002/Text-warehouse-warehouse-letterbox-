@@ -1103,8 +1103,13 @@ fun EditorScreen(
     // On a dark background the default ink is unreadable, so fall back to
     // the background's own light text colour — unless the user picked a
     // font colour, in which case their choice stands.
+    // 2.4.9.8 自定义主题层: 笔记没自选过字色（哨兵 "#1F1E1D"）时先用主题自选字色，再落到背景自带色；
+    // 笔记显式选过的非哨兵颜色始终优先。只改显示选择，保存的 fontColorHex 不被改写。
+    val themeTextColor = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeTextColor
     val chosenTextColor =
-        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
+        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) && themeTextColor != null) {
+            themeTextColor
+        } else if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
             backgroundTextColor != CangxiaInk
         ) {
             backgroundTextColor
@@ -1121,7 +1126,11 @@ fun EditorScreen(
     } else {
         CangxiaMuted
     }
-    val (textFontFamily, textFontWeight) = rememberFontFamily(fontFamily)
+    // 2.4.9.8: 笔记没自选字体（"default"）时用自定义主题字体，为空回系统默认；笔记自选字体优先。
+    val effectiveFontKey = if (fontFamily == "default") {
+        com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeFontKey.ifBlank { "default" }
+    } else fontFamily
+    val (textFontFamily, textFontWeight) = rememberFontFamily(effectiveFontKey)
     val lineAlign = remember(textAlign) { LineAlign.parse(textAlign) }
     val textAlignment = textAlignOf(lineAlign.base)
     // 2.2.5 纸张书写习惯: the paper sets the line height (横线 / 方格 / 田字格 pitch), the spacing (田字格 cells) and
@@ -1196,6 +1205,7 @@ fun EditorScreen(
         topBar = {
             EditorTopBar(
                 contentColor = chromeColor,
+                background = photoColors?.scrim ?: pageBackground,
                 modifier = if (photoColors != null) Modifier
                     .background(Brush.verticalGradient(listOf(photoColors.scrim.copy(alpha = (photoColors.scrim.alpha + .25f).coerceAtMost(.7f)), Color.Transparent)))
                     .statusBarsPadding() else Modifier.statusBarsPadding(),
@@ -1351,7 +1361,7 @@ fun EditorScreen(
                 // 2.4.9.7 方案 A: 纸笺极简下信件标题约 22sp；字体没选过时用系统衬线回退（思源宋体是云字体、未随包内置）。
                 textStyle = MaterialTheme.typography.titleLarge.copy(
                     color = effectiveTextColor,
-                    fontFamily = if (paperMinimalFollow && fontFamily == "default") FontFamily.Serif else textFontFamily,
+                    fontFamily = if (paperMinimalFollow && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
                     fontWeight = textFontWeight,
                     fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
                     textAlign = textAlignment,
