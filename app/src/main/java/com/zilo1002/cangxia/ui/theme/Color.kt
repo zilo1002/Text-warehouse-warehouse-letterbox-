@@ -8,7 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
-enum class PaletteCategory { NORMAL, EYE }
+/** 2.4.9.4: GLOBAL = 全局主题 group (whole-app looks, e.g. 纸笺极简). */
+enum class PaletteCategory { NORMAL, EYE, GLOBAL }
 
 data class CangxiaPaletteOption(
     val key: String,
@@ -158,6 +159,15 @@ object CangxiaPalettes {
             muted = Color(0xFF8A8175), accent = Color(0xFFD98A3D), accentDark = Color(0xFF587664),
             accentSoft = Color(0xFFF3D9BC), border = Color(0xFFE6DDD0), pattern = ThemePattern.RIPPLE,
             card = ThemeCardStyle(16, Color(0x33A08C74), echoIcon = true, warmShadow = true, onAccent = Color.White),
+        ),
+        // 2.4.9.4 全局主题 · 纸笺极简 (UI scheme A): warm paper white, ink, one caramel accent,
+        // soft shadows instead of outlines, larger corners, faint letter lines.
+        CangxiaPaletteOption(
+            key = "paper_minimal", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_paper_minimal,
+            background = Color(0xFFF3EEE4), paper = Color(0xFFFBF8F1), ink = Color(0xFF2E2723),
+            muted = Color(0xFF6E665A), accent = Color(0xFF94633A), accentDark = Color(0xFF7E5330),
+            accentSoft = Color(0xFFEBDDC8), border = Color(0xFFE6DFD2), pattern = ThemePattern.LINES,
+            card = ThemeCardStyle(16, warmShadow = true, onAccent = Color(0xFFFBF8F1)),
         ),
         // 2.4.0 护眼色主题: amber anti-blue-light themes, grouped separately in the appearance settings.
         CangxiaPaletteOption(
