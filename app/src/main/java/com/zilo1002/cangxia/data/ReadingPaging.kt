@@ -16,15 +16,22 @@ object ReadingPaging {
     }
 
     /**
-     * 2.4.9.1: where a carried scroll offset lands in paged reading - the page holding it and the
-     * px inside that page. The slice is shifted by the in-page px so the passage at the top of the
-     * viewport stays at the top across a mode switch, instead of always restarting at a page top.
+     * 2.4.9.2: the paged page a carried scroll offset lands on - the page holding it, clamped so
+     * the page top never sits past the end of the content (an oversized/stale offset lands on the
+     * last page, whose top always shows the tail, never a blank page). Landing is page-top
+     * aligned: the slice grid stays exact from page to page, so the first flip after a switch
+     * never jumps, and no passage before the carried one is covered.
      */
-    fun anchorSlice(offsetPx: Int, pageHeightPx: Int, count: Int): Pair<Int, Int> {
-        val page = pageOf(offsetPx, pageHeightPx, count)
-        if (pageHeightPx <= 0) return page to 0
-        val inPage = (offsetPx.coerceAtLeast(0) - page * pageHeightPx).coerceIn(0, pageHeightPx - 1)
-        return page to inPage
+    fun landPage(offsetPx: Int, pageHeightPx: Int, totalHeightPx: Int): Int {
+        if (pageHeightPx <= 0 || totalHeightPx <= 0) return 0
+        val top = offsetPx.coerceIn(0, (totalHeightPx - 1).coerceAtLeast(0))
+        return pageOf(top, pageHeightPx, pageCount(totalHeightPx, pageHeightPx))
+    }
+
+    /** [page] clamped to the pages that exist for [totalHeightPx] at [pageHeightPx] per page. */
+    fun clampPage(page: Int, totalHeightPx: Int, pageHeightPx: Int): Int {
+        val count = pageCount(totalHeightPx, pageHeightPx)
+        return page.coerceIn(0, (count - 1).coerceAtLeast(0))
     }
 
     /** Scroll offset of the top of [page]. */

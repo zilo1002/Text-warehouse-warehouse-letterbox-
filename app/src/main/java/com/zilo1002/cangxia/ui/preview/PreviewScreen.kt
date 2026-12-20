@@ -395,9 +395,8 @@ fun PreviewScreen(
     // 2.4.8.9: px offset to carry into the next reading mode (set by onMode below); applied once
     // the new mode has measured, so switching modes lands on the same passage.
     var readerAnchorOffset by remember(noteId) { mutableStateOf<Int?>(null) }
-    // 2.4.9.1: px inside the current page where a carried anchor landed; the source slice is shifted
-    // by it so the anchored passage sits at the viewport top. Cleared when a page turn commits.
-    var readerAnchorInPagePx by remember(noteId) { mutableStateOf(0) }
+    // 2.4.9.2: switches land page-top aligned (ReadingPaging.landPage) with no in-page shift, so the
+    // slice grid stays exact for every flip after a switch and the last page always shows its tail.
     var readerTurnJob by remember { mutableStateOf<Job?>(null) }
     // 2.4.8.9: must be remembered - a fresh Animatable per composition reset the turn progress
     // to 0 on every frame, so FLIP/PAN/SIMULATE turns never animated in the UI and jumped.
@@ -407,11 +406,12 @@ fun PreviewScreen(
         val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
         val t = target.coerceIn(0, (count - 1).coerceAtLeast(0))
         if (t == readerPage && pendingReaderPage == null) return
+        // 2.4.9.2: any turn ends the pending switch landing - from here the reader owns the page.
+        readerAnchorOffset = null
         if (!animate || (readingMode == ReaderFlipMode.FLIP && flipCover == ReaderFlipCover.NONE)) {
             readerTurnJob?.cancel()
             readerTurnJob = null
             readerAnchorOffset = null
-            readerAnchorInPagePx = 0
             readerPage = t
             pendingReaderPage = null
             readerDragPx = 0f
@@ -428,7 +428,6 @@ fun PreviewScreen(
                     readerAnim.animateTo(1f, tween(280))
                     readerPage = t
                     readerAnchorOffset = null
-                    readerAnchorInPagePx = 0
                 } finally {
                     if (readerTurnJob == mine) {
                         pendingReaderPage = null
@@ -471,11 +470,10 @@ fun PreviewScreen(
             readerPosRestored = true
         }
         if (!readerPosRestored && rememberPosition && readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
-            val saved = readerPrefs.getInt(readerPosKey(), 0)
-            val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-            val (page, inPage) = com.zilo1002.cangxia.data.ReadingPaging.anchorSlice(saved, readerPageHeightPx, count)
-            readerAnchorInPagePx = inPage
-            readerPage = page
+            // 2.4.9.2: seed the pending anchor instead of landing once here; the anchor effect below
+            // owns the landing and recomputes it whenever the measured heights change, until the
+            // reader turns a page.
+            readerAnchorOffset = readerPrefs.getInt(readerPosKey(), 0)
             readerPosRestored = true
         }
     }
@@ -486,27 +484,33 @@ fun PreviewScreen(
     LaunchedEffect(readingMode, readerPageHeightPx, readerTotalHeightPx, readerScroll.maxValue, readerAnchorOffset) {
         val anchor = readerAnchorOffset ?: return@LaunchedEffect
         if (readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
-            val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-            val (page, inPage) = com.zilo1002.cangxia.data.ReadingPaging.anchorSlice(anchor, readerPageHeightPx, count)
-            pendingReaderPage = null
-            readerAnchorInPagePx = inPage
-            readerPage = page
-            // 2.4.9.1: applied once, then cleared. Re-applying on every height change made the
-            // landing jump again and again while async fonts/images sized the content - the
-            // repeated jumping itself. onMode already landed synchronously when the page height
-            // was known, so this pass only covers the height-was-unknown case and clamping.
-            readerAnchorOffset = null
+            // 2.4.9.2: the anchor stays pending until the reader actually turns/drags (those clear
+            // it) and is recomputed on every measured-height change, so a landing made with a stale
+            // page height/total - the switch frame is drawn before anything re-measures - is repaired
+            // to the same carried offset instead of staying on the wrong page for the whole session.
+            readerPage = com.zilo1002.cangxia.data.ReadingPaging.landPage(anchor, readerPageHeightPx, readerTotalHeightPx)
         }
         // Entering SCROLL needs no effect: onMode seeds a fresh ScrollState with the carried offset.
+    }
+    // 2.4.9.2: if the measured content shrank (async font/image settle, width change) after a turn
+    // landed on a now-nonexistent page, pull back to the last real page - otherwise the slice sits
+    // past the end of the content and the reader is stuck on a blank page. The paged composition
+    // also clamps what it draws, so this only keeps the saved place honest.
+    LaunchedEffect(readingMode, readerPageHeightPx, readerTotalHeightPx, readerAnchorOffset, pendingReaderPage, readerPage) {
+        if (readingMode == ReaderFlipMode.SCROLL || readerAnchorOffset != null || pendingReaderPage != null) return@LaunchedEffect
+        if (readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
+            val clamped = com.zilo1002.cangxia.data.ReadingPaging.clampPage(readerPage, readerTotalHeightPx, readerPageHeightPx)
+            if (clamped != readerPage) readerPage = clamped
+        }
     }
     LaunchedEffect(readerScroll.isScrollInProgress, readingMode, rememberPosition) {
         if (!readerScroll.isScrollInProgress && readingMode == ReaderFlipMode.SCROLL && rememberPosition && note != null) {
             readerPrefs.edit().putInt(readerPosKey(), readerScroll.value).apply()
         }
     }
-    LaunchedEffect(readerPage, readerPageHeightPx, readingMode, rememberPosition, readerAnchorInPagePx) {
+    LaunchedEffect(readerPage, readerPageHeightPx, readingMode, rememberPosition) {
         if (readingMode != ReaderFlipMode.SCROLL && rememberPosition && readerPageHeightPx > 0 && note != null) {
-            readerPrefs.edit().putInt(readerPosKey(), readerPage * readerPageHeightPx + readerAnchorInPagePx).apply()
+            readerPrefs.edit().putInt(readerPosKey(), readerPage * readerPageHeightPx).apply()
         }
     }
     var showHistoryDialog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -880,10 +884,9 @@ fun PreviewScreen(
                                             val off = (top - primarySliceTopY).toInt()
                                             val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
                                             val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
-                                            // 2.4.9.1: a genuine search jump lands on the match page top; drop any
-                                            // carried-anchor shift/pending anchor from a mode switch first.
+                                            // 2.4.9.2: a genuine search jump lands on the match page top; drop any
+                                            // pending carried anchor from a mode switch first.
                                             readerAnchorOffset = null
-                                            readerAnchorInPagePx = 0
                                             if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
                                         } else {
                                             // Bring the current match to about a third of the way down the screen.
@@ -959,13 +962,21 @@ fun PreviewScreen(
         }
     }
 
-    /** One clipped page of [plainContent]: the full column shifted so page [index] fills the paged viewport. */
+    /** One clipped page of [plainContent]: the full column shifted so page [index] fills the paged viewport.
+     *  2.4.9.2 root cause of the covered-text/blank-page reports: wrapContentHeight defaults to
+     *  CenterVertically alignment and its reported height is coerced to the incoming (one-page)
+     *  constraints even with unbounded = true (which only unbounds measuring the child), so a
+     *  multi-page note was centred in the viewport - shifted up by (total - pageHeight) / 2 on
+     *  every page. Page 0 showed the note's middle, flips reached the ending pages early and the
+     *  last pages drew past the end (blank), whatever page the landing maths picked.
+     *  Alignment.Top keeps the slice grid exact. */
+
     @Composable
-    fun readerSlice(index: Int, primary: Boolean, xPx: Int, yPx: Int, rotY: Float, originX: Float) {
+    fun readerSlice(index: Int, primary: Boolean, xPx: Int, yPx: Int, rotY: Float, originX: Float, pageHeightPx: Int) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
             Box(
-                Modifier.fillMaxWidth().wrapContentHeight(unbounded = true)
-                    .offset { IntOffset(xPx, yPx - index * readerPageHeightPx - if (primary) readerAnchorInPagePx else 0) }
+                Modifier.fillMaxWidth().wrapContentHeight(unbounded = true, align = Alignment.Top)
+                    .offset { IntOffset(xPx, yPx - index * pageHeightPx) }
                     .graphicsLayer {
                         rotationY = rotY
                         transformOrigin = TransformOrigin(originX, 0.5f)
@@ -985,31 +996,31 @@ fun PreviewScreen(
             rememberPos = rememberPosition,
             onMode = { mode ->
                 if (mode != readingMode) {
-                    // 2.4.9.1: carry the exact content offset at the top of the viewport. Into a
-                    // paged mode the effect lands on its page shifted by the in-page remainder;
-                    // into SCROLL a fresh ScrollState is seeded with it, so neither direction first
-                    // flashes a stale position or restarts at a page top.
+                    // 2.4.9.2: carry the exact content offset at the top of the viewport. Into a
+                    // paged mode the effect lands on the page holding it, top aligned; into SCROLL
+                    // a fresh ScrollState is seeded with it, so neither direction first flashes a
+                    // stale position or restarts at a page top.
                     if (mode == ReaderFlipMode.SCROLL) {
-                        scrollSessionInitial = if (readerPageHeightPx > 0) readerPage * readerPageHeightPx + readerAnchorInPagePx
+                        scrollSessionInitial = if (readerPageHeightPx > 0) readerPage * readerPageHeightPx
                             else readerPrefs.getInt(readerPosKey(), 0)
                         scrollSession++
                         readerAnchorOffset = null
-                        readerAnchorInPagePx = 0
                     } else {
                         val carried = if (readingMode == ReaderFlipMode.SCROLL) readerScroll.value
-                            else if (readerPageHeightPx > 0) readerPage * readerPageHeightPx + readerAnchorInPagePx
+                            else if (readerPageHeightPx > 0) readerPage * readerPageHeightPx
                             else readerPrefs.getInt(readerPosKey(), 0)
                         readerAnchorOffset = carried
-                        // 2.4.9.1: land on the carried passage right now, not in the effect after
-                        // the first frame - the first paged frame otherwise drew the stale page
-                        // slice, whose text covered the passage being read. The effect above then
-                        // only clamps/repairs once heights are measured.
-                        if (readerPageHeightPx > 0) {
-                            val (page, inPage) = com.zilo1002.cangxia.data.ReadingPaging.anchorSlice(
-                                carried, readerPageHeightPx, Int.MAX_VALUE
+                        // 2.4.9.2: land on the carried passage's page right now, page-top aligned, not
+                        // in the effect after the first frame - the first paged frame otherwise drew
+                        // the stale page slice, whose text covered the passage being read. The pending
+                        // anchor effect above recomputes this landing once the new mode has measured
+                        // (the heights known here can be stale), until the reader turns a page.
+                        if (readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
+                            readerPage = com.zilo1002.cangxia.data.ReadingPaging.landPage(
+                                carried, readerPageHeightPx, readerTotalHeightPx
                             )
-                            readerAnchorInPagePx = inPage
-                            readerPage = page
+                        } else if (readerPageHeightPx > 0) {
+                            readerPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(carried, readerPageHeightPx, Int.MAX_VALUE)
                         }
                     }
                     readerTurnJob?.cancel()
@@ -1247,12 +1258,21 @@ fun PreviewScreen(
                             }
                         },
                 ) {
-                    val pageCountNow = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-                    val pending = pendingReaderPage
+                    // 2.4.9.2: page geometry for drawing/counts comes from this composition's own
+                    // constraints, not the onSizeChanged state - that state lags a layout pass (and
+                    // can be stale from before a switch), so count, slice offsets and flip targets
+                    // disagreed for the frames after switching. The state is still written for use
+                    // outside composition (turns, saving the place).
+                    val pageHeightPxNow = with(readerDensity) { maxHeight.toPx() }.toInt().coerceAtLeast(0)
+                    val pageWidthPxNow = with(readerDensity) { maxWidth.toPx() }.toInt().coerceAtLeast(0)
+                    val pageCountNow = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, pageHeightPxNow)
+                    // Never draw past the last real page: a stale page past a shrunk total drew a blank.
+                    val pageNow = com.zilo1002.cangxia.data.ReadingPaging.clampPage(readerPage, readerTotalHeightPx, pageHeightPxNow)
+                    val pending = pendingReaderPage?.coerceIn(0, (pageCountNow - 1).coerceAtLeast(0))
                     val dragCand = if (readerDragPx != 0f) {
-                        (readerPage - kotlin.math.sign(readerDragPx).toInt()).coerceIn(0, (pageCountNow - 1).coerceAtLeast(0))
-                    } else readerPage
-                    val targetPage = pending ?: dragCand.takeIf { it != readerPage }
+                        (pageNow - kotlin.math.sign(readerDragPx).toInt()).coerceIn(0, (pageCountNow - 1).coerceAtLeast(0))
+                    } else pageNow
+                    val targetPage = pending ?: dragCand.takeIf { it != pageNow }
                     var sourceX = 0
                     var sourceY = 0
                     var sourceRot = 0f
@@ -1261,41 +1281,41 @@ fun PreviewScreen(
                     var targetY = 0
                     var targetVisible = targetPage != null
                     if (targetPage != null) {
-                        val dir = if (targetPage > readerPage) 1 else -1
+                        val dir = if (targetPage > pageNow) 1 else -1
                         sourceOrigin = if (dir > 0) 0f else 1f
                         if (pending != null) {
                             val prog = readerAnim.value
                             when (readingMode) {
                                 ReaderFlipMode.FLIP -> when (flipCover) {
-                                    ReaderFlipCover.SMOOTH -> { sourceX = (-dir * prog * readerPageWidthPx).toInt(); targetX = ((1f - prog) * dir * readerPageWidthPx).toInt() }
-                                    ReaderFlipCover.COVER -> { targetX = ((1f - prog) * dir * readerPageWidthPx).toInt() }
+                                    ReaderFlipCover.SMOOTH -> { sourceX = (-dir * prog * pageWidthPxNow).toInt(); targetX = ((1f - prog) * dir * pageWidthPxNow).toInt() }
+                                    ReaderFlipCover.COVER -> { targetX = ((1f - prog) * dir * pageWidthPxNow).toInt() }
                                     ReaderFlipCover.NONE -> { targetVisible = false }
                                 }
                                 ReaderFlipMode.SIMULATE -> { sourceRot = -dir * prog * 160f }
-                                else -> { sourceY = (-dir * prog * readerPageHeightPx).toInt(); targetY = ((1f - prog) * dir * readerPageHeightPx).toInt() }
+                                else -> { sourceY = (-dir * prog * pageHeightPxNow).toInt(); targetY = ((1f - prog) * dir * pageHeightPxNow).toInt() }
                             }
                         } else {
                             when (readingMode) {
                                 ReaderFlipMode.FLIP -> when (flipCover) {
-                                    ReaderFlipCover.SMOOTH -> { sourceX = readerDragPx.toInt(); targetX = (readerDragPx + dir * readerPageWidthPx).toInt() }
-                                    ReaderFlipCover.COVER -> { targetX = (readerDragPx + dir * readerPageWidthPx).toInt() }
+                                    ReaderFlipCover.SMOOTH -> { sourceX = readerDragPx.toInt(); targetX = (readerDragPx + dir * pageWidthPxNow).toInt() }
+                                    ReaderFlipCover.COVER -> { targetX = (readerDragPx + dir * pageWidthPxNow).toInt() }
                                     ReaderFlipCover.NONE -> { targetVisible = false }
                                 }
                                 ReaderFlipMode.SIMULATE -> {
-                                    val frac = if (readerPageWidthPx > 0) (readerDragPx / readerPageWidthPx).coerceIn(-1f, 1f) else 0f
+                                    val frac = if (pageWidthPxNow > 0) (readerDragPx / pageWidthPxNow).coerceIn(-1f, 1f) else 0f
                                     sourceRot = frac * 160f
                                 }
-                                ReaderFlipMode.PAN -> { sourceY = readerDragPx.toInt(); targetY = (readerDragPx + dir * readerPageHeightPx).toInt() }
+                                ReaderFlipMode.PAN -> { sourceY = readerDragPx.toInt(); targetY = (readerDragPx + dir * pageHeightPxNow).toInt() }
                                 else -> Unit
                             }
                         }
                     }
                     if (readingMode == ReaderFlipMode.SIMULATE && targetPage != null && targetVisible) {
-                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f)
+                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f, pageHeightPxNow)
                     }
-                    readerSlice(readerPage, true, sourceX, sourceY, sourceRot, sourceOrigin)
+                    readerSlice(pageNow, true, sourceX, sourceY, sourceRot, sourceOrigin, pageHeightPxNow)
                     if (readingMode != ReaderFlipMode.SIMULATE && targetPage != null && targetVisible) {
-                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f)
+                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f, pageHeightPxNow)
                     }
                     if (pageCountNow > 1) {
                         Box(
@@ -1303,7 +1323,7 @@ fun PreviewScreen(
                                 .background(pageBackground.copy(alpha = .85f), RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 5.dp),
                         ) {
-                            Text(tr(R.string.reader_page_of, (pending ?: readerPage) + 1, pageCountNow), color = effectiveTextColor, fontSize = 12.sp)
+                            Text(tr(R.string.reader_page_of, (pending ?: pageNow) + 1, pageCountNow), color = effectiveTextColor, fontSize = 12.sp)
                         }
                     }
                 }

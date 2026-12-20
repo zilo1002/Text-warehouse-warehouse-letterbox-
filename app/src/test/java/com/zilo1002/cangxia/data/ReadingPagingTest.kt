@@ -1,6 +1,7 @@
 package com.zilo1002.cangxia.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 2.4.0 阅读翻页: pure page maths behind the paged reader modes. */
@@ -48,18 +49,27 @@ class ReadingPagingTest {
     }
 
     @Test
-    fun anchorSliceKeepsThePassageInsideItsPage() {
-        // 2.4.9.1: a carried offset lands on its page shifted by the in-page remainder, so switching
-        // modes keeps the passage that was at the top of the viewport there, not back at a page top.
-        assertEquals(3 to 100, ReadingPaging.anchorSlice(2500, 800, 13))
-        assertEquals(3 to 0, ReadingPaging.anchorSlice(2400, 800, 13))
-        assertEquals(0 to 0, ReadingPaging.anchorSlice(0, 800, 13))
-        assertEquals(0 to 0, ReadingPaging.anchorSlice(-400, 800, 13))
-        assertEquals(0 to 0, ReadingPaging.anchorSlice(1600, 0, 3))
-        assertEquals(12 to 799, ReadingPaging.anchorSlice(99999, 800, 13))
-        // Round trip: page top + in-page remainder is the carried offset again.
-        val (page, inPage) = ReadingPaging.anchorSlice(2500, 800, 13)
-        assertEquals(2500, ReadingPaging.offsetForPage(page, 800) + inPage)
+    fun landPageStaysOnRealPages() {
+        // 2.4.9.2: switches land page-top aligned on the page holding the carried offset; an offset
+        // past the end clamps to the last page (whose top shows the tail), never a blank page.
+        assertEquals(3, ReadingPaging.landPage(2500, 800, 10400))
+        assertEquals(3, ReadingPaging.landPage(2400, 800, 10400))
+        assertEquals(0, ReadingPaging.landPage(0, 800, 10400))
+        assertEquals(0, ReadingPaging.landPage(-400, 800, 10400))
+        assertEquals(0, ReadingPaging.landPage(1600, 0, 10400))
+        assertEquals(0, ReadingPaging.landPage(1600, 800, 0))
+        assertEquals(12, ReadingPaging.landPage(99999, 800, 10400))
+        // A short tail: the last page top is inside the content, so the tail stays visible.
+        assertEquals(12, ReadingPaging.landPage(99999, 800, 9601))
+        assertTrue(ReadingPaging.offsetForPage(ReadingPaging.landPage(99999, 800, 9601), 800)  < 9601)
+    }
+
+    @Test
+    fun clampPagePullsStalePagesBack() {
+        assertEquals(2, ReadingPaging.clampPage(4, 2000, 800))
+        assertEquals(1, ReadingPaging.clampPage(1, 2000, 800))
+        assertEquals(0, ReadingPaging.clampPage(3, 0, 800))
+        assertEquals(0, ReadingPaging.clampPage(-1, 2000, 800))
     }
 
 }
