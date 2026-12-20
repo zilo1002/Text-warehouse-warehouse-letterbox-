@@ -364,6 +364,9 @@ fun PreviewScreen(
     var searchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var searchIndex by remember { mutableStateOf(0) }
+    // 2.4.9.0: the search match the reader last jumped to; a re-layout (switching reading mode,
+    // opening 阅读设置) re-reports the same match and must not pull the page back to it.
+    var jumpedMatch by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val readerScroll = rememberScrollState()
     var viewportTop by remember { mutableStateOf(0f) }
     var viewportHeight by remember { mutableStateOf(0) }
@@ -849,7 +852,10 @@ fun PreviewScreen(
                                     },
                                     matches = matches,
                                     currentMatch = if (searchIndex - base in matches.indices) searchIndex - base else -1,
-                                    onCurrentMatchTop = if (matches.isEmpty() || !primary) null else { top ->
+                                    onCurrentMatchTop = if (matches.isEmpty() || !primary) null else matchTop@{ top ->
+                                        val key = searchQuery to searchIndex
+                                        if (jumpedMatch == key) return@matchTop
+                                        jumpedMatch = key
                                         if (readingMode != ReaderFlipMode.SCROLL) {
                                             // 2.4.0 paged reading: jump straight to the page holding the match.
                                             val off = (top - primarySliceTopY).toInt()
