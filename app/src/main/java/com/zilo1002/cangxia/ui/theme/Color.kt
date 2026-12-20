@@ -47,6 +47,14 @@ data class ThemeCardStyle(
     val pawMark: Boolean = false,
 )
 
+/** 2.4.9.7 方案 A · 纸笺极简: the envelope-pile page ground, the wax seal and the small date tone carried only by this theme. */
+val PaperMinimalEnvelopeBackground = Color(0xFFF3EEE4)
+val PaperMinimalWaxSeal = Color(0xFF9C4A2E)
+val PaperMinimalDate = Color(0xFFA79F92)
+
+/** True only for the 纸笺极简 palette; every layout change for scheme A is gated on this so other themes stay untouched. */
+val CangxiaPaletteOption.isPaperMinimal: Boolean get() = key == "paper_minimal"
+
 /** Appearance is a local preference; all record data remains unchanged. */
 object CangxiaPalettes {
     val options = listOf(
@@ -182,8 +190,8 @@ object CangxiaPalettes {
         // soft shadows instead of outlines, larger corners, faint letter lines.
         CangxiaPaletteOption(
             key = "paper_minimal", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_paper_minimal,
-            background = Color(0xFFF3EEE4), paper = Color(0xFFFBF8F1), ink = Color(0xFF2E2723),
-            muted = Color(0xFF6E665A), accent = Color(0xFF94633A), accentDark = Color(0xFF7E5330),
+            background = Color(0xFFFBF8F1), paper = Color(0xFFFBF8F1), ink = Color(0xFF2E2723),
+            muted = Color(0xFF7A7266), accent = Color(0xFF9C6B3E), accentDark = Color(0xFF7E5330),
             accentSoft = Color(0xFFEBDDC8), border = Color(0xFFE6DFD2), pattern = ThemePattern.LINES,
             card = ThemeCardStyle(16, warmShadow = true, onAccent = Color(0xFFFBF8F1)),
         ),

@@ -75,6 +75,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -1010,12 +1011,17 @@ fun EditorScreen(
         if (selectedSticker != null) selectedSticker = null else panel = null
     }
 
+    // 2.4.9.7 方案 A: 纸笺极简 + 默认纸时光标用焦糖色（模板信、照片背景、自选纸不跟随）。
+    val paperMinimalCursor = if (templateId.isEmpty() && !hasPhotoBackground(backgroundKey, envelopeBackgroundPath)) {
+        com.zilo1002.cangxia.ui.editor.features.paperMinimalPaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)?.let { com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.accent }
+    } else null
     val fieldColors = TextFieldDefaults.colors(
         focusedContainerColor = Color.Transparent,
         unfocusedContainerColor = Color.Transparent,
         disabledContainerColor = Color.Transparent,
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
+        cursorColor = paperMinimalCursor ?: MaterialTheme.colorScheme.primary,
     )
     val bodySegments = remember(bodyState.text) { InlineMediaAnchors.parse(bodyState.text) }
     // 1.8.1: each text segment's first line and field key, worked out once per text change in one pass
@@ -1054,7 +1060,12 @@ fun EditorScreen(
     // background) does not swap the text field out from under the keyboard mid-edit.
     var blockLayoutSticky by remember { mutableStateOf(false) }
     // 2.2.6 版面适配纸: ruled / grid papers always lay the body out in blocks, so the rules follow the real text lines.
-    val needsBlockLayout = hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text) ||
+    // 2.4.9.7 方案 A: 纸笺极简 + 默认纸时跟随纸白/墨色，并强制版面适配让细横线对齐真实行；模板信不用。
+    val paperMinimalPaperColorsEarly = if (templateId.isEmpty() && !hasPhotoBackground(backgroundKey, envelopeBackgroundPath)) {
+        com.zilo1002.cangxia.ui.editor.features.paperMinimalPaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
+    } else null
+    val paperMinimalFollow = paperMinimalPaperColorsEarly != null
+    val needsBlockLayout = paperMinimalFollow || hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text) ||
         (com.zilo1002.cangxia.data.PaperWriting.of(backgroundKey).ruled && !hasPhotoBackground(backgroundKey, envelopeBackgroundPath))
     if (needsBlockLayout && !blockLayoutSticky) SideEffect { blockLayoutSticky = true }
     val useBlockLayout = needsBlockLayout || blockLayoutSticky
@@ -1063,11 +1074,13 @@ fun EditorScreen(
     val (plainBackgroundColor, plainPaperTextColor) = backgroundColors(backgroundKey)
     // 2.4.9.6 sheets replication: default paper follows the cat theme panel + ink.
     val catPaperColors = com.zilo1002.cangxia.ui.editor.features.catThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
-    val backgroundColor = catPaperColors?.first ?: plainBackgroundColor
-    val paperTextColor = catPaperColors?.second ?: plainPaperTextColor
+    // 2.4.9.7: 纸笺极简跟随色优先于小猫跟随色（两者主题互斥，实际不会同时命中）。
+    val followPaperColors = paperMinimalPaperColorsEarly ?: catPaperColors
+    val backgroundColor = followPaperColors?.first ?: plainBackgroundColor
+    val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole screen behind the editor; text colour follows the picture.
     val hasPhoto = hasPhotoBackground(backgroundKey, envelopeBackgroundPath)
-    val catFollow = catPaperColors != null && !hasPhoto
+    val catFollow = followPaperColors != null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(envelopeBackgroundPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
@@ -1117,12 +1130,14 @@ fun EditorScreen(
     val paperLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm(backgroundKey, paraSpec.lineHeightAll)
     val rulingDensity = androidx.compose.ui.platform.LocalDensity.current
     // 2.2.6 版面适配纸: rules drawn from the text's own lines, whole-pixel rows, the writer's line colour / thickness.
-    val rulingSpec: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = if (!paperWriting.ruled || hasPhoto) null else with(rulingDensity) {
+    // 2.4.9.7 方案 A: 默认纸在纸笺极简下合成横线信纸（lined 行距 + 线色 #E6DFD2），对齐真实文本行。
+    val paperMinimalLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm("lined", paraSpec.lineHeightAll)
+    val rulingSpec: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = if ((!paperWriting.ruled && !paperMinimalFollow) || hasPhoto) null else with(rulingDensity) {
         com.zilo1002.cangxia.ui.paper.PaperRulingSpec(
-            key = backgroundKey,
-            lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(fontSizeSp.sp.toPx(), paperLineEm),
+            key = if (paperMinimalFollow && !paperWriting.ruled) "lined" else backgroundKey,
+            lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(fontSizeSp.sp.toPx(), if (paperMinimalFollow && !paperWriting.ruled) paperMinimalLineEm else paperLineEm),
             textPx = fontSizeSp.sp.toPx(),
-            style = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
+            style = if (paperMinimalFollow && !paperWriting.ruled) com.zilo1002.cangxia.data.RuleStyle(color = (com.zilo1002.cangxia.data.RuleStyle.ALPHA shl 24) or 0xE6DFD2, widthScale = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec).widthScale) else com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
             textLeftPx = 16.dp.toPx(),
         )
     }
@@ -1333,11 +1348,12 @@ fun EditorScreen(
                         color = hintColor,
                     )
                 },
+                // 2.4.9.7 方案 A: 纸笺极简下信件标题约 22sp；字体没选过时用系统衬线回退（思源宋体是云字体、未随包内置）。
                 textStyle = MaterialTheme.typography.titleLarge.copy(
                     color = effectiveTextColor,
-                    fontFamily = textFontFamily,
+                    fontFamily = if (paperMinimalFollow && fontFamily == "default") FontFamily.Serif else textFontFamily,
                     fontWeight = textFontWeight,
-                    fontSize = (fontSizeSp + 4).sp,
+                    fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
                     textAlign = textAlignment,
                 ),
                 singleLine = true,
@@ -1595,6 +1611,7 @@ fun EditorScreen(
                                         )),
                                         modifier = Modifier.fillMaxWidth(),
                                         ruling = rulingSpec,
+                                        cursorColor = if (paperMinimalFollow) com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.accent else null,
                                         onToggleChoice = { localAt ->
                                             val at = sourceStart + localAt
                                             com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, at)?.let { ticked ->

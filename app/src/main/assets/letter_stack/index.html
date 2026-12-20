@@ -11,7 +11,7 @@
   --ease:cubic-bezier(.3,.7,.3,1);
   /* 页面配色：App 按当前界面主题通过 LetterStack.applyTheme() 覆盖 */
   --bg0:#fdfdfd; --bg1:#f5f6f8; --bg2:#eaecf0; --hint:#9a9a9f;
-  --reel:250,250,251; --ui-ink:#3d3a33; --ui-paper:#ffffff; --ui-line:rgba(60,55,45,.18);
+  --reel:250,250,251; --ui-ink:#3d3a33; --ui-paper:#ffffff; --ui-line:rgba(60,55,45,.18); --wax:#9c4a2e;
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{height:100%;}
@@ -183,6 +183,12 @@ body.choosing .reel-actions{display:flex;}
   font-family:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(160,120,60,.18);
 }
 .reel-pick:active{transform:scale(.97);}
+/* 2.4.9.7 方案 A 纸笺极简：主按钮墨色胶囊纸白字；抽出的信封封口尖带一枚火漆印（只用火漆色） */
+body.paper-minimal .reel-pick{background:var(--ui-ink);color:var(--ui-paper);border-color:var(--ui-ink);box-shadow:0 8px 20px rgba(46,39,35,.25);}
+.wax{display:none;position:absolute;left:50%;top:46%;width:54px;height:54px;margin-left:-27px;border-radius:50%;background:var(--wax);box-shadow:0 2px 6px rgba(60,40,25,.35),inset 0 0 0 5px rgba(255,255,255,.14);transform:translateZ(5px);transition:opacity .4s ease;}
+.wax::after{content:'';position:absolute;inset:9px;border-radius:50%;border:1.5px solid rgba(255,255,255,.35);}
+body.paper-minimal .wax{display:block;}
+body.paper-minimal.s2 .wax{opacity:0;}
 .reel-item{
   position:absolute;left:0;right:0;top:50%;height:50px;margin-top:-25px;
   backface-visibility:hidden;
@@ -365,6 +371,7 @@ body.empty .letter-nav{display:none!important;}
         <div class="face-top">
           <div class="letter3d"><div class="creases"></div><div class="ltitle"></div><div class="ldate"></div></div>
           <div class="flap"></div>
+          <div class="wax" aria-hidden="true"></div>
         </div>
       </div>
     </div>
@@ -1183,6 +1190,8 @@ body.empty .letter-nav{display:none!important;}
     root.setProperty('--reel', paper.join(','));
     root.setProperty('--ui-ink', css(ink));
     root.setProperty('--ui-paper', css(paper));
+    if (t.waxSeal) root.setProperty('--wax', t.waxSeal);
+    document.body.classList.toggle('paper-minimal', !!t.paperMinimal);
     document.body.classList.toggle('dark-theme', !!t.dark);
   }
   if (bridge && typeof bridge.getTheme === 'function'){

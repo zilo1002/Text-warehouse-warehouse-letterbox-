@@ -126,6 +126,7 @@ import com.zilo1002.cangxia.ui.editor.features.PaperPatternDecoration
 import com.zilo1002.cangxia.ui.editor.features.paperRuling
 import com.zilo1002.cangxia.ui.paper.paperRowsBlock
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
+import androidx.compose.ui.text.font.FontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.editor.features.VoicePlayer
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -542,12 +543,18 @@ fun PreviewScreen(
     val (plainBackgroundColor, plainPaperTextColor) = backgroundColors(backgroundKey)
     // 2.4.9.6 sheets replication: default paper follows the cat theme ground + ink.
     val catPaperColors = com.zilo1002.cangxia.ui.editor.features.catThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
-    val backgroundColor = catPaperColors?.first ?: plainBackgroundColor
-    val paperTextColor = catPaperColors?.second ?: plainPaperTextColor
+    // 2.4.9.7 方案 A: 阅读页默认纸跟随纸笺极简的纸白 + 墨色；模板信、自选纸与照片背景不变。
+    val paperMinimalPaperColors = if (current?.templateId.isNullOrEmpty()) {
+        com.zilo1002.cangxia.ui.editor.features.paperMinimalPaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
+    } else null
+    val followPaperColors = paperMinimalPaperColors ?: catPaperColors
+    val backgroundColor = followPaperColors?.first ?: plainBackgroundColor
+    val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole reader (the whole pane in 双栏阅读), fixed behind the scrolling text.
     val photoPath = current?.envelopeBackgroundPath.orEmpty()
     val hasPhoto = hasPhotoBackground(backgroundKey, photoPath)
-    val catFollow = catPaperColors != null && !hasPhoto
+    val catFollow = followPaperColors != null && !hasPhoto
+    val paperMinimalFollow = paperMinimalPaperColors != null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(photoPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
@@ -601,13 +608,15 @@ fun PreviewScreen(
     val readerFontSp = current?.fontSizeSp ?: 18f
     val readerDensity = androidx.compose.ui.platform.LocalDensity.current
     // 2.2.6 版面适配纸: the rules follow the laid-out lines (whole-pixel rows, the letter's line colour / thickness).
+    // 2.4.9.7 方案 A: 默认纸在纸笺极简下同样落细横线信纸（lined 行距 + 线色 #E6DFD2）。
+    val paperMinimalReaderLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm("lined", paraSpec.lineHeightAll)
     val readerRuling: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? =
-        if (!paperWriting.ruled || hasPhotoBackground(readerPaper, current?.envelopeBackgroundPath.orEmpty())) null else with(readerDensity) {
+        if ((!paperWriting.ruled && !paperMinimalFollow) || hasPhotoBackground(readerPaper, current?.envelopeBackgroundPath.orEmpty())) null else with(readerDensity) {
             com.zilo1002.cangxia.ui.paper.PaperRulingSpec(
-                key = readerPaper,
-                lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(readerFontSp.sp.toPx(), paperLineEm),
+                key = if (paperMinimalFollow && !paperWriting.ruled) "lined" else readerPaper,
+                lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(readerFontSp.sp.toPx(), if (paperMinimalFollow && !paperWriting.ruled) paperMinimalReaderLineEm else paperLineEm),
                 textPx = readerFontSp.sp.toPx(),
-                style = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
+                style = if (paperMinimalFollow && !paperWriting.ruled) com.zilo1002.cangxia.data.RuleStyle(color = (com.zilo1002.cangxia.data.RuleStyle.ALPHA shl 24) or 0xE6DFD2, widthScale = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec).widthScale) else com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
                 textLeftPx = 0f,
             )
         }
@@ -782,11 +791,12 @@ fun PreviewScreen(
                         Text(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
                     } else Text(
                         text = c.title,
+                        // 2.4.9.7 方案 A: 纸笺极简下标题约 22sp；没选过字体时用系统衬线回退（思源宋体未随包内置）。
                         style = MaterialTheme.typography.titleLarge.copy(
                             color = effectiveTextColor,
-                            fontFamily = textFontFamily,
+                            fontFamily = if (paperMinimalFollow && c.fontFamily == "default") FontFamily.Serif else textFontFamily,
                             fontWeight = textFontWeight,
-                            fontSize = (fontSizeSp + 4).sp,
+                            fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
                             textAlign = textAlignment,
                         ),
                         modifier = Modifier.weight(1f),

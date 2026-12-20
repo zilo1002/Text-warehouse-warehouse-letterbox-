@@ -46,6 +46,21 @@ internal fun letterStackModeFor(viewMode: String): LetterStackMode? = when (norm
     else -> null
 }
 
+/** 2.4.9.7 方案 A 纸笺极简底部胶囊导航的选中项：只有网格和信封是独立目的地，其余界面都算首页。 */
+internal fun paperMinimalNavDestination(viewMode: String): String = when (normalizeHomeViewMode(viewMode)) {
+    HomeViewMode.GRID -> "grid"
+    HomeViewMode.DRAW, HomeViewMode.PILE -> "envelope"
+    else -> "home"
+}
+
+/** 胶囊导航的去向（"mine" 没有独立页面，由调用处打开现有抽屉，故这里返回 null）。 */
+internal fun paperMinimalNavMode(destination: String): String? = when (destination) {
+    "home" -> HomeViewMode.LIST
+    "grid" -> HomeViewMode.GRID
+    "envelope" -> HomeViewMode.PILE
+    else -> null
+}
+
 /** Menu label for each pile mode. */
 @androidx.annotation.StringRes
 internal fun letterStackModeLabel(mode: LetterStackMode): Int = when (mode) {

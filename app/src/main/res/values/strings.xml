@@ -634,6 +634,14 @@
         <item quantity="one">%1$s · %2$d letter</item>
         <item quantity="other">%1$s · %2$d letters</item>
     </plurals>
+    <plurals name="home_paper_count">
+        <item quantity="one">%1$s · %2$d letter</item>
+        <item quantity="other">%1$s · %2$d letters</item>
+    </plurals>
+    <string name="nav_paper_home">Home</string>
+    <string name="nav_paper_grid">Grid</string>
+    <string name="nav_paper_envelope">Envelopes</string>
+    <string name="nav_paper_mine">Mine</string>
     <plurals name="selected_count">
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>

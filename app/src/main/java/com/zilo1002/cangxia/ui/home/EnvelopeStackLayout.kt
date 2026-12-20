@@ -97,12 +97,18 @@ internal fun letterStackChooserNote(stack: List<Note>, position: Float): Note? =
     stack.getOrNull(letterStackChooserIndex(position, stack.size))
 
 /** Page colours for the current interface palette: background / hint text follow the theme, the pile stays paper. */
-internal fun letterStackThemeJson(background: String, paper: String, ink: String, muted: String, dark: Boolean): String =
+internal fun letterStackThemeJson(
+    background: String, paper: String, ink: String, muted: String, dark: Boolean,
+    paperMinimal: Boolean = false,
+    waxSeal: String? = null,
+): String =
     "{\"background\":" + jsonString(normalizeEnvelopeHex(background)) +
         ",\"paper\":" + jsonString(normalizeEnvelopeHex(paper)) +
         ",\"ink\":" + jsonString(normalizeEnvelopeHex(ink)) +
         ",\"muted\":" + jsonString(normalizeEnvelopeHex(muted)) +
-        ",\"dark\":" + dark + "}"
+        ",\"dark\":" + dark +
+        if (paperMinimal) ",\"paperMinimal\":true,\"waxSeal\":" + jsonString(normalizeEnvelopeHex(waxSeal ?: "#9C4A2E")) else "" +
+        "}"
 
 /** Ids travel as strings so JavaScript never rounds a large Long. */
 internal fun letterStackNoteIdFromJs(raw: String?): Long? = raw?.trim()?.toLongOrNull()

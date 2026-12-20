@@ -47,6 +47,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -67,6 +68,8 @@ internal fun EditorTopBar(
     contentColor: Color = CangxiaInk,
     modifier: Modifier = Modifier,
 ) {
+    // 2.4.9.7 方案 A: 纸笺极简时顶栏只留返回与焦糖「完成」，其余动作收进右上角菜单（不丢入口）。
+    val paperMinimal = CangxiaPalettes.current.isPaperMinimal
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -80,7 +83,7 @@ internal fun EditorTopBar(
                 tint = contentColor,
             )
         }
-        Text(
+        if (!paperMinimal) Text(
             text = if (isEditing) {
                 stringResource(R.string.edit)
             } else {
@@ -93,6 +96,7 @@ internal fun EditorTopBar(
             modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(modifier = Modifier.weight(1f))
+        if (!paperMinimal) {
         val moodIcon = moodEmoji(mood)
         if (moodIcon.isNotEmpty()) {
             Text(
@@ -121,11 +125,12 @@ internal fun EditorTopBar(
                 tint = contentColor,
             )
         }
+        }
         TextButton(onClick = onSave) {
             Text(
-                text = stringResource(R.string.save),
+                text = stringResource(if (paperMinimal) R.string.done else R.string.save),
                 style = MaterialTheme.typography.titleMedium,
-                color = CangxiaAccentDark,
+                color = if (paperMinimal) CangxiaPalettes.current.accent else CangxiaAccentDark,
             )
         }
         var menuOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -134,6 +139,21 @@ internal fun EditorTopBar(
                 Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.media_tool_more), tint = contentColor)
             }
             androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                // 纸笺极简：顶栏上收起的心情 / 预览保存效果 / 护眼都收进这张现有菜单，入口不丢。
+                if (paperMinimal) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(stringResource(R.string.m2_mood_button)) },
+                        onClick = { menuOpen = false; onMoodClick() },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(tr(R.string.preview_saved_look)) },
+                        onClick = { menuOpen = false; onPreviewClick() },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text(stringResource(R.string.eye_protection)) },
+                        onClick = { menuOpen = false; onToggleEyeProtection() },
+                    )
+                }
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title)) },
                     onClick = { menuOpen = false; onToggleTitle() },

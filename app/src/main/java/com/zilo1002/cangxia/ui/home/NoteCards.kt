@@ -67,6 +67,9 @@ import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.util.formatDateTime
+import com.zilo1002.cangxia.util.formatDate
+import com.zilo1002.cangxia.ui.theme.PaperMinimalDate
+import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.AnnotatedString
@@ -180,6 +183,8 @@ internal fun NoteCard(
     val palette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
     val style = palette.card
     val themedPaper = style.onAccent != null && photo == null && note.backgroundKey == "paper"
+    // 2.4.9.7 方案 A: 纸笺极简 + plain paper -> borderless list row (title + date, one-line summary, thin divider). Own-colour / photo letters keep their card look.
+    val paperMinimalRow = palette.isPaperMinimal && themedPaper
     val surface = when {
         !themedPaper -> noteSurfaceColor
         style.glass && android.os.Build.VERSION.SDK_INT >= 31 -> Color.White.copy(alpha = .43f)
@@ -201,15 +206,36 @@ internal fun NoteCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (style.warmShadow) Modifier.shadow(6.dp, shape, ambientColor = Color(0x66D98A3D), spotColor = Color(0x66D98A3D)) else Modifier)
+            .then(if (style.warmShadow && !paperMinimalRow) Modifier.shadow(6.dp, shape, ambientColor = Color(0x66D98A3D), spotColor = Color(0x66D98A3D)) else Modifier)
             .clip(shape)
             .background(surface)
             .cardPhoto(photo)
             .themeCardStripe(style.stripe)
-            .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape)
+            .then(if (paperMinimalRow && !isSelected) Modifier else Modifier.border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (paperMinimalRow) 4.dp else 16.dp, vertical = if (paperMinimalRow) 14.dp else 16.dp)) {
+        if (paperMinimalRow) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (titleText.isNotEmpty()) {
+                    Text(
+                        text = titleText,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = noteTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                if (note.pinnedAt > 0) PinnedMark(noteTextColor.copy(alpha = .78f), Modifier.padding(end = 6.dp))
+                val moodIcon = moodEmoji(note.mood)
+                if (moodIcon.isNotEmpty()) Text(text = moodIcon, fontSize = 18.sp, modifier = Modifier.padding(end = 6.dp))
+                Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal), color = PaperMinimalDate, maxLines = 1)
+            }
+            Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = PaperMinimalDate, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(tr(R.string.created_at, formatDateTime(note.createdAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -234,14 +260,15 @@ internal fun NoteCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        }
         // 1.7.2: a media-only letter shows just its thumbnails, never the 〔媒体:…〕 placeholder.
         if (bodyText.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = bodyText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = noteTextColor,
-                maxLines = 2,
+                color = if (paperMinimalRow) palette.muted else noteTextColor,
+                maxLines = if (paperMinimalRow) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -263,7 +290,10 @@ internal fun NoteCard(
             }
         }
         val tags = tagsOf(note)
-        if (tags.isNotEmpty()) {
+        if (tags.isNotEmpty() && paperMinimalRow) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(tags.joinToString(" ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = PaperMinimalDate, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else if (tags.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -284,6 +314,11 @@ internal fun NoteCard(
                     }
                 }
             }
+        }
+        // 2.4.9.7 方案 A: thin divider under each plain-paper row, grouping by whitespace instead of a card outline.
+        if (paperMinimalRow) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
         }
         }
     }

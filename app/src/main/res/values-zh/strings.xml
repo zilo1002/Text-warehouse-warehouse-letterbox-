@@ -631,6 +631,13 @@
     <plurals name="group_count">
         <item quantity="other">%1$s · %2$d 条</item>
     </plurals>
+    <plurals name="home_paper_count">
+        <item quantity="other">%1$s · 共 %2$d 封</item>
+    </plurals>
+    <string name="nav_paper_home">首页</string>
+    <string name="nav_paper_grid">网格</string>
+    <string name="nav_paper_envelope">信封</string>
+    <string name="nav_paper_mine">我的</string>
     <plurals name="selected_count">
         <item quantity="other">已选 %1$d 条</item>
     </plurals>

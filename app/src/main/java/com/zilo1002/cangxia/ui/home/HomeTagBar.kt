@@ -5,9 +5,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +38,8 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.util.tr
 
 /**
@@ -104,6 +112,21 @@ internal fun HomeTagFilterBar(
             selectedContainerColor = palette.accent,
             selectedLabelColor = palette.card.onAccent ?: if (palette.isDark) com.zilo1002.cangxia.ui.theme.CangxiaDarkOnAccent else Color.White,
         )
+        // 2.4.9.7 方案 A: 纸笺极简 shows plain text labels (ink + caramel underline when selected, muted grey when not, no capsule).
+        if (palette.isPaperMinimal) {
+            LazyRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
+            ) {
+                item(key = "all") {
+                    PaperMinimalTagLabel(text = tr(R.string.tag_bar_all), selected = selected == null, onClick = { onSelect(null) })
+                }
+                items(tags, key = { "tag-$it" }) { tag ->
+                    PaperMinimalTagLabel(text = "#$tag", selected = selected == tag, onClick = { onSelect(if (selected == tag) null else tag) })
+                }
+            }
+        } else {
         LazyRow(
             Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -122,5 +145,29 @@ internal fun HomeTagFilterBar(
                 )
             }
         }
+        }
+    }
+}
+
+/** 2.4.9.7 方案 A: one plain text category label; selected = ink with a 2dp caramel underline, unselected = muted grey. No capsule. */
+@Composable
+private fun PaperMinimalTagLabel(text: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = CangxiaPalettes.current
+    Column(
+        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 6.dp),
+    ) {
+        Text(
+            text = text,
+            color = if (selected) palette.ink else palette.muted,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .size(width = 28.dp, height = 2.dp)
+                .background(if (selected) palette.accent else Color.Transparent),
+        )
     }
 }

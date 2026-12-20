@@ -42,6 +42,9 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -86,6 +89,8 @@ internal fun HomeTopBar(
     updateBannerVersion: String? = null,
     onUpdateBannerOpen: () -> Unit = {},
     onUpdateBannerDismiss: () -> Unit = {},
+    /** 2.4.9.7 方案 A: dynamic month/count line under the big title; shown only in 纸笺极简. */
+    paperMinimalSubtitle: String? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -100,12 +105,23 @@ internal fun HomeTopBar(
             IconButton(onClick = onOpenDrawer) {
                 Icon(Icons.Default.Menu, contentDescription = tr(R.string.open_menu), tint = CangxiaInk)
             }
-            Text(
-                text = stringResource(R.string.home_title),
-                style = MaterialTheme.typography.displaySmall,
-                color = CangxiaInk,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+            // 2.4.9.7 方案 A: 纸笺极简 brings the 32sp serif title + month/count line; other themes keep the 28sp title alone.
+            val paperMinimal = CangxiaPalettes.current.isPaperMinimal
+            Column(modifier = Modifier.padding(start = 8.dp)) {
+                Text(
+                    text = stringResource(R.string.home_title),
+                    style = if (paperMinimal) MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp) else MaterialTheme.typography.displaySmall,
+                    color = CangxiaInk,
+                )
+                if (paperMinimal && paperMinimalSubtitle != null) {
+                    Text(
+                        text = paperMinimalSubtitle,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
+                        color = CangxiaMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
             Spacer(modifier = Modifier.weight(1f))
             IconButton(onClick = onToggleSearch) {
                 Icon(

@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -90,6 +92,15 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.userThemePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
+import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.PaperMinimalEnvelopeBackground
+import com.zilo1002.cangxia.ui.theme.PaperMinimalWaxSeal
+import com.zilo1002.cangxia.ui.theme.PaperMinimalDate
+import java.time.LocalDate
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.Person
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
@@ -462,6 +473,10 @@ fun HomeScreen(
         modifier = Modifier.themeBackdrop(CangxiaPalettes.current).userThemePicture(),
         containerColor = Color.Transparent,
         topBar = {
+            // 2.4.9.7 方案 A: month/count subtitle, only under 纸笺极简 (HomeTopBar double-checks the gate).
+            val paperSubtitle = if (CangxiaPalettes.current.isPaperMinimal) {
+                trPlural(R.plurals.home_paper_count, notes.size, LocalDate.now().formatAs(DateStyle.YEAR_MONTH), notes.size)
+            } else null
             HomeTopBar(
                 onOpenDrawer = { scope.launch { drawerState.open() } },
                 searchOpen = searchOpen,
@@ -494,6 +509,7 @@ fun HomeScreen(
                 updateBannerVersion = updateBanner?.versionName,
                 onUpdateBannerOpen = { viewModel.dismissUpdateBanner(); onUpdateBannerOpen() },
                 onUpdateBannerDismiss = { viewModel.dismissUpdateBanner() },
+                paperMinimalSubtitle = paperSubtitle,
             )
         },
         floatingActionButton = {
@@ -502,7 +518,7 @@ fun HomeScreen(
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
             Box {
                 androidx.compose.material3.Surface(
-                    shape = androidx.compose.material3.FloatingActionButtonDefaults.shape,
+                    shape = if (CangxiaPalettes.current.isPaperMinimal) androidx.compose.foundation.shape.CircleShape else androidx.compose.material3.FloatingActionButtonDefaults.shape,
                     // 2.0.5 主题: new themes set their own on-accent colour; 毛玻璃 gets a frosted violet button.
                     color = CangxiaPalettes.current.card.let { if (it.glass) CangxiaAccent.copy(alpha = .62f) else CangxiaAccent },
                     // Ink "+" on terracotta: 5.33:1, AA. White on terracotta
@@ -536,6 +552,42 @@ fun HomeScreen(
                         text = { Text(stringResource(R.string.template_market_title)) },
                         onClick = { createMenu = false; onOpenTemplateMarket() },
                     )
+                }
+            }
+        },
+        bottomBar = {
+            // 2.4.9.7 方案 A: 纸笺极简底部悬浮深色胶囊导航；多选时让位给选择栏。
+            // 「我的」没有独立页面，点它打开现有抽屉（与左上角菜单同一入口）。
+            val palette = CangxiaPalettes.current
+            if (palette.isPaperMinimal && !selectionMode) {
+                val destination = paperMinimalNavDestination(viewMode)
+                Box(
+                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Surface(shape = RoundedCornerShape(50.dp), color = palette.ink, shadowElevation = 8.dp) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val items = listOf(
+                                Triple("home", Icons.Default.Home, R.string.nav_paper_home),
+                                Triple("grid", Icons.Default.GridView, R.string.nav_paper_grid),
+                                Triple("envelope", Icons.Default.Mail, R.string.nav_paper_envelope),
+                                Triple("mine", Icons.Default.Person, R.string.nav_paper_mine),
+                            )
+                            items.forEach { (dest, icon, labelRes) ->
+                                val selected = dest == destination
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.clickable {
+                                        if (dest == "mine") scope.launch { drawerState.open() }
+                                        else paperMinimalNavMode(dest)?.let { chooseViewMode(it) }
+                                    }.padding(horizontal = 14.dp, vertical = 2.dp),
+                                ) {
+                                    Icon(icon, contentDescription = stringResource(labelRes), tint = if (selected) palette.paper else palette.paper.copy(alpha = .58f), modifier = Modifier.size(22.dp))
+                                    Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = if (selected) palette.paper else palette.paper.copy(alpha = .58f), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -656,10 +708,14 @@ fun HomeScreen(
             // 信封抽取 / 信封叠放: the bundled CSS-3D letter pile (WebView). Envelopes exist only here; their colour
             // comes from each note's own paper. The third tap opens the note in the normal reader.
             val palette = CangxiaPalettes.current
-            val themeJson = remember(palette.key) {
+            val themeJson = remember(palette.key, palette.isPaperMinimal) {
                 letterStackThemeJson(
-                    background = palette.background.toHexRgb(), paper = palette.paper.toHexRgb(),
+                    // 2.4.9.7 方案 A: 纸笺极简的叠放页底色略深一档，火漆印只用火漆色；其他主题原样。
+                    background = if (palette.isPaperMinimal) PaperMinimalEnvelopeBackground.toHexRgb() else palette.background.toHexRgb(),
+                    paper = palette.paper.toHexRgb(),
                     ink = palette.ink.toHexRgb(), muted = palette.muted.toHexRgb(), dark = palette.isDark,
+                    paperMinimal = palette.isPaperMinimal,
+                    waxSeal = if (palette.isPaperMinimal) PaperMinimalWaxSeal.toHexRgb() else null,
                 )
             }
             LetterStackWebView(

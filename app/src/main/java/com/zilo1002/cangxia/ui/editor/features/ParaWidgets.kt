@@ -126,6 +126,8 @@ fun ParaText(
     onToggleChoice: ((Int) -> Unit)? = null,
     /** 2.2.6 版面适配纸: the paper's rules under each laid-out line; the block takes whole rows. */
     ruling: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = null,
+    /** 2.4.9.7 方案 A: 纸笺极简时光标用焦糖色；null = 主题主色（原样）。 */
+    cursorColor: Color? = null,
 ) {
     val soft = isSoftPaper(style.color)
     val formatted = remember(rawText, firstLine, segmentStart, align, para, soft) { formattedTransformed(rawText, firstLine, segmentStart, align, para, soft) }
@@ -290,11 +292,13 @@ fun ParaTextField(
      * padding (the text sits on the page's grid) and the field rounded up to whole rows.
      */
     ruling: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = null,
+    /** 2.4.9.7 方案 A: 纸笺极简时光标用焦糖色；null = 主题主色（原样）。 */
+    cursorColor: Color? = null,
 ) {
     val painter = remember { ParagraphBackgroundPainter() }
     val toggle = androidx.compose.runtime.rememberUpdatedState(onToggleChoice)
     val layoutHolder = remember { mutableStateOf<TextLayoutResult?>(null) }
-    val cursor = MaterialTheme.colorScheme.primary
+    val cursor = cursorColor ?: MaterialTheme.colorScheme.primary
     val soft = isSoftPaper(textStyle.color)
     val hasChoices = com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(value.text)
     // 1.9.0: 首行缩进 adds drawn characters, so paragraph blocks map stored offsets to drawn ones.
