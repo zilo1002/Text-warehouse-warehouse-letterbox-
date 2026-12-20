@@ -14,7 +14,7 @@ class CangxiaPalettesTest {
         // 2.4.0 护眼主题: the two amber themes form their own group; every other theme stays NORMAL.
         assertEquals(listOf("paper_minimal"), CangxiaPalettes.options.filter { it.category == PaletteCategory.GLOBAL }.map { it.key })
         assertEquals(listOf("eye_amber", "eye_amber_dark"), CangxiaPalettes.options.filter { it.category == PaletteCategory.EYE }.map { it.key })
-        assertTrue(CangxiaPalettes.options.filter { it.key != "eye_amber" && it.key != "eye_amber_dark" }.all { it.category == PaletteCategory.NORMAL })
+        assertTrue(CangxiaPalettes.options.filter { it.key != "eye_amber" && it.key != "eye_amber_dark" && it.key != "paper_minimal" }.all { it.category == PaletteCategory.NORMAL })
         assertTrue(CangxiaPalettes.options.first { it.key == "eye_amber_dark" }.isDark)
         // 1.9.0 主题: every theme has its own backdrop pattern.
         assertTrue(CangxiaPalettes.options.all { it.pattern != ThemePattern.NONE })
