@@ -1321,6 +1321,4 @@
     <string name="note_info_locked">已鎖定</string>
     <string name="note_info_yes">是</string>
     <string name="note_info_no">否</string>
-    <string name="palette_paper_minimal">紙箋極簡</string>
-    <string name="palette_group_global">全局主題</string>
 </resources>

@@ -167,21 +167,7 @@ internal fun SettingsDialog(
                         Text(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f))
                         androidx.compose.material3.TextButton(onClick = onCustomTheme) { Text(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit)) }
                     }
-                    CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.NORMAL }.forEach { palette ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = selectedPalette == palette.key, onClick = { onPaletteChange(palette.key) })
-                            PaletteSwatch(palette)
-                            Text(tr(palette.nameRes), modifier = Modifier.padding(start = 10.dp))
-                        }
-                    }
-                    // 2.4.9.4 全局主题: whole-app looks, grouped on their own.
-                    Spacer(Modifier.height(12.dp))
-                    Text(tr(R.string.palette_group_global), style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(4.dp))
-                    CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL }.forEach { palette ->
+                    CangxiaPalettes.options.filter { it.category != com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE }.forEach { palette ->
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { onPaletteChange(palette.key) }.padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
