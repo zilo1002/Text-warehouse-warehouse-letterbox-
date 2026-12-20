@@ -44,7 +44,8 @@ object ReadingPaging {
 
 /**
  * 2.4.0 paging by volume keys: the reader registers a handler while it shows volume-key paging; MainActivity
- * routes VOLUME_UP (+1) / VOLUME_DOWN (-1) to it and consumes the key when handled. Cleared on dispose.
+ * routes VOLUME_DOWN (+1, next) / VOLUME_UP (-1, previous) to it (2.4.9.3: 按下键往后、上键往前)
+ * and consumes the key when handled. Cleared on dispose.
  */
 object VolumePageKeys {
     @Volatile var handler: ((Int) -> Boolean)? = null

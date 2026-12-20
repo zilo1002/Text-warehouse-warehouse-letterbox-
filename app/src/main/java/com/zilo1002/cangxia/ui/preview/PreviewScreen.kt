@@ -147,7 +147,6 @@ import java.io.File
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -181,8 +180,9 @@ private fun tagsOf(note: Note): List<String> =
         .map { it.trim().removePrefix("#") }
         .filter { it.isNotEmpty() }
 
-/** 2.4.0 阅读翻页方式 (ordinary notes; templates keep their own reading). */
-private enum class ReaderFlipMode { SCROLL, FLIP, PAN, VOLUME, SIMULATE }
+/** 2.4.0 阅读翻页方式 (ordinary notes; templates keep their own reading).
+ *  2.4.9.3: PAN/SIMULATE removed at her request; a stored PAN/SIMULATE falls back to SCROLL. */
+private enum class ReaderFlipMode { SCROLL, FLIP, VOLUME }
 
 /** 2.4.0 左右翻页的覆盖效果. */
 private enum class ReaderFlipCover { SMOOTH, COVER, NONE }
@@ -399,10 +399,10 @@ fun PreviewScreen(
     // slice grid stays exact for every flip after a switch and the last page always shows its tail.
     var readerTurnJob by remember { mutableStateOf<Job?>(null) }
     // 2.4.8.9: must be remembered - a fresh Animatable per composition reset the turn progress
-    // to 0 on every frame, so FLIP/PAN/SIMULATE turns never animated in the UI and jumped.
+    // to 0 on every frame, so FLIP/VOLUME turns never animated in the UI and jumped.
     val readerAnim = remember { Animatable(0f) }
     fun readerPosKey(): String = "reader_pos_$noteId"
-    fun turnReaderPage(target: Int, animate: Boolean) {
+    fun turnReaderPage(target: Int, animate: Boolean, startProg: Float = 0f) {
         val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
         val t = target.coerceIn(0, (count - 1).coerceAtLeast(0))
         if (t == readerPage && pendingReaderPage == null) return
@@ -424,8 +424,12 @@ fun PreviewScreen(
             val job = scope.launch {
                 val mine = currentCoroutineContext()[Job]
                 try {
-                    readerAnim.snapTo(0f)
-                    readerAnim.animateTo(1f, tween(280))
+                    // 2.4.9.3: a drag release continues from the dragged fraction instead of
+                    // restarting at 0 - restarting snapped the pages back to rest for a frame
+                    // (the visible jump in her recording) before animating forward again.
+                    val from = startProg.coerceIn(0f, 1f)
+                    readerAnim.snapTo(from)
+                    readerAnim.animateTo(1f, tween((280f * (1f - from)).toInt().coerceIn(60, 280)))
                     readerPage = t
                     readerAnchorOffset = null
                 } finally {
@@ -972,16 +976,11 @@ fun PreviewScreen(
      *  Alignment.Top keeps the slice grid exact. */
 
     @Composable
-    fun readerSlice(index: Int, primary: Boolean, xPx: Int, yPx: Int, rotY: Float, originX: Float, pageHeightPx: Int) {
+    fun readerSlice(index: Int, primary: Boolean, xPx: Int, yPx: Int, pageHeightPx: Int) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
             Box(
                 Modifier.fillMaxWidth().wrapContentHeight(unbounded = true, align = Alignment.Top)
                     .offset { IntOffset(xPx, yPx - index * pageHeightPx) }
-                    .graphicsLayer {
-                        rotationY = rotY
-                        transformOrigin = TransformOrigin(originX, 0.5f)
-                        cameraDistance = 12f * readerDensity.density
-                    }
                     .onGloballyPositioned { if (primary) primarySliceTopY = it.positionInRoot().y }
                     .onSizeChanged { if (primary) readerTotalHeightPx = it.height }
             ) { plainContent(primary) }
@@ -1218,33 +1217,24 @@ fun PreviewScreen(
                         .onSizeChanged { readerPageWidthPx = it.width; readerPageHeightPx = it.height }
                         // 2.4.8.9: do not key on the total height - it changes while slice content
                         // settles (async images), and restarting the gesture detector mid-drag
-                        // cancelled the drag (page snapped back; SIMULATE vibration). State reads
+                        // cancelled the drag (page snapped back). State reads
                         // inside the detector stay current without the key.
                         .pointerInput(readingMode, readerPage) {
                             when (readingMode) {
-                                ReaderFlipMode.FLIP, ReaderFlipMode.SIMULATE -> detectHorizontalDragGestures(
-                                    onDragStart = { readerAnchorOffset = null },
+                                ReaderFlipMode.FLIP -> detectHorizontalDragGestures(
+                                    onDragStart = { readerAnchorOffset = null; readerDragPx = 0f },
                                     onDragEnd = {
-                                        if (kotlin.math.abs(readerDragPx) > readerPageWidthPx * .18f) {
-                                            turnReaderPage(readerPage - kotlin.math.sign(readerDragPx).toInt(), true)
+                                        val drag = readerDragPx
+                                        if (kotlin.math.abs(drag) > readerPageWidthPx * .18f) {
+                                            // 2.4.9.3: continue the turn from the dragged fraction instead of
+                                            // restarting at 0 - restarting (and zeroing readerDragPx here)
+                                            // snapped both pages back to rest for a frame before animating,
+                                            // the visible jump in her recording. The turn clears it in finally.
+                                            val frac = if (readerPageWidthPx > 0) kotlin.math.abs(drag) / readerPageWidthPx else 0f
+                                            turnReaderPage(readerPage - kotlin.math.sign(drag).toInt(), true, frac)
+                                        } else {
+                                            readerDragPx = 0f
                                         }
-                                        readerDragPx = 0f
-                                    },
-                                    onDragCancel = { readerDragPx = 0f },
-                                ) { change, amount ->
-                                    change.consume()
-                                    readerDragPx += amount
-                                    val cand = readerPage - kotlin.math.sign(readerDragPx).toInt()
-                                    val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-                                    if (cand !in 0 until count) readerDragPx = 0f
-                                }
-                                ReaderFlipMode.PAN -> detectVerticalDragGestures(
-                                    onDragStart = { readerAnchorOffset = null },
-                                    onDragEnd = {
-                                        if (kotlin.math.abs(readerDragPx) > readerPageHeightPx * .18f) {
-                                            turnReaderPage(readerPage - kotlin.math.sign(readerDragPx).toInt(), true)
-                                        }
-                                        readerDragPx = 0f
                                     },
                                     onDragCancel = { readerDragPx = 0f },
                                 ) { change, amount ->
@@ -1275,14 +1265,11 @@ fun PreviewScreen(
                     val targetPage = pending ?: dragCand.takeIf { it != pageNow }
                     var sourceX = 0
                     var sourceY = 0
-                    var sourceRot = 0f
-                    var sourceOrigin = 0f
                     var targetX = 0
                     var targetY = 0
                     var targetVisible = targetPage != null
                     if (targetPage != null) {
                         val dir = if (targetPage > pageNow) 1 else -1
-                        sourceOrigin = if (dir > 0) 0f else 1f
                         if (pending != null) {
                             val prog = readerAnim.value
                             when (readingMode) {
@@ -1291,7 +1278,6 @@ fun PreviewScreen(
                                     ReaderFlipCover.COVER -> { targetX = ((1f - prog) * dir * pageWidthPxNow).toInt() }
                                     ReaderFlipCover.NONE -> { targetVisible = false }
                                 }
-                                ReaderFlipMode.SIMULATE -> { sourceRot = -dir * prog * 160f }
                                 else -> { sourceY = (-dir * prog * pageHeightPxNow).toInt(); targetY = ((1f - prog) * dir * pageHeightPxNow).toInt() }
                             }
                         } else {
@@ -1301,21 +1287,13 @@ fun PreviewScreen(
                                     ReaderFlipCover.COVER -> { targetX = (readerDragPx + dir * pageWidthPxNow).toInt() }
                                     ReaderFlipCover.NONE -> { targetVisible = false }
                                 }
-                                ReaderFlipMode.SIMULATE -> {
-                                    val frac = if (pageWidthPxNow > 0) (readerDragPx / pageWidthPxNow).coerceIn(-1f, 1f) else 0f
-                                    sourceRot = frac * 160f
-                                }
-                                ReaderFlipMode.PAN -> { sourceY = readerDragPx.toInt(); targetY = (readerDragPx + dir * pageHeightPxNow).toInt() }
                                 else -> Unit
                             }
                         }
                     }
-                    if (readingMode == ReaderFlipMode.SIMULATE && targetPage != null && targetVisible) {
-                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f, pageHeightPxNow)
-                    }
-                    readerSlice(pageNow, true, sourceX, sourceY, sourceRot, sourceOrigin, pageHeightPxNow)
-                    if (readingMode != ReaderFlipMode.SIMULATE && targetPage != null && targetVisible) {
-                        readerSlice(targetPage, false, targetX, targetY, 0f, 0f, pageHeightPxNow)
+                    readerSlice(pageNow, true, sourceX, sourceY, pageHeightPxNow)
+                    if (targetPage != null && targetVisible) {
+                        readerSlice(targetPage, false, targetX, targetY, pageHeightPxNow)
                     }
                     if (pageCountNow > 1) {
                         Box(
@@ -2224,9 +2202,7 @@ private fun ReaderSettingsDialog(
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     ModeRow(tr(R.string.reading_mode_scroll), mode == ReaderFlipMode.SCROLL) { onMode(ReaderFlipMode.SCROLL) }
                     ModeRow(tr(R.string.reading_mode_flip), mode == ReaderFlipMode.FLIP) { onMode(ReaderFlipMode.FLIP) }
-                    ModeRow(tr(R.string.reading_mode_pan), mode == ReaderFlipMode.PAN) { onMode(ReaderFlipMode.PAN) }
                     ModeRow(tr(R.string.reading_mode_volume), mode == ReaderFlipMode.VOLUME) { onMode(ReaderFlipMode.VOLUME) }
-                    ModeRow(tr(R.string.reading_mode_simulate), mode == ReaderFlipMode.SIMULATE) { onMode(ReaderFlipMode.SIMULATE) }
                     if (mode == ReaderFlipMode.FLIP) {
                         Spacer(Modifier.height(10.dp))
                         Text(tr(R.string.reading_cover_title), style = MaterialTheme.typography.titleSmall)

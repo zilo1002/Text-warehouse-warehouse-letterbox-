@@ -92,12 +92,13 @@ class MainActivity : ComponentActivity() {
     }
 
     // 2.4.0 音量键翻页: the reader registers VolumePageKeys.handler while it pages by volume keys.
+    // 2.4.9.3: 按下键往后翻 (+1)、按上键往前翻 (-1)。
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
         val handler = com.zilo1002.cangxia.data.VolumePageKeys.handler
         if (handler != null) {
             val direction = when (keyCode) {
-                android.view.KeyEvent.KEYCODE_VOLUME_UP -> 1
-                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> -1
+                android.view.KeyEvent.KEYCODE_VOLUME_UP -> -1
+                android.view.KeyEvent.KEYCODE_VOLUME_DOWN -> 1
                 else -> 0
             }
             if (direction != 0 && handler(direction)) return true
