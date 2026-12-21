@@ -25,6 +25,27 @@ enum class MediaAlign(val key: String) {
     companion object { fun of(key: String) = values().firstOrNull { it.key == key } }
 }
 
+/**
+ * 2.5.1.1: how a picture / GIF sits against the following text (环绕方式), stored as an optional
+ * `|wrp=<key>` suffix in the attachment extra (left out for the default, so untouched letters are
+ * stored exactly as before and every old letter reads as INLINE = the old block look).
+ * Videos keep their existing block behaviour and never carry this field.
+ */
+enum class MediaWrap(val key: String) {
+    /** 嵌入式: a block in the flow (the old look). */
+    INLINE("i"),
+    /** 置底式: behind the following text. */
+    BEHIND("b"),
+    /** 四周式: following text flows beside it. */
+    SQUARE("s"),
+    /** 紧密式: following text sits tight beside it. */
+    TIGHT("t"),
+    /** 上下式: its own full-width row, text strictly above and below. */
+    TOP_BOTTOM("u");
+
+    companion object { fun of(key: String) = values().firstOrNull { it.key == key } }
+}
+
 enum class MediaFrame(val key: String) {
     NONE("n"),
     /** Thin 1dp line around the picture. */
@@ -44,6 +65,8 @@ data class MediaLayout(
     val rounded: Boolean = true,
     val frame: MediaFrame = MediaFrame.NONE,
     val caption: String = "",
+    /** 2.5.1.1 环绕方式 (pictures and GIFs). */
+    val wrap: MediaWrap = MediaWrap.INLINE,
 ) {
     val isDefault: Boolean get() = this == DEFAULT
 
@@ -54,8 +77,9 @@ data class MediaLayout(
     fun encode(): String {
         val lay = MediaLayout(align, snapWidth(widthPercent), rounded, frame)
         val parts = StringBuilder()
-        if (lay != DEFAULT) parts.append("|lay=").append(align.key).append(',').append(snapWidth(widthPercent)).append(',')
+        if (lay != DEFAULT || wrap != MediaWrap.INLINE) parts.append("|lay=").append(align.key).append(',').append(snapWidth(widthPercent)).append(',')
             .append(if (rounded) 1 else 0).append(',').append(frame.key)
+        if (wrap != MediaWrap.INLINE) parts.append("|wrp=").append(wrap.key)
         val text = caption.trim().take(MAX_CAPTION)
         if (text.isNotEmpty()) parts.append("|cap=").append(URLEncoder.encode(text, "UTF-8"))
         return parts.toString()
@@ -88,12 +112,13 @@ data class MediaLayout(
                 )
             }
             val caption = field(extra, "cap")?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrDefault("") }.orEmpty()
-            return layout.copy(caption = caption.take(MAX_CAPTION))
+            val wrap = field(extra, "wrp")?.let(MediaWrap::of) ?: MediaWrap.INLINE
+            return layout.copy(caption = caption.take(MAX_CAPTION), wrap = wrap)
         }
 
         /** [extra] without any layout / caption suffix. */
         fun strip(extra: String): String =
-            extra.split('|').filterIndexed { i, part -> i == 0 || !(part.startsWith("lay=") || part.startsWith("cap=")) }.joinToString("|")
+            extra.split('|').filterIndexed { i, part -> i == 0 || !(part.startsWith("lay=") || part.startsWith("wrp=") || part.startsWith("cap=")) }.joinToString("|")
 
         /** [extra] with [layout] replacing whatever layout it had. */
         fun withLayout(extra: String, layout: MediaLayout): String = strip(extra) + layout.encode()

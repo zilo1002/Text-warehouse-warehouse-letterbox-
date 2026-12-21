@@ -30,7 +30,7 @@ internal fun fitShareCardTextLines(
 }
 
 internal fun shareCardMediaHeight(kind: String): Float =
-    if (kind in listOf("photo", "drawing", "video")) {
+    if (kind in listOf("photo", "drawing", "video", "gif")) {
         SHARE_CARD_VISUAL_MEDIA_HEIGHT
     } else {
         SHARE_CARD_VOICE_MEDIA_HEIGHT

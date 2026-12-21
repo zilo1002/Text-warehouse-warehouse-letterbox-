@@ -128,11 +128,22 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
  * a missing step should crash loudly in testing rather than silently wipe letters.
  * MigrationChainTest builds a version-1 database by hand and runs this whole chain.
  */
+/** 2.5.1.1 照片定位: each letter may carry the place of a photo kept with it (0/0 + "" = no place). */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN locationLat REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE notes ADD COLUMN locationLng REAL NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE notes ADD COLUMN locationName TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE notes ADD COLUMN weatherText TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE notes ADD COLUMN weatherTempC REAL NOT NULL DEFAULT 0")
+    }
+}
+
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
     MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-    MIGRATION_13_14,
+    MIGRATION_13_14, MIGRATION_14_15,
 )
 
 /**
@@ -141,7 +152,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
  */
 @Database(
     entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

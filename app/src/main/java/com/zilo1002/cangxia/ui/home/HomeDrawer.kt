@@ -4,7 +4,9 @@ import com.zilo1002.cangxia.util.tr
 
 import com.zilo1002.cangxia.R
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
@@ -39,6 +41,8 @@ internal fun HomeDrawerContent(
     onClearCache: () -> Unit = {},
     onShare: () -> Unit,
     onAbout: () -> Unit,
+    /** 2.5.1.1: same newer-version dot, on the 「关于仓匣」 entry. */
+    showUpdateRedDot: Boolean = false,
 ) {
     ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
         // 1.8.8: the title stays fixed at the top; only the entries below it scroll (1.8.0).
@@ -58,7 +62,22 @@ internal fun HomeDrawerContent(
         NavigationDrawerItem(label = { Text(tr(R.string.backup_title)) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.clear_cache)) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { Text(tr(R.string.drawer_share)) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.about_title)) }, selected = false, onClick = onAbout, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(
+            label = { Text(tr(R.string.about_title)) },
+            selected = false,
+            onClick = onAbout,
+            modifier = Modifier.padding(horizontal = 12.dp),
+            badge = {
+                if (showUpdateRedDot) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.size(9.dp).background(
+                            androidx.compose.ui.graphics.Color(0xFFD92D20),
+                            androidx.compose.foundation.shape.CircleShape,
+                        ),
+                    )
+                }
+            },
+        )
         }
     }
 }

@@ -35,6 +35,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -890,80 +892,110 @@ fun PreviewScreen(
                             }
                             out
                         }
+                        // 2.5.1.1 环绕: a picture/GIF may sit behind or beside the following text paragraph;
+                        // the paragraph it wraps is consumed here so it is not drawn twice. Search-match
+                        // bases keep accumulating per segment exactly as the plain loop did.
+                        val paraSegment: @Composable (com.zilo1002.cangxia.data.InlineMediaSegment, List<IntRange>, Int) -> Unit = { seg, segMatches, segBase ->
+                            val text = seg.text.orEmpty()
+                            if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                rawText = text,
+                                firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, seg.start),
+                                segmentStart = seg.start,
+                                align = lineAlign,
+                                para = paraSpec,
+                                style = bodyStyle,
+                                ruling = readerRuling,
+                                onToggleChoice = { at ->
+                                    val id = c.id
+                                    val snapshot = !tickedSinceOpen
+                                    tickedSinceOpen = true
+                                    scope.launch {
+                                        viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
+                                    }
+                                },
+                                matches = segMatches,
+                                currentMatch = if (searchIndex - segBase in segMatches.indices) searchIndex - segBase else -1,
+                                onCurrentMatchTop = if (segMatches.isEmpty() || !primary) null else matchTop@{ top ->
+                                    val key = searchQuery to searchIndex
+                                    if (jumpedMatch == key) return@matchTop
+                                    jumpedMatch = key
+                                    if (readingMode != ReaderFlipMode.SCROLL) {
+                                        val off = (top - primarySliceTopY).toInt()
+                                        val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                                        val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
+                                        readerAnchorOffset = null
+                                        if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
+                                    } else {
+                                        val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
+                                        scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
+                                    }
+                                },
+                            ) }
+                        }
                         var matchBase = 0
-                        for ((segIndex, segment) in inlineSegments.withIndex()) {
+                        var segIndex = 0
+                        while (segIndex < inlineSegments.size) {
+                            val segment = inlineSegments[segIndex]
                             val matches = segmentMatches.getOrElse(segIndex) { emptyList() }
                             val base = matchBase
                             matchBase += matches.size
+                            var consumeNext = false
+                            var consumedMatches = 0
                             val divider = segment.divider
                             if (divider != null) {
-                                // 1.8.6 分割线 (2.2.6: whole rows on 版面适配纸).
                                 com.zilo1002.cangxia.ui.editor.features.DividerLine(divider, Modifier.paperRowsBlock(readerRuling))
                             } else if (segment.anchorId == null) {
-                                val text = segment.text.orEmpty()
-                                // 1.6.8 per-line alignment; 1.8.6 首行缩进 / 段落背景 / 字体高亮.
-                                // 2.2.7: long-press selects text (system handles + 复制).
-                                if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.editor.features.ParaText(
-                                    rawText = text,
-                                    firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, segment.start),
-                                    segmentStart = segment.start,
-                                    align = lineAlign,
-                                    para = paraSpec,
-                                    style = bodyStyle,
-                                    ruling = readerRuling,
-                                    onToggleChoice = { at ->
-                                        val id = c.id
-                                        val snapshot = !tickedSinceOpen
-                                        tickedSinceOpen = true
-                                        scope.launch {
-                                            viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
-                                        }
-                                    },
-                                    matches = matches,
-                                    currentMatch = if (searchIndex - base in matches.indices) searchIndex - base else -1,
-                                    onCurrentMatchTop = if (matches.isEmpty() || !primary) null else matchTop@{ top ->
-                                        val key = searchQuery to searchIndex
-                                        if (jumpedMatch == key) return@matchTop
-                                        jumpedMatch = key
-                                        if (readingMode != ReaderFlipMode.SCROLL) {
-                                            // 2.4.0 paged reading: jump straight to the page holding the match.
-                                            val off = (top - primarySliceTopY).toInt()
-                                            val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-                                            val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
-                                            // 2.4.9.2: a genuine search jump lands on the match page top; drop any
-                                            // pending carried anchor from a mode switch first.
-                                            readerAnchorOffset = null
-                                            if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
-                                        } else {
-                                            // Bring the current match to about a third of the way down the screen.
-                                            val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
-                                            scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
-                                        }
-                                    },
-                                ) }
-                            } else Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
+                                paraSegment(segment, matches, base)
+                            } else {
                                 val attachment = inlineAttachments[segment.anchorId]
                                 if (attachment == null) {
                                     Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
                                 } else {
-                                    when (attachment.kind) {
-                                        "voice" -> VoicePlayer(
-                                            fileName = attachment.path,
-                                            durationSec = voiceDurationFromExtra(attachment.extra),
-                                            onDelete = null,
-                                        )
-                                        "drawing", "photo", "video" -> ReaderMedia(
-                                            kind = attachment.kind, fileName = attachment.path,
-                                            layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
-                                            captionColor = effectiveTextColor.copy(alpha = .72f),
-                                            rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
-                                        )
-                                        "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
-                                        else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                    val effKind = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)
+                                    val mediaLayout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra)
+                                    val wrap = if (effKind == "photo" || effKind == "gif") mediaLayout.wrap else com.zilo1002.cangxia.data.MediaWrap.INLINE
+                                    val nextSegment = inlineSegments.getOrNull(segIndex + 1)?.takeIf { it.anchorId == null && it.divider == null }
+                                    val nextMatches = if (nextSegment != null) segmentMatches.getOrElse(segIndex + 1) { emptyList() } else emptyList()
+                                    val nextBase = matchBase
+                                    when {
+                                        wrap == com.zilo1002.cangxia.data.MediaWrap.BEHIND && nextSegment != null -> {
+                                            Box(Modifier.fillMaxWidth()) {
+                                                Box(Modifier.alpha(.45f)) { ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra)) }
+                                                paraSegment(nextSegment, nextMatches, nextBase)
+                                            }
+                                            consumeNext = true; consumedMatches = nextMatches.size
+                                        }
+                                        (wrap == com.zilo1002.cangxia.data.MediaWrap.SQUARE || wrap == com.zilo1002.cangxia.data.MediaWrap.TIGHT) && nextSegment != null -> {
+                                            val frac = mediaLayout.widthFraction.coerceIn(.25f, .75f)
+                                            Row(Modifier.fillMaxWidth()) {
+                                                Box(Modifier.weight(frac)) {
+                                                    ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout.copy(align = com.zilo1002.cangxia.data.MediaAlign.FILL, widthPercent = 100), captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
+                                                }
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
+                                                    paraSegment(nextSegment, nextMatches, nextBase)
+                                                }
+                                            }
+                                            consumeNext = true; consumedMatches = nextMatches.size
+                                        }
+                                        else -> Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
+                                            when (effKind) {
+                                                "voice" -> VoicePlayer(
+                                                    fileName = attachment.path,
+                                                    durationSec = voiceDurationFromExtra(attachment.extra),
+                                                    onDelete = null,
+                                                )
+                                                "drawing", "photo", "video", "gif" -> ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
+                                                "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
+                                                else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                            }
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                        }
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
                                 }
                             }
+                            if (consumeNext) matchBase += consumedMatches
+                            segIndex += if (consumeNext) 2 else 1
                         }
                     }
                     if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
@@ -991,7 +1023,7 @@ fun PreviewScreen(
                                 durationSec = voiceDurationFromExtra(attachment.extra),
                                 onDelete = null,
                             )
-                            "drawing", "photo", "video" -> ReaderMedia(
+                            "drawing", "photo", "video", "gif" -> ReaderMedia(
                                 kind = attachment.kind, fileName = attachment.path,
                                 layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
                                 captionColor = effectiveTextColor.copy(alpha = .72f),
@@ -1576,7 +1608,7 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
         val label = attachmentLabel(attachment)
         canvas.drawText(label, margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
         y += mediaLabelPaint.textSize + 10f
-        val visual = attachment.kind in listOf("photo", "drawing", "video")
+        val visual = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path) in listOf("photo", "drawing", "video", "gif")
         val tileHeight = if (visual) 220f else 112f
         val tile = RectF(margin, y, 980f, y + tileHeight)
         canvas.drawRoundRect(tile, 18f, 18f, tilePaint)
@@ -1941,7 +1973,7 @@ private fun drawNotePdf(
             y += mediaPaint.textSize + 8f
             val bitmap = loadPdfAttachmentBitmap(context, attachment)
             // 1.6.6: the picture's own layout (width, alignment, frame, caption); BLEED = full content width here.
-            val layout = if (attachment.kind == "photo" || attachment.kind == "video") MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT
+            val layout = if (attachment.kind == "photo" || attachment.kind == "video" || attachment.kind == "gif" || com.zilo1002.cangxia.data.MediaKinds.isGifPath(attachment.path)) MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT
             if (bitmap != null) {
                 try {
                     val maxWidth = contentWidth * layout.widthFraction
@@ -1962,7 +1994,7 @@ private fun drawNotePdf(
                     val rect = RectF(left, y, left + drawWidth, y + drawHeight)
                     val radius = if (layout.rounded && layout.frame != MediaFrame.POLAROID) 8f else 0f
                     // 1.6.7: the picture's turn (旋转, 15° steps) around its centre, frame included.
-                    val turn = if (attachment.kind == "photo" || attachment.kind == "video") com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra) else 0f
+                    val turn = if (attachment.kind == "photo" || attachment.kind == "video" || attachment.kind == "gif" || com.zilo1002.cangxia.data.MediaKinds.isGifPath(attachment.path)) com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra) else 0f
                     val turnSave = canvas.save()
                     if (turn != 0f) canvas.rotate(turn, rect.centerX(), rect.centerY())
                     when (layout.frame) {
@@ -2066,8 +2098,9 @@ private fun drawNotePdf(
     }
 }
 
-private fun attachmentLabel(attachment: Attachment): String = when (attachment.kind) {
+private fun attachmentLabel(attachment: Attachment): String = when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) {
     "photo" -> tr(R.string.kind_photo)
+    "gif" -> tr(R.string.kind_gif)
     "drawing" -> tr(R.string.kind_drawing)
     "video" -> tr(R.string.kind_video)
     "voice" -> tr(R.string.kind_voice)
@@ -2096,7 +2129,7 @@ private fun loadPdfAttachmentBitmap(context: Context, attachment: Attachment): B
             runCatching { retriever.release() }
         }
     }
-    if (attachment.kind != "photo" && attachment.kind != "drawing") return null
+    if (attachment.kind != "photo" && attachment.kind != "drawing" && attachment.kind != "gif" && !com.zilo1002.cangxia.data.MediaKinds.isGifPath(attachment.path)) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -2296,6 +2329,7 @@ private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateNam
                 if (mood.isNotEmpty()) InfoRow(tr(R.string.note_info_mood), mood)
                 val kindLabels = listOf(
                     "photo" to R.string.kind_photo,
+                    "gif" to R.string.kind_gif,
                     "video" to R.string.kind_video,
                     "voice" to R.string.kind_voice,
                     "drawing" to R.string.kind_drawing,

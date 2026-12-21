@@ -290,6 +290,7 @@
     <string name="install_update_sub">新しいバージョンがあるか確認します</string>
     <string name="kind_drawing">手描き</string>
     <string name="kind_media">メディア</string>
+    <string name="kind_gif">GIF</string>
     <string name="kind_photo">写真</string>
     <string name="kind_sticker">ステッカー</string>
     <string name="kind_video">動画</string>
@@ -656,6 +657,13 @@
     <string name="media_layout_button">レイアウト</string>
     <string name="media_layout_title">画像のレイアウト</string>
     <string name="media_layout_title_video">動画のレイアウト</string>
+    <string name="media_layout_title_gif">GIFレイアウト</string>
+    <string name="media_layout_wrap">回り込み</string>
+    <string name="media_wrap_inline">行内</string>
+    <string name="media_wrap_behind">背後</string>
+    <string name="media_wrap_square">四方</string>
+    <string name="media_wrap_tight">密着</string>
+    <string name="media_wrap_top_bottom">上下</string>
     <string name="media_layout_align">配置</string>
     <string name="media_align_left">左寄せ</string>
     <string name="media_align_center">中央</string>
@@ -672,6 +680,12 @@
     <string name="media_frame_shadow">影</string>
     <string name="media_layout_caption">キャプション（任意）</string>
     <string name="media_layout_reset">元に戻す</string>
+    <string name="photo_location_insert_title">写真の位置情報を挿入しますか？</string>
+    <string name="photo_location_insert_message">この写真には撮影場所の情報が含まれています。このノートに挿入しますか？</string>
+    <string name="photo_location_insert_action">位置情報を挿入</string>
+    <string name="photo_location_not_insert_action">挿入しない</string>
+    <string name="photo_location_auto_title">写真の位置情報を自動で入れる</string>
+    <string name="photo_location_auto_hint">オン：位置情報のある写真は確認なしでこのノートに入ります。オフ（初期設定）：挿入のたびに確認します。</string>
     <string name="media_tool_fit">フィット</string>
     <string name="media_tool_rotate">回転</string>
     <string name="media_tool_left">左</string>
@@ -1345,4 +1359,9 @@
     <string name="palette_group_custom">カスタム</string>
     <string name="palette_group_solid">単色</string>
     <string name="palette_group_series">シリーズテーマ</string>
+    <string name="time_format_short_year">グループ見出しに短い年</string>
+    <string name="time_format_short_year_hint">オン：昨年より前の年は24年のように短く表示します。オフ：2024年のようにそのまま表示します。</string>
+    <string name="timeline_sync_place">タイムラインにスマホの場所を同期</string>
+    <string name="timeline_sync_place_hint">オン：ここで位置情報の許可を求め、タイムラインにスマホの現在地とその日の天気を表示します。タイムライン自体は許可を求めません。</string>
+    <string name="note_location_label">位置</string>
 </resources>

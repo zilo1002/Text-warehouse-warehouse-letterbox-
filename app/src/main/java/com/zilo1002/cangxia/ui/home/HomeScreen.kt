@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -40,6 +41,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalNavigationDrawer
@@ -88,6 +90,7 @@ import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.runtime.saveable.listSaver
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.userThemePicture
@@ -201,7 +204,44 @@ fun HomeScreen(
     val groupPreference = remember(preferences) { HomeGroupPreference(preferences) }
     var homeGroup by remember { mutableStateOf(groupPreference.get()) }
     var dateGrouping by rememberSaveable { mutableStateOf("day") }
-    var timelineGranularity by rememberSaveable { mutableStateOf(TimelineGranularity.DAY) }
+    val timelineGranularityPreference = remember(preferences) { TimelineGranularityPreference(preferences) }
+    var timelineGranularity by remember { mutableStateOf(timelineGranularityPreference.get()) }
+    fun chooseTimelineGranularity(option: TimelineGranularity) {
+        timelineGranularity = option
+        timelineGranularityPreference.remember(option)
+    }
+    // 2.5.1.1 三级红点: the daily silent check now runs when the home screen first appears, so the
+    // ☰ button and the drawer entry can light up before 关于仓匣 is ever opened. A failed check
+    // leaves the persisted versions untouched and cannot light a dot.
+    val installedUpdateVersion = remember { com.zilo1002.cangxia.data.UpdateNotice.installedVersion(context) }
+    var pendingUpdateVersion by remember { mutableStateOf(com.zilo1002.cangxia.data.UpdateNotice.pendingVersion(context)) }
+    var seenUpdateVersion by remember { mutableStateOf(com.zilo1002.cangxia.data.UpdateNotice.seenVersion(context)) }
+    val showUpdateRedDot = com.zilo1002.cangxia.data.UpdateNotice.shouldShowRedDot(installedUpdateVersion, pendingUpdateVersion, seenUpdateVersion)
+    LaunchedEffect(Unit) {
+        val today = LocalDate.now().toEpochDay()
+        if (!com.zilo1002.cangxia.data.UpdateNotice.shouldRunSilentCheck(context, today)) return@LaunchedEffect
+        com.zilo1002.cangxia.data.UpdateNotice.recordSilentCheck(context, today)
+        val release = withContext(Dispatchers.IO) { runCatching { com.zilo1002.cangxia.data.OnlineUpdate.fetchLatest(context) }.getOrNull() } ?: return@LaunchedEffect
+        if (com.zilo1002.cangxia.data.compareVersionNames(release.versionName, installedUpdateVersion) > 0) {
+            com.zilo1002.cangxia.data.UpdateNotice.recordDiscovered(context, release.versionName)
+            pendingUpdateVersion = release.versionName
+        } else {
+            com.zilo1002.cangxia.data.UpdateNotice.clearPending(context)
+            pendingUpdateVersion = null
+        }
+    }
+    // 2.5.1.1 timeline phone place: refreshed only when the settings switch is on (that switch is
+    // also the only place permission is asked). Re-read the switch when settings closes.
+    var timelineSyncEnabled by remember { mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(context)) }
+    var deviceTimelinePlace by remember { mutableStateOf<com.zilo1002.cangxia.data.PhotoLocation?>(null) }
+    LaunchedEffect(settingsOpen) {
+        if (!settingsOpen) timelineSyncEnabled = com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(context)
+    }
+    LaunchedEffect(timelineSyncEnabled) {
+        deviceTimelinePlace = if (timelineSyncEnabled) {
+            withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.DevicePlaceStore.refresh(context) }
+        } else null
+    }
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedNoteIds by rememberSaveable(stateSaver = SelectedNoteIdsSaver) { mutableStateOf<Set<Long>>(emptySet()) }
     // 2.2.6: in multi-select the system back key / gesture leaves selection (clears it, stays on the list); the bar has ✘ at its top left.
@@ -468,6 +508,7 @@ fun HomeScreen(
                 },
                 // 1.8.8: open 关于 at once and drop the drawer without its closing slide, so home never flashes first.
                 onAbout = { onAboutClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
+                showUpdateRedDot = showUpdateRedDot,
             )
         },
     ) {
@@ -513,6 +554,7 @@ fun HomeScreen(
                 onUpdateBannerOpen = { viewModel.dismissUpdateBanner(); onUpdateBannerOpen() },
                 onUpdateBannerDismiss = { viewModel.dismissUpdateBanner() },
                 paperMinimalSubtitle = paperSubtitle,
+                showUpdateRedDot = showUpdateRedDot,
             )
         },
         floatingActionButton = {
@@ -744,30 +786,58 @@ fun HomeScreen(
             ) {
                 when (viewMode) {
                     "timeline" -> {
+                        // 2.5.1.1: 年/月/日 lives in a small menu at the row's top-right (persisted via
+                        // TimelineGranularityPreference); every mode keeps the reference entry shape below
+                        // and only the group header changes (今天/昨天, 1~12月, 今年/去年/短或全年份).
                         item(key = "timeline-granularity") {
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                TimelineGranularity.values().forEach { option ->
-                                    androidx.compose.material3.FilterChip(
-                                        selected = timelineGranularity == option,
-                                        onClick = { timelineGranularity = option },
-                                        label = { Text(tr(option.labelRes)) },
-                                        colors = CangxiaPalettes.current.let { p ->
-                                            androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = p.accent,
-                                                selectedLabelColor = p.card.onAccent ?: if (p.isDark) com.zilo1002.cangxia.ui.theme.CangxiaDarkOnAccent else Color.White,
+                            var granularityMenuOpen by remember { mutableStateOf(false) }
+                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                Box {
+                                    androidx.compose.material3.TextButton(onClick = { granularityMenuOpen = true }) {
+                                        Text(tr(timelineGranularity.labelRes) + " ▾")
+                                    }
+                                    androidx.compose.material3.DropdownMenu(expanded = granularityMenuOpen, onDismissRequest = { granularityMenuOpen = false }) {
+                                        TimelineGranularity.values().forEach { option ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(tr(option.labelRes)) },
+                                                trailingIcon = if (option == timelineGranularity) {
+                                                    {
+                                                        Icon(
+                                                            androidx.compose.material.icons.Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            tint = CangxiaAccent,
+                                                        )
+                                                    }
+                                                } else null,
+                                                onClick = { chooseTimelineGranularity(option); granularityMenuOpen = false },
                                             )
-                                        },
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                                    )
+                                        }
+                                    }
                                 }
                             }
                         }
-                        timelineGroups(visibleNotes, timelineGranularity).forEach { group ->
+                        timelineGroups(
+                            visibleNotes,
+                            timelineGranularity,
+                            today = LocalDate.now(ZoneId.systemDefault()),
+                            shortYear = com.zilo1002.cangxia.util.NoteTimeFormat.shortYear,
+                        ).forEach { group ->
                             item(key = "timeline-head-${group.key}") {
-                                Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                                TimelineGroupHeader(
+                                    group = group,
+                                    devicePlace = if (timelineSyncEnabled) deviceTimelinePlace else null,
+                                )
                             }
                             items(group.notes, key = { "timeline-${group.key}-${it.id}" }) { note ->
-                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                TimelineNoteRow(
+                                    note = note,
+                                    attachments = attachmentsByNote[note.id].orEmpty(),
+                                    onClick = { handleNoteClick(note) },
+                                    onLongClick = { startSelection(note.id) },
+                                    isSelected = note.id in selectedNoteIds,
+                                    searchTerms = activeSearchTerms,
+                                )
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                         }
@@ -855,6 +925,144 @@ fun HomeScreen(
         }
         }
     }
+    }
+}
+
+/** 2.5.1.1 timeline group header: the group label, then the weather+place line when there is one.
+ *  The phone-synced line (only with the settings switch on and a readable phone place) wins; its
+ *  weather is looked up for the group's representative date and cached per date. Otherwise the
+ *  first weathered / located note in the group supplies the line; with neither, the line is omitted. */
+@Composable
+private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.cangxia.data.PhotoLocation?) {
+    val context = LocalContext.current
+    var deviceLine by remember(group.key, devicePlace?.lat, devicePlace?.lng, devicePlace?.name) { mutableStateOf<String?>(null) }
+    LaunchedEffect(group.key, devicePlace?.lat, devicePlace?.lng, devicePlace?.name) {
+        val place = devicePlace ?: run { deviceLine = null; return@LaunchedEffect }
+        val representative = group.notes.maxByOrNull { it.createdAt } ?: return@LaunchedEffect
+        val dateIso = Instant.ofEpochMilli(representative.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+        val weather = com.zilo1002.cangxia.data.DeviceWeatherCache.get(context, place.lat, place.lng, dateIso)
+            ?: withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.NoteWeatherStore.fetchArchive(place.lat, place.lng, dateIso) }
+                ?.also { com.zilo1002.cangxia.data.DeviceWeatherCache.put(context, place.lat, place.lng, dateIso, it) }
+        deviceLine = com.zilo1002.cangxia.data.NoteWeatherStore.deviceLine(
+            com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(place.lat, place.lng, place.name),
+            weather,
+        )
+    }
+    val line = deviceLine ?: com.zilo1002.cangxia.data.NoteWeatherStore.groupLine(group.notes)
+    Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
+        Text(
+            trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size),
+            style = MaterialTheme.typography.titleMedium,
+            color = CangxiaInkOnThemeBackdrop,
+        )
+        if (line != null) {
+            Text(line, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+}
+
+/** 2.5.1.1 timeline entry (reference shape, kept in the app's own theme colours): time on the left,
+ *  the first media block above the text, the preview text, then the tags row. Same in 按日/按月/按年 —
+ *  only the group header above changes. Tap opens, long-press selects, as before. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TimelineNoteRow(
+    note: Note,
+    attachments: List<com.zilo1002.cangxia.data.Attachment>,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    isSelected: Boolean,
+    searchTerms: List<String>,
+) {
+    val zone = ZoneId.systemDefault()
+    val timeText = remember(note.createdAt) {
+        val pattern = if (com.zilo1002.cangxia.util.NoteTimeFormat.hour12) "h:mm a" else "HH:mm"
+        Instant.ofEpochMilli(note.createdAt).atZone(zone)
+            .format(DateTimeFormatter.ofPattern(pattern, java.util.Locale.getDefault()))
+    }
+    val firstMedia = remember(attachments) {
+        attachments
+            .filter { com.zilo1002.cangxia.data.MediaKinds.effectiveKind(it.kind, it.path) in setOf("photo", "gif", "drawing", "video") && it.path.isNotBlank() }
+            .sortedWith(compareBy<com.zilo1002.cangxia.data.Attachment> { it.position }.thenBy { it.createdAt }.thenBy { it.id })
+            .firstOrNull()
+    }
+    val preview = remember(note.body, note.title, searchTerms) {
+        if (searchTerms.isEmpty()) previewBody(note.body).ifBlank { note.title.trim() }
+        else searchSnippet(searchableBody(note.body), searchTerms)
+    }
+    val previewText = if (searchTerms.isEmpty() || preview.isEmpty()) {
+        androidx.compose.ui.text.AnnotatedString(preview)
+    } else {
+        highlightSearchMatches(
+            preview,
+            searchTerms,
+            androidx.compose.ui.text.SpanStyle(
+                background = CangxiaAccent.copy(alpha = .38f),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            ),
+        )
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(if (isSelected) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Text(
+            timeText,
+            style = MaterialTheme.typography.labelMedium,
+            color = CangxiaMuted,
+            modifier = Modifier.width(56.dp).padding(top = 2.dp),
+        )
+        Column(Modifier.weight(1f)) {
+            if (firstMedia != null) {
+                val thumb = rememberAttachmentThumbnail(firstMedia)
+                Box(
+                    Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp))
+                        .background(CangxiaBorder.copy(alpha = .35f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (thumb != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = thumb,
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(firstMedia.kind, firstMedia.path) == "video") {
+                        Text(
+                            "▶", color = Color.White,
+                            modifier = Modifier.background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            if (preview.isNotEmpty()) {
+                if (firstMedia != null) Spacer(Modifier.height(8.dp))
+                Text(
+                    previewText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CangxiaInkOnThemeBackdrop,
+                    maxLines = 4,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            val tags = tagsOf(note)
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tags.joinToString(" ") { "#$it" },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = CangxiaMuted,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 

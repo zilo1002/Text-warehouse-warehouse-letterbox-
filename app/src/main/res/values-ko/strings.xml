@@ -290,6 +290,7 @@
     <string name="install_update_sub">새 버전이 있는지 확인합니다</string>
     <string name="kind_drawing">그림</string>
     <string name="kind_media">미디어</string>
+    <string name="kind_gif">GIF</string>
     <string name="kind_photo">사진</string>
     <string name="kind_sticker">스티커</string>
     <string name="kind_video">동영상</string>
@@ -656,6 +657,13 @@
     <string name="media_layout_button">레이아웃</string>
     <string name="media_layout_title">사진 레이아웃</string>
     <string name="media_layout_title_video">동영상 레이아웃</string>
+    <string name="media_layout_title_gif">GIF 레이아웃</string>
+    <string name="media_layout_wrap">텍스트 감싸기</string>
+    <string name="media_wrap_inline">인라인</string>
+    <string name="media_wrap_behind">텍스트 뒤</string>
+    <string name="media_wrap_square">사방</string>
+    <string name="media_wrap_tight">밀착</string>
+    <string name="media_wrap_top_bottom">위아래</string>
     <string name="media_layout_align">정렬</string>
     <string name="media_align_left">왼쪽</string>
     <string name="media_align_center">가운데</string>
@@ -672,6 +680,12 @@
     <string name="media_frame_shadow">그림자</string>
     <string name="media_layout_caption">설명(선택)</string>
     <string name="media_layout_reset">기본값으로</string>
+    <string name="photo_location_insert_title">사진 위치를 삽입할까요?</string>
+    <string name="photo_location_insert_message">이 사진에는 촬영 장소 정보가 있습니다. 이 노트에 삽입할까요?</string>
+    <string name="photo_location_insert_action">위치 삽입</string>
+    <string name="photo_location_not_insert_action">삽입 안 함</string>
+    <string name="photo_location_auto_title">사진 위치 자동 입력</string>
+    <string name="photo_location_auto_hint">켜짐: 위치가 있는 사진은 묻지 않고 노트에 입력됩니다. 꺼짐(기본값): 삽입할 때마다 선택합니다.</string>
     <string name="media_tool_fit">맞춤</string>
     <string name="media_tool_rotate">회전</string>
     <string name="media_tool_left">왼쪽</string>
@@ -1345,4 +1359,9 @@
     <string name="palette_group_custom">사용자 지정</string>
     <string name="palette_group_solid">단색</string>
     <string name="palette_group_series">시리즈 테마</string>
+    <string name="time_format_short_year">그룹 제목에 짧은 연도</string>
+    <string name="time_format_short_year_hint">켬: 작년보다 이른 연도는 24년처럼 짧게 표시합니다. 끔: 2024년처럼 전체 연도로 표시합니다.</string>
+    <string name="timeline_sync_place">타임라인에 휴대폰 위치 동기화</string>
+    <string name="timeline_sync_place_hint">켬: 여기서 위치 권한을 요청하고 타임라인에 휴대폰 현재 위치와 그날 날씨를 표시합니다. 타임라인 자체는 권한을 묻지 않습니다.</string>
+    <string name="note_location_label">위치</string>
 </resources>

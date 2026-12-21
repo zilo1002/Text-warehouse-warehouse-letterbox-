@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.Flow
 data class Attachment(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val noteId: Long,
-    /** "voice" | "drawing" | "photo" | "video" | "sticker". */
+    /** "voice" | "drawing" | "photo" | "video" | "gif" | "sticker". */
     val kind: String,
     /** File name relative to the app files dir ("media" folder). */
     val path: String,
@@ -55,7 +55,7 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE noteId = :noteId ORDER BY position ASC")
     fun observeByNote(noteId: Long): Flow<List<Attachment>>
 
-    @Query("SELECT * FROM attachments WHERE kind IN ('drawing', 'photo', 'video') AND noteId IN (SELECT id FROM notes WHERE deletedAt = 0) ORDER BY createdAt DESC")
+    @Query("SELECT * FROM attachments WHERE kind IN ('drawing', 'photo', 'video', 'gif') AND noteId IN (SELECT id FROM notes WHERE deletedAt = 0) ORDER BY createdAt DESC")
     fun observeGallery(): Flow<List<Attachment>>
 
     @Query("SELECT * FROM attachments WHERE noteId IN (SELECT id FROM notes WHERE deletedAt = 0) ORDER BY createdAt DESC")
@@ -65,7 +65,7 @@ interface AttachmentDao {
     suspend fun getByNote(noteId: Long): List<Attachment>
 
     /** 2.2.0 月度回顾: every photo of the letters that are not in the trash. */
-    @Query("SELECT * FROM attachments WHERE kind = 'photo' AND noteId IN (SELECT id FROM notes WHERE deletedAt = 0)")
+    @Query("SELECT * FROM attachments WHERE kind IN ('photo', 'gif') AND noteId IN (SELECT id FROM notes WHERE deletedAt = 0)")
     suspend fun getLivePhotosOnce(): List<Attachment>
 
     @Insert

@@ -17,6 +17,7 @@ class MediaLayoutTest {
             assertTrue(old, layout.rounded)
             assertEquals(old, MediaFrame.NONE, layout.frame)
             assertEquals(old, "", layout.caption)
+            assertEquals(old, MediaWrap.INLINE, layout.wrap)
         }
         assertTrue(MediaLayout.parse("|anchor=0123456789ab|xfm=1.0,0.0,0.0,0.0").isDefault)
     }
@@ -61,10 +62,48 @@ class MediaLayoutTest {
     }
 
     @Test
+    fun everyWrapModeRoundTrips() {
+        for (wrap in MediaWrap.values()) {
+            val layout = MediaLayout(wrap = wrap)
+            val extra = "|anchor=abcdefabcdef" + layout.encode()
+            assertEquals(wrap, MediaLayout.parse(extra).wrap)
+            if (wrap == MediaWrap.INLINE) {
+                assertEquals("", layout.encode())
+                assertFalse(extra.contains("|wrp="))
+            } else {
+                assertEquals(1, Regex("\\|wrp=").findAll(extra).count())
+                assertTrue(extra.contains("|wrp=${wrap.key}"))
+            }
+        }
+        // Unknown wrap keys fall back to the old embedded look, never a crash.
+        assertEquals(MediaWrap.INLINE, MediaLayout.parse("|anchor=abcdefabcdef|wrp=z").wrap)
+    }
+
+    @Test
+    fun wrapSurvivesAlongsideAlignCaptionAndReplacesCleanly() {
+        val first = MediaLayout.withLayout(
+            "|anchor=0123456789ab",
+            MediaLayout(align = MediaAlign.LEFT, widthPercent = 50, caption = "图", wrap = MediaWrap.SQUARE),
+        )
+        val parsed = MediaLayout.parse(first)
+        assertEquals(MediaWrap.SQUARE, parsed.wrap)
+        assertEquals(MediaAlign.LEFT, parsed.align)
+        assertEquals("图", parsed.caption)
+        // Replacing the layout replaces the old wrap too: exactly one |wrp= survives.
+        val second = MediaLayout.withLayout(first, MediaLayout(wrap = MediaWrap.TIGHT))
+        assertEquals(1, Regex("\\|wrp=").findAll(second).count())
+        assertEquals(MediaWrap.TIGHT, MediaLayout.parse(second).wrap)
+        // Strip removes the wrap suffix with the rest of the layout, keeping anchor/xfm.
+        assertEquals("|anchor=0123456789ab", MediaLayout.strip(second))
+        assertEquals("|anchor=0123456789ab|xfm=1.0,0.0,0.0,0.0", MediaLayout.strip("|anchor=0123456789ab|xfm=1.0,0.0,0.0,0.0|wrp=b|lay=f,100,1,n"))
+    }
+
+    @Test
     fun changingTheLayoutReplacesTheOldOne() {
         val first = MediaLayout.withLayout("|anchor=0123456789ab", MediaLayout(MediaAlign.LEFT, 50, caption = "一"))
         val second = MediaLayout.withLayout(first, MediaLayout(MediaAlign.RIGHT, 33, frame = MediaFrame.POLAROID))
         assertEquals(1, Regex("\\|lay=").findAll(second).count())
+        assertEquals(0, Regex("\\|wrp=").findAll(second).count())
         assertNull(Regex("\\|cap=").find(second))
         assertEquals(MediaAlign.RIGHT, MediaLayout.parse(second).align)
         assertEquals("|anchor=0123456789ab", MediaLayout.strip(second))

@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- 1.6.9: only for 检查更新 in 关于仓匣 (Gitee latest release). -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 2.5.1.1 时间轴: only asked for when the writer turns on 同步手机位置 in settings; the timeline itself never asks. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- 2.3.0 倒数纪念日: reminders on time (exact alarms), shown as notifications, set again after a reboot;
          the optional 同步日历 writes one event per countdown into the device's own calendar. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

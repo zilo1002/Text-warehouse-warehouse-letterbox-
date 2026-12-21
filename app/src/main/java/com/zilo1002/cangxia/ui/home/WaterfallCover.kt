@@ -11,12 +11,12 @@ import com.zilo1002.cangxia.data.Attachment
  * is text only. The cover keeps the picture's own shape, clamped between 2:3 (tall) and 16:9 (wide).
  */
 
-private val CoverKinds = setOf("photo", "drawing", "video")
+private val CoverKinds = setOf("photo", "drawing", "video", "gif")
 
 /** First picture, drawing or video in the letter, by its order in the letter (small drawn stickers excluded). */
 internal fun waterfallCover(attachments: List<Attachment>): Attachment? =
     attachments
-        .filter { it.kind in CoverKinds && it.path.isNotBlank() && !(it.kind == "drawing" && it.extra == "sticker") }
+        .filter { com.zilo1002.cangxia.data.MediaKinds.effectiveKind(it.kind, it.path) in CoverKinds && it.path.isNotBlank() && !(it.kind == "drawing" && it.extra == "sticker") }
         .minWithOrNull(compareBy<Attachment> { it.position }.thenBy { it.createdAt }.thenBy { it.id })
 
 /** Tallest cover shape (width / height): 2:3. */

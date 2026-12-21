@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -63,6 +65,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.MediaLayout
 import com.zilo1002.cangxia.data.MediaTools
+import com.zilo1002.cangxia.data.MediaWrap
 import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 
@@ -88,6 +91,8 @@ private val CangxiaDarkOnAccentInk = Color(0xFF211C12)
 fun EditableMedia(
     isVideo: Boolean,
     fileName: String,
+    /** 2.5.1.1: a GIF plays animated (and can wrap); pictures and videos keep their blocks. */
+    isGif: Boolean = false,
     layout: MediaLayout,
     rotation: Float,
     selected: Boolean,
@@ -113,7 +118,13 @@ fun EditableMedia(
                 Box(
                     Modifier.matchParentSize()
                         .onGloballyPositioned { onPositioned(it) }
-                        .then(if (selected) Modifier.border(2.dp, MediaToolbarColor, shape) else Modifier),
+                        .then(if (selected) Modifier.border(2.dp, MediaToolbarColor, shape) else Modifier)
+                        // 2.5.1.1: while selected, this picture / GIF can be sized with the fingers
+                        // directly (two-finger pinch, or a one-finger drag: down-right bigger,
+                        // up-left smaller) through the same width ladder as the toolbar buttons.
+                        // Unselected it never intercepts a touch: taps still select, text and page
+                        // scrolling are untouched.
+                        .then(if (selected) Modifier.mediaResizeGestures(layout, onLayoutChange) else Modifier),
                 )
                 MagnifierBadge(Modifier.align(Alignment.TopEnd)) { showFull = true }
                 if (selected) {
@@ -132,17 +143,68 @@ fun EditableMedia(
                 }
             },
         ) {
-            if (isVideo) VideoBlock(fileName = fileName, onDelete = null, shape = shape,
-                fixedHeight = layout.isDefault || layout.widthFraction == 1f, onSurfaceTap = onSelect)
-            else PhotoBlock(fileName = fileName, onDelete = null, shape = shape)
+            // 2.5.1.1 置底式 in the editor: the media itself sits dimmed under where the text will
+            // flow over it in the reader; its selection outline and toolbar stay full strength.
+            Box(Modifier.graphicsLayer(alpha = if (!isVideo && layout.wrap == MediaWrap.BEHIND) .45f else 1f)) {
+                if (isVideo) VideoBlock(fileName = fileName, onDelete = null, shape = shape,
+                    fixedHeight = layout.isDefault || layout.widthFraction == 1f, onSurfaceTap = onSelect)
+                else if (isGif) GifBlock(fileName = fileName, onDelete = null, shape = shape)
+                else PhotoBlock(fileName = fileName, onDelete = null, shape = shape)
+            }
         }
     }
     if (showMore) {
-        MediaLayoutSheet(layout = layout, isVideo = isVideo, onChange = onLayoutChange, onDismiss = { showMore = false })
+        MediaLayoutSheet(layout = layout, isVideo = isVideo, isGif = isGif, showWrap = !isVideo, onChange = onLayoutChange, onDismiss = { showMore = false })
     }
     if (showFull) {
         if (isVideo) FullscreenVideoPlayer(fileName) { showFull = false }
+        else if (isGif) FullscreenGifViewer(fileName) { showFull = false }
         else FullscreenPhotoViewer(fileName) { showFull = false }
+    }
+}
+
+/**
+ * Finger sizing for the selected picture / GIF / video (2.5.1.1): a two-finger pinch scales by the
+ * fingers' spread, a one-finger drag scales by how far it travels down-right (bigger) or up-left
+ * (smaller) from where it landed. Both turn into whole [MediaTools.zoomSteps] from the layout the
+ * gesture started on, so the size saved is exactly a toolbar size and reopening the letter keeps
+ * it. Only attached while selected, so an unselected block still taps-to-select and the page
+ * scrolls normally.
+ */
+private fun Modifier.mediaResizeGestures(
+    layout: MediaLayout,
+    onLayoutChange: (MediaLayout) -> Unit,
+): Modifier = composed {
+    val currentLayout by rememberUpdatedState(layout)
+    val change by rememberUpdatedState(onLayoutChange)
+    pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            val startLayout = currentLayout
+            var cumulative = 1f
+            var singleFrom: androidx.compose.ui.geometry.Offset? = null
+            var multi = false
+            var pressedNow = true
+            while (pressedNow) {
+                val event = awaitPointerEvent()
+                val pressed = event.changes.count { it.pressed }
+                if (pressed >= 2) {
+                    multi = true
+                    cumulative *= event.calculateZoom().coerceIn(0.5f, 2f)
+                    change(MediaTools.zoomSteps(startLayout, cumulative))
+                } else if (!multi && pressed == 1) {
+                    val ch = event.changes.firstOrNull { it.pressed } ?: event.changes.firstOrNull()
+                    if (ch != null) {
+                        if (singleFrom == null) singleFrom = ch.position
+                        val d = ch.position - singleFrom!!
+                        val factor = (1f + (d.x + d.y) / 280f).coerceIn(0.35f, 2.8f)
+                        change(MediaTools.zoomSteps(startLayout, factor))
+                    }
+                }
+                event.changes.forEach { if (it.pressed) it.consume() }
+                pressedNow = event.changes.any { it.pressed }
+            }
+        }
     }
 }
 

@@ -50,9 +50,9 @@ data class DividerToken(val style: String, val colorHex: String) {
 }
 
 object InlineMediaAnchors {
-    private val tokenPattern = Regex("〔媒体:(图片|视频|语音|手绘|贴纸):([0-9a-fA-F]{12})〕")
+    private val tokenPattern = Regex("〔媒体:(图片|视频|语音|手绘|贴纸|GIF):([0-9a-fA-F]{12})〕")
     /** Media tokens and 1.8.6 divider tokens, in one pass. */
-    private val blockPattern = Regex("〔媒体:(图片|视频|语音|手绘|贴纸):([0-9a-fA-F]{12})〕|〔分割线:(solid|dashed|dotted|double):([0-9a-fA-F]{6})〕")
+    private val blockPattern = Regex("〔媒体:(图片|视频|语音|手绘|贴纸|GIF):([0-9a-fA-F]{12})〕|〔分割线:(solid|dashed|dotted|double):([0-9a-fA-F]{6})〕")
 
     fun token(kind: String, id: String): String {
         val label = when (kind) {
@@ -61,6 +61,7 @@ object InlineMediaAnchors {
             "voice" -> "语音"
             "drawing" -> "手绘"
             "sticker" -> "贴纸"
+            "gif" -> "GIF"
             else -> "媒体"
         }
         return "〔媒体:$label:${id.lowercase(Locale.ROOT)}〕"

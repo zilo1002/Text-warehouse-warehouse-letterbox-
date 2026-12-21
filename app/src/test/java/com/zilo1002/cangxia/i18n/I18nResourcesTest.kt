@@ -59,6 +59,8 @@ class I18nResourcesTest {
             "FontPicker.kt" to "font preview sample glyphs",
             "TimeFormat.kt" to "date patterns for zh / ja / ko",
             "NumberedBullets.kt" to "Chinese numerals written as 一、二、 list markers",
+            "NoteWeather.kt" to "WMO weather words stored on notes and carried by backup/history (data, not static UI copy)",
+            "TimelineGrouping.kt" to "locale relative date labels (今天/昨天/今年/去年), same class as TimeFormat date patterns",
         )
         val cjkLiteral = Regex("\"[^\"\\n]*[\\u4e00-\\u9fff][^\"\\n]*\"")
         val offenders = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name !in allowed }.flatMap { file ->

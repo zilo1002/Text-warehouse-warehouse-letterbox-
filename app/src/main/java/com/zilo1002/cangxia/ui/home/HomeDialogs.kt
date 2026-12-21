@@ -256,6 +256,55 @@ internal fun SettingsDialog(
                         Text(tr(R.string.time_format_12h), modifier = Modifier.weight(1f))
                         Switch(checked = tf.hour12, onCheckedChange = { tf.set(timeContext, newHour12 = it) })
                     }
+                    // 2.5.1.1 短年份: with the date format, in the same 时间显示 section. On shows 24年,
+                    // off shows 2024年; 今年 / 去年 labels never change.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.time_format_short_year), modifier = Modifier.weight(1f))
+                        Switch(checked = tf.shortYear, onCheckedChange = { tf.set(timeContext, newShortYear = it) })
+                    }
+                    Text(tr(R.string.time_format_short_year_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
+                    // 2.5.1.1 插入图片自动填入定位 (default off: the editor asks each time instead).
+                    Spacer(Modifier.height(12.dp))
+                    var photoAutoFill by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.PhotoLocationStore.autoFillEnabled(timeContext)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.photo_location_auto_title), modifier = Modifier.weight(1f))
+                        Switch(checked = photoAutoFill, onCheckedChange = {
+                            photoAutoFill = it
+                            com.zilo1002.cangxia.data.PhotoLocationStore.setAutoFillEnabled(timeContext, it)
+                        })
+                    }
+                    Text(tr(R.string.photo_location_auto_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
+                    // 2.5.1.1 时间轴同步手机位置: this settings switch is the only place location
+                    // permission is ever requested; declining keeps it off and nothing asks again.
+                    Spacer(Modifier.height(12.dp))
+                    var timelineSyncPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(timeContext)) }
+                    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+                    ) { grants ->
+                        val granted = grants.values.any { it }
+                        timelineSyncPlace = granted
+                        com.zilo1002.cangxia.data.DevicePlaceStore.setSyncEnabled(timeContext, granted)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.timeline_sync_place), modifier = Modifier.weight(1f))
+                        Switch(checked = timelineSyncPlace, onCheckedChange = { want ->
+                            if (!want) {
+                                timelineSyncPlace = false
+                                com.zilo1002.cangxia.data.DevicePlaceStore.setSyncEnabled(timeContext, false)
+                            } else if (com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(timeContext)) {
+                                timelineSyncPlace = true
+                                com.zilo1002.cangxia.data.DevicePlaceStore.setSyncEnabled(timeContext, true)
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                    ),
+                                )
+                            }
+                        })
+                    }
+                    Text(tr(R.string.timeline_sync_place_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
                     // 1.6.3 「署名」: the name the 动态 view shows. Stored only on this device.
                     Spacer(Modifier.height(16.dp))
                     Text(tr(R.string.signature_title), style = MaterialTheme.typography.titleSmall)

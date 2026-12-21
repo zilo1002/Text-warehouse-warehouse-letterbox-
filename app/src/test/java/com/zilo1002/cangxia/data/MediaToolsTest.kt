@@ -36,6 +36,30 @@ class MediaToolsTest {
     }
 
     @Test
+    fun pinchZoomStepsTurnCumulativeFactorIntoLadderSteps() {
+        val start = MediaLayout.DEFAULT // FILL
+        // Below one step (1.18x): nothing changes.
+        assertEquals(start, MediaTools.zoomSteps(start, 1.0f))
+        assertEquals(start, MediaTools.zoomSteps(start, 1.17f))
+        assertEquals(start, MediaTools.zoomSteps(start, 0.9f))
+        // One full step in from FILL lands on BLEED, and stays there however far the fingers go.
+        assertEquals(MediaAlign.BLEED, MediaTools.zoomSteps(start, 1.18f).align)
+        assertEquals(MediaAlign.BLEED, MediaTools.zoomSteps(start, 3f).align)
+        // One step out from FILL is the top width step, same as the toolbar button.
+        val out = MediaTools.zoomSteps(start, 0.8f)
+        assertEquals(MediaAlign.CENTER, out.align); assertEquals(75, out.widthPercent)
+        // Mid-ladder: 1.18x up one width, 0.8x down one width — the button ladder, exactly.
+        val mid = MediaLayout(MediaAlign.CENTER, 50)
+        assertEquals(75, MediaTools.zoomSteps(mid, 1.18f).widthPercent)
+        assertEquals(33, MediaTools.zoomSteps(mid, 0.8f).widthPercent)
+        assertEquals(MediaTools.zoomIn(mid), MediaTools.zoomSteps(mid, 1.3f))
+        assertEquals(MediaTools.zoomOut(mid), MediaTools.zoomSteps(mid, 0.7f))
+        // Unreadable factors never move the picture.
+        assertEquals(mid, MediaTools.zoomSteps(mid, Float.NaN))
+        assertEquals(mid, MediaTools.zoomSteps(mid, Float.POSITIVE_INFINITY))
+    }
+
+    @Test
     fun leftAndRightMoveOneStepAndKeepCaptionAndFrame() {
         val start = MediaLayout(frame = MediaFrame.POLAROID, caption = "x")
         val left = MediaTools.moveLeft(start)

@@ -290,6 +290,7 @@
     <string name="install_update_sub">See whether a newer Cangxia is out</string>
     <string name="kind_drawing">Drawing</string>
     <string name="kind_media">Media</string>
+    <string name="kind_gif">GIF</string>
     <string name="kind_photo">Photo</string>
     <string name="kind_sticker">Sticker</string>
     <string name="kind_video">Video</string>
@@ -661,6 +662,13 @@
     <string name="media_layout_button">Layout</string>
     <string name="media_layout_title">Picture layout</string>
     <string name="media_layout_title_video">Video layout</string>
+    <string name="media_layout_title_gif">GIF layout</string>
+    <string name="media_layout_wrap">Text wrap</string>
+    <string name="media_wrap_inline">In line</string>
+    <string name="media_wrap_behind">Behind text</string>
+    <string name="media_wrap_square">Square</string>
+    <string name="media_wrap_tight">Tight</string>
+    <string name="media_wrap_top_bottom">Top and bottom</string>
     <string name="media_layout_align">Alignment</string>
     <string name="media_align_left">Left</string>
     <string name="media_align_center">Centre</string>
@@ -677,6 +685,12 @@
     <string name="media_frame_shadow">Shadow</string>
     <string name="media_layout_caption">Caption (optional)</string>
     <string name="media_layout_reset">Reset to default</string>
+    <string name="photo_location_insert_title">Insert photo location?</string>
+    <string name="photo_location_insert_message">This photo carries a place in its EXIF data. Insert it into this note?</string>
+    <string name="photo_location_insert_action">Insert location</string>
+    <string name="photo_location_not_insert_action">Don’t insert</string>
+    <string name="photo_location_auto_title">Auto-fill photo location</string>
+    <string name="photo_location_auto_hint">On: a photo with location data fills this note’s location without asking. Off (default): you are asked each time.</string>
     <string name="media_tool_fit">Fit</string>
     <string name="media_tool_rotate">Rotate</string>
     <string name="media_tool_left">Left</string>
@@ -1352,4 +1366,9 @@
     <string name="palette_group_custom">Custom</string>
     <string name="palette_group_solid">Solid colors</string>
     <string name="palette_group_series">Series themes</string>
+    <string name="time_format_short_year">Short year in group labels</string>
+    <string name="time_format_short_year_hint">On: year groups past last year show the short year, like 24年 / 2024 stays full when off.</string>
+    <string name="timeline_sync_place">Sync phone place on the timeline</string>
+    <string name="timeline_sync_place_hint">On: the timeline asks for location permission here in settings, then shows this phone’s place and that day’s weather. The timeline itself never asks.</string>
+    <string name="note_location_label">Location</string>
 </resources>

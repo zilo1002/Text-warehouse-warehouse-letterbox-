@@ -102,8 +102,8 @@ fun templatePhotoPaths(body: String, attachments: List<Attachment>, includeVideo
     // 2.3.2: 相框 pictures are drawn in the free space, not in the template's own picture places.
     // 2.4.0: 收集册 pages may hold a video; its first frame is the cover, so its path joins the list there.
     val framed = com.zilo1002.cangxia.data.templates.frameAnchors(body)
-    val kinds = if (includeVideo) setOf("photo", "video") else setOf("photo")
-    val photos = attachments.filter { it.kind in kinds && (framed.isEmpty() || InlineMediaAnchors.anchorIdFromExtra(it.extra) !in framed) }
+    val kinds = if (includeVideo) setOf("photo", "video", "gif") else setOf("photo", "gif")
+    val photos = attachments.filter { com.zilo1002.cangxia.data.MediaKinds.effectiveKind(it.kind, it.path) in kinds && (framed.isEmpty() || InlineMediaAnchors.anchorIdFromExtra(it.extra) !in framed) }
     val byAnchor = photos.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a } }.toMap()
     val inText = InlineMediaAnchors.parse(body).mapNotNull { seg -> seg.anchorId?.let { byAnchor[it] } }
     return (inText + (photos - inText.toSet())).map { it.path }
@@ -112,7 +112,7 @@ fun templatePhotoPaths(body: String, attachments: List<Attachment>, includeVideo
 /** 2.2.4: each photo's media anchor → its file, so image fields and 收集册 pages find their own picture. */
 fun templatePhotoAnchors(attachments: List<Attachment>): Map<String, String> =
     // 2.4.0: videos included so 收集册 pages find their cover/playable file by anchor.
-    attachments.filter { it.kind == "photo" || it.kind == "video" }.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a.path } }.toMap()
+    attachments.filter { com.zilo1002.cangxia.data.MediaKinds.effectiveKind(it.kind, it.path) in setOf("photo", "video", "gif") }.mapNotNull { a -> InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a.path } }.toMap()
 
 /** Where the n-th checklist mark (○ ◉ ☐ ☑ at a line start) sits in [body], for ticking it in the reader. */
 fun nthChoiceMarkOffset(body: String, n: Int): Int? {

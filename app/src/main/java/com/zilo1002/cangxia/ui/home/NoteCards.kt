@@ -81,7 +81,14 @@ internal fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {
     val thumbnail = rememberAttachmentThumbnail(attachment)
     Box(Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)).background(CangxiaBackground).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            ?: Text(if (attachment.kind == "video") "▶" else "✎", color = CangxiaMuted, style = MaterialTheme.typography.labelSmall)
+            ?: Text(
+                when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) {
+                    "video" -> "▶"
+                    "gif" -> tr(R.string.kind_gif)
+                    else -> "✎"
+                },
+                color = CangxiaMuted, style = MaterialTheme.typography.labelSmall,
+            )
     }
 }
 
@@ -140,12 +147,19 @@ internal fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick:
     ) {
         Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(7.dp)).background(CangxiaBackground), contentAlignment = Alignment.Center) {
             thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                ?: Text(if (attachment.kind == "video") tr(R.string.video_tile) else tr(R.string.kind_drawing), color = CangxiaMuted)
+                ?: Text(
+                    when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) {
+                        "video" -> tr(R.string.video_tile)
+                        "gif" -> tr(R.string.kind_gif)
+                        else -> tr(R.string.kind_drawing)
+                    },
+                    color = CangxiaMuted,
+                )
             if (attachment.kind == "video") {
                 Text("▶", color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
-        Text(when (attachment.kind) { "photo" -> tr(R.string.kind_photo); "video" -> tr(R.string.kind_video); else -> tr(R.string.kind_drawing) }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+        Text(when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) { "photo" -> tr(R.string.kind_photo); "gif" -> tr(R.string.kind_gif); "video" -> tr(R.string.kind_video); else -> tr(R.string.kind_drawing) }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
     }
 }
 
@@ -272,8 +286,19 @@ internal fun NoteCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (com.zilo1002.cangxia.data.PhotoLocationStore.hasLocation(note.locationLat, note.locationLng, note.locationName)) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "◎ " + com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(note.locationLat, note.locationLng, note.locationName),
+                style = MaterialTheme.typography.labelMedium,
+                color = (if (paperMinimalRow) palette.muted else noteTextColor).copy(alpha = .85f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         val voices = attachments.filter { it.kind == "voice" }
-        val media = attachments.filter { it.kind in setOf("drawing", "photo", "video") }.take(3)
+        val mediaAll = attachments.filter { com.zilo1002.cangxia.data.MediaKinds.effectiveKind(it.kind, it.path) in setOf("drawing", "photo", "video", "gif") }
+        val media = mediaAll.take(3)
         if (voices.isNotEmpty() || media.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,8 +309,8 @@ internal fun NoteCard(
                 media.forEach { attachment ->
                     MediaMiniThumbnail(attachment = attachment, onClick = onClick)
                 }
-                if (attachments.count { it.kind in setOf("drawing", "photo", "video") } > media.size) {
-                    Text("+${attachments.count { it.kind in setOf("drawing", "photo", "video") } - media.size}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
+                if (mediaAll.size > media.size) {
+                    Text("+${mediaAll.size - media.size}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
                 }
             }
         }

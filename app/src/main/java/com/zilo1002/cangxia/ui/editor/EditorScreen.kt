@@ -245,6 +245,13 @@ fun EditorScreen(
     var saving by remember { mutableStateOf(false) }
 
     var mood by remember { mutableStateOf("") }
+    // 2.5.1.1 照片定位/天气: the note's one place (first filled wins) and its cached weather word.
+    var noteLat by remember { mutableStateOf(0.0) }
+    var noteLng by remember { mutableStateOf(0.0) }
+    var notePlaceName by remember { mutableStateOf("") }
+    var noteWeatherText by remember { mutableStateOf("") }
+    var noteWeatherTemp by remember { mutableStateOf(0.0) }
+    val pendingPlaceAsks = remember { mutableStateListOf<com.zilo1002.cangxia.data.PhotoLocation>() }
     var tags by remember { mutableStateOf<List<String>>(emptyList()) }
     var showTags by remember { mutableStateOf(false) }
     var backgroundKey by remember { mutableStateOf("paper") }
@@ -298,7 +305,7 @@ fun EditorScreen(
     fun editorSignature(): String = listOf(
         title.trim(), bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY,
         envelopePatternKey, mood, tags.joinToString(","), backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign,
-        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, StickerLayer.encode(stickers), templateId,
+        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, StickerLayer.encode(stickers), templateId, noteLat, noteLng, notePlaceName, noteWeatherText, noteWeatherTemp,
         attachments.joinToString("|") { "${it.kind}#${it.path}#${it.extra}#${it.stickerEmoji}#${it.anchorId}#${it.layout.encode()}#${it.scale},${it.rotation},${it.offsetX},${it.offsetY}" },
     ).joinToString("\u0001")
     var baselineSignature by remember { mutableStateOf<String?>(null) }
@@ -327,6 +334,8 @@ fun EditorScreen(
                 paraStyle = it.paraStyle
                 stickers = StickerLayer.parse(it.stickers)
                 templateId = it.templateId
+                noteLat = it.locationLat; noteLng = it.locationLng; notePlaceName = it.locationName
+                noteWeatherText = it.weatherText; noteWeatherTemp = it.weatherTempC
                 fold = it.fold
                 foldPaperSize = it.foldPaperSize
                 envelopeColorHex = it.envelopeColorHex
@@ -388,6 +397,10 @@ fun EditorScreen(
                 envelopeCropX = rich.optDouble("envelopeCropX", envelopeCropX.toDouble()).toFloat().coerceIn(0f, 1f)
                 envelopeCropY = rich.optDouble("envelopeCropY", envelopeCropY.toDouble()).toFloat().coerceIn(0f, 1f)
                 envelopePatternKey = rich.optString("envelopePatternKey", envelopePatternKey)
+                if (rich.has("locationLat") || rich.has("locationName")) {
+                    noteLat = rich.optDouble("locationLat", noteLat); noteLng = rich.optDouble("locationLng", noteLng); notePlaceName = rich.optString("locationName", notePlaceName)
+                    noteWeatherText = rich.optString("weatherText", noteWeatherText); noteWeatherTemp = rich.optDouble("weatherTempC", noteWeatherTemp)
+                }
                 val savedAttachments = if (noteId != null && noteId > 0) viewModel.loadNoteWithAttachments(noteId).second else emptyList()
                 val entries = rich.optJSONArray("attachments") ?: JSONArray()
                 attachments.clear()
@@ -476,7 +489,7 @@ fun EditorScreen(
     // Rich local draft auto-save, including metadata and media placement.
     // 1.8.1: copied only when the attachments change, not on every recomposition.
     val attachmentSnapshot = remember { derivedStateOf { attachments.toList() } }.value
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot, stickers, templateId) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot, stickers, templateId, noteLat, noteLng, notePlaceName, noteWeatherText, noteWeatherTemp) {
         if (!loaded || saving) return@LaunchedEffect
         delay(600)
         if (saving) return@LaunchedEffect
@@ -491,6 +504,8 @@ fun EditorScreen(
                 .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
                 .put("stickers", StickerLayer.encode(stickers))
                 .put("templateId", templateId)
+                .put("locationLat", noteLat).put("locationLng", noteLng).put("locationName", notePlaceName)
+                .put("weatherText", noteWeatherText).put("weatherTempC", noteWeatherTemp)
             val attachmentJson = JSONArray()
             attachmentSnapshot.forEach { item ->
                 attachmentJson.put(JSONObject().put("kind", item.kind).put("path", item.path)
@@ -515,6 +530,34 @@ fun EditorScreen(
             .coerceIn(0, cur.text.length)
         val newText = cur.text.substring(0, start) + insert + cur.text.substring(end)
         bodyState = TextFieldValue(newText, TextRange(start + insert.length))
+    }
+
+    /** 2.5.1.1: fill the note's place from [candidate] (first wins) and kick off its weather lookup. */
+    fun applyNotePlace(candidate: com.zilo1002.cangxia.data.PhotoLocation) {
+        val filled = com.zilo1002.cangxia.data.PhotoLocationStore.firstWins(noteLat, noteLng, notePlaceName, candidate) ?: return
+        if (filled.lat == noteLat && filled.lng == noteLng && filled.name == notePlaceName) return
+        noteLat = filled.lat; noteLng = filled.lng; notePlaceName = filled.name
+        val dateIso = java.time.Instant.ofEpochMilli(createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+        scope.launch {
+            val weather = withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.NoteWeatherStore.fetchArchive(filled.lat, filled.lng, dateIso) }
+            if (weather != null && noteWeatherText.isBlank()) { noteWeatherText = weather.text; noteWeatherTemp = weather.tempC }
+        }
+    }
+
+    /** 2.5.1.1: a freshly copied photo may carry EXIF place — ask, auto-fill, or skip per the setting. */
+    fun offerPhotoPlace(fileName: String) {
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.PhotoLocationStore.readExif(context, fileName) } ?: return@launch
+            val named = withContext(Dispatchers.IO) {
+                val name = com.zilo1002.cangxia.data.PhotoLocationStore.resolvePlaceName(context, raw)
+                raw.copy(name = name)
+            }
+            when (com.zilo1002.cangxia.data.PhotoLocationStore.decide(named, noteLat, noteLng, notePlaceName, com.zilo1002.cangxia.data.PhotoLocationStore.autoFillEnabled(context))) {
+                com.zilo1002.cangxia.data.PhotoLocationDecision.FILL -> applyNotePlace(named)
+                com.zilo1002.cangxia.data.PhotoLocationDecision.ASK -> pendingPlaceAsks.add(named)
+                com.zilo1002.cangxia.data.PhotoLocationDecision.SKIP -> Unit
+            }
+        }
     }
 
     /** Place a durable, editable anchor in the body at the current cursor. */
@@ -637,8 +680,10 @@ fun EditorScreen(
                     do {
                         anchorId = UUID.randomUUID().toString().replace("-", "").take(12)
                     } while (attachments.any { it.anchorId == anchorId })
-                    val isVideo = mime.startsWith("video")
-                    attachments.add(EditorAttachment(kind = if (isVideo) "video" else "photo", path = name, anchorId = anchorId))
+                    val pickedKind = com.zilo1002.cangxia.data.MediaKinds.kindForPicked(mime, name)
+                    val isVideo = pickedKind == "video"
+                    if (pickedKind == "photo") offerPhotoPlace(name)
+                    attachments.add(EditorAttachment(kind = pickedKind, path = name, anchorId = anchorId))
                     val pages = com.zilo1002.cangxia.data.templates.CollectionBook.parse(bodyState.text)
                         .filter { it.anchorId != null || it.text.isNotEmpty() }
                     val entry = com.zilo1002.cangxia.data.templates.CollectionEntry(anchorId, videos = if (isVideo) setOf(anchorId) else emptySet())
@@ -646,9 +691,11 @@ fun EditorScreen(
                     bodyState = TextFieldValue(text, TextRange(text.length))
                     continue
                 }
+                val pickedKind = com.zilo1002.cangxia.data.MediaKinds.kindForPicked(mime, name)
+                if (pickedKind == "photo") offerPhotoPlace(name)
                 insertInlineAttachment(
                     EditorAttachment(
-                        kind = if (mime.startsWith("video")) "video" else "photo",
+                        kind = pickedKind,
                         path = name,
                     ),
                 )
@@ -723,7 +770,17 @@ fun EditorScreen(
                     paraStyle = paraStyle,
                     stickers = StickerLayer.encode(stickers),
                     templateId = templateId,
+                    locationLat = noteLat, locationLng = noteLng, locationName = notePlaceName,
+                    weatherText = noteWeatherText, weatherTempC = noteWeatherTemp,
                 )
+                if (noteWeatherText.isBlank() && (noteLat != 0.0 || noteLng != 0.0)) {
+                    val lat0 = noteLat; val lng0 = noteLng
+                    val dateIso0 = java.time.Instant.ofEpochMilli(if (noteId == null && !timestampEdited) System.currentTimeMillis() else createdAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+                    scope.launch {
+                        val weather = withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.NoteWeatherStore.fetchArchive(lat0, lng0, dateIso0) }
+                        if (weather != null) viewModel.updateNoteWeather(id, weather.text, weather.tempC)
+                    }
+                }
                 // Media removed while writing (and not brought back with 上一步) is deleted now.
                 val kept = attachments.map { it.path }.toSet() + envelopeBackgroundPath +
                     StickerLayer.drawnFiles(StickerLayer.encode(stickers))
@@ -833,7 +890,9 @@ fun EditorScreen(
         while (list.size <= row) list += com.zilo1002.cangxia.data.templates.CollectionEntry()
         if (list[row].anchors.size >= com.zilo1002.cangxia.data.templates.CollectionBook.MAX_PHOTOS) return
         val anchor = newAnchorId()
-        attachments.add(EditorAttachment(kind = if (isVideo) "video" else "photo", path = path, anchorId = anchor))
+        val templateKind = if (isVideo) "video" else if (com.zilo1002.cangxia.data.MediaKinds.isGifPath(path)) "gif" else "photo"
+        if (templateKind == "photo") offerPhotoPlace(path)
+        attachments.add(EditorAttachment(kind = templateKind, path = path, anchorId = anchor))
         val joined = list[row].withAnchors(list[row].anchors + anchor)
         list[row] = if (isVideo) joined.copy(videos = joined.videos + anchor) else joined
         setCollectionEntries(list)
@@ -866,7 +925,9 @@ fun EditorScreen(
         val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
         val (text, old) = com.zilo1002.cangxia.data.templates.withImageField(field, bodyState.text, anchor, lang)
         old?.let { dropAttachmentByAnchor(it) }
-        attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
+        val fieldKind = if (com.zilo1002.cangxia.data.MediaKinds.isGifPath(path)) "gif" else "photo"
+        if (fieldKind == "photo") offerPhotoPlace(path)
+        attachments.add(EditorAttachment(kind = fieldKind, path = path, anchorId = anchor))
         bodyState = TextFieldValue(text, TextRange(text.length))
         showBodyError = false
     }
@@ -880,7 +941,9 @@ fun EditorScreen(
                 val anchor = newAnchorId()
                 val lang = com.zilo1002.cangxia.data.templates.templateLanguage(context.resources.configuration.locales[0])
                 val text = com.zilo1002.cangxia.data.templates.withFrameLine(bodyState.text, anchor, lang)
-                attachments.add(EditorAttachment(kind = "photo", path = path, anchorId = anchor))
+                val frameKind = if (com.zilo1002.cangxia.data.MediaKinds.isGifPath(path)) "gif" else "photo"
+                if (frameKind == "photo") offerPhotoPlace(path)
+                attachments.add(EditorAttachment(kind = frameKind, path = path, anchorId = anchor))
                 bodyState = TextFieldValue(text, TextRange(text.length))
                 showBodyError = false
             }
@@ -1705,6 +1768,21 @@ fun EditorScreen(
     // 1.8.9: the emoji / sticker being dragged out of its panel, above everything.
     StickerDragGhost(stickerDrag) { layoutRefs[0] }
     }
+    }
+
+    // 2.5.1.1 照片定位询问: one at a time from the queue; the note already keeps its first place.
+    pendingPlaceAsks.firstOrNull()?.let { ask ->
+        AlertDialog(
+            onDismissRequest = { pendingPlaceAsks.removeAt(0) },
+            title = { Text(tr(R.string.photo_location_insert_title)) },
+            text = { Text(tr(R.string.photo_location_insert_message) + "\n" + com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(ask.lat, ask.lng, ask.name)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0); applyNotePlace(ask) }) { Text(tr(R.string.photo_location_insert_action)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0) }) { Text(tr(R.string.photo_location_not_insert_action)) }
+            },
+        )
     }
 
     if (showDraftPreview) {

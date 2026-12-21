@@ -66,19 +66,23 @@ object NoteTimeFormat {
     const val PREFS = "cangxia_preferences"
     const val KEY_STYLE = "note_date_style"
     const val KEY_12H = "note_time_12h"
+    const val KEY_SHORT_YEAR = "note_date_short_year"
     var style by androidx.compose.runtime.mutableStateOf(NoteDateStyle.AUTO)
     var hour12 by androidx.compose.runtime.mutableStateOf(false)
+    /** 2.5.1.1: year group labels may use the short year (「24年」) instead of the full year. */
+    var shortYear by androidx.compose.runtime.mutableStateOf(false)
 
     fun load(context: android.content.Context) {
         val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
         style = NoteDateStyle.of(prefs.getString(KEY_STYLE, null))
         hour12 = prefs.getBoolean(KEY_12H, false)
+        shortYear = prefs.getBoolean(KEY_SHORT_YEAR, false)
     }
 
-    fun set(context: android.content.Context, newStyle: NoteDateStyle = style, newHour12: Boolean = hour12) {
-        style = newStyle; hour12 = newHour12
+    fun set(context: android.content.Context, newStyle: NoteDateStyle = style, newHour12: Boolean = hour12, newShortYear: Boolean = shortYear) {
+        style = newStyle; hour12 = newHour12; shortYear = newShortYear
         context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
-            .putString(KEY_STYLE, newStyle.key).putBoolean(KEY_12H, newHour12).apply()
+            .putString(KEY_STYLE, newStyle.key).putBoolean(KEY_12H, newHour12).putBoolean(KEY_SHORT_YEAR, newShortYear).apply()
     }
 
     /** The date pattern for [style] in [locale]. */

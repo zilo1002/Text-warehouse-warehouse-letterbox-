@@ -77,20 +77,20 @@ class OnlineUpdateTest {
     }
 
     @Test
-    fun redDotLightsOnlyForUnseenNewerPendingVersion() {
-        // Discovered, never viewed: lit.
+    fun redDotStaysLitUntilTheInstalledAppCatchesUp() {
+        // 2.5.1.1: viewing the update dialog no longer extinguishes the dots; only installing the
+        // discovered version does. `seen` never hides a still-newer pending version.
         assertTrue(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", null))
-        // Viewed this version (dialog opened): out.
-        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.5.0"))
-        // An older seen version does not hide a newer pending one.
+        assertTrue(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.5.0"))
+        assertTrue(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.5.1"))
         assertTrue(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.4.9.9"))
-        // A seen version newer than the pending one keeps it out.
-        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.5.1"))
-        // Nothing pending (no successful check yet, or cleared by an up-to-date check): out.
-        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", null, null))
-        // Pending not newer than installed (already updated / already latest): out.
-        assertFalse(UpdateNotice.shouldShowRedDot("2.5.0", "2.5.0", null))
+        // Once the installed app has caught up (or passed) the discovered version: out.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.0", "2.5.0", "2.5.0"))
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.1", "2.5.0", null))
         assertFalse(UpdateNotice.shouldShowRedDot("2.5.0", "2.4.9.9", null))
+        // Nothing discovered (no successful check yet, or cleared by an up-to-date check): out.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", null, null))
+        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", "", ""))
     }
 
     @Test
@@ -108,13 +108,17 @@ class OnlineUpdateTest {
         assertTrue(
             UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
         )
-        // The user opens the update dialog: seen is persisted, pending is cleared, dot is out after a restart
-        // (simulated by re-reading both values straight from prefs).
+        // 2.5.1.1: opening the update dialog records `seen` but no longer clears `pending`, so the
+        // dot stays lit after a restart (re-read straight from prefs) until the new version is installed.
         UpdateNotice.recordSeen(context, "2.5.0")
         assertEquals("2.5.0", UpdateNotice.seenVersion(context))
-        assertNull(UpdateNotice.pendingVersion(context))
-        assertFalse(
+        assertEquals("2.5.0", UpdateNotice.pendingVersion(context))
+        assertTrue(
             UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
+        )
+        // Installed 2.5.0 now: the same persisted values light nothing any more.
+        assertFalse(
+            UpdateNotice.shouldShowRedDot("2.5.0", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
         )
         // A still newer release lights it again, against the stored seen version.
         UpdateNotice.recordDiscovered(context, "2.5.1")

@@ -36,12 +36,12 @@ import kotlinx.coroutines.withContext
  * letter order, small drawn stickers excluded. shown as one small square beside the text, the rest as "+N".
  */
 
-private val ThumbKinds = setOf("photo", "drawing", "video")
+private val ThumbKinds = setOf("photo", "drawing", "video", "gif")
 
 /** Thumbnail media of a letter, in letter order (same rules as [waterfallCover]). */
 internal fun letterThumbMedia(attachments: List<Attachment>): List<Attachment> =
     attachments
-        .filter { it.kind in ThumbKinds && it.path.isNotBlank() && !(it.kind == "drawing" && it.extra == "sticker") }
+        .filter { com.zilo1002.cangxia.data.MediaKinds.effectiveKind(it.kind, it.path) in ThumbKinds && it.path.isNotBlank() && !(it.kind == "drawing" && it.extra == "sticker") }
         .sortedWith(compareBy<Attachment> { it.position }.thenBy { it.createdAt }.thenBy { it.id })
 
 /** What a strip of at most [max] thumbnails shows: the thumbnails, and how many more there are ("+N", 0 = none). */

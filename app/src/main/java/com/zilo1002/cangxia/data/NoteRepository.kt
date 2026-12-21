@@ -64,6 +64,8 @@ class NoteRepository(private val db: AppDatabase) {
      * transaction: the note's old attachments are replaced wholesale with
      * [pendingAttachments]. Returns the note id.
      */
+    suspend fun updateNoteWeather(id: Long, text: String, tempC: Double) { noteDao.setWeather(id, text, tempC) }
+
     suspend fun saveNoteFull(
         id: Long?,
         title: String,
@@ -88,6 +90,12 @@ class NoteRepository(private val db: AppDatabase) {
         paraStyle: String = "",
         stickers: String = "",
         templateId: String = "",
+        // 2.5.1.1 照片定位: null keeps the saved place (callers that never touch it must not erase it).
+        locationLat: Double? = null,
+        locationLng: Double? = null,
+        locationName: String? = null,
+        weatherText: String? = null,
+        weatherTempC: Double? = null,
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
@@ -104,6 +112,11 @@ class NoteRepository(private val db: AppDatabase) {
                         envelopeBackgroundPath = envelopeBackgroundPath,
                         envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
                         envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers, templateId = templateId,
+                        locationLat = (locationLat ?: 0.0).coerceIn(-90.0, 90.0),
+                        locationLng = (locationLng ?: 0.0).coerceIn(-180.0, 180.0),
+                        locationName = locationName.orEmpty(),
+                        weatherText = weatherText.orEmpty(),
+                        weatherTempC = weatherTempC ?: 0.0,
                     ),
                 )
             } else id
@@ -118,6 +131,11 @@ class NoteRepository(private val db: AppDatabase) {
                 envelopeBackgroundPath = envelopeBackgroundPath,
                 envelopeCropX = envelopeCropX.coerceIn(0f, 1f), envelopeCropY = envelopeCropY.coerceIn(0f, 1f),
                 envelopePatternKey = envelopePatternKey, paraStyle = paraStyle, stickers = stickers, templateId = templateId,
+                locationLat = (locationLat ?: old?.locationLat ?: 0.0).coerceIn(-90.0, 90.0),
+                locationLng = (locationLng ?: old?.locationLng ?: 0.0).coerceIn(-180.0, 180.0),
+                locationName = locationName ?: old?.locationName.orEmpty(),
+                weatherText = weatherText ?: old?.weatherText.orEmpty(),
+                weatherTempC = weatherTempC ?: old?.weatherTempC ?: 0.0,
             )
             if (old != null) {
                 ensureBaseline(old, previousAttachments)

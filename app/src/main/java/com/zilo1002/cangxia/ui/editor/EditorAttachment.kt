@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.data.InlineMediaAnchors
+import com.zilo1002.cangxia.data.MediaKinds
 import com.zilo1002.cangxia.data.MediaLayout
 import com.zilo1002.cangxia.ui.editor.features.MovableBlock
 import com.zilo1002.cangxia.ui.editor.features.EditableMedia
@@ -58,8 +59,11 @@ internal data class EditorAttachment(
             val transform = attachment.extra.substringAfter("|xfm=", "").substringBefore("|")
             val values = transform.takeIf { it.isNotBlank() }?.split(",")?.mapNotNull { it.toFloatOrNull() }.orEmpty()
             val transformed = attachment.kind != "voice" && values.size == 4
+            // 2.5.1.1: a GIF stored by an older version as a photo (its file ends .gif) loads as a GIF;
+            // saving it from the editor then writes the gif kind while keeping every layout suffix.
+            val effective = MediaKinds.effectiveKind(attachment.kind, attachment.path)
             return EditorAttachment(
-                kind = attachment.kind,
+                kind = effective,
                 path = attachment.path,
                 extra = base,
                 stickerEmoji = if (attachment.kind == "sticker") base.substringBefore("|") else "",
@@ -69,12 +73,12 @@ internal data class EditorAttachment(
                 rotation = if (transformed) values[1] else 0f,
                 offsetX = if (transformed) values[2] else 0f,
                 offsetY = if (transformed) values[3] else 0f,
-                layout = if (attachment.kind in LAYOUT_KINDS) MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT,
+                layout = if (effective in LAYOUT_KINDS) MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT,
             )
         }
 
-        /** Inserted pictures and videos get the layout options. */
-        val LAYOUT_KINDS = setOf("photo", "video")
+        /** Inserted pictures, videos and GIFs get the layout options. */
+        val LAYOUT_KINDS = setOf("photo", "video", "gif")
     }
 }
 
@@ -112,9 +116,10 @@ internal fun EditorAttachmentBlock(
             allowRotation = false,
             nudgeControls = true,
         )
-        "photo", "video" -> EditableMedia(
+        "photo", "video", "gif" -> EditableMedia(
             // 1.6.7: tap → floating toolbar next to it (适应、放大、缩小、旋转、删除、左、右、更多); 🔍 = full screen.
             isVideo = item.kind == "video",
+            isGif = item.kind == "gif",
             fileName = item.path,
             layout = item.layout,
             rotation = MediaTools.normalize(item.rotation),

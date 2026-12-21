@@ -81,4 +81,16 @@ data class Note(
     /** 2.2.9 笔记连线密码: this letter's own pattern lock as a salted hash (see [NoteLock]); "" = not locked. */
     @ColumnInfo(defaultValue = "''")
     val lockHash: String = "",
+    /** 2.5.1.1 照片定位: the place of the first located photo the writer chose to keep (0/0 + blank = none). */
+    @ColumnInfo(defaultValue = "0")
+    val locationLat: Double = 0.0,
+    @ColumnInfo(defaultValue = "0")
+    val locationLng: Double = 0.0,
+    @ColumnInfo(defaultValue = "''")
+    val locationName: String = "",
+    /** 2.5.1.1 笔记天气缓存: Chinese weather word for the note date/place ("" = none), high temp in °C. */
+    @ColumnInfo(defaultValue = "''")
+    val weatherText: String = "",
+    @ColumnInfo(defaultValue = "0")
+    val weatherTempC: Double = 0.0,
 )

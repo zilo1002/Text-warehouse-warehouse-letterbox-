@@ -249,7 +249,8 @@ object BackupManager {
                         db.attachmentDao().insert(
                             Attachment(
                                 noteId = insertedId,
-                                kind = a.optString("kind", "photo"),
+                                // 2.5.1.1: a GIF saved by an older version as a plain photo (its file still ends .gif) restores as gif.
+                                kind = MediaKinds.effectiveKind(a.optString("kind", "photo"), a.optString("path")),
                                 path = storedName,
                                 extra = a.optString("extra"),
                                 position = a.optInt("position"),
@@ -433,7 +434,7 @@ object BackupManager {
     internal const val MAX_TOTAL_BYTES = 32L * 1024 * 1024 * 1024
     private val USER_FONT_ENTRY = Regex("fonts/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
-    private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "sticker")
+    private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "gif", "sticker")
 
     private fun Note.toJson() = JSONObject()
         .put("id", id).put("title", title).put("body", body)
@@ -449,6 +450,8 @@ object BackupManager {
         .put("stickers", stickers)
         .put("templateId", templateId)
         .put("lockHash", lockHash)
+        .put("locationLat", locationLat).put("locationLng", locationLng).put("locationName", locationName)
+        .put("weatherText", weatherText).put("weatherTempC", weatherTempC)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -466,6 +469,11 @@ object BackupManager {
         stickers = optString("stickers", ""),
         templateId = optString("templateId", ""),
         lockHash = optString("lockHash", "").takeIf { NoteLock.isValidHash(it) }.orEmpty(),
+        locationLat = optDouble("locationLat", 0.0).coerceIn(-90.0, 90.0),
+        locationLng = optDouble("locationLng", 0.0).coerceIn(-180.0, 180.0),
+        locationName = optString("locationName", ""),
+        weatherText = optString("weatherText", ""),
+        weatherTempC = optDouble("weatherTempC", 0.0),
     )
 }
 

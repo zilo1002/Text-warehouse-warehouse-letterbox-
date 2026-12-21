@@ -12,6 +12,7 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.view.Surface
 import android.view.TextureView
+import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,6 +68,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -305,6 +308,100 @@ fun VideoBlock(
                 tint = CangxiaInk,
             )
         }
+    }
+}
+
+/**
+ * 2.5.1.1: an animated GIF inside a letter, playing on its own frames in a loop (no extra
+ * library: the platform [android.graphics.drawable.AnimatedImageDrawable] via ImageDecoder,
+ * API 28+). It starts when it is composed and stops when it leaves the screen or the app is
+ * paused, so a letter full of GIFs does not keep animating off-screen. The frame is never
+ * cropped: the box keeps the GIF's own aspect ratio. Anything that cannot animate (pre-28
+ * devices, a file that turns out not to be an animated GIF) falls back to the still
+ * [PhotoBlock] first frame.
+ */
+@Composable
+fun GifBlock(
+    fileName: String,
+    /** null = no delete button here (inside EditableMedia / reader). */
+    onDelete: (() -> Unit)?,
+    fullScreen: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
+) {
+    val context = LocalContext.current
+    var drawable by remember(fileName) { mutableStateOf<android.graphics.drawable.AnimatedImageDrawable?>(null) }
+    var missing by remember(fileName) { mutableStateOf(false) }
+    var tried by remember(fileName) { mutableStateOf(false) }
+    LaunchedEffect(fileName) {
+        val file = File(context.filesDir, "media/$fileName")
+        missing = !file.isFile
+        drawable = if (!missing && android.os.Build.VERSION.SDK_INT >= 28) {
+            withContext(Dispatchers.IO) { loadGifDrawable(file) }
+        } else null
+        tried = true
+    }
+    val anim = drawable
+    if (anim == null) {
+        // Loading, missing, or cannot animate here: the still first frame stands in.
+        PhotoBlock(fileName = fileName, onDelete = onDelete, fullScreen = fullScreen, shape = shape)
+        return
+    }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(anim, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> anim.stop()
+                Lifecycle.Event.ON_RESUME -> anim.start()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        anim.start()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            anim.stop()
+        }
+    }
+    val ratio = if (anim.intrinsicWidth > 0 && anim.intrinsicHeight > 0) {
+        anim.intrinsicWidth.toFloat() / anim.intrinsicHeight.toFloat()
+    } else 1f
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (fullScreen) Modifier.fillMaxSize() else Modifier.aspectRatio(ratio)),
+        contentAlignment = Alignment.Center,
+    ) {
+        AndroidView(
+            factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(anim) } },
+            modifier = if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxSize(),
+        )
+        if (onDelete != null) IconButton(
+            onClick = onDelete,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .size(36.dp)
+                .background(CangxiaPaper, CircleShape),
+        ) {
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.m2_media_delete), tint = CangxiaInk)
+        }
+    }
+    @Suppress("UNUSED_EXPRESSION") tried
+    @Suppress("UNUSED_EXPRESSION") missing
+}
+
+/** Decodes an animated GIF drawable (frames play at the file's own pace). Call off the main thread. */
+internal fun loadGifDrawable(file: File): android.graphics.drawable.AnimatedImageDrawable? {
+    if (android.os.Build.VERSION.SDK_INT < 28 || !file.isFile) return null
+    return try {
+        val source = android.graphics.ImageDecoder.createSource(file)
+        val decoded = android.graphics.ImageDecoder.decodeDrawable(source)
+        (decoded as? android.graphics.drawable.AnimatedImageDrawable)?.apply {
+            repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE
+        }
+    } catch (_: Exception) {
+        null
     }
 }
 

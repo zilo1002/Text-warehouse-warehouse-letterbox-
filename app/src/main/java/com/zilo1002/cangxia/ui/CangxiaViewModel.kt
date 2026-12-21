@@ -254,6 +254,11 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         paraStyle: String = "",
         stickers: String = "",
         templateId: String = "",
+        locationLat: Double? = null,
+        locationLng: Double? = null,
+        locationName: String? = null,
+        weatherText: String? = null,
+        weatherTempC: Double? = null,
     ): Long {
         val savedId = repository.saveNoteFull(
             id = id,
@@ -279,11 +284,18 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             paraStyle = paraStyle,
             stickers = stickers,
             templateId = templateId,
+            locationLat = locationLat,
+            locationLng = locationLng,
+            locationName = locationName,
+            weatherText = weatherText,
+            weatherTempC = weatherTempC,
         )
         refreshDays()
         if (id == null) _homeScrollTop.value += 1
         return savedId
     }
+
+    suspend fun updateNoteWeather(id: Long, text: String, tempC: Double) = repository.updateNoteWeather(id, text, tempC)
 
     private val _homeScrollTop = kotlinx.coroutines.flow.MutableStateFlow(0)
 

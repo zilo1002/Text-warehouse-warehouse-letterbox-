@@ -63,6 +63,11 @@ internal object NoteRevisionSnapshot {
             paraStyle = noteJson.optString("paraStyle", ""),
             stickers = noteJson.optString("stickers", ""),
             templateId = noteJson.optString("templateId", ""),
+            locationLat = noteJson.optDouble("locationLat", 0.0).coerceIn(-90.0, 90.0),
+            locationLng = noteJson.optDouble("locationLng", 0.0).coerceIn(-180.0, 180.0),
+            locationName = noteJson.optString("locationName", ""),
+            weatherText = noteJson.optString("weatherText", ""),
+            weatherTempC = noteJson.optDouble("weatherTempC", 0.0),
         )
         val array = root.optJSONArray("attachments") ?: JSONArray()
         val attachments = (0 until array.length()).map { i -> array.getJSONObject(i) }.map { a ->
@@ -82,4 +87,6 @@ internal object NoteRevisionSnapshot {
         .put("paraStyle", paraStyle)
         .put("stickers", stickers)
         .put("templateId", templateId)
+        .put("locationLat", locationLat).put("locationLng", locationLng).put("locationName", locationName)
+        .put("weatherText", weatherText).put("weatherTempC", weatherTempC)
 }

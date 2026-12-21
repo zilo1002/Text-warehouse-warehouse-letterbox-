@@ -25,6 +25,10 @@ interface NoteDao {
     @Query("UPDATE notes SET lockHash = :hash WHERE id = :id")
     suspend fun setLockHash(id: Long, hash: String): Int
 
+    /** 2.5.1.1 笔记天气缓存补写 (保存后的异步天气查询落盘, 不动 updatedAt). */
+    @Query("UPDATE notes SET weatherText = :text, weatherTempC = :tempC WHERE id = :id")
+    suspend fun setWeather(id: Long, text: String, tempC: Double): Int
+
     /** 2.0.0: ticking a ☐ / ○ in the reader swaps one character of the body. */
     @Query("UPDATE notes SET body = :body WHERE id = :id")
     suspend fun setBody(id: Long, body: String): Int

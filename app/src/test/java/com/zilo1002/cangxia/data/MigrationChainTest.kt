@@ -116,6 +116,12 @@ class MigrationChainTest {
             assertEquals("", first.templateId)
             // 2.2.9 (version 14): 笔记连线密码.
             assertEquals("", first.lockHash)
+            // 2.5.1.1 (version 15): 照片定位与天气缓存, all empty until a located photo is kept.
+            assertEquals(0.0, first.locationLat, 0.0)
+            assertEquals(0.0, first.locationLng, 0.0)
+            assertEquals("", first.locationName)
+            assertEquals("", first.weatherText)
+            assertEquals(0.0, first.weatherTempC, 0.0)
             assertEquals("没有标题的信", notes.getValue(7).body)
 
             val draft = db.draftDao().getByKey("new")
@@ -160,6 +166,6 @@ class MigrationChainTest {
         assertEquals(1, steps.first().first)
         steps.zipWithNext().forEach { (a, b) -> assertEquals(a.second, b.first) }
         steps.forEach { (from, to) -> assertEquals(from + 1, to) }
-        assertEquals(14, steps.last().second)
+        assertEquals(15, steps.last().second)
     }
 }

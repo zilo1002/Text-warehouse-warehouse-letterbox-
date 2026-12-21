@@ -64,6 +64,23 @@ object MediaTools {
         MediaAlign.FILL, MediaAlign.BLEED -> layout.copy(align = MediaAlign.RIGHT, widthPercent = 75)
     }
 
+    /**
+     * 2.5.1.1 pinch / drag zoom: [cumulativeFactor] measured from the gesture start (1 = no change)
+     * is turned into whole ladder steps ( each step needs a further 1.18x ) through the same
+     * [zoomIn] / [zoomOut] ladder the toolbar buttons use, so finger zoom and button zoom always
+     * land on the same persisted widths. Pure, unit-tested.
+     */
+    fun zoomSteps(layout: MediaLayout, cumulativeFactor: Float): MediaLayout {
+        if (cumulativeFactor.isNaN() || cumulativeFactor.isInfinite()) return layout
+        var steps = 0
+        var f = cumulativeFactor
+        while (f >= 1.18f && steps < 5) { steps++; f /= 1.18f }
+        while (f <= 1f / 1.18f && steps > -5) { steps--; f *= 1.18f }
+        var out = layout
+        if (steps > 0) repeat(steps) { out = zoomIn(out) } else repeat(-steps) { out = zoomOut(out) }
+        return out
+    }
+
     fun canMoveLeft(layout: MediaLayout): Boolean = layout.align != MediaAlign.LEFT
     fun canMoveRight(layout: MediaLayout): Boolean = layout.align != MediaAlign.RIGHT
 

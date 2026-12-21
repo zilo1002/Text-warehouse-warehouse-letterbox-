@@ -27,7 +27,7 @@ data class NoteInfo(
             templateId = note.templateId,
             foldPaperSize = note.foldPaperSize,
             mood = note.mood,
-            counts = attachments.groupingBy { it.kind }.eachCount(),
+            counts = attachments.groupingBy { MediaKinds.effectiveKind(it.kind, it.path) }.eachCount(),
             pinned = note.pinnedAt > 0,
             locked = note.lockHash.isNotEmpty(),
         )

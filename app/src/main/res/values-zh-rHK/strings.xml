@@ -290,6 +290,7 @@
     <string name="install_update_sub">查看有沒有新版本</string>
     <string name="kind_drawing">手繪</string>
     <string name="kind_media">媒體</string>
+    <string name="kind_gif">GIF</string>
     <string name="kind_photo">照片</string>
     <string name="kind_sticker">貼紙</string>
     <string name="kind_video">視頻</string>
@@ -656,6 +657,13 @@
     <string name="media_layout_button">版式</string>
     <string name="media_layout_title">圖片版式</string>
     <string name="media_layout_title_video">影片版式</string>
+    <string name="media_layout_title_gif">GIF 版式</string>
+    <string name="media_layout_wrap">環繞方式</string>
+    <string name="media_wrap_inline">嵌入式</string>
+    <string name="media_wrap_behind">置底式</string>
+    <string name="media_wrap_square">四周式</string>
+    <string name="media_wrap_tight">緊密式</string>
+    <string name="media_wrap_top_bottom">上下式</string>
     <string name="media_layout_align">對齊</string>
     <string name="media_align_left">靠左</string>
     <string name="media_align_center">置中</string>
@@ -672,6 +680,12 @@
     <string name="media_frame_shadow">陰影</string>
     <string name="media_layout_caption">圖片說明（可不寫）</string>
     <string name="media_layout_reset">恢復預設</string>
+    <string name="photo_location_insert_title">插入照片定位？</string>
+    <string name="photo_location_insert_message">這張照片帶有拍攝地點資訊，要插入到這篇筆記嗎？</string>
+    <string name="photo_location_insert_action">插入定位</string>
+    <string name="photo_location_not_insert_action">不插入</string>
+    <string name="photo_location_auto_title">插入圖片時自動填入定位</string>
+    <string name="photo_location_auto_hint">開：帶定位的照片直接填入筆記，不再詢問。關（預設）：每次插入時由你選擇。</string>
     <string name="media_tool_fit">適應</string>
     <string name="media_tool_rotate">旋轉</string>
     <string name="media_tool_left">左</string>
@@ -1345,4 +1359,9 @@
     <string name="palette_group_custom">自訂</string>
     <string name="palette_group_solid">純色</string>
     <string name="palette_group_series">系列主題</string>
+    <string name="time_format_short_year">分組標題用短年份</string>
+    <string name="time_format_short_year_hint">開：比去年更早的年份分組顯示短年份，如 24年；關：顯示全年份，如 2024年。</string>
+    <string name="timeline_sync_place">時間軸同步手機位置</string>
+    <string name="timeline_sync_place_hint">開：在設定裏請求定位權限，時間軸顯示手機當前位置和當天天氣；時間軸本身不會強行彈索權。</string>
+    <string name="note_location_label">定位</string>
 </resources>

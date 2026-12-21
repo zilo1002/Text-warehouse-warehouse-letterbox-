@@ -73,6 +73,7 @@ import com.zilo1002.cangxia.data.MediaAlign
 import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.data.MediaFrame
 import com.zilo1002.cangxia.data.MediaLayout
+import com.zilo1002.cangxia.data.MediaWrap
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
@@ -154,7 +155,7 @@ fun LaidOutMedia(
         }
         val tap = if (onTap != null) Modifier.pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) } else Modifier
         val turned = if (rotation != 0f) Modifier.graphicsLayer { rotationZ = rotation } else Modifier
-        Column(Modifier.fillMaxWidth(spec.widthFraction).then(turned).then(framed)) {
+        Column(Modifier.fillMaxWidth(if (spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).then(turned).then(framed)) {
             Box(Modifier.fillMaxWidth().clip(shape).then(tap)) {
                 content()
                 overlay?.invoke(this)
@@ -171,7 +172,7 @@ fun LaidOutMedia(
             Text(
                 spec.caption, color = captionColor, fontSize = 13.sp,
                 textAlign = when (spec.align) { MediaAlign.LEFT -> TextAlign.Start; MediaAlign.RIGHT -> TextAlign.End; else -> TextAlign.Center },
-                modifier = Modifier.fillMaxWidth(if (spec.align == MediaAlign.BLEED) 1f else spec.widthFraction).padding(top = 6.dp, start = 4.dp, end = 4.dp),
+                modifier = Modifier.fillMaxWidth(if (spec.align == MediaAlign.BLEED || spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).padding(top = 6.dp, start = 4.dp, end = 4.dp),
             )
         }
     }
@@ -183,6 +184,9 @@ fun LaidOutMedia(
 fun MediaLayoutSheet(
     layout: MediaLayout,
     isVideo: Boolean,
+    /** 2.5.1.1: GIF sheets get the GIF title; pictures and GIFs (never videos) offer 环绕方式. */
+    isGif: Boolean = false,
+    showWrap: Boolean = false,
     onChange: (MediaLayout) -> Unit,
     onDismiss: () -> Unit,
     /** 1.6.7: only 圆角 / 相框 / 说明 (alignment and size live on the floating toolbar). */
@@ -193,7 +197,7 @@ fun MediaLayoutSheet(
     fun update(next: MediaLayout) { current = next; onChange(next) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk)
+            Text(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else if (isGif) R.string.media_layout_title_gif else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk)
             Spacer(Modifier.height(14.dp))
             if (!moreOnly) {
             Text(tr(R.string.media_layout_align), fontSize = 13.sp, color = CangxiaMuted)
@@ -223,6 +227,19 @@ fun MediaLayoutSheet(
                 }
             }
             if (!current.align.usesWidth) Text(tr(R.string.media_layout_size_hint), fontSize = 12.sp, color = CangxiaMuted)
+            Spacer(Modifier.height(10.dp))
+            }
+            if (showWrap) {
+            Text(tr(R.string.media_layout_wrap), fontSize = 13.sp, color = CangxiaMuted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    MediaWrap.INLINE to R.string.media_wrap_inline, MediaWrap.BEHIND to R.string.media_wrap_behind,
+                    MediaWrap.SQUARE to R.string.media_wrap_square, MediaWrap.TIGHT to R.string.media_wrap_tight,
+                    MediaWrap.TOP_BOTTOM to R.string.media_wrap_top_bottom,
+                ).forEach { (wrap, label) ->
+                    FilterChip(selected = current.wrap == wrap, onClick = { update(current.copy(wrap = wrap)) }, label = { Text(tr(label)) })
+                }
+            }
             Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -382,11 +399,27 @@ fun FullscreenVideoPlayer(fileName: String, onDismiss: () -> Unit) {
     }
 }
 
-/** Read-only picture / video in the reader, laid out by its saved layout; tap opens it full screen. */
+/** 2.5.1.1: full-screen GIF viewer (the GIF keeps playing, black around it). */
+@Composable
+fun FullscreenGifViewer(fileName: String, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            GifBlock(fileName = fileName, onDelete = null, fullScreen = true)
+            MediaSaveShareBar(fileName, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
+            IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
+                Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
+            }
+        }
+    }
+}
+
+/** Read-only picture / video / GIF in the reader, laid out by its saved layout; tap opens it full screen. */
 @Composable
 fun ReaderMedia(kind: String, fileName: String, layout: MediaLayout, captionColor: Color, rotation: Float = 0f) {
     var full by remember { mutableStateOf(false) }
-    if (kind == "video") {
+    // 2.5.1.1: a GIF stored by an older version as a photo (file ends .gif) still animates here.
+    val effectiveKind = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(kind, fileName)
+    if (effectiveKind == "video") {
         LaidOutMedia(layout, captionColor, rotation = rotation) {
             Box {
                 VideoBlock(fileName = fileName, onDelete = null, shape = mediaShape(layout), fixedHeight = layout.isDefault || layout.widthFraction == 1f)
@@ -397,6 +430,11 @@ fun ReaderMedia(kind: String, fileName: String, layout: MediaLayout, captionColo
             }
         }
         if (full) FullscreenVideoPlayer(fileName) { full = false }
+    } else if (effectiveKind == "gif") {
+        LaidOutMedia(layout, captionColor, onTap = { full = true }, rotation = rotation) {
+            GifBlock(fileName = fileName, onDelete = null, shape = mediaShape(layout))
+        }
+        if (full) FullscreenGifViewer(fileName) { full = false }
     } else {
         LaidOutMedia(layout, captionColor, onTap = { full = true }, rotation = rotation) {
             PhotoBlock(fileName = fileName, onDelete = null, shape = mediaShape(layout))

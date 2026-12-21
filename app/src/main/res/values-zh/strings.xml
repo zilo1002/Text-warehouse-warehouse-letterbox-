@@ -290,6 +290,7 @@
     <string name="install_update_sub">查看有没有新版本</string>
     <string name="kind_drawing">手绘</string>
     <string name="kind_media">媒体</string>
+    <string name="kind_gif">GIF</string>
     <string name="kind_photo">照片</string>
     <string name="kind_sticker">贴纸</string>
     <string name="kind_video">视频</string>
@@ -656,6 +657,13 @@
     <string name="media_layout_button">版式</string>
     <string name="media_layout_title">图片版式</string>
     <string name="media_layout_title_video">视频版式</string>
+    <string name="media_layout_title_gif">GIF 版式</string>
+    <string name="media_layout_wrap">环绕方式</string>
+    <string name="media_wrap_inline">嵌入式</string>
+    <string name="media_wrap_behind">置底式</string>
+    <string name="media_wrap_square">四周式</string>
+    <string name="media_wrap_tight">紧密式</string>
+    <string name="media_wrap_top_bottom">上下式</string>
     <string name="media_layout_align">对齐</string>
     <string name="media_align_left">左对齐</string>
     <string name="media_align_center">居中</string>
@@ -672,6 +680,12 @@
     <string name="media_frame_shadow">阴影</string>
     <string name="media_layout_caption">图片说明（可不写）</string>
     <string name="media_layout_reset">恢复默认</string>
+    <string name="photo_location_insert_title">插入照片定位？</string>
+    <string name="photo_location_insert_message">这张照片带有拍摄地点信息，要插入到这篇笔记吗？</string>
+    <string name="photo_location_insert_action">插入定位</string>
+    <string name="photo_location_not_insert_action">不插入</string>
+    <string name="photo_location_auto_title">插入图片时自动填入定位</string>
+    <string name="photo_location_auto_hint">开：带定位的照片直接填入笔记，不再询问。关（默认）：每次插入时由你选择。</string>
     <string name="media_tool_fit">适应</string>
     <string name="media_tool_rotate">旋转</string>
     <string name="media_tool_left">左</string>
@@ -1345,4 +1359,9 @@
     <string name="palette_group_custom">自定义</string>
     <string name="palette_group_solid">纯色</string>
     <string name="palette_group_series">系列主题</string>
+    <string name="time_format_short_year">分组标题用短年份</string>
+    <string name="time_format_short_year_hint">开：比去年更早的年份分组显示短年份，如 24年；关：显示全年份，如 2024年。</string>
+    <string name="timeline_sync_place">时间轴同步手机位置</string>
+    <string name="timeline_sync_place_hint">开：在设置里请求定位权限，时间轴显示手机当前位置和当天天气；时间轴本身不会强行弹索权。</string>
+    <string name="note_location_label">定位</string>
 </resources>

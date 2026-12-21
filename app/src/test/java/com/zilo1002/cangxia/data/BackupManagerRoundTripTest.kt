@@ -79,6 +79,11 @@ class BackupManagerRoundTripTest {
             envelopeBackgroundPath = backgroundPath,
             envelopeCropX = 0.23f,
             envelopeCropY = 0.81f,
+            locationLat = 31.23,
+            locationLng = 121.47,
+            locationName = "上海市",
+            weatherText = "多云",
+            weatherTempC = 12.5,
         )
         sourceDb.noteDao().insert(note)
         sourceDb.attachmentDao().insert(
@@ -161,5 +166,76 @@ class BackupManagerRoundTripTest {
         assertEquals(beforeFiles.keys, afterFiles.keys)
         beforeFiles.forEach { (name, bytes) -> assertArrayEquals(bytes, afterFiles[name]) }
         assertFalse("Invalid archive must not install the new note's media", afterFiles.keys.any { it.startsWith("restore_") })
+    }
+
+    @Test
+    fun gifAttachmentAndNotePlaceSurviveRoundTrip() = runBlocking {
+        val gifBytes = byteArrayOf(71, 73, 70, 56, 57, 97)
+        val gifPath = MediaFiles.saveBytes(context, gifBytes, "gif").also(createdMedia::add)
+        val note = Note(
+            id = 77,
+            title = "动图",
+            body = "带定位的动图笔记",
+            createdAt = 1_700_000_100_000L,
+            updatedAt = 1_700_000_100_500L,
+            locationLat = 23.139,
+            locationLng = 113.289,
+            locationName = "广州市",
+            weatherText = "小雨",
+            weatherTempC = 19.0,
+        )
+        sourceDb.noteDao().insert(note)
+        sourceDb.attachmentDao().insert(
+            Attachment(noteId = note.id, kind = "gif", path = gifPath, extra = "anim|anchor=abcdef123456", position = 1, createdAt = 1_700_000_100_001L),
+        )
+
+        val archive = File(workDir, "gif-roundtrip.cangxia")
+        BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+        assertEquals(1, BackupManager.inspect(context, restoredDb, Uri.fromFile(archive)).mediaCount)
+
+        val result = BackupManager.restore(context, restoredDb, Uri.fromFile(archive))
+        assertEquals(1, result.imported)
+
+        val actual = restoredDb.noteDao().getById(note.id)
+        assertNotNull(actual)
+        assertEquals(23.139, actual!!.locationLat, 0.0)
+        assertEquals(113.289, actual.locationLng, 0.0)
+        assertEquals("广州市", actual.locationName)
+        assertEquals("小雨", actual.weatherText)
+        assertEquals(19.0, actual.weatherTempC, 0.0)
+        val attachments = restoredDb.attachmentDao().getByNote(note.id)
+        assertEquals(1, attachments.size)
+        assertEquals("gif", attachments[0].kind)
+        createdMedia += attachments[0].path
+        assertArrayEquals(gifBytes, MediaFiles.file(context, attachments[0].path).readBytes())
+    }
+
+    @Test
+    fun legacyBackupWithoutNewFieldsRestoresWithDefaults() = runBlocking {
+        val manifest = JSONObject()
+            .put("formatVersion", 1)
+            .put("notes", JSONArray().put(
+                JSONObject()
+                    .put("id", 55).put("title", "旧档").put("body", "没有定位字段的旧备份")
+                    .put("createdAt", 1000L).put("updatedAt", 1001L)
+                    .put("attachments", JSONArray()),
+            ))
+        val archive = File(workDir, "legacy.cangxia")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.json"))
+            zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+        }
+
+        val result = BackupManager.restore(context, restoredDb, Uri.fromFile(archive))
+        assertEquals(1, result.imported)
+        val actual = restoredDb.noteDao().getById(55)
+        assertNotNull(actual)
+        assertEquals("旧档", actual!!.title)
+        assertEquals(0.0, actual.locationLat, 0.0)
+        assertEquals(0.0, actual.locationLng, 0.0)
+        assertEquals("", actual.locationName)
+        assertEquals("", actual.weatherText)
+        assertEquals(0.0, actual.weatherTempC, 0.0)
     }
 }

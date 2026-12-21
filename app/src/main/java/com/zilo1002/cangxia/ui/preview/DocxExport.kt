@@ -62,8 +62,9 @@ object DocxExport {
                 seg.divider != null -> out += Block.Divider
                 seg.anchorId != null -> {
                     val a = byAnchor[seg.anchorId] ?: continue
-                    when (a.kind) {
-                        "photo", "drawing" -> picture(context, a.path)?.let { out += it }
+                    when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(a.kind, a.path)) {
+                        // 2.5.1.1: a GIF joins the pictures here and is written as its first frame (static).
+                        "photo", "drawing", "gif" -> picture(context, a.path)?.let { out += it }
                         "video" -> out += Block.Para(tr(R.string.docx_video))
                         "voice" -> out += Block.Para(tr(R.string.docx_voice))
                     }

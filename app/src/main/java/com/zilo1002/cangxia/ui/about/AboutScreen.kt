@@ -179,10 +179,10 @@ fun AboutScreen(
             checkState = when {
                 release == null -> CheckUpdateState.Failed(tr(R.string.update_check_failed))
                 compareVersionNames(release.versionName, version.first) > 0 -> {
-                    // Opening this dialog is what extinguishes the dot for this version.
-                    UpdateNotice.recordSeen(context, release.versionName)
-                    seenUpdateVersion = release.versionName
-                    pendingUpdateVersion = null
+                    // 2.5.1.1: viewing the dialog no longer extinguishes the three dots; they stay lit
+                    // until the installed app catches up with this version. Record it as discovered.
+                    UpdateNotice.recordDiscovered(context, release.versionName)
+                    pendingUpdateVersion = release.versionName
                     CheckUpdateState.Available(release)
                 }
                 else -> {

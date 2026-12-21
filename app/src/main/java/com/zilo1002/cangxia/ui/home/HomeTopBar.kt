@@ -4,6 +4,7 @@ import com.zilo1002.cangxia.util.trPlural
 
 import com.zilo1002.cangxia.util.tr
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -92,6 +94,8 @@ internal fun HomeTopBar(
     onUpdateBannerDismiss: () -> Unit = {},
     /** 2.4.9.7 方案 A: dynamic month/count line under the big title; shown only in 纸笺极简. */
     paperMinimalSubtitle: String? = null,
+    /** 2.5.1.1: a newer version was discovered and the installed app is still older — dot on the ☰ button. */
+    showUpdateRedDot: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -103,9 +107,17 @@ internal fun HomeTopBar(
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onOpenDrawer) {
-                // 2.4.9.9: this row sits on the theme backdrop (+ user picture), not on a paper card.
-                Icon(Icons.Default.Menu, contentDescription = tr(R.string.open_menu), tint = CangxiaInkOnThemeBackdrop)
+            Box {
+                IconButton(onClick = onOpenDrawer) {
+                    // 2.4.9.9: this row sits on the theme backdrop (+ user picture), not on a paper card.
+                    Icon(Icons.Default.Menu, contentDescription = tr(R.string.open_menu), tint = CangxiaInkOnThemeBackdrop)
+                }
+                if (showUpdateRedDot) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).size(9.dp)
+                            .background(androidx.compose.ui.graphics.Color(0xFFD92D20), androidx.compose.foundation.shape.CircleShape),
+                    )
+                }
             }
             // 2.4.9.7 方案 A: 纸笺极简 brings the 32sp serif title + month/count line; other themes keep the 28sp title alone.
             val paperMinimal = CangxiaPalettes.current.isPaperMinimal

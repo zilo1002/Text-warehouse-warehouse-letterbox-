@@ -30,6 +30,14 @@ class NoteInfoTest {
         assertTrue(info.locked)
     }
 
+    @Test fun gifCountsAsItsOwnKindAndOldGifPhotosToo() {
+        val gif = Attachment(noteId = 9, kind = "gif", path = "anim.gif")
+        val oldGif = Attachment(noteId = 9, kind = "photo", path = "old.GIF")
+        val info = NoteInfo.build(Note(id = 9, body = "x"), listOf(att("photo"), gif, oldGif, att("video")))
+        assertEquals(mapOf("photo" to 1, "gif" to 2, "video" to 1), info.counts)
+        assertEquals(4, info.attachmentTotal)
+    }
+
     @Test fun emptyNoteStaysEmpty() {
         val info = NoteInfo.build(Note(id = 1, body = ""), emptyList())
         assertEquals("", info.title)

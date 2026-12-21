@@ -149,10 +149,14 @@ fun formatDownloadSize(bytes: Long): String {
 }
 
 /**
- * Red dot on the 检查更新 entry (2.5.0): a silent check on the 关于 page (at most once a day) records a
- * discovered newer version as "pending"; opening the update dialog records it as "seen". The dot shows
- * only while a pending version is newer than both the installed and the seen version, so it survives a
- * restart, goes out once viewed (or once the app is no longer older), and a failed check never lights it.
+ * Red dots for a newer version (2.5.0: on the 检查更新 entry; 2.5.1.1: the home menu button, the drawer
+ * 关于仓匣 entry and that same entry, all together): a silent check (at most once a day, first run from
+ * the home screen) records a discovered newer version as "pending". The dots show exactly while a
+ * pending version is newer than the installed app: they survive a restart, viewing the update dialog
+ * no longer extinguishes them, they go out together once the app is updated or no pending version
+ * remains, and a failed check never lights them. A "seen" version left by 2.5.0 (which cleared the
+ * pending one when the dialog was opened) still counts as proof of that discovery while it is newer
+ * than the installed app, so the upgrade neither leaves a stale dot nor loses a real one.
  * Stored in the same cangxia_preferences file as [UpdatePackages].
  */
 object UpdateNotice {
@@ -163,13 +167,21 @@ object UpdateNotice {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** Pure predicate behind the dot; [pending] and [seen] are the persisted values, read back after a restart. */
+    /**
+     * Pure predicate behind every update dot; [pending] and [seen] are the persisted values, read back
+     * after a restart. 2.5.1.1: only whether a discovered version is still newer than the installed app
+     * decides — `seen` no longer extinguishes the dot, it only stands in while an older version had
+     * already cleared `pending` on view.
+     */
     fun shouldShowRedDot(installed: String, pending: String?, seen: String?): Boolean {
-        if (pending.isNullOrBlank()) return false
-        if (compareVersionNames(pending, installed) <= 0) return false
-        if (seen.isNullOrBlank()) return true
-        return compareVersionNames(pending, seen) > 0
+        val discovered = pending?.takeIf { it.isNotBlank() } ?: seen?.takeIf { it.isNotBlank() } ?: return false
+        return compareVersionNames(discovered, installed) > 0
     }
+
+    /** The installed version name ("?" when it cannot be read), for the same predicate on the home screen. */
+    fun installedVersion(context: Context): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "?" 
 
     fun pendingVersion(context: Context): String? = prefs(context).getString(KEY_PENDING, null)
 
@@ -180,12 +192,13 @@ object UpdateNotice {
         prefs(context).edit().putString(KEY_PENDING, version).apply()
     }
 
-    /** The user has now seen the update dialog for [version]: the dot for it goes out for good. */
+    /**
+     * Kept for the stored value's sake: 2.5.1.1 no longer calls this to extinguish the dots (viewing the
+     * dialog does not clear them any more), but a `seen` value written by 2.5.0 stays readable as the
+     * fallback discovery record in [shouldShowRedDot]. Writing it never removes `pending` now.
+     */
     fun recordSeen(context: Context, version: String) {
-        val edit = prefs(context).edit().putString(KEY_SEEN, version)
-        val pending = prefs(context).getString(KEY_PENDING, null)
-        if (pending != null && compareVersionNames(pending, version) <= 0) edit.remove(KEY_PENDING)
-        edit.apply()
+        prefs(context).edit().putString(KEY_SEEN, version).apply()
     }
 
     /** A check found nothing newer: no pending version, so no dot. */
