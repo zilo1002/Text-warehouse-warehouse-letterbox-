@@ -72,8 +72,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 2.2.9 自定义主题: pick a base theme, a background picture and its transparency, and the button colours (one
- * colour → the whole group), with a live preview at the top. 保存 makes it the current theme ("user").
+ * 2.2.9 自定义主题: pick a background picture and its transparency, the button colours (one colour → the
+ * whole group), the font and the text colour, with a live preview at the top. 保存 makes it the current
+ * theme ("user"). 2.5.1.3: the 基础配色 (base theme) picker row is gone — entering custom theme uses the
+ * individual controls directly. A saved config's base is kept untouched as the hidden rendering
+ * foundation (see UserThemeConfig), and a brand-new config still seeds it from the current built-in
+ * palette, so no saved colour changes and no built-in theme is affected.
  */
 @Composable
 fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
@@ -138,16 +142,6 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                 ) { Text("+", color = palette.card.onAccent ?: palette.ink, fontSize = 24.sp) }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                Text(tr(R.string.user_theme_base), style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CangxiaPalettes.options.forEach { p ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { cfg = cfg.copy(base = p.key) }) {
-                            Box(Modifier.border(if (cfg.base == p.key) 2.dp else 0.dp, palette.accent, RoundedCornerShape(9.dp)).padding(2.dp)) { PaletteSwatch(p) }
-                            Text(tr(p.nameRes), fontSize = 11.sp)
-                        }
-                    }
-                }
                 Spacer(Modifier.height(16.dp))
                 Text(tr(R.string.user_theme_picture), style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {

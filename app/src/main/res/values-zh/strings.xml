@@ -1196,7 +1196,6 @@
     <string name="user_theme_chip">标签</string>
     <string name="user_theme_sample_title">一封信</string>
     <string name="user_theme_sample_body">卡片的样子</string>
-    <string name="user_theme_base">基础配色</string>
     <string name="user_theme_picture">背景图片</string>
     <string name="user_theme_upload">上传图片</string>
     <string name="user_theme_replace">更换图片</string>

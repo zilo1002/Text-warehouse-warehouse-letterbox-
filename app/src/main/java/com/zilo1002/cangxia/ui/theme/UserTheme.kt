@@ -21,10 +21,15 @@ import java.io.File
 
 /**
  * 2.2.9 自定义主题 (theme id "user"): a built-in theme as the base (paper, ink, pattern), a group of button colours
- * worked out from one colour (accent, its dark and soft tones, the text on it), and an optional background picture
+ * worked out from one colour (accent, its dark and soft tones, the text on it), and an optional background picture.
+ * 2.5.1.3: the base picker UI was removed from the custom-theme editor, but [UserThemeConfig.base] is kept in
+ * storage as the hidden rendering foundation — saved themes keep rendering with exactly their colours
+ * (no migration, no recolour), and new configs seed it from the currently selected built-in palette.
  * with its transparency. Kept on this device (preferences "user_theme" + files/user_theme/); built-in ids unchanged.
  */
 data class UserThemeConfig(
+    // 2.5.1.3: no longer user-editable (picker removed); retained for saved-theme rendering compatibility.
+    // encode() still writes it so re-saving an old theme in the new editor never loses its base colours.
     val base: String = "warm",
     /** The button colour (ARGB) the group is built from. */
     val accent: Int = 0xFFD97757.toInt(),

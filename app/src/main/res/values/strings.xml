@@ -1203,7 +1203,6 @@
     <string name="user_theme_chip">Chip</string>
     <string name="user_theme_sample_title">A letter</string>
     <string name="user_theme_sample_body">How the cards look</string>
-    <string name="user_theme_base">Base theme</string>
     <string name="user_theme_picture">Background picture</string>
     <string name="user_theme_upload">Upload picture</string>
     <string name="user_theme_replace">Replace picture</string>

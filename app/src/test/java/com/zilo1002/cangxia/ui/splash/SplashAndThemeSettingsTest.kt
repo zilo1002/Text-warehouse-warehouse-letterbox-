@@ -500,6 +500,53 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun customThemeEditorHasNoBaseColourPickerAndOldSavedThemeKeepsItsColours() {
+        // 2.5.1.3: 自定义主题编辑器删除「基础配色」选择行；已保存主题（含旧 base 值）照常解析渲染，
+        // 字体/字色/按钮色/图片等其余自定义项一色不丢，内置主题与分类不受影响。
+        val dialog = File("src/main/java/com/zilo1002/cangxia/ui/home/UserThemeDialog.kt").readText()
+        assertFalse(dialog.contains("user_theme_base"))
+        assertFalse(dialog.contains("copy(base ="))
+        // 单项控件仍在：背景图、按钮颜色、字体、字色。
+        assertTrue(dialog.contains("R.string.user_theme_picture"))
+        assertTrue(dialog.contains("R.string.user_theme_buttons"))
+        assertTrue(dialog.contains("R.string.user_theme_font)"))
+        assertTrue(dialog.contains("R.string.user_theme_text_color"))
+        // 六语只删基础配色标签；字体/字色分区还在用「跟随基础」字符串，保留。
+        for (folder in listOf("values", "values-zh", "values-zh-rTW", "values-zh-rHK", "values-ja", "values-ko")) {
+            val xml = File("src/main/res/$folder/strings.xml").readText()
+            assertFalse(folder, xml.contains("name=\"user_theme_base\""))
+            assertTrue(folder, xml.contains("name=\"user_theme_font_follow_base\""))
+            assertTrue(folder, xml.contains("name=\"user_theme_text_follow_base\""))
+        }
+        // 旧存档带 base：解析后全部字段原样，渲染仍以该 base 为底（纸色/背景不变，所选字色/按钮色/字体生效），
+        // 重新编码再解析相等——在新编辑器里再保存也不会丢掉旧 base 带来的颜色，不迁移、不改色。
+        val oldJson = "{\"base\":\"night\",\"accent\":${0xFF3E6FA8.toInt()},\"image\":\"bg_old.img\",\"transparency\":0.3,\"fontFamily\":\"notoSerifSc\",\"textColor\":${0xFF123456.toInt()}}"
+        val parsed = UserThemeConfig.parse(oldJson)!!
+        assertEquals("night", parsed.base)
+        assertEquals(0xFF3E6FA8.toInt(), parsed.accent)
+        assertEquals("bg_old.img", parsed.image)
+        assertEquals(.3f, parsed.transparency, .001f)
+        assertEquals("notoSerifSc", parsed.fontFamily)
+        assertEquals(0xFF123456.toInt(), parsed.textColor)
+        assertEquals(parsed, UserThemeConfig.parse(parsed.encode()))
+        val night = CangxiaPalettes.options.first { it.key == "night" }
+        val palette = UserTheme.palette(parsed)
+        assertEquals(night.paper, palette.paper)
+        assertEquals(night.background, palette.background)
+        assertEquals(Color(0xFF123456), palette.ink)
+        assertEquals(Color(0xFF3E6FA8), palette.accent)
+        assertEquals("notoSerifSc", palette.themeFontKey)
+        // 没有 base 键的更旧存档也不崩：按默认 warm 底解析，其余字段照常。
+        val noBase = UserThemeConfig.parse("{\"accent\":${0xFF3F7D5C.toInt()},\"image\":\"\",\"transparency\":0.4}")!!
+        assertEquals("warm", noBase.base)
+        val warmPalette = UserTheme.palette(UserThemeConfig(base = "warm", accent = 0xFF3F7D5C.toInt()))
+        assertEquals(warmPalette.paper, UserTheme.palette(noBase).paper)
+        // 内置主题不受影响：自定义仍不在内置列表里，前三位内置 id 不变。
+        assertTrue(CangxiaPalettes.options.none { it.key == UserTheme.KEY })
+        assertEquals(listOf("warm", "silver", "night"), CangxiaPalettes.options.map { it.key }.take(3))
+    }
+
+    @Test
     fun themeTextAutoFlipsForDisplayOnlyWhenUnreadable() {
         // 2.4.9.8 字体自动翻色 (no outline on text): the display colour flips to the readable side
         // only when the chosen colour cannot be read on the actual background.

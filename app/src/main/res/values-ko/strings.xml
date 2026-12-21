@@ -1196,7 +1196,6 @@
     <string name="user_theme_chip">태그</string>
     <string name="user_theme_sample_title">편지</string>
     <string name="user_theme_sample_body">카드 모습</string>
-    <string name="user_theme_base">기본 테마</string>
     <string name="user_theme_picture">배경 이미지</string>
     <string name="user_theme_upload">이미지 올리기</string>
     <string name="user_theme_replace">이미지 바꾸기</string>
