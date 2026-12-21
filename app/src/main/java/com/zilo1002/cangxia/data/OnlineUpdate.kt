@@ -12,8 +12,8 @@ data class RemoteRelease(val versionName: String, val apkUrl: String, val apkNam
 /**
  * 检查更新 (1.6.9): asks for the latest public release of 仓匣 — 1.7.2: Gitee in mainland China, GitHub elsewhere,
  * the other as fallback ([DownloadSource]). Besides downloading Chinese fonts on first use (CloudFonts), this is the app's only network use:
- * the manual 检查更新 tap, plus a silent check on the 关于 page at most once a day that only decides the red dot
- * on that entry (see [UpdateNotice]) and never opens a dialog. Nothing about the user or their letters is sent.
+ * the manual 检查更新 tap, plus a short-throttled silent check when the home/关于 page appears or resumes that
+ * only decides the red dot (see [UpdateNotice]) and never opens a dialog. Nothing about the user or their letters is sent.
  */
 object OnlineUpdate {
     private const val MAX_APK_BYTES = 300L * 1024 * 1024
@@ -150,8 +150,10 @@ fun formatDownloadSize(bytes: Long): String {
 
 /**
  * Red dots for a newer version (2.5.0: on the 检查更新 entry; 2.5.1.1: the home menu button, the drawer
- * 关于仓匣 entry and that same entry, all together): a silent check (at most once a day, first run from
- * the home screen) records a discovered newer version as "pending". The dots show exactly while a
+ * 关于仓匣 entry and that same entry, all together): a silent check (short-throttled, run when the home
+ * screen appears/resumes and when 关于仓匣 appears/resumes, timestamp recorded only after a successful
+ * fetch so a later same-day release or a failed fetch is not suppressed for a whole day) records a
+ * discovered newer version as "pending" before any manual tap. The dots show exactly while a
  * pending version is newer than the installed app: they survive a restart, viewing the update dialog
  * no longer extinguishes them, they go out together once the app is updated or no pending version
  * remains, and a failed check never lights them. A "seen" version left by 2.5.0 (which cleared the
@@ -163,7 +165,10 @@ object UpdateNotice {
     private const val PREFS = "cangxia_preferences"
     private const val KEY_PENDING = "update_pending_version"
     private const val KEY_SEEN = "update_seen_version"
-    private const val KEY_LAST_SILENT_DAY = "update_last_silent_check_day"
+    private const val KEY_LAST_SILENT_CHECK_MS = "update_last_silent_check_ms"
+
+    /** Minimum gap between silent checks, counted from the last *successful* fetch (2.5.1.5). */
+    const val SILENT_CHECK_INTERVAL_MS: Long = 2L * 60L * 1000L
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -201,16 +206,35 @@ object UpdateNotice {
         prefs(context).edit().putString(KEY_SEEN, version).apply()
     }
 
-    /** A check found nothing newer: no pending version, so no dot. */
+    /** A check found nothing newer: no pending version, so no dot (a legacy `seen` value may still stand in). */
     fun clearPending(context: Context) {
         prefs(context).edit().remove(KEY_PENDING).apply()
     }
 
-    /** The silent 关于-page check runs at most once per local day. */
-    fun shouldRunSilentCheck(context: Context, today: Long): Boolean =
-        shouldRunDailyUpdateCheck(prefs(context).getLong(KEY_LAST_SILENT_DAY, Long.MIN_VALUE), today)
+    /**
+     * A successful check definitively found nothing newer than the installed app: forget both discovery
+     * records, so a stale legacy `seen` newer than the installed app cannot keep a dot lit forever.
+     * Only called on a successful up-to-date result; a failed check calls neither this nor [clearPending].
+     */
+    fun clearDiscovered(context: Context) {
+        prefs(context).edit().remove(KEY_PENDING).remove(KEY_SEEN).apply()
+    }
 
-    fun recordSilentCheck(context: Context, today: Long) {
-        prefs(context).edit().putLong(KEY_LAST_SILENT_DAY, today).apply()
+    /**
+     * 2.5.1.5: the silent check is throttled to a short interval from the last successful fetch, not once
+     * per local day. The old once-a-day gate (recorded before fetching) meant a release published later the
+     * same day stayed invisible until a manual tap recorded it. The legacy day key is ignored on purpose.
+     */
+    fun shouldRunSilentCheck(context: Context, nowMs: Long): Boolean =
+        shouldRunSilentCheck(prefs(context).getLong(KEY_LAST_SILENT_CHECK_MS, Long.MIN_VALUE), nowMs)
+
+    fun shouldRunSilentCheck(lastSuccessfulCheckMs: Long, nowMs: Long): Boolean {
+        if (lastSuccessfulCheckMs == Long.MIN_VALUE) return true
+        return nowMs - lastSuccessfulCheckMs >= SILENT_CHECK_INTERVAL_MS
+    }
+
+    /** Records a silent check only after its fetch succeeded; failures leave the old timestamp untouched. */
+    fun recordSilentCheck(context: Context, nowMs: Long) {
+        prefs(context).edit().putLong(KEY_LAST_SILENT_CHECK_MS, nowMs).apply()
     }
 }

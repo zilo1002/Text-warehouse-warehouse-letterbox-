@@ -30,7 +30,41 @@ enum class TimelinePlaceRowMode {
     ENABLE_PROMPT,
 }
 
+/** One location fix seen by the phone store (2.5.1.5): coordinates + when the fix was taken. */
+data class LocationFixCandidate(val lat: Double, val lng: Double, val timeMs: Long)
+
 object TimelinePlaceLogic {
+    /** A last-known fix this fresh is trusted without waking GPS (2.5.1.5). */
+    const val FRESH_FIX_WINDOW_MS = 5 * 60 * 1000L
+
+    /** Ordinary timeline resumes reuse the cached place for this long instead of re-asking the
+     *  phone; an explicit tap/grant forces a fresh read (see DevicePlaceStore.refresh). */
+    const val DEVICE_PLACE_CACHE_MIN_MS = 60 * 1000L
+
+    /** True when [candidate] was taken within [windowMs] before [nowMs] (a fix stamped slightly
+     *  in the future by clock skew still counts as fresh). */
+    fun isFreshFix(candidate: LocationFixCandidate?, nowMs: Long, windowMs: Long = FRESH_FIX_WINDOW_MS): Boolean =
+        candidate != null && candidate.timeMs > 0L && nowMs - candidate.timeMs <= windowMs
+
+    /** The newest usable fix (real coordinates) among [candidates], or null. */
+    fun freshestFix(candidates: List<LocationFixCandidate>): LocationFixCandidate? =
+        candidates.filter { it.lat != 0.0 || it.lng != 0.0 }.maxByOrNull { it.timeMs }
+
+    /** 2.5.1.5 fix order: a fresh last-known fix wins; else the first freshly fetched current fix;
+     *  else the newest last-known of any age (better stale than blank). */
+    fun pickFix(
+        lastKnown: List<LocationFixCandidate>,
+        current: List<LocationFixCandidate>,
+        nowMs: Long,
+    ): LocationFixCandidate? =
+        freshestFix(lastKnown.filter { isFreshFix(it, nowMs) })
+            ?: current.firstOrNull()
+            ?: freshestFix(lastKnown)
+
+    /** True when a non-force refresh may keep the cached place: it was saved within the throttle. */
+    fun shouldUseCached(cachedAtMs: Long, nowMs: Long, force: Boolean): Boolean =
+        !force && cachedAtMs > 0L && nowMs - cachedAtMs in 0 until DEVICE_PLACE_CACHE_MIN_MS
+
     /** The place the weather is looked up for: manual first, then the phone (when enabled). */
     fun effective(
         choice: TimelinePlaceChoice,

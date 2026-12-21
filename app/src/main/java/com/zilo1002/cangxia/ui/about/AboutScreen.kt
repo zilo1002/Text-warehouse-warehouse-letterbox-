@@ -153,19 +153,32 @@ fun AboutScreen(
     var pendingUpdateVersion by remember { mutableStateOf(UpdateNotice.pendingVersion(context)) }
     var seenUpdateVersion by remember { mutableStateOf(UpdateNotice.seenVersion(context)) }
     val showUpdateRedDot = UpdateNotice.shouldShowRedDot(version.first, pendingUpdateVersion, seenUpdateVersion)
-    // Silent check when the 关于 page appears, at most once a day: it only moves the dot, never opens a dialog.
-    // A failed check (offline etc.) leaves the persisted pending/seen untouched, so it cannot light the dot.
-    LaunchedEffect(Unit) {
-        val today = java.time.LocalDate.now().toEpochDay()
-        if (!UpdateNotice.shouldRunSilentCheck(context, today)) return@LaunchedEffect
-        UpdateNotice.recordSilentCheck(context, today)
+    // Silent check when the 关于 page appears or resumes: it only moves the dot, never opens a dialog.
+    // 2.5.1.5: short-throttled from the last successful fetch and recorded only after a successful fetch,
+    // so a release published later the same day lights the dot before any tap on 检查更新. A failed check
+    // (offline etc.) leaves the persisted pending/seen and the timestamp untouched, so it cannot light
+    // the dot, cannot clear a known pending one, and cannot suppress discovery for a whole day.
+    var silentCheckTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val updateLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(updateLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) silentCheckTick++
+        }
+        updateLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { updateLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(silentCheckTick) {
+        if (silentCheckTick == 0) return@LaunchedEffect
+        if (!UpdateNotice.shouldRunSilentCheck(context, System.currentTimeMillis())) return@LaunchedEffect
         val release = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.fetchLatest(context) }.getOrNull() } ?: return@LaunchedEffect
+        UpdateNotice.recordSilentCheck(context, System.currentTimeMillis())
         if (compareVersionNames(release.versionName, version.first) > 0) {
             UpdateNotice.recordDiscovered(context, release.versionName)
             pendingUpdateVersion = release.versionName
         } else {
-            UpdateNotice.clearPending(context)
+            UpdateNotice.clearDiscovered(context)
             pendingUpdateVersion = null
+            seenUpdateVersion = null
         }
     }
     // 检查更新 (1.6.9): asks Gitee for the latest release when the user taps it.
@@ -176,6 +189,8 @@ fun AboutScreen(
             val result = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.fetchLatest(context) } }
             if (checkState != CheckUpdateState.Checking) return@launch
             val release = result.getOrNull()
+            // A successful manual fetch also counts as the last successful check for the silent throttle.
+            if (release != null) UpdateNotice.recordSilentCheck(context, System.currentTimeMillis())
             checkState = when {
                 release == null -> CheckUpdateState.Failed(tr(R.string.update_check_failed))
                 compareVersionNames(release.versionName, version.first) > 0 -> {
@@ -186,8 +201,11 @@ fun AboutScreen(
                     CheckUpdateState.Available(release)
                 }
                 else -> {
-                    UpdateNotice.clearPending(context)
+                    // Definitive successful up-to-date result: forget pending and any stale legacy seen.
+                    // (A failed fetch above leaves both untouched; starting a download clears neither.)
+                    UpdateNotice.clearDiscovered(context)
                     pendingUpdateVersion = null
+                    seenUpdateVersion = null
                     CheckUpdateState.UpToDate(release.versionName)
                 }
             }

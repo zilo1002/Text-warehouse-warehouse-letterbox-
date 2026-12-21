@@ -11,6 +11,14 @@ import androidx.compose.ui.graphics.toArgb
 /** 2.4.9.5: SOLID = 纯色 group, SERIES = 系列主题 group; GLOBAL = 全局主题, EYE = 护眼主题. */
 enum class PaletteCategory { NORMAL, SOLID, SERIES, EYE, GLOBAL }
 
+/**
+ * 2.5.1.5 自定义主题: how a home letter card is filled. SOLID = the theme paper (the old look),
+ * GLASS = the paper gone translucent over the (possibly blurred) home backdrop, TRANSPARENT =
+ * no fill at all, lettering floating on the backdrop. Stored in a custom theme as the fixed
+ * strings "solid"/"glass"/"transparent" (never an enum name — release obfuscation renames those).
+ */
+enum class ThemeCardMaterial { SOLID, GLASS, TRANSPARENT }
+
 data class CangxiaPaletteOption(
     val key: String,
     /** 2.4.0: eye-protection palettes are listed in their own group in 主题. */
@@ -33,6 +41,14 @@ data class CangxiaPaletteOption(
     val themeFontKey: String = "",
     /** 2.4.9.8 自定义主题: text colour chosen for this theme (null = follow [ink] of the base; also stored into [ink]). */
     val themeTextColor: Color? = null,
+    /** 2.5.1.5 自定义主题: 毛玻璃背景开关 (only a saved custom theme sets it; built-ins stay false). */
+    val glassEnabled: Boolean = false,
+    /** 2.5.1.5 自定义主题: 毛玻璃浓度 0..1 — drives the backdrop blur radius, the frosted wash over the
+     *  backdrop and the fill alpha of a GLASS card. Built-ins keep the default. */
+    val glassIntensity: Float = .5f,
+    /** 2.5.1.5 自定义主题: the writer's chosen outline colour for theme text (null = automatic:
+     *  a dark outline on a light ground, a light outline on a dark ground). */
+    val outlineColor: Color? = null,
 )
 
 /**
@@ -49,7 +65,15 @@ data class ThemeCardStyle(
     val onAccent: Color? = null,
     /** 2.4.9.6 小猫主题: draw the small paw mark on home cards so the cat identity shows on every letter. */
     val pawMark: Boolean = false,
-)
+    /** 2.5.1.5 自定义主题: the card fill the writer picked; null = legacy resolution via [glass]
+     *  (the built-in frosted theme's glass=true, every other built-in solid) so themes saved
+     *  before this field existed keep exactly their old look. */
+    val material: ThemeCardMaterial? = null,
+) {
+    /** The fill actually shown: an explicit [material], else the legacy [glass] flag. */
+    val effectiveMaterial: ThemeCardMaterial
+        get() = material ?: if (glass) ThemeCardMaterial.GLASS else ThemeCardMaterial.SOLID
+}
 
 /** 2.4.9.7 方案 A · 纸笺极简: the envelope-pile page ground, the wax seal and the small date tone carried only by this theme. */
 val PaperMinimalEnvelopeBackground = Color(0xFFF3EEE4)
@@ -307,6 +331,110 @@ fun iconOutlineColor(foreground: Color, background: Color): Color? {
 
 /** True when an icon in [foreground] on [background] needs the thin outline from [iconOutlineColor]. */
 fun iconNeedsOutline(foreground: Color, background: Color): Boolean = iconOutlineColor(foreground, background) != null
+
+/**
+ * 2.5.1.5 毛玻璃浓度 (0..1, coerced): how translucent a GLASS card's fill is. Weak concentration
+ * stays fairly present (.30); strong concentration approaches the backdrop (.75) — always leaving
+ * some paper tone so lettering keeps a ground on busy pictures.
+ */
+fun glassFillAlpha(intensity: Float): Float = .30f + .45f * intensity.coerceIn(0f, 1f)
+
+/** 2.5.1.5: backdrop blur radius in dp for [enabled] at [intensity] (0 when off). Real blur needs
+ *  API 31+ (see Modifier.themeGlassBlur); below that the frosted wash in themeBackdrop is the
+ *  fallback and the radius is simply not applied. */
+fun glassBlurRadiusDp(enabled: Boolean, intensity: Float): Float =
+    if (enabled) 2f + 16f * intensity.coerceIn(0f, 1f) else 0f
+
+/** 2.5.1.5: alpha of the paper-toned wash drawn over the home backdrop when 毛玻璃 is on — the
+ *  frosted look itself on API < 31, a soft veil over the real blur on API 31+. */
+fun glassWashAlpha(intensity: Float): Float = .10f + .35f * intensity.coerceIn(0f, 1f)
+
+/** 2.5.1.5: a card's fill colour for [palette]'s chosen material. TRANSPARENT is fully clear
+ *  (lettering floats on the backdrop, at most the card border may show); GLASS is the paper at
+ *  [glassFillAlpha]; SOLID is the paper exactly as before this version. */
+fun themeCardSurfaceColor(palette: CangxiaPaletteOption): Color = when (palette.card.effectiveMaterial) {
+    ThemeCardMaterial.GLASS -> palette.paper.copy(alpha = glassFillAlpha(palette.glassIntensity))
+    ThemeCardMaterial.TRANSPARENT -> Color.Transparent
+    ThemeCardMaterial.SOLID -> palette.paper
+}
+
+/** [foreground] composited over opaque [background] (both read as opaque colours). */
+fun opaqueOver(foreground: Color, background: Color): Color {
+    val a = foreground.alpha.coerceIn(0f, 1f)
+    val bg = background.copy(alpha = 1f)
+    return Color(
+        foreground.red * a + bg.red * (1f - a),
+        foreground.green * a + bg.green * (1f - a),
+        foreground.blue * a + bg.blue * (1f - a),
+        1f,
+    )
+}
+
+/**
+ * 2.5.1.5 笔记外主题字描边: true when the chosen ink cannot be read on its actual ground
+ * (contrast below the shared [READABLE_CONTRAST_MIN], the same threshold the note-side flip
+ * uses). This decides only whether an outline is drawn — the ink itself is never flipped or
+ * rewritten outside notes.
+ */
+fun themeTextNeedsOutline(foreground: Color, background: Color): Boolean =
+    contrastRatio(foreground.copy(alpha = 1f), background.copy(alpha = 1f)) < READABLE_CONTRAST_MIN
+
+/**
+ * 2.5.1.5: the outline colour for theme text, or null when no outline is needed. A writer-chosen
+ * [chosen] outline colour wins; otherwise automatic — the dark ink on a light ground, the light
+ * ink on a dark ground (whichever of black/white contrasts more with the ground), symmetric both
+ * ways. The foreground colour is never changed by this.
+ */
+fun themeTextOutlineColor(foreground: Color, background: Color, chosen: Color? = null): Color? {
+    if (!themeTextNeedsOutline(foreground, background)) return null
+    chosen?.let { return it.copy(alpha = 1f) }
+    val bg = background.copy(alpha = 1f)
+    val dark = Color(0xFF1F1E1D)
+    val light = Color(0xFFFBFAF6)
+    return if (contrastRatio(dark, bg) >= contrastRatio(light, bg)) dark else light
+}
+
+/**
+ * 2.5.1.5: total stroke width (dp) of the theme-text outline for a font of [fontSizeSp] — a fine
+ * line at every size, roughly half of it landing outside the glyph when overdrawn under the fill.
+ * Small text gets the thinnest line that still shows, so glyphs are not thickened into糊字.
+ */
+fun themeTextOutlineWidthDp(fontSizeSp: Float): Float =
+    (fontSizeSp.coerceIn(8f, 32f) * .07f).coerceIn(.7f, 1.6f)
+
+/**
+ * 2.5.1.5 主页卡片内容字（纠正口径:跟阅读模式、不跟主题；上一「卡片跟主题」方向作废）:
+ * 卡片标题/正文预览是笔记内容预览,字体取该篇笔记自身存的阅读字体键——"default"只解析为
+ * 系统默认字体,绝不回落到主题字体(themeFontKey)。调用方用 rememberFontFamily 拿到家族+字重,
+ * 再套在卡片原有的字号层级上(卡片不照搬阅读页字号,字号 kb 仍是卡片排版)。
+ */
+fun readingCardFontKey(noteFontKey: String): String = noteFontKey.ifBlank { "default" }
+
+/**
+ * 2.5.1.5: 主页卡片内容字的有效色,镜像阅读页普通笔记的取色,但排除两层主题兜底——
+ * 没自选过字色(哨兵 #1F1E1D)时阅读页会先用自定义主题字色,卡片改用该篇纸自带字色
+ * ([paperTextColor]);自选字色按 "#RRGGBB" 解析;最后按阅读页同一条笔记内翻色
+ * (readableInk 对该篇阅读底色判定),保证在该篇纸面上可读。不读主题字体颜色字面值,
+ * 不按卡片材质/首页底色翻色——透明卡上是否可读由用户选的材质与该篇阅读色决定,见回报冲突点。
+ */
+fun readingCardTextColor(fontColorHex: String, paperTextColor: Color, readingGround: Color): Color {
+    val selected = if (fontColorHex.equals("#1F1E1D", ignoreCase = true)) {
+        paperTextColor
+    } else {
+        try {
+            val clean = fontColorHex.trim().removePrefix("#")
+            val argb = when (clean.length) {
+                6 -> "FF$clean"
+                8 -> clean
+                else -> return readableInk(paperTextColor, readingGround)
+            }
+            Color(argb.toLong(16))
+        } catch (_: Exception) {
+            paperTextColor
+        }
+    }
+    return readableInk(selected, readingGround)
+}
 
 /**
  * 2.4.9.8: width of the icon outline in density-independent units — one thin step. Offset copies of the

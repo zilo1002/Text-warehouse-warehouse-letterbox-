@@ -94,6 +94,8 @@ import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.formatDate
@@ -287,13 +289,16 @@ internal fun LetterTable(
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val (titlePaper, titlePaperText) = backgroundColors(note.backgroundKey)
+                        val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
+                        val titleInk = readingCardTextColor(note.fontColorHex, titlePaperText, titlePaper)
                         val thumb = if (hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) rememberPhotoBackdrop(note.envelopeBackgroundPath, TABLE_THUMB_PX) else null
                         if (thumb != null) {
                             // 表格 keeps its dense rows: the uploaded background is only a small square before the title.
                             Box(Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).photoBackground(thumb, Color.Transparent, note.envelopeCropX, note.envelopeCropY))
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(highlightedTitle(note, searchTerms), Modifier.width(if (thumb != null) titleWidth - 26.dp else titleWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(highlightedTitle(note, searchTerms), Modifier.width(if (thumb != null) titleWidth - 26.dp else titleWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = readingFamily, fontWeight = readingWeight), color = titleInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         for (f in columns) {
                             val w = Modifier.width(columnWidth(f))
                             when (f.id) {

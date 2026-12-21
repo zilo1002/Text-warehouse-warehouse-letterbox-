@@ -47,6 +47,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.UserTheme
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -122,10 +124,12 @@ internal fun HomeTopBar(
             // 2.4.9.7 方案 A: 纸笺极简 brings the 32sp serif title + month/count line; other themes keep the 28sp title alone.
             val paperMinimal = CangxiaPalettes.current.isPaperMinimal
             Column(modifier = Modifier.padding(start = 8.dp)) {
-                Text(
+                ThemeText(
                     text = stringResource(R.string.home_title),
                     style = if (paperMinimal) MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp) else MaterialTheme.typography.displaySmall,
                     color = CangxiaInkOnThemeBackdrop,
+                    backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                    chosenOutline = CangxiaPalettes.current.outlineColor,
                 )
                 if (paperMinimal && paperMinimalSubtitle != null) {
                     Text(
@@ -214,7 +218,7 @@ internal fun HomeTopBar(
                 IconButton(onClick = onExitSelection) {
                     Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = CangxiaInkOnThemeBackdrop)
                 }
-                Text(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop)
+                ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop, backgroundForOutline = UserTheme.currentBackdropEffectiveColor(), chosenOutline = CangxiaPalettes.current.outlineColor)
                 androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { Text(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all)) }
                 IconButton(onClick = onDeleteSelected) {
                     Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)

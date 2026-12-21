@@ -1210,8 +1210,20 @@
     <string name="user_theme_font_choose">フォントを選ぶ</string>
     <string name="user_theme_font_follow_base">基本テーマに従う</string>
     <string name="user_theme_text_color">文字色</string>
-    <string name="user_theme_text_color_hint">画面の文字色です。実際の背景で読みにくい場合は表示時に読みやすい側へ自動で切り替わります。保存した色は変わりません。</string>
+    <string name="user_theme_text_color_hint">画面の文字色です。ノートの外では選んだ色のまま表示されます。実際の背景で読みにくい場合は、色を反転せず細い輪郭が描かれます。保存した色は変わりません。</string>
     <string name="user_theme_text_follow_base">基本の墨色に従う</string>
+    <string name="user_theme_glass">ガラスぼかし</string>
+    <string name="user_theme_glass_hint">背景のフロストガラスは背景と写真を柔らかくします。濃度が高いほどぼやけます。カードをガラスにする場合も同じ濃度を使います。</string>
+    <string name="user_theme_glass_background">背景のフロストガラス</string>
+    <string name="user_theme_glass_intensity">濃度：%1$d%%</string>
+    <string name="user_theme_card_material">カードの質感</string>
+    <string name="user_theme_card_material_hint">単色は通常のカード面、ガラスは半透明、透明は文字だけ表示します。</string>
+    <string name="user_theme_card_solid">単色</string>
+    <string name="user_theme_card_glass">ガラス</string>
+    <string name="user_theme_card_transparent">透明</string>
+    <string name="user_theme_outline">輪郭の色</string>
+    <string name="user_theme_outline_hint">テーマ文字が実際の背景で読みにくいときだけ輪郭を描きます。未選択の場合は背景に合わせて自動で濃淡が変わります。ノート内の文字には影響しません。</string>
+    <string name="user_theme_outline_auto">自動（背景に合わせる）</string>
     <!-- 2.3.0 -->
     <string name="export_menu">エクスポート</string>
     <string name="export_choose_hint">形式を選んでください。PDF は用紙を選んでプレビューできます。</string>

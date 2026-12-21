@@ -96,6 +96,13 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.readingCardFontKey
+import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.opaqueOver
+import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
+import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.tr
 
@@ -163,13 +170,21 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
     val border = if (photo != null) ink.copy(alpha = .4f) else CangxiaBorder
     val accent = CangxiaAccent
     val shape = RoundedCornerShape(10.dp)
-    val (family, weight) = rememberFontFamily(note.fontFamily)
+    // 2.5.1.5: without its own picture the grid card takes the theme's card fill (solid/glass/
+    // transparent); lettering then floats on that fill over the backdrop, judged for outline
+    // against the composited ground. A letter's own picture keeps its paper and palette text.
+    val palette = CangxiaPalettes.current
+    val cardSurface = if (photo == null) themeCardSurfaceColor(palette) else CangxiaPaper
+    val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
+    // 纠正口径: 内容字镜像阅读字体/有效色; ink/muted 仍供日期等 meta 与边框。
+    val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
+    val contentInk = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
     Column(
         Modifier
             .fillMaxWidth()
             .height(GridCardHeight)
             .clip(shape)
-            .background(CangxiaPaper)
+            .background(cardSurface)
             .cardPhoto(photo)
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) accent else border, shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
@@ -197,13 +212,13 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
                     highlightedTitle(note, searchTerms),
                     style = MaterialTheme.typography.titleSmall,
                     fontFamily = family, fontWeight = if (weight == FontWeight.Normal) FontWeight.SemiBold else weight,
-                    color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    color = contentInk, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 val preview = highlightedPreview(note, searchTerms)
                 if (preview.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     // Fixed cell: the preview takes what is left and ends in an ellipsis.
-                    Text(preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = ink.copy(alpha = .86f), maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, fontWeight = weight, color = contentInk.copy(alpha = .86f), maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
             }
             LetterSideThumb(attachments, GridThumbSize, Modifier.padding(start = 8.dp, top = 2.dp))
@@ -284,12 +299,18 @@ private fun WaterfallCard(
     onLongClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
-    val (family, weight) = rememberFontFamily(note.fontFamily)
+    val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     val colors = rememberWaterfallTint(tintSource)
     // Only the colours change when the tint arrives (never the size), and they fade in instead of jumping.
-    val background by animateColorAsState(colors?.let { Color(it.background) } ?: CangxiaPaper, tween(220), label = "waterfallTint")
-    val titleColor by animateColorAsState(colors?.let { Color(it.text) } ?: CangxiaInk, tween(220), label = "waterfallTitle")
-    val bodyColor by animateColorAsState(colors?.let { Color(it.body) } ?: CangxiaInk.copy(alpha = .86f), tween(220), label = "waterfallBody")
+    // 2.5.1.5: with no picture tint the card body takes the theme's card fill; a tinted letter
+    // keeps its picture-derived colours and gets no theme outline ground (null below).
+    val palette = CangxiaPalettes.current
+    val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
+    val contentInk = readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
+    val fallbackSurface = themeCardSurfaceColor(palette)
+    val background by animateColorAsState(colors?.let { Color(it.background) } ?: fallbackSurface, tween(220), label = "waterfallTint")
+    val titleColor by animateColorAsState(colors?.let { Color(it.text) } ?: contentInk, tween(220), label = "waterfallTitle")
+    val bodyColor by animateColorAsState(colors?.let { Color(it.body) } ?: contentInk.copy(alpha = .86f), tween(220), label = "waterfallBody")
     val mutedColor by animateColorAsState(colors?.let { Color(it.muted) } ?: CangxiaMuted, tween(220), label = "waterfallMuted")
     val edge = colors?.let { Color(it.text).copy(alpha = .16f) } ?: CangxiaBorder
     Box(Modifier.fillMaxWidth()) {
@@ -315,7 +336,7 @@ private fun WaterfallCard(
                 if (preview.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, color = bodyColor,
+                        preview, style = MaterialTheme.typography.bodySmall, fontFamily = family, fontWeight = weight, color = bodyColor,
                         maxLines = if (cover != null) WATERFALL_COVER_PREVIEW_LINES else WATERFALL_MAX_PREVIEW_LINES,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -410,17 +431,23 @@ internal fun LetterCards(
 private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val (paper, paperText) = remember(note.backgroundKey) { backgroundColors(note.backgroundKey) }
-    val ink = photo?.palette?.text ?: paperText
-    val muted = photo?.palette?.muted ?: paperText.copy(alpha = .7f)
+    // 2.5.1.5: a plain-paper big card takes the theme's card fill and literal theme ink (like the
+    // list card); the letter's own paper colour or picture keeps its colours and gets no outline.
+    val palette = CangxiaPalettes.current
+    val themedPlain = photo == null && note.backgroundKey == "paper"
+    val cardSurface = if (themedPlain) themeCardSurfaceColor(palette) else paper
+    // 纠正口径: 大卡片没有照片时内容字同样镜像阅读有效色,不再取主题墨色; muted(meta) 保持原口径。
+    val ink = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperText, paper)
+    val muted = photo?.palette?.muted ?: if (themedPlain) palette.muted else paperText.copy(alpha = .7f)
     val shape = RoundedCornerShape(20.dp)
-    val (family, weight) = rememberFontFamily(note.fontFamily)
+    val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     Column(
         Modifier
             .widthIn(max = CardsMaxWidth)
             .fillMaxWidth()
             .shadow(if (isSelected) 1.dp else 4.dp, shape, clip = false)
             .clip(shape)
-            .background(paper)
+            .background(cardSurface)
             .cardPhoto(photo)
             .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) CangxiaAccent else CangxiaBorder.copy(alpha = .7f), shape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
@@ -444,7 +471,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
                 val preview = highlightedPreview(note, searchTerms)
                 if (preview.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Text(preview, style = MaterialTheme.typography.bodyLarge, fontFamily = family, color = ink.copy(alpha = .88f), lineHeight = 26.sp, maxLines = CARDS_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
+                    Text(preview, style = MaterialTheme.typography.bodyLarge, fontFamily = family, fontWeight = weight, color = ink.copy(alpha = .88f), lineHeight = 26.sp, maxLines = CARDS_PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
                 }
             }
             LetterSideThumb(attachments, CardsThumbSize, Modifier.padding(start = 14.dp, top = 4.dp))
@@ -499,7 +526,7 @@ private fun FeedItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val (family, weight) = rememberFontFamily(note.fontFamily)
+    val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     val edited = isMeaningfullyEdited(note)
     val date = remember(note.createdAt, now) { feedDateLabel(note.createdAt, now) }
     var overflowing by remember(note.id) { mutableStateOf(false) }
@@ -507,6 +534,9 @@ private fun FeedItem(
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val ink = photo?.palette?.text ?: CangxiaInk
     val muted = photo?.palette?.muted ?: CangxiaMuted
+    // 纠正口径: 动态条的标题/正文是内容预览,镜像阅读字体与有效色; 作者行/日期仍是界面 meta,保持 ink/muted。
+    val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
+    val contentInk = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
     Row(
         Modifier
             .fillMaxWidth()
@@ -540,7 +570,7 @@ private fun FeedItem(
                 style = MaterialTheme.typography.headlineSmall,
                 fontFamily = family,
                 fontWeight = if (weight == FontWeight.Normal) FontWeight.Bold else weight,
-                color = ink,
+                color = contentInk,
                 lineHeight = 34.sp,
             )
             val preview = highlightedPreview(note, searchTerms)
@@ -550,7 +580,8 @@ private fun FeedItem(
                     preview,
                     style = MaterialTheme.typography.bodyLarge,
                     fontFamily = family,
-                    color = ink.copy(alpha = .88f),
+                    fontWeight = weight,
+                    color = contentInk.copy(alpha = .88f),
                     lineHeight = 32.sp,
                     maxLines = 4,
                     overflow = TextOverflow.Clip,

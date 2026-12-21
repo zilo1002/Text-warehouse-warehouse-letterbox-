@@ -125,10 +125,73 @@ class OnlineUpdateTest {
         assertTrue(
             UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
         )
-        // Silent-check throttle: once a day.
-        UpdateNotice.recordSilentCheck(context, 20_000L)
-        assertFalse(UpdateNotice.shouldRunSilentCheck(context, 20_000L))
-        assertTrue(UpdateNotice.shouldRunSilentCheck(context, 20_001L))
+        // Silent-check throttle (2.5.1.5): a short interval from the last successful fetch, not once
+        // a day — a release published later the same day must be discoverable without a manual tap.
+        val checkedAt = 1_700_000_000_000L
+        UpdateNotice.recordSilentCheck(context, checkedAt)
+        assertFalse(UpdateNotice.shouldRunSilentCheck(context, checkedAt))
+        assertFalse(UpdateNotice.shouldRunSilentCheck(context, checkedAt + UpdateNotice.SILENT_CHECK_INTERVAL_MS - 1))
+        assertTrue(UpdateNotice.shouldRunSilentCheck(context, checkedAt + UpdateNotice.SILENT_CHECK_INTERVAL_MS))
+        // One hour later is still the same local day, and a check may run again.
+        assertTrue(UpdateNotice.shouldRunSilentCheck(context, checkedAt + 60L * 60L * 1000L))
+        prefs.edit().clear().commit()
+    }
+
+    @Test
+    fun redDotLightsBeforeAnyTapAndOnlyInstallExtinguishesIt() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val installed = "2.5.1.4"
+        // Nothing discovered yet: no dot anywhere.
+        assertFalse(UpdateNotice.shouldShowRedDot(installed, UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        // Silent check discovers 2.5.1.5 before the user taps 检查更新 or download: dot lights from
+        // the persisted pending version alone (this is what all three dots read).
+        UpdateNotice.recordDiscovered(context, "2.5.1.5")
+        assertTrue(UpdateNotice.shouldShowRedDot(installed, UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        // A failed check makes no writes (the UI returns without recording or clearing), so the known
+        // pending update and its dot survive a failure untouched.
+        assertEquals("2.5.1.5", UpdateNotice.pendingVersion(context))
+        assertTrue(UpdateNotice.shouldShowRedDot(installed, UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        // Tapping check / starting download does not clear pending: even recording `seen` (the 2.5.0
+        // dialog-open path) leaves the dot lit while 2.5.1.5 is not installed.
+        UpdateNotice.recordSeen(context, "2.5.1.5")
+        assertEquals("2.5.1.5", UpdateNotice.pendingVersion(context))
+        assertTrue(UpdateNotice.shouldShowRedDot(installed, UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        // Restart: re-reading the persisted values still lights the dot until the new version is installed.
+        assertTrue(UpdateNotice.shouldShowRedDot(installed, UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        // Actually installed 2.5.1.5 (or anything newer): all dots go out together.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.1.5", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.1.6", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        prefs.edit().clear().commit()
+    }
+
+    @Test
+    fun successfulUpToDateCheckClearsStaleSeenFallback() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        // Legacy 2.5.0 `seen` alone can light the dot while it is newer than the installed app.
+        UpdateNotice.recordSeen(context, "2.5.1.5")
+        assertTrue(UpdateNotice.shouldShowRedDot("2.5.1.4", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        // A successful check that finds nothing newer forgets both records, so no stale dot remains.
+        // (clearPending alone would leave the seen fallback lit.)
+        UpdateNotice.clearDiscovered(context)
+        assertNull(UpdateNotice.pendingVersion(context))
+        assertNull(UpdateNotice.seenVersion(context))
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.1.4", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)))
+        prefs.edit().clear().commit()
+    }
+
+    @Test
+    fun legacyDailySilentGateDoesNotSuppressFirstShortThrottledCheck() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        // Pre-2.5.1.5 installs recorded only an epoch-day under the old key; the new millisecond gate
+        // ignores it, so the first check after upgrading runs instead of waiting for a new day.
+        prefs.edit().putLong("update_last_silent_check_day", 20_000L).commit()
+        assertTrue(UpdateNotice.shouldRunSilentCheck(context, 1_700_000_000_000L))
         prefs.edit().clear().commit()
     }
 

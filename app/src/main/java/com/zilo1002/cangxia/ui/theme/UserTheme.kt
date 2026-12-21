@@ -41,11 +41,26 @@ data class UserThemeConfig(
     val fontFamily: String = "",
     /** 2.4.9.8: text colour (ARGB) chosen for the theme; null (absent) = follow the base theme's ink. */
     val textColor: Int? = null,
+    /** 2.5.1.5: 毛玻璃背景开关. Absent in archives saved before 2.5.1.5 = off (the old look). */
+    val glassEnabled: Boolean = false,
+    /** 2.5.1.5: 毛玻璃浓度 0..1 (absent = .5). */
+    val glassIntensity: Float = .5f,
+    /** 2.5.1.5: card fill as a fixed stored string — "" (absent = legacy: the base theme's own
+     *  card look, e.g. a frosted-based saved theme stays glass), else "solid"/"glass"/"transparent". */
+    val cardMaterial: String = "",
+    /** 2.5.1.5: outline colour (ARGB) chosen for theme text; null (absent) = automatic dark/light
+     *  by ground. Only written when the writer actually picked one, so old archives stay untouched. */
+    val outlineColor: Int? = null,
 ) {
     fun encode(): String = JSONObject().put("base", base).put("accent", accent).put("image", image).put("transparency", transparency.toDouble())
-        .put("fontFamily", fontFamily).apply { if (textColor != null) put("textColor", textColor) }.toString()
+        .put("fontFamily", fontFamily).put("glassEnabled", glassEnabled).put("glassIntensity", glassIntensity.toDouble()).put("cardMaterial", cardMaterial)
+        .apply { if (textColor != null) put("textColor", textColor) }
+        .apply { if (outlineColor != null) put("outlineColor", outlineColor) }.toString()
 
     companion object {
+        /** 2.5.1.5: the only stored card-material strings (fixed words, never enum names). */
+        private val CARD_MATERIALS = setOf("solid", "glass", "transparent")
+
         fun parse(raw: String?): UserThemeConfig? = runCatching {
             if (raw.isNullOrBlank()) return null
             val o = JSONObject(raw)
@@ -58,6 +73,12 @@ data class UserThemeConfig(
                 // (follow the base theme) — the old theme itself is kept exactly as it was.
                 fontFamily = o.optString("fontFamily", ""),
                 textColor = if (!o.has("textColor") || o.isNull("textColor")) null else o.optInt("textColor"),
+                // 2.5.1.5: archives saved before glass/cards/outlines existed parse to the defaults
+                // (glass off, legacy card look, automatic outline colour) — appearance unchanged.
+                glassEnabled = o.optBoolean("glassEnabled", false),
+                glassIntensity = o.optDouble("glassIntensity", .5).toFloat().coerceIn(0f, 1f),
+                cardMaterial = o.optString("cardMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
+                outlineColor = if (!o.has("outlineColor") || o.isNull("outlineColor")) null else o.optInt("outlineColor"),
             )
         }.getOrNull()
     }
@@ -88,6 +109,21 @@ object UserTheme {
     var imageAverageColor by mutableStateOf<Color?>(null)
         private set
 
+    /**
+     * 2.5.1.5: the colour actually behind text that sits directly on the home backdrop right now —
+     * the current palette's background with the user picture's average colour blended over it at
+     * its real transparency (built-in themes have no picture). Used to judge whether outside-note
+     * theme text needs its fine outline; the text colour itself is never changed by the judgement.
+     */
+    fun currentBackdropEffectiveColor(): Color {
+        val palette = CangxiaPalettes.current
+        return if (palette.key == KEY) {
+            themeEffectiveBackdropColor(palette.background, imageAverageColor, config?.transparency ?: 1f)
+        } else {
+            palette.background.copy(alpha = 1f)
+        }
+    }
+
     /** The ink to display on the theme backdrop + picture for [palette] (see [themeBackdropInk]). */
     fun backdropInk(palette: CangxiaPaletteOption = CangxiaPalettes.current): Color =
         themeBackdropInk(
@@ -109,14 +145,28 @@ object UserTheme {
         val base = CangxiaPalettes.options.firstOrNull { it.key == cfg.base } ?: CangxiaPalettes.options.first()
         val set = buttonSet(Color(cfg.accent), base)
         val chosenInk = cfg.textColor?.let { Color(it) }
+        // 2.5.1.5: an explicitly picked card fill wins; archives without one (cardMaterial "")
+        // keep the base theme's own card look exactly (frosted-based saved themes stay glass).
+        val material = when (cfg.cardMaterial) {
+            "glass" -> ThemeCardMaterial.GLASS
+            "transparent" -> ThemeCardMaterial.TRANSPARENT
+            "solid" -> ThemeCardMaterial.SOLID
+            else -> base.card.effectiveMaterial
+        }
         return base.copy(
             key = KEY, nameRes = R.string.palette_user,
             ink = chosenInk ?: base.ink,
             themeFontKey = cfg.fontFamily.takeIf { it.isNotBlank() && it != "default" } ?: "",
             themeTextColor = chosenInk,
+            glassEnabled = cfg.glassEnabled,
+            glassIntensity = cfg.glassIntensity.coerceIn(0f, 1f),
+            outlineColor = cfg.outlineColor?.let { Color(it) },
             accent = set.accent, accentDark = set.accentDark, accentSoft = set.accentSoft,
             pattern = if (hasImage) ThemePattern.NONE else base.pattern,
-            card = base.card.copy(onAccent = set.onAccent, stripe = base.card.stripe.map { set.accent }),
+            card = base.card.copy(
+                onAccent = set.onAccent, stripe = base.card.stripe.map { set.accent },
+                glass = material == ThemeCardMaterial.GLASS, material = material,
+            ),
         )
     }
 

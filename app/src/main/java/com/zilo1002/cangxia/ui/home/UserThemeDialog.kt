@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,7 +55,14 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.UserThemeConfig
+import com.zilo1002.cangxia.ui.theme.ThemeCardMaterial
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.glassWashAlpha
+import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
+import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
+import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
+import com.zilo1002.cangxia.ui.theme.themeGlassBlur
 import com.zilo1002.cangxia.ui.theme.themePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
@@ -108,6 +116,16 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
     val previewInkOnBackground = palette.ink
     val previewInkOnPaper = palette.ink
     val (previewFontFamily, _) = rememberFontFamily(palette.themeFontKey.ifBlank { "default" })
+    // 2.5.1.5: 预览实际底色与首页一致——毛玻璃开关时先把纸色洗在底色上，再叠背景图平均色(按透明度)；
+    // 样例卡底色按所选卡片材质取，描边只按实际可见底判定，选中色本身不翻。
+    val previewGlassWashed = if (palette.glassEnabled) {
+        opaqueOver(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)), palette.background.copy(alpha = 1f))
+    } else {
+        palette.background.copy(alpha = 1f)
+    }
+    val previewGround = themeEffectiveBackdropColor(previewGlassWashed, pictureAverage, cfg.transparency)
+    val previewCardSurface = themeCardSurfaceColor(palette)
+    val previewCardGround = opaqueOver(previewCardSurface, previewGround)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding(),
@@ -120,20 +138,20 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
             // Live preview: the home backdrop, the picture, a letter card, a chip and the + button in the chosen colours.
             Box(
                 Modifier.padding(16.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp))
-                    .themeBackdrop(palette).themePicture(picture, cfg.transparency)
+                    .themeGlassBlur(palette).themeBackdrop(palette).themePicture(picture, cfg.transparency)
                     .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             ) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = 18.sp)
+                    ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = 18.sp, backgroundForOutline = previewGround, chosenOutline = palette.outlineColor)
                     Spacer(Modifier.height(8.dp))
                     Text(
                         tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontSize = 12.sp,
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(palette.accent).padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                     Spacer(Modifier.height(10.dp))
-                    Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(palette.paper).padding(12.dp)) {
-                        Text(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = 15.sp)
-                        Text(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = 12.sp)
+                    Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(previewCardSurface).padding(12.dp)) {
+                        ThemeText(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = 15.sp, backgroundForOutline = previewCardGround, chosenOutline = palette.outlineColor)
+                        ThemeText(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = 12.sp, backgroundForOutline = previewCardGround, chosenOutline = palette.outlineColor)
                     }
                 }
                 Box(
@@ -153,6 +171,46 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                 if (cfg.image.isNotEmpty()) {
                     Text(tr(R.string.user_theme_transparency, (cfg.transparency * 100).toInt()), fontSize = 13.sp)
                     Slider(value = cfg.transparency, onValueChange = { cfg = cfg.copy(transparency = it) }, valueRange = 0f..1f)
+                }
+                Spacer(Modifier.height(16.dp))
+                // 2.5.1.5 毛玻璃: 背景开关 + 浓度(始终可调,玻璃卡也用它定填充透明度);只改显示不改已存图片/透明度值。
+                Text(tr(R.string.user_theme_glass), style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.user_theme_glass_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Switch(checked = cfg.glassEnabled, onCheckedChange = { cfg = cfg.copy(glassEnabled = it) })
+                    Text(tr(R.string.user_theme_glass_background))
+                }
+                Text(tr(R.string.user_theme_glass_intensity, (cfg.glassIntensity * 100).toInt()), fontSize = 13.sp)
+                Slider(value = cfg.glassIntensity, onValueChange = { cfg = cfg.copy(glassIntensity = it) }, valueRange = 0f..1f)
+                Spacer(Modifier.height(12.dp))
+                // 2.5.1.5 卡片材质: 实色/毛玻璃/透明三选一; 未选过的新字段为空时按解析后的实际材质高亮(旧存档样子不变),点选才写入显式值。
+                Text(tr(R.string.user_theme_card_material), style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.user_theme_card_material_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val materialOptions = listOf(
+                        ThemeCardMaterial.SOLID to R.string.user_theme_card_solid,
+                        ThemeCardMaterial.GLASS to R.string.user_theme_card_glass,
+                        ThemeCardMaterial.TRANSPARENT to R.string.user_theme_card_transparent,
+                    )
+                    for ((material, labelRes) in materialOptions) {
+                        val selected = palette.card.effectiveMaterial == material
+                        Box(
+                            Modifier.clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable {
+                                    cfg = cfg.copy(cardMaterial = when (material) {
+                                        ThemeCardMaterial.SOLID -> "solid"
+                                        ThemeCardMaterial.GLASS -> "glass"
+                                        ThemeCardMaterial.TRANSPARENT -> "transparent"
+                                    })
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Text(tr(labelRes), fontSize = 13.sp, color = if (selected) palette.card.onAccent ?: palette.ink else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(tr(R.string.user_theme_buttons), style = MaterialTheme.typography.titleSmall)
@@ -229,6 +287,38 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                 )
                 if (cfg.textColor != null) {
                     TextButton(onClick = { cfg = cfg.copy(textColor = null) }) { Text(tr(R.string.user_theme_text_follow_base)) }
+                }
+                Spacer(Modifier.height(16.dp))
+                // 2.5.1.5 描边颜色自选: 只在主题字体与实际底色对比不足时才画(自动黑/白随底色,或这里选的颜色);
+                // 不改字体颜色本身,也不进笔记内(笔记内仍是 2.5.1.4 自动翻色)。从没选过 = 自动。
+                Text(tr(R.string.user_theme_outline), style = MaterialTheme.typography.titleSmall)
+                Text(tr(R.string.user_theme_outline_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    val outlinePresets = listOf(
+                        0xFF1F1E1D.toInt(), 0xFFFFFFFF.toInt(), 0xFFD64541.toInt(), 0xFFD97757.toInt(),
+                        0xFFD9A13D.toInt(), 0xFF3F7D5C.toInt(), 0xFF587397.toInt(), 0xFF7B5EA7.toInt(),
+                    )
+                    outlinePresets.forEach { c ->
+                        val isChosen = cfg.outlineColor != null && (cfg.outlineColor!! and 0xFFFFFF) == (c and 0xFFFFFF)
+                        Box(
+                            Modifier.size(34.dp).clip(CircleShape).background(Color(c))
+                                .border(if (isChosen) 3.dp else 0.dp, palette.ink, CircleShape)
+                                .clickable { cfg = cfg.copy(outlineColor = c) },
+                        )
+                    }
+                }
+                val outlineHsl = remember(cfg.outlineColor) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(cfg.outlineColor ?: 0xFF1F1E1D.toInt(), it) } }
+                Text(tr(R.string.user_theme_hue), fontSize = 13.sp)
+                Slider(value = outlineHsl[0], valueRange = 0f..360f, onValueChange = { h ->
+                    cfg = cfg.copy(outlineColor = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, outlineHsl[1].coerceAtLeast(.35f), outlineHsl[2])))
+                })
+                Text(tr(R.string.user_theme_lightness), fontSize = 13.sp)
+                Slider(value = outlineHsl[2], valueRange = .2f..0.75f, onValueChange = { l ->
+                    cfg = cfg.copy(outlineColor = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(outlineHsl[0], outlineHsl[1], l)))
+                })
+                if (cfg.outlineColor != null) {
+                    TextButton(onClick = { cfg = cfg.copy(outlineColor = null) }) { Text(tr(R.string.user_theme_outline_auto)) }
                 }
                 Spacer(Modifier.height(24.dp))
             }

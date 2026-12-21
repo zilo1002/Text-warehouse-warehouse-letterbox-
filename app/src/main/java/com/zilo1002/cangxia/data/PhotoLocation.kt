@@ -2,8 +2,11 @@ package com.zilo1002.cangxia.data
 
 import android.content.Context
 import android.location.Geocoder
+import android.os.Build
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A place carried by a photo (its EXIF GPS) and/or resolved to a readable name. (0, 0) is "no place". */
 data class PhotoLocation(
@@ -108,14 +111,30 @@ object PhotoLocationStore {
     /** Best readable name for [location] from the system geocoder; "" when it cannot answer. Call off the main thread. */
     fun resolvePlaceName(context: Context, location: PhotoLocation): String {
         if (!location.hasCoordinates) return ""
-        return try {
-            @Suppress("DEPRECATION")
-            val results = Geocoder(context, Locale.getDefault()).getFromLocation(location.lat, location.lng, 1)
-            val address = results?.firstOrNull() ?: return ""
-            placeLabel(listOf(address.locality, address.subLocality, address.adminArea, address.countryName, address.featureName))
+        // 2.5.1.5: API 33+ uses the listener form (the synchronous getFromLocation is deprecated
+        // there and can block/fail silently); below 33 the synchronous call stays. Either way a
+        // failure yields "" and callers fall back to coordinates, never a blank place.
+        val results: List<android.location.Address>? = try {
+            val geocoder = Geocoder(context, Locale.getDefault())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val latch = CountDownLatch(1)
+                var got: List<android.location.Address>? = null
+                var failed = false
+                geocoder.getFromLocation(location.lat, location.lng, 1, object : Geocoder.GeocodeListener {
+                    override fun onGeocode(addresses: List<android.location.Address>) { got = addresses; latch.countDown() }
+                    override fun onError(errorMessage: String?) { failed = true; latch.countDown() }
+                })
+                latch.await(8, TimeUnit.SECONDS)
+                if (failed) null else got
+            } else {
+                @Suppress("DEPRECATION")
+                geocoder.getFromLocation(location.lat, location.lng, 1)
+            }
         } catch (_: Exception) {
-            ""
+            null
         }
+        val address = results?.firstOrNull() ?: return ""
+        return placeLabel(listOf(address.locality, address.subLocality, address.adminArea, address.countryName, address.featureName))
     }
 
     fun placeLabel(parts: List<String?>): String =

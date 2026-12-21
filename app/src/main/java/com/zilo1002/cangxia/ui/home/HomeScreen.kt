@@ -92,7 +92,14 @@ import androidx.compose.runtime.saveable.listSaver
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.editor.features.backgroundColors
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
+import com.zilo1002.cangxia.ui.theme.readingCardFontKey
+import com.zilo1002.cangxia.ui.theme.readingCardTextColor
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
+import com.zilo1002.cangxia.ui.theme.themeGlassBlur
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.userThemePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
@@ -210,24 +217,37 @@ fun HomeScreen(
         timelineGranularity = option
         timelineGranularityPreference.remember(option)
     }
-    // 2.5.1.1 三级红点: the daily silent check now runs when the home screen first appears, so the
-    // ☰ button and the drawer entry can light up before 关于仓匣 is ever opened. A failed check
-    // leaves the persisted versions untouched and cannot light a dot.
+    // 2.5.1.1 三级红点: the silent check runs when the home screen appears, so the ☰ button and the
+    // drawer entry can light up before 关于仓匣 is ever opened. 2.5.1.5: it also re-runs on ON_RESUME
+    // (returning to a still-composed home screen), is throttled only by a short interval from the last
+    // successful fetch, and records that timestamp only after a successful fetch — a release published
+    // later the same day is therefore discovered without any tap, and a failed check neither lights a
+    // dot nor clears a known pending one.
     val installedUpdateVersion = remember { com.zilo1002.cangxia.data.UpdateNotice.installedVersion(context) }
     var pendingUpdateVersion by remember { mutableStateOf(com.zilo1002.cangxia.data.UpdateNotice.pendingVersion(context)) }
     var seenUpdateVersion by remember { mutableStateOf(com.zilo1002.cangxia.data.UpdateNotice.seenVersion(context)) }
     val showUpdateRedDot = com.zilo1002.cangxia.data.UpdateNotice.shouldShowRedDot(installedUpdateVersion, pendingUpdateVersion, seenUpdateVersion)
-    LaunchedEffect(Unit) {
-        val today = LocalDate.now().toEpochDay()
-        if (!com.zilo1002.cangxia.data.UpdateNotice.shouldRunSilentCheck(context, today)) return@LaunchedEffect
-        com.zilo1002.cangxia.data.UpdateNotice.recordSilentCheck(context, today)
+    var silentCheckTick by remember { mutableIntStateOf(0) }
+    val updateLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(updateLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) silentCheckTick++
+        }
+        updateLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { updateLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(silentCheckTick) {
+        if (silentCheckTick == 0) return@LaunchedEffect
+        if (!com.zilo1002.cangxia.data.UpdateNotice.shouldRunSilentCheck(context, System.currentTimeMillis())) return@LaunchedEffect
         val release = withContext(Dispatchers.IO) { runCatching { com.zilo1002.cangxia.data.OnlineUpdate.fetchLatest(context) }.getOrNull() } ?: return@LaunchedEffect
+        com.zilo1002.cangxia.data.UpdateNotice.recordSilentCheck(context, System.currentTimeMillis())
         if (com.zilo1002.cangxia.data.compareVersionNames(release.versionName, installedUpdateVersion) > 0) {
             com.zilo1002.cangxia.data.UpdateNotice.recordDiscovered(context, release.versionName)
             pendingUpdateVersion = release.versionName
         } else {
-            com.zilo1002.cangxia.data.UpdateNotice.clearPending(context)
+            com.zilo1002.cangxia.data.UpdateNotice.clearDiscovered(context)
             pendingUpdateVersion = null
+            seenUpdateVersion = null
         }
     }
     // 2.5.1.1 timeline phone place: refreshed only when the settings switch is on. 2.5.1.2: the
@@ -242,6 +262,10 @@ fun HomeScreen(
     var placeManualText by remember { mutableStateOf("") }
     var placeManualError by remember { mutableStateOf<String?>(null) }
     var placeManualBusy by remember { mutableStateOf(false) }
+    // 2.5.1.5 手机定位修复: explicit re-fetch ticks. The refresh effect below used to key only on
+    // (syncEnabled, source) — granting permission or re-picking the phone in the chooser set the
+    // same values, the effect never re-ran, and no fresh position was ever fetched.
+    var timelinePlaceRefreshTick by remember { mutableIntStateOf(0) }
     val timelinePlacePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
@@ -249,6 +273,7 @@ fun HomeScreen(
             com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, true)
             timelineSyncEnabled = true
             timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+            timelinePlaceRefreshTick++
         } else {
             com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, false)
             timelineSyncEnabled = false
@@ -260,11 +285,13 @@ fun HomeScreen(
         if (!settingsOpen) {
             timelineSyncEnabled = com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(context)
             timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+            timelinePlaceRefreshTick++
         }
     }
-    LaunchedEffect(timelineSyncEnabled, timelinePlaceChoice.source) {
+    LaunchedEffect(timelineSyncEnabled, timelinePlaceChoice.source, timelinePlaceRefreshTick) {
         deviceTimelinePlace = if (timelineSyncEnabled) {
-            withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.DevicePlaceStore.refresh(context) }
+            val explicit = timelinePlaceRefreshTick > 0
+            withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.DevicePlaceStore.refresh(context, force = explicit) }
         } else null
     }
     val effectiveTimelinePlace = com.zilo1002.cangxia.data.TimelinePlaceLogic.effective(
@@ -443,6 +470,7 @@ fun HomeScreen(
                             com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, true)
                             timelineSyncEnabled = true
                             timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+                            timelinePlaceRefreshTick++
                         } else {
                             timelinePlacePermissionLauncher.launch(
                                 arrayOf(
@@ -630,7 +658,7 @@ fun HomeScreen(
     ) {
     Scaffold(
         // 1.9.0 主题: the theme's colour and backdrop pattern behind the letters.
-        modifier = Modifier.themeBackdrop(CangxiaPalettes.current).userThemePicture(),
+        modifier = Modifier.themeGlassBlur(CangxiaPalettes.current).themeBackdrop(CangxiaPalettes.current).userThemePicture(),
         containerColor = Color.Transparent,
         topBar = {
             // 2.4.9.7 方案 A: month/count subtitle, only under 纸笺极简 (HomeTopBar double-checks the gate).
@@ -935,34 +963,42 @@ fun HomeScreen(
                             val todayLine = todayDeviceLine ?: todayFallback
                             Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                                 Row(verticalAlignment = Alignment.Bottom) {
-                                    Text(
+                                    ThemeText(
                                         todayDate.formatAs(DateStyle.MONTH_DAY),
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = CangxiaInkOnThemeBackdrop,
+                                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                        chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
                                     if (todayFestival != null) {
                                         Spacer(Modifier.width(8.dp))
-                                        Text(
+                                        ThemeText(
                                             tr(todayFestival.labelRes),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = CangxiaMuted,
                                             modifier = Modifier.padding(bottom = 4.dp),
+                                            backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                            chosenOutline = CangxiaPalettes.current.outlineColor,
                                         )
                                     }
                                 }
                                 if (todayLine != null) {
-                                    Text(
+                                    ThemeText(
                                         todayLine,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = CangxiaMuted,
-                                        modifier = Modifier.padding(top = 2.dp).clickable { placeChooserOpen = true },
+                                        modifier = Modifier.padding(top = 2.dp).clickable { if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) timelinePlaceRefreshTick++; placeChooserOpen = true },
+                                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                        chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
                                 } else {
-                                    Text(
+                                    ThemeText(
                                         tr(R.string.timeline_place_not_set),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = CangxiaAccent,
-                                        modifier = Modifier.padding(top = 2.dp).clickable { placeChooserOpen = true },
+                                        modifier = Modifier.padding(top = 2.dp).clickable { if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) timelinePlaceRefreshTick++; placeChooserOpen = true },
+                                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                        chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
                                 }
                             }
@@ -1087,7 +1123,7 @@ fun HomeScreen(
                             }
                             homeGroups(groupedNotes, homeGroup, tr(R.string.untagged)).forEach { group ->
                                 item(key = "home-group-head-${homeGroup.key}-${group.key}") {
-                                    Text(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                                    ThemeText(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), backgroundForOutline = UserTheme.currentBackdropEffectiveColor(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                 }
                                 items(group.notes, key = { "home-group-${homeGroup.key}-${group.key}-${it.id}" }) { note ->
                                     NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
@@ -1129,10 +1165,12 @@ private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.
     val line = deviceLine ?: com.zilo1002.cangxia.data.NoteWeatherStore.groupLine(group.notes)
     Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(
+            ThemeText(
                 trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = CangxiaInkOnThemeBackdrop,
+                backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                chosenOutline = CangxiaPalettes.current.outlineColor,
             )
             if (showFestival) {
                 val repDate = remember(group.key) {
@@ -1143,17 +1181,19 @@ private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.
                 val fest = repDate?.let { com.zilo1002.cangxia.data.FestivalCalendar.festivalOn(it) }
                 if (fest != null) {
                     Spacer(Modifier.width(6.dp))
-                    Text(
+                    ThemeText(
                         tr(fest.labelRes),
                         style = MaterialTheme.typography.labelMedium,
                         color = CangxiaMuted,
                         modifier = Modifier.padding(bottom = 2.dp),
+                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                        chosenOutline = CangxiaPalettes.current.outlineColor,
                     )
                 }
             }
         }
         if (line != null) {
-            Text(line, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp))
+            ThemeText(line, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp), backgroundForOutline = UserTheme.currentBackdropEffectiveColor(), chosenOutline = CangxiaPalettes.current.outlineColor)
         }
     }
 }
@@ -1187,6 +1227,10 @@ private fun TimelineNoteRow(
         if (searchTerms.isEmpty()) previewBody(note.body).ifBlank { note.title.trim() }
         else searchSnippet(searchableBody(note.body), searchTerms)
     }
+    // 纠正口径: 时间轴行内的正文预览同样镜像阅读字体/有效色; 时间与标签是 meta 不变。
+    val (rowPaper, rowPaperText) = backgroundColors(note.backgroundKey)
+    val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
+    val rowContentInk = readingCardTextColor(note.fontColorHex, rowPaperText, rowPaper)
     val previewText = if (searchTerms.isEmpty() || preview.isEmpty()) {
         androidx.compose.ui.text.AnnotatedString(preview)
     } else {
@@ -1243,7 +1287,9 @@ private fun TimelineNoteRow(
                 Text(
                     previewText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = CangxiaInkOnThemeBackdrop,
+                    fontFamily = readingFamily,
+                    fontWeight = readingWeight,
+                    color = rowContentInk,
                     maxLines = 4,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )

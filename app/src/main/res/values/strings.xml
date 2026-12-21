@@ -1217,8 +1217,20 @@
     <string name="user_theme_font_choose">Choose font</string>
     <string name="user_theme_font_follow_base">Follow base theme</string>
     <string name="user_theme_text_color">Text colour</string>
-    <string name="user_theme_text_color_hint">Interface text colour. If it is hard to read on the actual background, the display flips to the readable side; your saved choice does not change.</string>
+    <string name="user_theme_text_color_hint">Interface text colour. Outside notes it is shown exactly as picked; if it is hard to read on the actual ground, a fine outline is drawn instead of flipping the colour. Your saved choice does not change.</string>
     <string name="user_theme_text_follow_base">Follow base ink</string>
+    <string name="user_theme_glass">Frosted glass</string>
+    <string name="user_theme_glass_hint">Frosted background softens the backdrop and picture; higher strength is dreamier. Glass cards use the same strength.</string>
+    <string name="user_theme_glass_background">Frosted background</string>
+    <string name="user_theme_glass_intensity">Strength: %1$d%%</string>
+    <string name="user_theme_card_material">Card material</string>
+    <string name="user_theme_card_material_hint">Solid is the plain card face, glass is translucent, transparent shows text only.</string>
+    <string name="user_theme_card_solid">Solid</string>
+    <string name="user_theme_card_glass">Glass</string>
+    <string name="user_theme_card_transparent">Transparent</string>
+    <string name="user_theme_outline">Outline colour</string>
+    <string name="user_theme_outline_hint">An outline is drawn only when theme text is hard to read on its actual ground; unpicked means automatic dark/light by ground. Text inside notes is unaffected.</string>
+    <string name="user_theme_outline_auto">Automatic (by ground)</string>
     <!-- 2.3.0 -->
     <string name="export_menu">Export</string>
     <string name="export_choose_hint">Choose a format. PDF lets you pick the paper and preview first.</string>

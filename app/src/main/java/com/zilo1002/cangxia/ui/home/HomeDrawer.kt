@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 /** Drawer entries (1.8.8: 另存为文本文件 removed; 备份与恢复 covers it). Backup lives in one place: 备份与恢复 opens a dialog with export, restore and auto backup. */
 @Composable
@@ -46,7 +48,7 @@ internal fun HomeDrawerContent(
 ) {
     ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
         // 1.8.8: the title stays fixed at the top; only the entries below it scroll (1.8.0).
-        Text(tr(R.string.drawer_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp))
+        ThemeText(tr(R.string.drawer_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
         androidx.compose.foundation.layout.Column(
             Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 16.dp),
         ) {

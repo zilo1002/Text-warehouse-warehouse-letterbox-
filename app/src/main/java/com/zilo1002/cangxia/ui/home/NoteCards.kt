@@ -63,6 +63,14 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.readableInk
+import com.zilo1002.cangxia.ui.theme.readingCardFontKey
+import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.opaqueOver
+import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
+import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
 import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
@@ -199,13 +207,23 @@ internal fun NoteCard(
     val themedPaper = style.onAccent != null && photo == null && note.backgroundKey == "paper"
     // 2.4.9.7 方案 A: 纸笺极简 + plain paper -> borderless list row (title + date, one-line summary, thin divider). Own-colour / photo letters keep their card look.
     val paperMinimalRow = palette.isPaperMinimal && themedPaper
-    val surface = when {
-        !themedPaper -> noteSurfaceColor
-        style.glass && android.os.Build.VERSION.SDK_INT >= 31 -> Color.White.copy(alpha = .43f)
-        style.glass -> Color.White.copy(alpha = .62f)
-        else -> palette.paper
-    }
+    // 2.5.1.5: a plain-paper letter takes the theme's chosen card fill (实色 / 毛玻璃 / 透明);
+    // a letter's own colour or picture still wins. Built-ins resolve through the same helper
+    // (frosted stays glass), so their look is unchanged apart from the shared glass alpha.
+    val surface = if (themedPaper) themeCardSurfaceColor(palette) else noteSurfaceColor
+    // 2.5.1.5 outline ground: what is actually visible behind this card's theme lettering — the
+    // card fill composited over the home backdrop (+ user picture at its transparency). Null
+    // off the themed path, where the letter's own paper/photo keeps governing its text.
+    val themedCardGround = if (themedPaper) {
+        val backdrop = if (palette.key == UserTheme.KEY) {
+            themeEffectiveBackdropColor(palette.background, UserTheme.imageAverageColor, UserTheme.config?.transparency ?: 1f)
+        } else palette.background.copy(alpha = 1f)
+        opaqueOver(surface, backdrop)
+    } else null
     val noteTextColor = photo?.palette?.text ?: if (themedPaper) palette.ink else paperTextColor
+    // 2.5.1.5 纠正口径: 标题/正文预览镜像该篇阅读字体与有效色(不跟主题、无主题描边); dates/tags/meta 仍走 noteTextColor。照片背景篇阅读页用照片调色,卡片沿用照片 palette 字色。
+    val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
+    val contentTextColor = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperTextColor, noteSurfaceColor)
     val shape = RoundedCornerShape(style.cornerDp.dp)
     val highlightStyle = SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold)
     val titleText = remember(note.title, searchTerms) {
@@ -235,7 +253,9 @@ internal fun NoteCard(
                     Text(
                         text = titleText,
                         style = MaterialTheme.typography.titleLarge,
-                        color = noteTextColor,
+                        fontFamily = readingFamily,
+                        fontWeight = if (readingWeight == FontWeight.Normal) FontWeight.SemiBold else readingWeight,
+                        color = contentTextColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -252,8 +272,8 @@ internal fun NoteCard(
         } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(tr(R.string.created_at, formatDateTime(note.createdAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
+                ThemeText(tr(R.string.created_at, formatDateTime(note.createdAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, backgroundForOutline = themedCardGround, chosenOutline = palette.outlineColor)
+                ThemeText(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f), backgroundForOutline = themedCardGround, chosenOutline = palette.outlineColor)
             }
             if (style.echoIcon) EchoMark(palette.accent, Modifier.padding(end = 6.dp))
             if (style.pawMark) PawMark(readableInk(palette.accent, surface), Modifier.padding(end = 6.dp))
@@ -270,7 +290,9 @@ internal fun NoteCard(
         if (titleText.isNotEmpty()) Text(
             text = titleText,
             style = MaterialTheme.typography.titleMedium,
-            color = noteTextColor,
+            fontFamily = readingFamily,
+            fontWeight = if (readingWeight == FontWeight.Normal) FontWeight.SemiBold else readingWeight,
+            color = contentTextColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -281,7 +303,9 @@ internal fun NoteCard(
             Text(
                 text = bodyText,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (paperMinimalRow) palette.muted else noteTextColor,
+                fontFamily = readingFamily,
+                fontWeight = readingWeight,
+                color = contentTextColor,
                 maxLines = if (paperMinimalRow) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -331,10 +355,12 @@ internal fun NoteCard(
                             .border(1.dp, if (photo != null) noteTextColor.copy(alpha = .45f) else CangxiaBorder, RoundedCornerShape(12.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
-                        Text(
+                        ThemeText(
                             text = if (searchTerms.isEmpty()) AnnotatedString("#$tag") else highlightSearchMatches("#$tag", searchTerms, highlightStyle),
                             style = MaterialTheme.typography.labelMedium,
                             color = noteTextColor.copy(alpha = .78f),
+                            backgroundForOutline = themedCardGround,
+                            chosenOutline = palette.outlineColor,
                         )
                     }
                 }

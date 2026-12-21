@@ -1210,8 +1210,20 @@
     <string name="user_theme_font_choose">選擇字體</string>
     <string name="user_theme_font_follow_base">跟隨基礎配色</string>
     <string name="user_theme_text_color">字體顏色</string>
-    <string name="user_theme_text_color_hint">介面文字的顏色。若在實際背景上看不清，顯示時會自動翻到可讀的一側；已儲存的選擇不會被改。</string>
+    <string name="user_theme_text_color_hint">介面文字的顏色。筆記外按選的顏色原樣顯示；若在實際底色上看不清，會加一圈細描邊而不是翻色；已儲存的選擇不會被改。</string>
     <string name="user_theme_text_follow_base">跟隨基礎墨色</string>
+    <string name="user_theme_glass">玻璃效果</string>
+    <string name="user_theme_glass_hint">背景毛玻璃會柔化背景與圖片；濃度越高越朦朧。卡片選毛玻璃時同樣用這個濃度。</string>
+    <string name="user_theme_glass_background">背景毛玻璃</string>
+    <string name="user_theme_glass_intensity">濃度：%1$d%%</string>
+    <string name="user_theme_card_material">卡片材質</string>
+    <string name="user_theme_card_material_hint">實色是原樣卡面，毛玻璃是半透明質感，透明只顯示文字。</string>
+    <string name="user_theme_card_solid">實色</string>
+    <string name="user_theme_card_glass">毛玻璃</string>
+    <string name="user_theme_card_transparent">透明</string>
+    <string name="user_theme_outline">描邊顏色</string>
+    <string name="user_theme_outline_hint">只有主題字體在實際底色上看不清時才描邊；不選會自動深淺隨底色。不影響筆記內文字。</string>
+    <string name="user_theme_outline_auto">自動（按底色）</string>
     <!-- 2.3.0 -->
     <string name="export_menu">匯出</string>
     <string name="export_choose_hint">選擇格式。PDF 會先讓你選紙張並預覽。</string>

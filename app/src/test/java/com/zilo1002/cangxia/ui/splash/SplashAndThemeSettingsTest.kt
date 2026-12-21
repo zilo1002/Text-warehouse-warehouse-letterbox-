@@ -16,6 +16,17 @@ import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.averageColorOfPixels
 import com.zilo1002.cangxia.ui.theme.themeBackdropInk
+import com.zilo1002.cangxia.ui.theme.glassBlurRadiusDp
+import com.zilo1002.cangxia.ui.theme.glassFillAlpha
+import com.zilo1002.cangxia.ui.theme.glassWashAlpha
+import com.zilo1002.cangxia.ui.theme.readingCardFontKey
+import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
+import com.zilo1002.cangxia.ui.theme.themeTextNeedsOutline
+import com.zilo1002.cangxia.ui.theme.themeTextOutlineColor
+import com.zilo1002.cangxia.ui.theme.themeTextOutlineWidthDp
+import com.zilo1002.cangxia.ui.theme.ThemeCardMaterial
+import com.zilo1002.cangxia.ui.theme.ThemeCardStyle
 import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
 import com.zilo1002.cangxia.util.CacheCleaner
 import org.junit.Assert.assertEquals
@@ -677,6 +688,100 @@ class SplashAndThemeSettingsTest {
             CangxiaPalettes.userPalette = original.takeIf { it.key == UserTheme.KEY }
             CangxiaPalettes.select(original.key)
         }
+    }
+
+
+    @Test
+    fun oldCustomThemeArchivesDefaultGlassCardsAndOutlineUnchanged() {
+        // 2.5.1.5: an archive saved before glass/card-material/outline fields existed keeps its
+        // exact old look — glass off, legacy card material (""), automatic outline colour.
+        val legacy = UserThemeConfig.parse("""{"base":"warm","accent":-1000000,"image":"bg.jpg","transparency":0.4,"fontFamily":"serif","textColor":-1}""")
+        assertEquals(false, legacy?.glassEnabled)
+        assertEquals(.5f, legacy?.glassIntensity ?: -1f, .001f)
+        assertEquals("", legacy?.cardMaterial)
+        assertEquals(null, legacy?.outlineColor)
+        // Bogus stored values are normalised instead of crashing or leaking through.
+        val bogus = UserThemeConfig.parse("""{"cardMaterial":"bogus","glassIntensity":9}""")
+        assertEquals("", bogus?.cardMaterial)
+        assertEquals(1f, bogus?.glassIntensity ?: -1f, .001f)
+        assertEquals(0f, UserThemeConfig.parse("""{"glassIntensity":-2}""")?.glassIntensity ?: -1f, .001f)
+        // New choices round-trip exactly, including a picked outline colour.
+        val cfg = UserThemeConfig(base = "night", glassEnabled = true, glassIntensity = .8f,
+            cardMaterial = "glass", outlineColor = 0xFFD64541.toInt(), textColor = 0xFFFFFFFF.toInt())
+        assertEquals(cfg, UserThemeConfig.parse(cfg.encode()))
+        val explicit = UserTheme.palette(cfg)
+        assertEquals(ThemeCardMaterial.GLASS, explicit.card.effectiveMaterial)
+        assertEquals(Color(0xFFD64541), explicit.outlineColor)
+        assertTrue(explicit.glassEnabled)
+        assertEquals(.8f, explicit.glassIntensity, .001f)
+        // Legacy explicit-"" resolution: the base theme's own card look survives (frosted base = glass).
+        assertEquals(ThemeCardMaterial.SOLID, ThemeCardStyle().effectiveMaterial)
+        assertEquals(ThemeCardMaterial.GLASS, ThemeCardStyle(glass = true).effectiveMaterial)
+        assertEquals(ThemeCardMaterial.TRANSPARENT, ThemeCardStyle(glass = true, material = ThemeCardMaterial.TRANSPARENT).effectiveMaterial)
+    }
+
+    @Test
+    fun glassStrengthAndCardMaterialsMapToFillBlurAndWash() {
+        // Concentration 0..1 (coerced): glass-card fill alpha, backdrop blur radius and frosted wash.
+        assertEquals(.30f, glassFillAlpha(0f), .001f)
+        assertEquals(.75f, glassFillAlpha(1f), .001f)
+        assertEquals(.75f, glassFillAlpha(9f), .001f)
+        assertEquals(.30f, glassFillAlpha(-1f), .001f)
+        assertEquals(0f, glassBlurRadiusDp(false, 1f), .001f)
+        assertEquals(2f, glassBlurRadiusDp(true, 0f), .001f)
+        assertEquals(18f, glassBlurRadiusDp(true, 1f), .001f)
+        assertEquals(.10f, glassWashAlpha(0f), .001f)
+        assertEquals(.45f, glassWashAlpha(1f), .001f)
+        // Three card materials on the same palette: solid = paper, glass = translucent paper,
+        // transparent = clear (text floats on the backdrop).
+        val base = UserTheme.palette(UserThemeConfig(base = "warm"))
+        assertEquals(base.paper, themeCardSurfaceColor(base.copy(card = base.card.copy(material = ThemeCardMaterial.SOLID))))
+        val glass = themeCardSurfaceColor(base.copy(glassIntensity = 1f, card = base.card.copy(material = ThemeCardMaterial.GLASS)))
+        assertEquals(.75f, glass.alpha, .001f)
+        assertEquals(Color.Transparent, themeCardSurfaceColor(base.copy(card = base.card.copy(material = ThemeCardMaterial.TRANSPARENT))))
+    }
+
+    @Test
+    fun themeTextOutlineOnlyWhenUnreadableAndColourIsAutoOrChosen() {
+        val lightGround = Color(0xFFEDE6D6)
+        val darkGround = Color(0xFF171A20)
+        // Her case: white/light chosen ink on a light beige ground stays literal in colour and
+        // only gains a fine automatic dark outline.
+        assertTrue(themeTextNeedsOutline(Color.White, lightGround))
+        assertEquals(Color(0xFF1F1E1D), themeTextOutlineColor(Color.White, lightGround))
+        // Symmetric: dark ink on a dark ground gets the automatic light outline.
+        assertTrue(themeTextNeedsOutline(Color(0xFF232323), darkGround))
+        assertEquals(Color(0xFFFBFAF6), themeTextOutlineColor(Color(0xFF232323), darkGround))
+        // Enough contrast: no outline at all, even if a colour was picked.
+        assertFalse(themeTextNeedsOutline(Color(0xFF232323), Color.White))
+        assertEquals(null, themeTextOutlineColor(Color(0xFF232323), Color.White, Color(0xFFD64541)))
+        // A picked outline colour wins whenever an outline is drawn.
+        assertEquals(Color(0xFFD64541), themeTextOutlineColor(Color.White, lightGround, Color(0xFFD64541)))
+        // Fine at every size, clamped so small text is not thickened into mush.
+        assertEquals(.7f, themeTextOutlineWidthDp(4f), .001f)
+        assertEquals(1.05f, themeTextOutlineWidthDp(15f), .001f)
+        assertEquals(1.6f, themeTextOutlineWidthDp(40f), .001f)
+    }
+
+    @Test
+    fun homeCardContentMirrorsReadingFontAndColourNeverTheme() {
+        // 2.5.1.5 corrected direction: home per-note card title/preview copy that note's reading
+        // font/colour. Blank reading font means the system default — never the theme font.
+        assertEquals("default", readingCardFontKey(""))
+        assertEquals("default", readingCardFontKey("  ".trim()))
+        assertEquals("serif", readingCardFontKey("serif"))
+        val lightPaper = Color(0xFFFBFAF6)
+        val darkText = Color(0xFF232323)
+        // No self-chosen reading colour (sentinel #1F1E1D): the paper's own text colour is used
+        // literally (a white theme colour must not leak into the card).
+        assertEquals(darkText, readingCardTextColor("#1F1E1D", darkText, lightPaper))
+        // A self-chosen reading colour is honoured under the same in-note readability flip as
+        // reading mode: light-on-light flips dark, dark-on-dark flips light.
+        assertEquals(Color(0xFF1F1E1D), readingCardTextColor("#FFFFFF", darkText, lightPaper))
+        assertEquals(Color(0xFFFBFAF6), readingCardTextColor("#232323", darkText, Color(0xFF171A20)))
+        // A readable self-chosen colour passes through exactly; junk falls back to the paper ink.
+        assertEquals(Color(0xFF3F7D5C), readingCardTextColor("#3F7D5C", darkText, lightPaper))
+        assertEquals(darkText, readingCardTextColor("not-a-colour", darkText, lightPaper))
     }
 
     @Test

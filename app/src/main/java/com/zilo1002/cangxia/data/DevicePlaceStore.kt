@@ -146,46 +146,94 @@ object DevicePlaceStore {
             .putString(KEY_NAME, name).putLong(KEY_AT, System.currentTimeMillis()).apply()
     }
 
-    /** Reads the phone's current position (last-known first, then a short current-location wait)
-     *  and caches coordinates + a readable place name. Returns the cached place, or the previous
-     *  cache when nothing new could be read. Call off the main thread. */
-    fun refresh(context: Context): PhotoLocation? {
-        if (!hasPermission(context)) return cached(context)
-        val found = lastKnown(context) ?: currentLocation(context)
-        if (found == null) return cached(context)
-        val place = PhotoLocation(found.latitude, found.longitude)
+    private fun hasFinePermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** 2.5.1.5: reads the phone's current position and caches coordinates + a readable place name.
+     *  Root cause of 「手机定位好像没起作用」: the old read took the FIRST non-null last-known fix of
+     *  any age (a stale fix from another place/time won and a fresh fetch never ran), and when no
+     *  last-known existed it only tried GPS for 6s on API 30+ and nothing below API 30. Now: a
+     *  fresh last-known (within TimelinePlaceLogic.FRESH_FIX_WINDOW_MS) from any provider wins;
+     *  otherwise providers are asked for a CURRENT fix in order (GPS only with precise/FINE
+     *  permission, then network, then fused; disabled providers skipped), then the newest
+     *  last-known of any age, then the cache. [force] (explicit tap / permission grant) skips the
+     *  60s cache throttle; ordinary resumes keep the cache. No permission -> cache only, never
+     *  prompts. Call off the main thread. */
+    fun refresh(context: Context, force: Boolean = false): PhotoLocation? {
+        val cachedPlace = cached(context)
+        if (!hasPermission(context)) return cachedPlace
+        val now = System.currentTimeMillis()
+        if (TimelinePlaceLogic.shouldUseCached(cachedAt(context), now, force)) return cachedPlace
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return cachedPlace
+        val fine = hasFinePermission(context)
+        val anyPermission = true // hasPermission above: coarse or fine both allow network/fused reads
+        val providers = currentProviders(fine, anyPermission)
+        val lastKnown = providers.mapNotNull { provider ->
+            try {
+                @Suppress("MissingPermission")
+                manager.getLastKnownLocation(provider)?.let {
+                    LocationFixCandidate(it.latitude, it.longitude, it.time)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val current = providers.firstNotNullOfOrNull { provider ->
+            currentFix(context, manager, provider)
+        }?.let { listOf(it) }.orEmpty()
+        val picked = TimelinePlaceLogic.pickFix(lastKnown, current, now) ?: return cachedPlace
+        val place = PhotoLocation(picked.lat, picked.lng)
         val name = runCatching { PhotoLocationStore.resolvePlaceName(context, place) }.getOrDefault("")
         save(context, place, name)
         return PhotoLocation(place.lat, place.lng, name)
     }
 
-    private fun lastKnown(context: Context): Location? {
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else "",
-        ).filter { it.isNotEmpty() }
-        for (provider in providers) {
-            try {
-                @Suppress("MissingPermission")
-                manager.getLastKnownLocation(provider)?.let { return it }
-            } catch (_: Exception) { /* try the next provider */ }
-        }
-        return null
+    /** Providers worth asking, in preference order: GPS needs precise (FINE) permission; network
+     *  and fused work with coarse-only grants (Android 12+ approximate location). */
+    private fun currentProviders(fine: Boolean, anyPermission: Boolean): List<String> = buildList {
+        if (fine) add(LocationManager.GPS_PROVIDER)
+        if (anyPermission) add(LocationManager.NETWORK_PROVIDER)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && anyPermission) add(LocationManager.FUSED_PROVIDER)
     }
 
-    private fun currentLocation(context: Context): Location? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+    /** One bounded current-fix attempt on [provider] (GPS 8s, others 5s); null on timeout/error.
+     *  API 30+ uses getCurrentLocation; below that requestSingleUpdate. Disabled providers are
+     *  skipped so a services-off phone fails fast to the next provider / cache instead of hanging. */
+    private fun currentFix(context: Context, manager: LocationManager, provider: String): LocationFixCandidate? {
+        try {
+            if (!manager.isProviderEnabled(provider)) return null
+        } catch (_: Exception) {
+            return null
+        }
+        val timeoutSeconds = if (provider == LocationManager.GPS_PROVIDER) 8L else 5L
         var result: Location? = null
         val latch = CountDownLatch(1)
         try {
             @Suppress("MissingPermission")
-            manager.getCurrentLocation(LocationManager.GPS_PROVIDER, null, context.mainExecutor) { location ->
-                result = location; latch.countDown()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                manager.getCurrentLocation(provider, null, context.mainExecutor) { location ->
+                    result = location; latch.countDown()
+                }
+                latch.await(timeoutSeconds, TimeUnit.SECONDS)
+            } else {
+                val listener = object : android.location.LocationListener {
+                    override fun onLocationChanged(location: Location) { result = location; latch.countDown() }
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) { latch.countDown() }
+                    @Deprecated("Deprecated in Java")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+                }
+                @Suppress("MissingPermission", "DEPRECATION")
+                manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+                try {
+                    latch.await(timeoutSeconds, TimeUnit.SECONDS)
+                } finally {
+                    try { manager.removeUpdates(listener) } catch (_: Exception) { /* already gone */ }
+                }
             }
-            latch.await(6, TimeUnit.SECONDS)
-        } catch (_: Exception) { /* fall through to the cache */ }
-        return result
+        } catch (_: Exception) {
+            return null
+        }
+        return result?.let { LocationFixCandidate(it.latitude, it.longitude, it.time) }
     }
 }

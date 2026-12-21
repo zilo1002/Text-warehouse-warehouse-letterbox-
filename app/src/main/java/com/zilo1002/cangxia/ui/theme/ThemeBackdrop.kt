@@ -1,7 +1,10 @@
 package com.zilo1002.cangxia.ui.theme
 
+import android.os.Build
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -371,6 +374,11 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
     val stroke = Stroke(width = lineWidth)
     onDrawBehind {
         if (drawBackground) drawRect(background)
+        // 2.5.1.5 毛玻璃: a paper-toned wash over background+pattern. On API 31+ the caller's
+        // themeGlassBlur (applied before themeBackdrop in the chain) blurs this whole layer and
+        // the wash softens it further; on older Android the wash alone is the frosted fallback —
+        // a translucent veil, honestly not a real backdrop blur.
+        if (palette.glassEnabled) drawRect(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)))
         if (!line.isEmpty) drawPath(line, lineColor, style = stroke)
         if (!fill.isEmpty) drawPath(fill, fillColor, style = Fill)
         extras.forEach { it() }
@@ -379,6 +387,18 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
 
 /** The current theme's backdrop. */
 fun Modifier.themeBackdrop(): Modifier = themeBackdrop(CangxiaPalettes.current)
+
+/**
+ * 2.5.1.5 毛玻璃: real backdrop blur for a custom theme with the switch on. Apply BEFORE
+ * [themeBackdrop] in the chain so the background pattern/picture layer is what gets blurred
+ * (content drawn later is never blurred). API 31+ only; below that this is a no-op and the
+ * wash in [themeBackdrop] carries the frosted look. One static backdrop layer, so home
+ * scrolling does not re-blur per card.
+ */
+fun Modifier.themeGlassBlur(palette: CangxiaPaletteOption): Modifier =
+    if (palette.glassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        blur(glassBlurRadiusDp(true, palette.glassIntensity).dp)
+    } else this
 
 /** 2.0.5 毛玻璃: the five colour clouds (pink, blue, violet, orange, mint), as gradient, centre and radius. */
 internal fun glassBlobs(w: Float, h: Float): List<Triple<Brush, Offset, Float>> {
