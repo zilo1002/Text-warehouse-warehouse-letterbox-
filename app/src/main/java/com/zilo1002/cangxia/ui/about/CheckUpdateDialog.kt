@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,13 +20,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.RemoteRelease
+import com.zilo1002.cangxia.data.downloadFraction
+import com.zilo1002.cangxia.data.downloadPercent
+import com.zilo1002.cangxia.data.formatDownloadSize
 
-/** States of 检查更新 in 关于仓匣 (1.6.9). */
+/** States of 检查更新 in 关于仓匣 (1.6.9; 2.5.0 Downloading carries the real progress). */
 sealed interface CheckUpdateState {
     data object Checking : CheckUpdateState
     data class UpToDate(val latestName: String) : CheckUpdateState
     data class Available(val release: RemoteRelease) : CheckUpdateState
-    data object Downloading : CheckUpdateState
+
+    /** [totalBytes] -1 means the server sent no Content-Length: indeterminate bar, downloaded bytes only. */
+    data class Downloading(val downloadedBytes: Long = 0L, val totalBytes: Long = -1L) : CheckUpdateState
     data class Failed(val message: String) : CheckUpdateState
 }
 
@@ -40,13 +47,41 @@ internal fun CheckUpdateDialog(
 ) {
     val current = tr(R.string.update_current, installedName, installedCode)
     when (state) {
-        CheckUpdateState.Checking, CheckUpdateState.Downloading -> AlertDialog(
+        CheckUpdateState.Checking -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(tr(R.string.install_update)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp))
-                    Text(if (state == CheckUpdateState.Checking) tr(R.string.update_checking) else tr(R.string.update_downloading))
+                    Text(tr(R.string.update_checking))
+                }
+            },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        )
+        is CheckUpdateState.Downloading -> AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(tr(R.string.install_update)) },
+            text = {
+                Column {
+                    Text(tr(R.string.update_downloading))
+                    Spacer(Modifier.height(14.dp))
+                    val fraction = downloadFraction(state.downloadedBytes, state.totalBytes)
+                    if (fraction != null) {
+                        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            tr(
+                                R.string.update_downloading_progress,
+                                downloadPercent(state.downloadedBytes, state.totalBytes) ?: 0,
+                                formatDownloadSize(state.downloadedBytes),
+                                formatDownloadSize(state.totalBytes),
+                            ),
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text(tr(R.string.update_downloaded_so_far, formatDownloadSize(state.downloadedBytes)))
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },

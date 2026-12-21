@@ -688,6 +688,9 @@
     <string name="update_new_available">새 버전 %1$s이(가) 있습니다</string>
     <string name="update_download_install">다운로드 후 업데이트</string>
     <string name="update_downloading">새 버전을 다운로드하는 중…</string>
+    <string name="update_downloading_progress">%1$d%% 다운로드 · %2$s / %3$s</string>
+    <string name="update_downloaded_so_far">%1$s 다운로드</string>
+    <string name="update_red_dot">새 버전 있음</string>
     <string name="update_check_failed">업데이트를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.</string>
     <string name="update_download_failed">다운로드에 실패했습니다. 잠시 후 다시 시도하세요.</string>
     <string name="update_bad_package">다운로드한 파일이 Cangxia가 아니거나 현재 버전과 서명이 달라 설치하지 않았습니다.</string>

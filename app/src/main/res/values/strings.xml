@@ -693,6 +693,9 @@
     <string name="update_new_available">New version %1$s is available</string>
     <string name="update_download_install">Download and update</string>
     <string name="update_downloading">Downloading the new version…</string>
+    <string name="update_downloading_progress">%1$d%% · %2$s / %3$s</string>
+    <string name="update_downloaded_so_far">%1$s downloaded</string>
+    <string name="update_red_dot">New version available</string>
     <string name="update_check_failed">Couldn\'t check for updates. Check your connection and try again.</string>
     <string name="update_download_failed">Download failed. Please try again later.</string>
     <string name="update_bad_package">The downloaded package isn\'t Cangxia or is signed differently from this version, so it wasn\'t installed.</string>

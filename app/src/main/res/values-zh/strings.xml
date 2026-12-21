@@ -688,6 +688,9 @@
     <string name="update_new_available">有新版本 %1$s</string>
     <string name="update_download_install">下载并更新</string>
     <string name="update_downloading">正在下载新版本…</string>
+    <string name="update_downloading_progress">已下载 %1$d%% · %2$s / %3$s</string>
+    <string name="update_downloaded_so_far">已下载 %1$s</string>
+    <string name="update_red_dot">有新版本</string>
     <string name="update_check_failed">检查更新失败，请确认网络后再试</string>
     <string name="update_download_failed">下载失败，请稍后再试</string>
     <string name="update_bad_package">下载的安装包不是仓匣，或签名与当前版本不同，没有安装</string>

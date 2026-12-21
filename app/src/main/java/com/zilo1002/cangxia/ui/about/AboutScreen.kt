@@ -13,7 +13,9 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,9 +52,13 @@ import com.zilo1002.cangxia.data.updateVerdict
 import com.zilo1002.cangxia.data.OnlineUpdate
 import com.zilo1002.cangxia.data.RemoteRelease
 import com.zilo1002.cangxia.data.compareVersionNames
+import com.zilo1002.cangxia.data.UpdateNotice
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -143,7 +149,26 @@ fun AboutScreen(
             scanFolder()
         }
     }
-    // 检查更新 (1.6.9): the only network use; asks Gitee for the latest release when the user taps it.
+    // 2.5.0 red dot on the 检查更新 entry: persisted pending (discovered) vs seen (dialog opened) versions.
+    var pendingUpdateVersion by remember { mutableStateOf(UpdateNotice.pendingVersion(context)) }
+    var seenUpdateVersion by remember { mutableStateOf(UpdateNotice.seenVersion(context)) }
+    val showUpdateRedDot = UpdateNotice.shouldShowRedDot(version.first, pendingUpdateVersion, seenUpdateVersion)
+    // Silent check when the 关于 page appears, at most once a day: it only moves the dot, never opens a dialog.
+    // A failed check (offline etc.) leaves the persisted pending/seen untouched, so it cannot light the dot.
+    LaunchedEffect(Unit) {
+        val today = java.time.LocalDate.now().toEpochDay()
+        if (!UpdateNotice.shouldRunSilentCheck(context, today)) return@LaunchedEffect
+        UpdateNotice.recordSilentCheck(context, today)
+        val release = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.fetchLatest(context) }.getOrNull() } ?: return@LaunchedEffect
+        if (compareVersionNames(release.versionName, version.first) > 0) {
+            UpdateNotice.recordDiscovered(context, release.versionName)
+            pendingUpdateVersion = release.versionName
+        } else {
+            UpdateNotice.clearPending(context)
+            pendingUpdateVersion = null
+        }
+    }
+    // 检查更新 (1.6.9): asks Gitee for the latest release when the user taps it.
     var checkState by remember { mutableStateOf<CheckUpdateState?>(null) }
     fun checkForUpdate() {
         checkState = CheckUpdateState.Checking
@@ -153,21 +178,41 @@ fun AboutScreen(
             val release = result.getOrNull()
             checkState = when {
                 release == null -> CheckUpdateState.Failed(tr(R.string.update_check_failed))
-                compareVersionNames(release.versionName, version.first) > 0 -> CheckUpdateState.Available(release)
-                else -> CheckUpdateState.UpToDate(release.versionName)
+                compareVersionNames(release.versionName, version.first) > 0 -> {
+                    // Opening this dialog is what extinguishes the dot for this version.
+                    UpdateNotice.recordSeen(context, release.versionName)
+                    seenUpdateVersion = release.versionName
+                    pendingUpdateVersion = null
+                    CheckUpdateState.Available(release)
+                }
+                else -> {
+                    UpdateNotice.clearPending(context)
+                    pendingUpdateVersion = null
+                    CheckUpdateState.UpToDate(release.versionName)
+                }
             }
         }
     }
     fun downloadAndInstall(release: RemoteRelease) {
+        if (checkState is CheckUpdateState.Downloading) return
         if (android.os.Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
             Toast.makeText(context, tr(R.string.update_allow_install), Toast.LENGTH_LONG).show()
             context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
             return
         }
-        checkState = CheckUpdateState.Downloading
+        checkState = CheckUpdateState.Downloading()
         scope.launch {
-            val file = withContext(Dispatchers.IO) { runCatching { OnlineUpdate.download(context, release) }.getOrNull() }
-            if (checkState != CheckUpdateState.Downloading) { file?.delete(); return@launch }
+            val file = withContext(Dispatchers.IO) {
+                runCatching {
+                    OnlineUpdate.download(context, release) { downloaded, total ->
+                        val now = checkState
+                        if (now is CheckUpdateState.Downloading && (now.downloadedBytes != downloaded || now.totalBytes != total)) {
+                            checkState = now.copy(downloadedBytes = downloaded, totalBytes = total)
+                        }
+                    }
+                }.getOrNull()
+            }
+            if (checkState !is CheckUpdateState.Downloading) { file?.delete(); return@launch }
             if (file == null) {
                 checkState = CheckUpdateState.Failed(tr(R.string.update_download_failed))
                 return@launch
@@ -175,6 +220,7 @@ fun AboutScreen(
             val candidate = withContext(Dispatchers.IO) {
                 runCatching { UpdatePackages.probe(context, Uri.fromFile(file), file.name) }.getOrNull()
             }
+            if (checkState !is CheckUpdateState.Downloading) { file.delete(); return@launch }
             if (candidate == null || candidate.packageName != context.packageName || candidate.sameSignature == false) {
                 file.delete()
                 checkState = null
@@ -252,7 +298,7 @@ fun AboutScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(20.dp))
-            AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub)) { checkForUpdate() }
+            AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub), showDot = showUpdateRedDot) { checkForUpdate() }
             HorizontalDivider()
             // 1.9.0 更新日志: what each version changed.
             HorizontalDivider()
@@ -269,7 +315,7 @@ fun AboutScreen(
 }
 
 @Composable
-private fun AboutEntry(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun AboutEntry(icon: ImageVector, title: String, subtitle: String, showDot: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -282,6 +328,9 @@ private fun AboutEntry(icon: ImageVector, title: String, subtitle: String, onCli
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = CangxiaInk)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
+        }
+        if (showDot) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFF44336)))
         }
         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = CangxiaMuted)
     }

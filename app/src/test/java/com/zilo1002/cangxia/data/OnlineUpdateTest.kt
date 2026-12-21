@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertFalse
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -61,5 +64,98 @@ class OnlineUpdateTest {
         assertEquals(DownloadSource.GITHUB, DownloadSource.order(null, "", "Europe/London").first())
         // Hong Kong / Macau / Taiwan are not mainland.
         assertEquals(DownloadSource.GITHUB, DownloadSource.order("hk", "cn", "Asia/Hong_Kong").first())
+    }
+
+    @Test
+    fun version250IsNewerThan2499AndEqualIsNotNewer() {
+        assertTrue(compareVersionNames("2.5.0", "2.4.9.9") > 0)
+        assertTrue(compareVersionNames("2.4.9.9", "2.5.0") < 0)
+        assertEquals(0, compareVersionNames("2.5.0", "2.5.0"))
+        assertEquals(0, compareVersionNames("v2.5.0", "2.5.0"))
+        assertTrue(compareVersionNames("2.4.9.9", "2.4.9.9") == 0)
+        assertTrue(compareVersionNames("2.4.9.8", "2.4.9.9") < 0)
+    }
+
+    @Test
+    fun redDotLightsOnlyForUnseenNewerPendingVersion() {
+        // Discovered, never viewed: lit.
+        assertTrue(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", null))
+        // Viewed this version (dialog opened): out.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.5.0"))
+        // An older seen version does not hide a newer pending one.
+        assertTrue(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.4.9.9"))
+        // A seen version newer than the pending one keeps it out.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", "2.5.0", "2.5.1"))
+        // Nothing pending (no successful check yet, or cleared by an up-to-date check): out.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.4.9.9", null, null))
+        // Pending not newer than installed (already updated / already latest): out.
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.0", "2.5.0", null))
+        assertFalse(UpdateNotice.shouldShowRedDot("2.5.0", "2.4.9.9", null))
+    }
+
+    @Test
+    fun redDotSeenChoiceSurvivesRestartViaPrefs() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        // Fresh install: nothing pending or seen, no dot.
+        assertFalse(
+            UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
+        )
+        // A silent check discovers 2.5.0: dot lights from the persisted pending version alone.
+        UpdateNotice.recordDiscovered(context, "2.5.0")
+        assertEquals("2.5.0", UpdateNotice.pendingVersion(context))
+        assertTrue(
+            UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
+        )
+        // The user opens the update dialog: seen is persisted, pending is cleared, dot is out after a restart
+        // (simulated by re-reading both values straight from prefs).
+        UpdateNotice.recordSeen(context, "2.5.0")
+        assertEquals("2.5.0", UpdateNotice.seenVersion(context))
+        assertNull(UpdateNotice.pendingVersion(context))
+        assertFalse(
+            UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
+        )
+        // A still newer release lights it again, against the stored seen version.
+        UpdateNotice.recordDiscovered(context, "2.5.1")
+        assertTrue(
+            UpdateNotice.shouldShowRedDot("2.4.9.9", UpdateNotice.pendingVersion(context), UpdateNotice.seenVersion(context)),
+        )
+        // Silent-check throttle: once a day.
+        UpdateNotice.recordSilentCheck(context, 20_000L)
+        assertFalse(UpdateNotice.shouldRunSilentCheck(context, 20_000L))
+        assertTrue(UpdateNotice.shouldRunSilentCheck(context, 20_001L))
+        prefs.edit().clear().commit()
+    }
+
+    @Test
+    fun downloadProgressFractionAndPercentBoundaries() {
+        assertEquals(0f, downloadFraction(0L, 100L))
+        assertEquals(0.5f, downloadFraction(50L, 100L))
+        assertEquals(1f, downloadFraction(100L, 100L))
+        // Overshoot (server sent more than Content-Length promised) clamps, never exceeds the bar.
+        assertEquals(1f, downloadFraction(150L, 100L))
+        assertEquals(0f, downloadFraction(-5L, 100L))
+        // Unknown total: no fraction, caller shows the indeterminate bar.
+        assertNull(downloadFraction(50L, -1L))
+        assertNull(downloadFraction(50L, 0L))
+        assertEquals(0, downloadPercent(0L, 100L))
+        assertEquals(50, downloadPercent(50L, 100L))
+        assertEquals(99, downloadPercent(99L, 100L))
+        assertEquals(100, downloadPercent(100L, 100L))
+        assertEquals(100, downloadPercent(150L, 100L))
+        assertNull(downloadPercent(50L, -1L))
+    }
+
+    @Test
+    fun downloadSizeFormattingBoundaries() {
+        assertEquals("0 B", formatDownloadSize(0L))
+        assertEquals("512 B", formatDownloadSize(512L))
+        assertEquals("1023 B", formatDownloadSize(1023L))
+        assertEquals("1.0 KB", formatDownloadSize(1024L))
+        assertEquals("1.5 KB", formatDownloadSize(1536L))
+        assertEquals("1.0 MB", formatDownloadSize(1024L * 1024L))
+        assertEquals("50.0 MB", formatDownloadSize(50L * 1024L * 1024L))
+        assertEquals("0 B", formatDownloadSize(-1L))
     }
 }

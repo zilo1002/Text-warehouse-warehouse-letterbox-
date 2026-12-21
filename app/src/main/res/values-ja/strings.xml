@@ -688,6 +688,9 @@
     <string name="update_new_available">新しいバージョン %1$s があります</string>
     <string name="update_download_install">ダウンロードして更新</string>
     <string name="update_downloading">新しいバージョンをダウンロードしています…</string>
+    <string name="update_downloading_progress">%1$d%% をダウンロード · %2$s / %3$s</string>
+    <string name="update_downloaded_so_far">%1$s をダウンロード</string>
+    <string name="update_red_dot">新しいバージョンがあります</string>
     <string name="update_check_failed">アップデートを確認できませんでした。接続を確認してもう一度お試しください。</string>
     <string name="update_download_failed">ダウンロードに失敗しました。しばらくしてからお試しください。</string>
     <string name="update_bad_package">ダウンロードしたパッケージは Cangxia ではないか、このバージョンと署名が異なるため、インストールしませんでした。</string>
