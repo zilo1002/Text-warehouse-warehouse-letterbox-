@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -98,6 +99,8 @@ internal fun HomeTopBar(
     paperMinimalSubtitle: String? = null,
     /** 2.5.1.1: a newer version was discovered and the installed app is still older — dot on the ☰ button. */
     showUpdateRedDot: Boolean = false,
+    /** 2.5.1.7: 笔记跨仓移动 (selection bar). */
+    onMoveSelected: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -189,6 +192,7 @@ internal fun HomeTopBar(
                         DropdownMenuItem(text = { ThemeText(tr(R.string.view_cards), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
                         DropdownMenuItem(text = { ThemeText(tr(R.string.view_table), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
                         DropdownMenuItem(text = { ThemeText(tr(R.string.view_feed), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false })
                         DropdownMenuItem(text = { ThemeText(tr(R.string.view_timeline), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
                         DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
                         DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
@@ -222,6 +226,9 @@ internal fun HomeTopBar(
                 }
                 ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                 androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { ThemeText(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) }
+                IconButton(onClick = onMoveSelected) {
+                    Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = CangxiaInkOnThemeBackdrop)
+                }
                 IconButton(onClick = onDeleteSelected) {
                     Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)
                 }

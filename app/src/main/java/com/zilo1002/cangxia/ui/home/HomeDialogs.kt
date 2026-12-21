@@ -37,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import com.zilo1002.cangxia.data.AutoBackup
+import androidx.compose.material3.Checkbox
 
 @Composable
 internal fun DeleteSelectionDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -149,6 +151,13 @@ internal fun SettingsDialog(
     eyeAutoEndMinute: Int = 420,
     onEyeAutoStartChange: (Int) -> Unit = {},
     onEyeAutoEndChange: (Int) -> Unit = {},
+    /** 2.5.1.7 夜间模式: 主题下面, 与护眼共用整屏覆盖层. */
+    nightMode: Boolean = false,
+    onNightModeChange: (Boolean) -> Unit = {},
+    /** 2.5.1.7 应用锁: opens the in-app pattern-lock settings dialog. */
+    onAppLockClick: () -> Unit = {},
+    /** 2.5.1.7 应用锁密保问题数: 0 时安全区提示未设密保忘图案的风险. */
+    appLockQuestionsCount: Int = 0,
     onDismiss: () -> Unit,
 ) {
     val selectedPalette = CangxiaPalettes.current.key
@@ -205,6 +214,13 @@ internal fun SettingsDialog(
                         selectedPalette = selectedPalette,
                         onPaletteChange = onPaletteChange,
                     )
+                    // 2.5.1.7 夜间模式: 放在主题Palette下面, 整体暖暗助眠; 与护眼共用覆盖层避免双重过暗.
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(tr(R.string.night_mode), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        Switch(checked = nightMode, onCheckedChange = onNightModeChange)
+                    }
+                    ThemeText(tr(R.string.night_mode_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
                     // 2.4.0 定时护眼: eye protection follows this window instead of the manual switch.
                     Spacer(Modifier.height(16.dp))
                     ThemeText(tr(R.string.eye_schedule_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
@@ -329,6 +345,15 @@ internal fun SettingsDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ThemeText(tr(R.string.lock_enable), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         Switch(checked = diaryLockEnabled, onCheckedChange = onDiaryLockChange)
+                    }
+                    // 2.5.1.7 应用锁 (应用内连线图案, 与上面的系统锁并存): 设置/重置/密保在应用内完成.
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(tr(R.string.app_lock_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        TextButton(onClick = onAppLockClick) { ThemeText(tr(R.string.app_lock_set), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    }
+                    if (appLockQuestionsCount == 0) {
+                        ThemeText(tr(R.string.app_lock_no_questions_warning), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
                     }
                 }
                 else -> ThemeText(tr(R.string.about_local_note), backgroundForOutline = MaterialTheme.colorScheme.surface)
@@ -476,3 +501,129 @@ internal fun PaletteSwatch(palette: CangxiaPaletteOption, compact: Boolean = fal
         Box(Modifier.align(Alignment.BottomEnd).padding(end = if (compact) 3.dp else 5.dp, bottom = if (compact) 3.dp else 5.dp).size(if (compact) 8.dp else 11.dp).clip(CircleShape).background(palette.accent))
     }
 }
+
+/** 2.5.1.7 导出备份二层窗口: 先选文件 (全选/单选), 再选 Zip / pdf / epub. */
+@Composable
+internal fun ExportBackupDialog(
+    notes: List<Note>,
+    onDismiss: () -> Unit,
+    onExport: (Set<Long>, String) -> Unit,
+) {
+    var step by remember { mutableStateOf(0) }
+    var selected by remember { mutableStateOf(notes.map { it.id }.toSet()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(tr(if (step == 0) R.string.export_choose_files else R.string.export_format_title)) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                if (step == 0) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(tr(R.string.export_selected_count, selected.size), modifier = Modifier.weight(1f), color = CangxiaMuted)
+                        TextButton(onClick = { selected = notes.map { it.id }.toSet() }) { ThemeText(tr(R.string.export_all)) }
+                        TextButton(onClick = { selected = emptySet() }) { ThemeText(tr(R.string.deselect_all)) }
+                    }
+                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        items(notes, key = { it.id }) { note ->
+                            val checked = note.id in selected
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    selected = if (checked) selected - note.id else selected + note.id
+                                }.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = { on ->
+                                    selected = if (on) selected + note.id else selected - note.id
+                                })
+                                ThemeText(
+                                    note.title.ifBlank { formatDateTime(note.createdAt) },
+                                    modifier = Modifier.weight(1f), maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    TextButton(onClick = { onExport(selected, "zip") }, modifier = Modifier.fillMaxWidth()) { ThemeText("Zip") }
+                    TextButton(onClick = { onExport(selected, "pdf") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_pdf)) }
+                    TextButton(onClick = { onExport(selected, "epub") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_epub)) }
+                }
+            }
+        },
+        confirmButton = {
+            if (step == 0) {
+                TextButton(onClick = { step = 1 }, enabled = selected.isNotEmpty()) { ThemeText(tr(R.string.export_format_title)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+    )
+}
+
+/** 2.5.1.7 邮仓新建/重命名输入 (title 由调用方按语言写好). */
+@Composable
+internal fun WarehouseNameDialog(
+    title: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(initial) { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(title) },
+        text = {
+            OutlinedTextField(
+                value = name, onValueChange = { name = it },
+                label = { ThemeText(tr(R.string.warehouse_name_hint)) },
+                singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { ThemeText(tr(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+    )
+}
+
+/** 2.5.1.7 整仓删除确认: body 由调用方按一级/二级写明仓内笔记一并删除. */
+@Composable
+internal fun WarehouseDeleteDialog(
+    body: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(tr(R.string.warehouse_delete_title)) },
+        text = { ThemeText(body, color = CangxiaMuted) },
+        confirmButton = { TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+    )
+}
+
+/** 2.5.1.7 笔记跨仓移动目标选择: 只改归属 (全部记录=0 / 一级仓 / 二级仓, 含他仓二级). */
+@Composable
+internal fun WarehouseMoveDialog(
+    count: Int,
+    targets: List<Pair<Long, String>>,
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(tr(R.string.warehouse_move_title, count)) },
+        text = {
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                items(targets, key = { it.first }) { (id, label) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ThemeText(label, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+    )
+}
+

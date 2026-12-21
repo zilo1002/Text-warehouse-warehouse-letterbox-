@@ -76,16 +76,20 @@ fun TagEditor(
             TextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { ThemeText(text = stringResource(R.string.m2_tag_hint), backgroundForOutline = CangxiaPaper) },
+                placeholder = { ThemeText(text = stringResource(R.string.m2_tag_hint), color = CangxiaMuted, backgroundForOutline = CangxiaPaper) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { addTag() }),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = CangxiaPaper,
-                    unfocusedContainerColor = CangxiaPaper,
+                    focusedContainerColor = CangxiaPaper.copy(alpha = 0.55f),
+                    unfocusedContainerColor = CangxiaPaper.copy(alpha = 0.55f),
                     focusedIndicatorColor = CangxiaAccentDark,
                     unfocusedIndicatorColor = CangxiaBorder,
                     cursorColor = CangxiaAccentDark,
+                    focusedTextColor = CangxiaInk,
+                    unfocusedTextColor = CangxiaInk,
+                    focusedPlaceholderColor = CangxiaMuted,
+                    unfocusedPlaceholderColor = CangxiaMuted,
                 ),
                 modifier = Modifier.weight(1f),
             )

@@ -173,7 +173,7 @@ fun FontPanel(
                     ThemeText(
                         text = label,
                         fontSize = 17.sp,
-                        color = if (on) CangxiaPaper else CangxiaInk,
+                        color = if (on) CangxiaPaper else CangxiaMuted,
                         fontWeight = if (key == com.zilo1002.cangxia.data.Mark.BOLD) androidx.compose.ui.text.font.FontWeight.Bold else null,
                         fontStyle = if (key == com.zilo1002.cangxia.data.Mark.ITALIC) androidx.compose.ui.text.font.FontStyle.Italic else null,
                         textDecoration = when (key) {
@@ -185,10 +185,10 @@ fun FontPanel(
                 }
             }
             ToolChip(on = false, description = tr(R.string.font_checkbox), onClick = { onChoice(com.zilo1002.cangxia.data.ChoiceMarks.CHECKBOX) }) {
-                Text("☐", fontSize = 18.sp, color = CangxiaInk)
+                Text("☐", fontSize = 18.sp, color = CangxiaMuted)
             }
             ToolChip(on = false, description = tr(R.string.font_radio), onClick = { onChoice(com.zilo1002.cangxia.data.ChoiceMarks.RADIO) }) {
-                Text("○", fontSize = 18.sp, color = CangxiaInk)
+                Text("○", fontSize = 18.sp, color = CangxiaMuted)
             }
         }
 

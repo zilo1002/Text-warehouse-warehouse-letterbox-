@@ -12,6 +12,8 @@ class NoteRepository(private val db: AppDatabase) {
     private val draftDao = db.draftDao()
     private val attachmentDao = db.attachmentDao()
     private val revisionDao = db.noteRevisionDao()
+    private val warehouseDao = db.warehouseDao()
+    private val commentDao = db.noteCommentDao()
 
     fun observeAllNotes(): Flow<List<Note>> = noteDao.observeAll()
 
@@ -96,6 +98,8 @@ class NoteRepository(private val db: AppDatabase) {
         locationName: String? = null,
         weatherText: String? = null,
         weatherTempC: Double? = null,
+        // 2.5.1.7 邮仓：null = 新建落全部记录(0)、编辑保持原归属；显式值（含 0）= 落指定仓。
+        warehouseId: Long? = null,
     ): Long {
         val now = System.currentTimeMillis()
         return db.withTransaction {
@@ -117,6 +121,7 @@ class NoteRepository(private val db: AppDatabase) {
                         locationName = locationName.orEmpty(),
                         weatherText = weatherText.orEmpty(),
                         weatherTempC = weatherTempC ?: 0.0,
+                        warehouseId = warehouseId ?: 0L,
                     ),
                 )
             } else id
@@ -136,6 +141,7 @@ class NoteRepository(private val db: AppDatabase) {
                 locationName = locationName ?: old?.locationName.orEmpty(),
                 weatherText = weatherText ?: old?.weatherText.orEmpty(),
                 weatherTempC = weatherTempC ?: old?.weatherTempC ?: 0.0,
+                warehouseId = warehouseId ?: old?.warehouseId ?: 0L,
             )
             if (old != null) {
                 ensureBaseline(old, previousAttachments)
@@ -189,6 +195,7 @@ class NoteRepository(private val db: AppDatabase) {
     suspend fun deleteNote(noteId: Long): List<String>? {
         val note = noteDao.getById(noteId) ?: return null
         val attachments = attachmentDao.getByNote(noteId)
+        val noteComments = commentDao.getByNote(noteId)
         val revisions = revisionDao.forNote(noteId)
         val historicalPaths = revisions.flatMap { revision ->
             runCatching {
@@ -200,10 +207,11 @@ class NoteRepository(private val db: AppDatabase) {
         }
         db.withTransaction {
             attachmentDao.deleteByNote(noteId)
+            commentDao.deleteByNote(noteId)
             revisionDao.deleteForNote(noteId)
             noteDao.delete(note)
         }
-        return (attachments.map { it.path } + historicalPaths + listOf(note.envelopeBackgroundPath) + StickerLayer.drawnFiles(note.stickers)).filter { it.isNotBlank() }.distinct()
+        return (attachments.map { it.path } + noteComments.map { it.mediaPath } + historicalPaths + listOf(note.envelopeBackgroundPath) + StickerLayer.drawnFiles(note.stickers)).filter { it.isNotBlank() }.distinct()
     }
 
     /** 回收站 (1.8.0) */
@@ -260,7 +268,7 @@ class NoteRepository(private val db: AppDatabase) {
         val now = System.currentTimeMillis()
         addRevision(current, currentAttachments, now)
         noteDao.update(restored.copy(id = noteId, createdAt = current.createdAt, updatedAt = now, deletedAt = current.deletedAt, pinnedAt = current.pinnedAt,
-            lockHash = current.lockHash, backgroundKey = PaperWriting.resolveKey(restored.backgroundKey)))
+            lockHash = current.lockHash, warehouseId = current.warehouseId, backgroundKey = PaperWriting.resolveKey(restored.backgroundKey)))
         attachmentDao.deleteByNote(noteId)
         restoredAttachments.forEachIndexed { index, item ->
             attachmentDao.insert(Attachment(noteId = noteId, kind = item.kind, path = item.path,
@@ -322,6 +330,67 @@ class NoteRepository(private val db: AppDatabase) {
                 }
             }
         }
+    }
+
+    // 2.5.1.7 邮仓与碎碎念 -------------------------------------------------
+
+    fun observeWarehouses(): Flow<List<Warehouse>> = warehouseDao.observeAll()
+
+    suspend fun allWarehousesOnce(): List<Warehouse> = warehouseDao.getAllOnce()
+
+    /** Create a warehouse; [parentId] 0 = 一级仓，非 0 时父仓必须是一级仓（最多两级）。 */
+    suspend fun createWarehouse(name: String, parentId: Long = 0L): Long {
+        val clean = name.trim()
+        require(clean.isNotBlank())
+        if (parentId > 0L) {
+            val parent = warehouseDao.getById(parentId)
+            require(WarehouseTree.canHostChild(parent)) { "second level only under a first-level warehouse" }
+        }
+        return warehouseDao.insert(Warehouse(name = clean, parentId = parentId))
+    }
+
+    suspend fun renameWarehouse(id: Long, name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        warehouseDao.getById(id)?.let { warehouseDao.update(it.copy(name = clean)) }
+    }
+
+    /**
+     * 整仓删除：仓内笔记（连同媒体文件路径）、二级仓及其笔记一并删除，绝不只删空壳留孤儿。
+     * 返回要清理的本地文件名。删一级仓时子树整体删除；删二级仓时只删该仓笔记。
+     */
+    suspend fun deleteWarehouse(rootId: Long): List<String> {
+        val all = warehouseDao.getAllOnce()
+        val ids = WarehouseTree.subtreeIds(all, rootId)
+        if (ids.isEmpty()) return emptyList()
+        val notes = noteDao.getLiveOnce().filter { it.warehouseId in ids }
+        val files = mutableListOf<String>()
+        for (note in notes) deleteNote(note.id)?.let(files::addAll)
+        db.withTransaction { ids.forEach { warehouseDao.deleteById(it) } }
+        return files.distinct()
+    }
+
+    /** 笔记跨仓移动（“移动”只有这一种含义）：只改归属，不动内容/时间/标签/媒体。 */
+    suspend fun moveNotesToWarehouse(noteIds: Collection<Long>, warehouseId: Long) {
+        val valid = if (warehouseId <= 0L) 0L else warehouseId
+        db.withTransaction { noteIds.forEach { noteDao.setWarehouse(it, valid) } }
+    }
+
+    fun observeComments(): Flow<List<NoteComment>> = commentDao.observeAll()
+
+    fun observeComments(noteId: Long): Flow<List<NoteComment>> = commentDao.observeByNote(noteId)
+
+    suspend fun commentsOf(noteId: Long): List<NoteComment> = commentDao.getByNote(noteId)
+
+    /** [mediaPath] must already be an app-owned media file name (copied on import). */
+    suspend fun addComment(noteId: Long, text: String, mediaPath: String = "", mediaKind: String = ""): Long =
+        commentDao.insert(NoteComment(noteId = noteId, text = text, mediaPath = mediaPath, mediaKind = mediaKind))
+
+    /** Deletes one comment; returns its media file name ("" = nothing to clean). */
+    suspend fun deleteComment(commentId: Long): String {
+        val comment = commentDao.getById(commentId) ?: return ""
+        commentDao.deleteById(commentId)
+        return comment.mediaPath
     }
 
     suspend fun loadDraft(key: String): Draft? = draftDao.getByKey(key)

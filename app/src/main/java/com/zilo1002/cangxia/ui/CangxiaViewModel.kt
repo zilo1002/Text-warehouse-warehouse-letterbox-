@@ -14,6 +14,13 @@ import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.NoteRevision
 import com.zilo1002.cangxia.data.NoteRepository
 import com.zilo1002.cangxia.data.MediaFiles
+import com.zilo1002.cangxia.data.MediaKinds
+import com.zilo1002.cangxia.data.NoteComment
+import com.zilo1002.cangxia.data.Warehouse
+import com.zilo1002.cangxia.data.WarehouseTree
+import com.zilo1002.cangxia.data.AppLockStore
+import com.zilo1002.cangxia.data.AppSecurityQuestion
+import com.zilo1002.cangxia.data.FormatRestore
 import com.zilo1002.cangxia.data.PendingAttachment
 import com.zilo1002.cangxia.util.toDayEndMillis
 import com.zilo1002.cangxia.util.toDayStartMillis
@@ -73,6 +80,14 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     val eyeAutoStartMinute: StateFlow<Int> = _eyeAutoStartMinute
     val eyeAutoEndMinute: StateFlow<Int> = _eyeAutoEndMinute
 
+    // 2.5.1.7 夜间模式 (shared overlay with eye protection in MainActivity)
+    private val _nightMode = MutableStateFlow(prefs.getBoolean("night_mode", false))
+    val nightMode: StateFlow<Boolean> = _nightMode
+    fun setNightMode(on: Boolean) {
+        _nightMode.value = on
+        prefs.edit().putBoolean("night_mode", on).apply()
+    }
+
     private fun refreshEyeProtection() {
         val now = java.time.LocalDateTime.now()
         _eyeProtection.value = if (_eyeAutoEnabled.value) {
@@ -103,6 +118,39 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         _eyeAutoEndMinute.value = v
         prefs.edit().putInt("eye_auto_end_minute", v).apply()
         refreshEyeProtection()
+    }
+
+    // 2.5.1.7 邮仓 / 碎碎念 / 应用锁
+    val warehouses: StateFlow<List<Warehouse>> = repository.observeWarehouses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val allComments: StateFlow<List<NoteComment>> = repository.observeComments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _selectedWarehouse = MutableStateFlow(prefs.getLong("selected_warehouse", 0L))
+    val selectedWarehouse: StateFlow<Long> = _selectedWarehouse
+    fun selectWarehouse(id: Long) {
+        _selectedWarehouse.value = id
+        prefs.edit().putLong("selected_warehouse", id).apply()
+    }
+
+    private val _appLockEnabled = MutableStateFlow(AppLockStore.isEnabled(application))
+    val appLockEnabled: StateFlow<Boolean> = _appLockEnabled
+    private val _appSecurityQuestions = MutableStateFlow(AppLockStore.questions(application))
+    val appSecurityQuestions: StateFlow<List<AppSecurityQuestion>> = _appSecurityQuestions
+
+    fun setAppPattern(hash: String) {
+        AppLockStore.setPatternHash(getApplication(), hash)
+        _appLockEnabled.value = AppLockStore.isEnabled(getApplication())
+    }
+
+    fun clearAppLock() {
+        AppLockStore.clear(getApplication())
+        _appLockEnabled.value = false
+        _appSecurityQuestions.value = emptyList()
+    }
+
+    fun setAppSecurityQuestions(pairs: List<Pair<String, String>>) {
+        AppLockStore.setQuestions(getApplication(), pairs)
+        _appSecurityQuestions.value = AppLockStore.questions(getApplication())
     }
 
     private val _backupStatus = MutableStateFlow<AutoBackup.Status?>(null)
@@ -259,6 +307,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         locationName: String? = null,
         weatherText: String? = null,
         weatherTempC: Double? = null,
+        warehouseId: Long? = null,
     ): Long {
         val savedId = repository.saveNoteFull(
             id = id,
@@ -289,6 +338,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             locationName = locationName,
             weatherText = weatherText,
             weatherTempC = weatherTempC,
+            warehouseId = warehouseId ?: if (id == null) _selectedWarehouse.value else null,
         )
         refreshDays()
         if (id == null) _homeScrollTop.value += 1
@@ -376,6 +426,55 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
 
     suspend fun deleteTag(tag: String) = repository.deleteTag(tag)
 
+    // 2.5.1.7 邮仓与碎碎念
+    suspend fun createWarehouse(name: String, parentId: Long = 0L): Long = repository.createWarehouse(name, parentId)
+
+    suspend fun renameWarehouse(id: Long, name: String) = repository.renameWarehouse(id, name)
+
+    suspend fun deleteWarehouse(id: Long): Boolean {
+        val subtree = WarehouseTree.subtreeIds(repository.allWarehousesOnce(), id)
+        val files = repository.deleteWarehouse(id)
+        withContext(Dispatchers.IO) { files.forEach { MediaFiles.delete(getApplication(), it) } }
+        if (_selectedWarehouse.value in subtree) selectWarehouse(0L)
+        return true
+    }
+
+    /** 笔记跨仓移动: ownership only (see repository). */
+    suspend fun moveNotes(ids: Collection<Long>, warehouseId: Long) = repository.moveNotesToWarehouse(ids, warehouseId)
+
+    /** Add a 碎碎念 under a note; media is copied into app storage first (never an external uri). */
+    suspend fun addComment(noteId: Long, text: String, mediaUri: Uri? = null) {
+        var path = ""
+        var kind = ""
+        if (mediaUri != null) {
+            val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(getApplication<Application>(), mediaUri) }
+            if (copied != null) {
+                path = copied
+                val mime = getApplication<Application>().contentResolver.getType(mediaUri).orEmpty()
+                kind = MediaKinds.kindForPicked(mime, copied)
+            }
+        }
+        repository.addComment(noteId, text, path, kind)
+    }
+
+    suspend fun deleteComment(id: Long) {
+        val file = repository.deleteComment(id)
+        if (file.isNotBlank()) withContext(Dispatchers.IO) { MediaFiles.delete(getApplication(), file) }
+    }
+
+    /** Zip (full fidelity, optionally a subset) / epub / pdf for the selected notes. */
+    suspend fun exportSelected(destination: Uri, noteIds: Set<Long>, format: String) {
+        when (format) {
+            "epub" -> com.zilo1002.cangxia.ui.preview.BookExport.exportEpubToUri(getApplication(), AppDatabase.get(getApplication()), noteIds, destination)
+            "pdf" -> com.zilo1002.cangxia.ui.preview.BookExport.exportPdfToUri(getApplication(), AppDatabase.get(getApplication()), noteIds, destination)
+            else -> {
+                BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination, noteIds)
+                AutoBackup.recordBackup(getApplication())
+                refreshBackupStatus()
+            }
+        }
+    }
+
     suspend fun exportBackup(destination: Uri) {
         BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination)
         AutoBackup.recordBackup(getApplication())
@@ -383,10 +482,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     }
 
     suspend fun inspectBackup(source: Uri): BackupManager.Summary =
-        BackupManager.inspect(getApplication(), AppDatabase.get(getApplication()), source)
+        FormatRestore.inspectAny(getApplication(), AppDatabase.get(getApplication()), source)
 
     suspend fun restoreBackup(source: Uri, replaceConflicts: Boolean = false): BackupManager.RestoreResult {
-        val result = BackupManager.restore(getApplication(), AppDatabase.get(getApplication()), source, replaceConflicts)
+        val result = FormatRestore.restoreAny(getApplication(), AppDatabase.get(getApplication()), source, replaceConflicts)
         refreshDays()
         refreshBackupStatus()
         return result

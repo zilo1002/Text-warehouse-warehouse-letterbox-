@@ -93,4 +93,7 @@ data class Note(
     val weatherText: String = "",
     @ColumnInfo(defaultValue = "0")
     val weatherTempC: Double = 0.0,
+    /** 2.5.1.7 邮仓：所属邮仓 id（0 = 全部记录，不属于任何仓）；二级邮仓的笔记同样直接存其仓 id。 */
+    @ColumnInfo(defaultValue = "0")
+    val warehouseId: Long = 0,
 )

@@ -81,7 +81,7 @@ fun ParagraphPanel(
             )) {
                 val on = currentAlign == align
                 ToolChip(on = on, description = description, onClick = { onAlign(align) }) {
-                    Icon(icon, contentDescription = null, tint = if (on) CangxiaPaper else CangxiaInk)
+                    Icon(icon, contentDescription = null, tint = if (on) CangxiaPaper else CangxiaMuted)
                 }
             }
         }
@@ -91,14 +91,14 @@ fun ParagraphPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ToolChip(on = indentActive, description = tr(R.string.font_indent), onClick = onIndent) {
-                    Icon(Icons.Default.FormatIndentIncrease, contentDescription = null, tint = if (indentActive) CangxiaPaper else CangxiaInk)
+                    Icon(Icons.Default.FormatIndentIncrease, contentDescription = null, tint = if (indentActive) CangxiaPaper else CangxiaMuted)
                 }
                 Spacer(Modifier.width(8.dp))
                 ThemeText(tr(R.string.font_indent), fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ToolChip(on = hangActive, description = tr(R.string.para_hang), onClick = onHang) {
-                    Icon(Icons.Default.FormatIndentDecrease, contentDescription = null, tint = if (hangActive) CangxiaPaper else CangxiaInk)
+                    Icon(Icons.Default.FormatIndentDecrease, contentDescription = null, tint = if (hangActive) CangxiaPaper else CangxiaMuted)
                 }
                 Spacer(Modifier.width(8.dp))
                 ThemeText(tr(R.string.para_hang), fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)

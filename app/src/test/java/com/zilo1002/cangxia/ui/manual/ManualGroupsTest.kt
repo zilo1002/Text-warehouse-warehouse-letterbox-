@@ -27,6 +27,6 @@ class ManualGroupsTest {
     }
 
     @Test fun exportOffersOnlyPdfAndWord() {
-        assertEquals(listOf(R.string.export_pdf, R.string.save_as_docx), EXPORT_CHOICES)
+        assertEquals(listOf(R.string.export_pdf, R.string.save_as_docx, R.string.export_epub), EXPORT_CHOICES)
     }
 }

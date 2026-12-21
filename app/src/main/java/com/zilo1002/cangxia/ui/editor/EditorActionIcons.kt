@@ -36,6 +36,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.ICON_OUTLINE_STEP_DP
 import com.zilo1002.cangxia.ui.theme.iconOutlineColor
+import com.zilo1002.cangxia.ui.theme.opaqueOver
+import androidx.compose.ui.graphics.luminance
 
 /**
  * 2.4.9.6: the daytime C+E composite (A1910242) landed in code at last, as drawn glyphs.
@@ -95,7 +97,7 @@ internal fun EditorToolButton(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), background = if (enabled) background else null)
+        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), background = background, greyOutline = !enabled)
         Spacer(modifier = Modifier.height(2.dp))
         // 2.5.1.6: the label is outside-note theme text on the toolbar ground the caller already
         // passes for the glyph (toolbar paper/scrim) — outline only when unreadable there (this is
@@ -111,7 +113,7 @@ internal fun EditorToolButton(
 }
 
 @Composable
-private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, background: Color? = null) {
+private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, background: Color? = null, greyOutline: Boolean = false) {
     Canvas(modifier) {
         val s = minOf(size.width, size.height)
         fun p(x: Float, y: Float) = Offset(size.width * x, size.height * y)
@@ -252,8 +254,15 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
         if (background == null) {
             drawGlyph(ink, detail, 0f, 0f)
         } else {
-            val inkOutline = iconOutlineColor(ink, background)
-            val detailOutline = iconOutlineColor(detail, background)
+            // 2.5.1.7: judge the colour as actually drawn (alpha blended over the ground), so a
+            // greyed-out tool (上一步/下一步 with alpha .32) on white is seen as faint and gets its
+            // outline instead of being judged by its opaque source colour. Disabled tools always
+            // get the grey outline pass the user asked for, so their presence reads on white.
+            val effInk = opaqueOver(ink, background)
+            val effDetail = opaqueOver(detail, background)
+            val grey = if (background.luminance() > .5f) Color(0xFF8F8F8F) else Color(0xFFBDBDBD)
+            val inkOutline = if (greyOutline) grey else iconOutlineColor(effInk, background)
+            val detailOutline = if (greyOutline) grey else iconOutlineColor(effDetail, background)
             if (inkOutline != null || detailOutline != null) {
                 val stepPx = ICON_OUTLINE_STEP_DP.dp.toPx()
                 val diagPx = stepPx * .7071f

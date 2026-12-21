@@ -86,6 +86,9 @@ import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.CommentGroups
+import com.zilo1002.cangxia.data.Warehouse
+import com.zilo1002.cangxia.data.WarehouseTree
 import com.zilo1002.cangxia.ui.CangxiaViewModel
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import androidx.compose.runtime.saveable.listSaver
@@ -161,6 +164,14 @@ fun HomeScreen(
     // 2.2.9 笔记连线密码: lists and cards show a locked letter's title and a lock, never its text or pictures.
     val notes = remember(notesRaw) { notesRaw.map { com.zilo1002.cangxia.data.NoteLock.masked(it, tr(R.string.note_locked_preview)) } }
     val lockedIds = remember(notesRaw) { notesRaw.filter { it.lockHash.isNotEmpty() }.map { it.id }.toSet() }
+    // 2.5.1.7 邮仓 / 评论 / 夜间 / 应用锁状态
+    val warehouses by viewModel.warehouses.collectAsState()
+    val allComments by viewModel.allComments.collectAsState()
+    val selectedWarehouseId by viewModel.selectedWarehouse.collectAsState()
+    val nightMode by viewModel.nightMode.collectAsState()
+    val appLockEnabled by viewModel.appLockEnabled.collectAsState()
+    val appQuestions by viewModel.appSecurityQuestions.collectAsState()
+    val commentsByNote = remember(allComments) { CommentGroups.byNote(allComments) }
     val homeScrollTop by viewModel.homeScrollTop.collectAsState()
     val galleryAttachmentsRaw by viewModel.galleryAttachments.collectAsState()
     val galleryAttachments = remember(galleryAttachmentsRaw, lockedIds) { galleryAttachmentsRaw.filter { it.noteId !in lockedIds } }
@@ -169,6 +180,14 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var backupDialogOpen by remember { mutableStateOf(false) }
+    var newWarehouseParent by remember { mutableStateOf<Long?>(null) }
+    var renameWarehouseTarget by remember { mutableStateOf<Warehouse?>(null) }
+    var deleteWarehouseTarget by remember { mutableStateOf<Warehouse?>(null) }
+    var moveDialogOpen by remember { mutableStateOf(false) }
+    var exportDialogOpen by remember { mutableStateOf(false) }
+    var pendingExportIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var pendingExportFormat by remember { mutableStateOf("zip") }
+    var appLockDialogOpen by remember { mutableStateOf(false) }
     var clearCacheSize by remember { mutableStateOf<Long?>(null) }
     var splashOpen by remember { mutableStateOf(false) }
     var userThemeOpen by remember { mutableStateOf(false) }
@@ -333,16 +352,18 @@ fun HomeScreen(
         }
     }
     val activeSearchTerms = remember(debouncedQuery) { searchTerms(debouncedQuery) }
-    val allTags = remember(notes) { HomeTagBar.allTags(notes) }
+    // 2.5.1.7 邮仓过滤: 0 = 全部记录看全部, 选中的仓只看直属笔记 (masked 列表保留 warehouseId)
+    val warehouseNotes = remember(notes, selectedWarehouseId) { WarehouseTree.visibleNotes(notes, selectedWarehouseId) }
+    val allTags = remember(warehouseNotes) { HomeTagBar.allTags(warehouseNotes) }
     // A remembered tag no letter carries any more goes back to 全部 (once the letters have loaded).
     LaunchedEffect(allTags) {
-        if (notes.isNotEmpty() && selectedTag != null && HomeTagBar.validSelection(selectedTag, allTags) == null) selectedTag = null
+        if (warehouseNotes.isNotEmpty() && selectedTag != null && HomeTagBar.validSelection(selectedTag, allTags) == null) selectedTag = null
     }
-    val unsearchedNotes = remember(notes, selectedTag, homeSort) { filterHomeNotes(notes, "", selectedTag, homeSort) }
+    val unsearchedNotes = remember(warehouseNotes, selectedTag, homeSort) { filterHomeNotes(warehouseNotes, "", selectedTag, homeSort) }
     var searchedNotes by remember { mutableStateOf<List<Note>?>(null) }
-    LaunchedEffect(notes, debouncedQuery, selectedTag, homeSort) {
+    LaunchedEffect(warehouseNotes, debouncedQuery, selectedTag, homeSort) {
         searchedNotes = if (debouncedQuery.isBlank()) null
-        else withContext(Dispatchers.Default) { filterHomeNotes(notes, debouncedQuery, selectedTag, homeSort) }
+        else withContext(Dispatchers.Default) { filterHomeNotes(warehouseNotes, debouncedQuery, selectedTag, homeSort) }
     }
     val visibleNotes = if (debouncedQuery.isBlank()) unsearchedNotes else searchedNotes ?: unsearchedNotes
     val selectionCandidates = remember(viewMode, visibleNotes, galleryAttachments) {
@@ -361,10 +382,25 @@ fun HomeScreen(
     }
     var restoreSummary by remember { mutableStateOf<BackupManager.Summary?>(null) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+    // 2.5.1.7 二层导出: Zip(全保真) / pdf / epub 三个保存启动器, 目标由 pendingExport* 在回调时读当前状态
+    val zipExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
-            runCatching { viewModel.exportBackup(uri) }
+            runCatching { viewModel.exportSelected(uri, pendingExportIds, "zip") }
                 .onSuccess { Toast.makeText(context, tr(R.string.backup_exported), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
+        }
+    }
+    val pdfExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.exportSelected(uri, pendingExportIds, "pdf") }
+                .onSuccess { Toast.makeText(context, tr(R.string.export_book_done), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
+        }
+    }
+    val epubExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/epub+zip")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.exportSelected(uri, pendingExportIds, "epub") }
+                .onSuccess { Toast.makeText(context, tr(R.string.export_book_done), Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
@@ -568,6 +604,10 @@ fun HomeScreen(
                 signature = value.take(SignaturePreference.MAX_LENGTH)
                 signaturePreference.set(signature)
             },
+            nightMode = nightMode,
+            onNightModeChange = viewModel::setNightMode,
+            onAppLockClick = { settingsOpen = false; appLockDialogOpen = true },
+            appLockQuestionsCount = appQuestions.size,
             onDismiss = { settingsOpen = false },
         )
     }
@@ -575,8 +615,8 @@ fun HomeScreen(
         BackupDialog(
             status = backupStatus,
             busy = backupBusy,
-            onExport = { exportLauncher.launch("cangxia-backup.zip") },
-            onRestore = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream")) },
+            onExport = { exportDialogOpen = true },
+            onRestore = { importLauncher.launch(arrayOf("application/zip", "application/pdf", "application/epub+zip", "application/octet-stream")) },
             onAutoBackupChange = { enabled ->
                 if (enabled) backupFolderLauncher.launch(null)
                 else {
@@ -595,6 +635,84 @@ fun HomeScreen(
                 }
             },
             onDismiss = { backupDialogOpen = false },
+        )
+    }
+    newWarehouseParent?.let { parent ->
+        WarehouseNameDialog(
+            title = tr(if (parent == 0L) R.string.warehouse_new else R.string.warehouse_new_child),
+            initial = "",
+            onDismiss = { newWarehouseParent = null },
+            onConfirm = { name ->
+                newWarehouseParent = null
+                scope.launch { viewModel.createWarehouse(name, parent) }
+            },
+        )
+    }
+    renameWarehouseTarget?.let { target ->
+        WarehouseNameDialog(
+            title = tr(R.string.warehouse_rename),
+            initial = target.name,
+            onDismiss = { renameWarehouseTarget = null },
+            onConfirm = { name ->
+                renameWarehouseTarget = null
+                scope.launch { viewModel.renameWarehouse(target.id, name) }
+            },
+        )
+    }
+    deleteWarehouseTarget?.let { target ->
+        val deleteCount = notesRaw.count { it.warehouseId in WarehouseTree.subtreeIds(warehouses, target.id) }
+        WarehouseDeleteDialog(
+            body = if (target.parentId == 0L) tr(R.string.warehouse_delete_body_level1, deleteCount) else tr(R.string.warehouse_delete_body_level2, deleteCount),
+            onDismiss = { deleteWarehouseTarget = null },
+            onConfirm = {
+                deleteWarehouseTarget = null
+                scope.launch { viewModel.deleteWarehouse(target.id) }
+            },
+        )
+    }
+    if (moveDialogOpen) {
+        val moveTargets = mutableListOf(0L to tr(R.string.drawer_all))
+        for (w in WarehouseTree.childrenOf(warehouses, 0L)) {
+            moveTargets += w.id to w.name
+            for (child in WarehouseTree.childrenOf(warehouses, w.id)) {
+                moveTargets += child.id to (w.name + " / " + child.name)
+            }
+        }
+        WarehouseMoveDialog(
+            count = selectedNoteIds.size,
+            targets = moveTargets,
+            onDismiss = { moveDialogOpen = false },
+            onPick = { id ->
+                moveDialogOpen = false
+                scope.launch { viewModel.moveNotes(selectedNoteIds, id) }
+                selectedNoteIds = emptySet(); selectionMode = false
+            },
+        )
+    }
+    if (exportDialogOpen) {
+        ExportBackupDialog(
+            notes = notes,
+            onDismiss = { exportDialogOpen = false },
+            onExport = { ids, format ->
+                exportDialogOpen = false
+                pendingExportIds = ids
+                pendingExportFormat = format
+                when (format) {
+                    "pdf" -> pdfExportLauncher.launch("cangxia.pdf")
+                    "epub" -> epubExportLauncher.launch("cangxia.epub")
+                    else -> zipExportLauncher.launch("cangxia-backup.zip")
+                }
+            },
+        )
+    }
+    if (appLockDialogOpen) {
+        com.zilo1002.cangxia.ui.lock.AppLockSettingsDialog(
+            enabled = appLockEnabled,
+            questions = appQuestions,
+            onSavePattern = { viewModel.setAppPattern(it) },
+            onClear = { viewModel.clearAppLock() },
+            onSaveQuestions = { viewModel.setAppSecurityQuestions(it) },
+            onDismiss = { appLockDialogOpen = false },
         )
     }
     restoreSummary?.let { summary ->
@@ -630,6 +748,7 @@ fun HomeScreen(
                 mediaSelected = viewMode == "media",
                 onAllNotes = {
                     viewMode = layoutPreference.get(); query = ""; selectedTag = null; searchOpen = false
+                    viewModel.selectWarehouse(0L)
                     scope.launch { drawerState.close() }
                 },
                 onCalendar = { scope.launch { drawerState.close(); onCalendarClick() } },
@@ -656,6 +775,24 @@ fun HomeScreen(
                 // 1.8.8: open 关于 at once and drop the drawer without its closing slide, so home never flashes first.
                 onAbout = { onAboutClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
                 showUpdateRedDot = showUpdateRedDot,
+                warehouses = warehouses,
+                selectedWarehouseId = selectedWarehouseId,
+                onSelectWarehouse = { id ->
+                    viewModel.selectWarehouse(id)
+                    scope.launch { drawerState.close() }
+                },
+                onNewWarehouse = { parentId ->
+                    scope.launch { drawerState.close() }
+                    newWarehouseParent = parentId
+                },
+                onRenameWarehouse = { w ->
+                    scope.launch { drawerState.close() }
+                    renameWarehouseTarget = w
+                },
+                onDeleteWarehouse = { w ->
+                    scope.launch { drawerState.close() }
+                    deleteWarehouseTarget = w
+                },
             )
         },
     ) {
@@ -704,6 +841,7 @@ fun HomeScreen(
                     selectedNoteIds = if (ids.all { it in selectedNoteIds }) emptySet() else selectAllNotes(ids)
                 },
                 onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
+                onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
                 showBackupReminder = backupStatus?.showReminder == true,
                 onReminderBackup = { backupDialogOpen = true },
                 onReminderDismiss = { viewModel.dismissBackupReminder() },
@@ -813,6 +951,29 @@ fun HomeScreen(
                 modifier = Modifier.readableWidth(),
             )
         }
+        // 2.5.1.7 二级邮仓入口: 选中的一级仓有二级仓时列在内容上方, 直属笔记为空时也能进二级仓;
+        // 二级仓本身 canHostChild 为 false, 不再往下建三级.
+        val selectedWarehouseObj = WarehouseTree.byId(warehouses, selectedWarehouseId)
+        if (WarehouseTree.canHostChild(selectedWarehouseObj) && !selectionMode) {
+            val childWarehouses = WarehouseTree.childrenOf(warehouses, selectedWarehouseId)
+            if (childWarehouses.isNotEmpty()) {
+                androidx.compose.foundation.lazy.LazyRow(
+                    modifier = Modifier.readableWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(childWarehouses, key = { it.id }) { child ->
+                        androidx.compose.material3.Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = themeCardSurfaceColor(CangxiaPalettes.current),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, CangxiaBorder),
+                            modifier = Modifier.clickable { viewModel.selectWarehouse(child.id) },
+                        ) {
+                            ThemeText(child.name, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = CangxiaPalettes.current.ink)
+                        }
+                    }
+                }
+            }
+        }
         Box(Modifier.weight(1f)) {
         val padding = androidx.compose.foundation.layout.PaddingValues(0.dp)
         // 2.0.6: a new letter resets every view's scroll so home shows the top, where it is listed.
@@ -908,6 +1069,21 @@ fun HomeScreen(
                 author = displayAuthor(signature, stringResource(R.string.feed_default_author)),
                 selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
                 onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                modifier = Modifier.padding(padding),
+            )
+        } else if (viewMode == HomeViewMode.MOMENTS) {
+            // 2.5.1.7 朋友圈视图: 评论只在这里显示 (带时间, 可文字/媒体), 阅读页和其他视图不显示.
+            MomentsView(
+                notes = visibleNotes,
+                attachmentsByNote = attachmentsByNote,
+                commentsByNote = commentsByNote,
+                lockedIds = lockedIds,
+                author = displayAuthor(signature, stringResource(R.string.feed_default_author)),
+                selectedIds = selectedNoteIds,
+                onClick = ::handleNoteClick,
+                onLongClick = { startSelection(it.id) },
+                onAddComment = { noteId, text, uri -> scope.launch { viewModel.addComment(noteId, text, uri) } },
+                onDeleteComment = { scope.launch { viewModel.deleteComment(it) } },
                 modifier = Modifier.padding(padding),
             )
         } else if (letterStackModeFor(viewMode) != null) {

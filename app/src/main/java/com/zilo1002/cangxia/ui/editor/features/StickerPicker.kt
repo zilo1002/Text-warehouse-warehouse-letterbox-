@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -183,7 +184,7 @@ fun InlinePanelFrame(
         Box(Modifier.fillMaxWidth().height(1.dp).background(CangxiaBorder))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = tr(R.string.sticker_panel_close), tint = CangxiaInk)
+                OutlinedThemeIcon(Icons.Default.KeyboardArrowDown, contentDescription = tr(R.string.sticker_panel_close), tint = CangxiaInk, background = CangxiaPaper)
             }
             ScrollableTabRow(
                 selectedTabIndex = selected.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),

@@ -21,7 +21,7 @@ object BackupManager {
     data class Summary(val formatVersion: Int, val noteCount: Int, val mediaCount: Int, val conflictCount: Int)
     data class RestoreResult(val imported: Int, val skipped: Int, val replaced: Int)
 
-    suspend fun export(context: Context, db: AppDatabase, destination: Uri) {
+    suspend fun export(context: Context, db: AppDatabase, destination: Uri, noteIds: Set<Long>? = null) {
         val resolver = context.contentResolver
         val output = resolver.openOutputStream(destination, "w")
             ?: error(tr(R.string.error_cannot_write_selected))
@@ -32,21 +32,22 @@ object BackupManager {
                 // 2.0.9: letters, attachments and versions are read together in one transaction, so a letter
                 // edited during export cannot end up half old, half new. Files are written afterwards.
                 val snapshot = db.withTransaction {
-                    db.noteDao().getLiveOnce().map { note ->
+                    db.noteDao().getLiveOnce().filter { noteIds == null || it.id in noteIds }.map { note ->
                         var revisions = db.noteRevisionDao().forNote(note.id)
                         val noteAttachments = db.attachmentDao().getByNote(note.id)
+                        val noteComments = db.noteCommentDao().getByNote(note.id)
                         if (revisions.isEmpty()) {
                             db.noteRevisionDao().insert(NoteRevision(noteId = note.id, savedAt = note.updatedAt,
                                 title = note.title, body = note.body, snapshotJson = NoteRevisionSnapshot.encode(note, noteAttachments)))
                             revisions = db.noteRevisionDao().forNote(note.id)
                         }
-                        Triple(note, noteAttachments, revisions)
+                        Triple(note, noteAttachments, revisions to noteComments)
                     }
                 }
                 val manifest = JSONObject().put("formatVersion", 2).put("notes", JSONArray())
                 val mediaWritten = mutableSetOf<String>()
                 val usedUserFonts = mutableSetOf<String>()
-                for ((note, noteAttachments, revisions) in snapshot) {
+                for ((note, noteAttachments, revComments) in snapshot) { val revisions = revComments.first; val noteComments = revComments.second
                     if (UserFontStore.isUserFontId(note.fontFamily)) usedUserFonts += note.fontFamily
                     val attachments = JSONArray()
                     for (attachment in noteAttachments) {
@@ -83,6 +84,18 @@ object BackupManager {
                             zip.closeEntry()
                         }
                     }
+                    val commentsArray = JSONArray()
+                    for (comment in noteComments) {
+                        val cFile = comment.mediaPath.takeIf { it.isNotBlank() }?.let { MediaFiles.file(context, it) }
+                        val cEntry = if (cFile?.isFile == true) "media/${comment.mediaPath.substringAfterLast('/')}" else ""
+                        commentsArray.put(JSONObject().put("text", comment.text).put("mediaPath", comment.mediaPath.substringAfterLast('/'))
+                            .put("mediaKind", comment.mediaKind).put("createdAt", comment.createdAt).put("fileEntry", cEntry))
+                        if (cEntry.isNotBlank() && mediaWritten.add(cEntry)) {
+                            zip.putNextEntry(ZipEntry(cEntry))
+                            cFile!!.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
                     val revisionArray = JSONArray()
                     for (revision in revisions) {
                         val snapshot = JSONObject(revision.snapshotJson)
@@ -110,7 +123,7 @@ object BackupManager {
                     // 2.2.7 表格字段: the letter's own field values. Older versions ignore the key.
                     val tableRow = tableData.values[note.id].orEmpty()
                     manifest.getJSONArray("notes").put(note.toJson().put("attachments", attachments)
-                        .put("envelopeBackgroundFileEntry", backgroundEntry).put("revisions", revisionArray)
+                        .put("envelopeBackgroundFileEntry", backgroundEntry).put("revisions", revisionArray).put("comments", commentsArray)
                         .apply { if (tableRow.isNotEmpty()) put("tableValues", TableFields.rowToJson(tableRow)) })
                 }
                 // 1.6.1: imported fonts that a note (or one of its versions) uses travel with the backup,
@@ -133,6 +146,9 @@ object BackupManager {
                 manifest.put("templateFolders", com.zilo1002.cangxia.data.templates.UserFolderStore.toJsonArray(context))
                 // 2.2.7: the 表格 view's columns (built-in names / visibility, the writer's own fields). Older versions ignore it.
                 manifest.put("tableFields", TableFields.fieldsToJson(tableData.fields))
+                val warehouseArray = JSONArray()
+                db.warehouseDao().getAllOnce().forEach { w -> warehouseArray.put(JSONObject().put("id", w.id).put("name", w.name).put("parentId", w.parentId).put("createdAt", w.createdAt)) }
+                manifest.put("warehouses", warehouseArray)
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -206,6 +222,20 @@ object BackupManager {
             } ?: error(tr(R.string.backup_err_unreadable))
 
             db.withTransaction {
+                val warehouseIdMap = mutableMapOf<Long, Long>()
+                val existingWarehouseIds = db.warehouseDao().getAllOnce().mapTo(mutableSetOf()) { it.id }
+                val backupWarehouses = manifest.optJSONArray("warehouses") ?: JSONArray()
+                val parsedWarehouses = (0 until backupWarehouses.length()).mapNotNull { backupWarehouses.optJSONObject(it) }
+                    .sortedWith(compareBy({ if (it.optLong("parentId", 0L) > 0L) 1 else 0 }, { it.optLong("createdAt", 0L) }))
+                for (w in parsedWarehouses) {
+                    val wid = w.optLong("id", 0L)
+                    if (wid <= 0L || wid in warehouseIdMap) continue
+                    if (wid in existingWarehouseIds) { warehouseIdMap[wid] = wid; continue }
+                    val parent = w.optLong("parentId", 0L)
+                    val mappedParent = if (parent > 0L) (warehouseIdMap[parent] ?: 0L) else 0L
+                    val inserted = db.warehouseDao().insert(Warehouse(id = wid, name = w.optString("name").ifBlank { "\u90AE\u4ED3" }, parentId = mappedParent, createdAt = w.optLong("createdAt", System.currentTimeMillis())))
+                    warehouseIdMap[wid] = if (inserted > 0L) inserted else wid
+                }
                 for (i in 0 until notes.length()) {
                     val item = notes.getJSONObject(i)
                     val originalId = item.getLong("id")
@@ -222,6 +252,7 @@ object BackupManager {
                     val backgroundPath = if (backgroundEntry.isNotBlank()) installMedia(backgroundEntry, backgroundEntry) else ""
                     val note = item.toNote().let { restored ->
                         restored.copy(
+                            warehouseId = warehouseIdMap[restored.warehouseId] ?: 0L,
                             envelopeBackgroundPath = backgroundPath,
                             // 2.0.8: a drawn sticker whose picture is not in the backup is left out, not shown broken.
                             stickers = StickerLayer.renameDrawnOrDrop(restored.stickers) { installMediaOrNull("media/$it", it) },
@@ -230,6 +261,7 @@ object BackupManager {
                     val insertedId = if (replacing) {
                         replacedFiles += mediaReferences(db, originalId)
                         db.attachmentDao().deleteByNote(originalId)
+                        db.noteCommentDao().deleteByNote(originalId)
                         db.noteRevisionDao().deleteForNote(originalId)
                         db.noteDao().update(note)
                         replaced++
@@ -257,6 +289,14 @@ object BackupManager {
                                 createdAt = a.optLong("createdAt", note.createdAt),
                             ),
                         )
+                    }
+                    db.noteCommentDao().deleteByNote(insertedId)
+                    val archiveComments = item.optJSONArray("comments") ?: JSONArray()
+                    for (j in 0 until archiveComments.length()) {
+                        val c = archiveComments.optJSONObject(j) ?: continue
+                        val cEntry = c.optString("fileEntry")
+                        val cPath = if (cEntry.isNotBlank()) installMedia(cEntry, c.optString("mediaPath")) else ""
+                        db.noteCommentDao().insert(NoteComment(noteId = insertedId, text = c.optString("text"), mediaPath = cPath, mediaKind = c.optString("mediaKind"), createdAt = c.optLong("createdAt", note.createdAt)))
                     }
                     val revisions = item.optJSONArray("revisions") ?: JSONArray()
                     for (j in 0 until revisions.length()) {
@@ -382,6 +422,11 @@ object BackupManager {
                 require(attachment.optString("kind") in ALLOWED_ATTACHMENT_KINDS) { tr(R.string.backup_err_attachment_kind) }
                 validateArchiveMediaReference(attachment.optString("fileEntry"), entries)
             }
+            val archiveComments = note.optJSONArray("comments") ?: JSONArray()
+            for (c in 0 until archiveComments.length()) {
+                val comment = archiveComments.optJSONObject(c) ?: error(tr(R.string.backup_err_note_format))
+                validateArchiveMediaReference(comment.optString("fileEntry"), entries)
+            }
             val revisions = note.optJSONArray("revisions") ?: JSONArray()
             for (j in 0 until revisions.length()) {
                 val revision = revisions.optJSONObject(j) ?: error(tr(R.string.backup_err_revision))
@@ -395,6 +440,13 @@ object BackupManager {
                     if (path.isNotBlank() && !path.startsWith("missing_")) validateArchiveMediaReference("media/${path.substringAfterLast('/')}", entries)
                 }
             }
+        }
+        val archiveWarehouses = manifest.optJSONArray("warehouses") ?: JSONArray()
+        val warehouseIds = mutableSetOf<Long>()
+        for (i in 0 until archiveWarehouses.length()) {
+            val w = archiveWarehouses.optJSONObject(i) ?: error(tr(R.string.backup_err_note_format))
+            val wid = w.optLong("id", -1)
+            require(wid > 0 && warehouseIds.add(wid)) { tr(R.string.backup_err_note_id) }
         }
         val userFonts = manifest.optJSONArray("userFonts") ?: JSONArray()
         for (i in 0 until userFonts.length()) {
@@ -414,6 +466,7 @@ object BackupManager {
         note.envelopeBackgroundPath.takeIf { it.isNotBlank() }?.let { names += it.substringAfterLast('/') }
         names += StickerLayer.drawnFiles(note.stickers)
         db.attachmentDao().getByNote(noteId).forEach { if (it.path.isNotBlank()) names += it.path.substringAfterLast('/') }
+        db.noteCommentDao().getByNote(noteId).forEach { if (it.mediaPath.isNotBlank()) names += it.mediaPath.substringAfterLast('/') }
         for (revision in db.noteRevisionDao().forNote(noteId)) {
             val snapshot = runCatching { JSONObject(revision.snapshotJson) }.getOrNull() ?: continue
             snapshot.optJSONObject("note")?.let { n ->
@@ -451,7 +504,7 @@ object BackupManager {
         .put("templateId", templateId)
         .put("lockHash", lockHash)
         .put("locationLat", locationLat).put("locationLng", locationLng).put("locationName", locationName)
-        .put("weatherText", weatherText).put("weatherTempC", weatherTempC)
+        .put("weatherText", weatherText).put("weatherTempC", weatherTempC).put("warehouseId", warehouseId)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -474,6 +527,7 @@ object BackupManager {
         locationName = optString("locationName", ""),
         weatherText = optString("weatherText", ""),
         weatherTempC = optDouble("weatherTempC", 0.0),
+        warehouseId = optLong("warehouseId", 0L).coerceAtLeast(0L),
     )
 }
 

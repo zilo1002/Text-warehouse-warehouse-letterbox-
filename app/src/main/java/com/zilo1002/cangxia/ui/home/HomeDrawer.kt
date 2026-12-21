@@ -5,24 +5,46 @@ import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.R
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.zilo1002.cangxia.data.Warehouse
+import com.zilo1002.cangxia.data.WarehouseTree
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 /** Drawer entries (1.8.8: 另存为文本文件 removed; 备份与恢复 covers it). Backup lives in one place: 备份与恢复 opens a dialog with export, restore and auto backup. */
+/**
+ * 2.5.1.7: 抽屉顶上改「仓匣📮」(只改抽屉这一处, 主题预览里的旧标题不变),
+ * 下面改「日记✉️」: 点开展开 全部记录 / 新建邮仓 / 已有邮仓.
+ * 一级邮仓可展开并新建二级邮仓 (最多两级); 全部记录下不建仓、不可改名删.
+ */
 @Composable
 internal fun HomeDrawerContent(
     allNotesSelected: Boolean,
@@ -45,14 +67,81 @@ internal fun HomeDrawerContent(
     onAbout: () -> Unit,
     /** 2.5.1.1: same newer-version dot, on the 「关于仓匣」 entry. */
     showUpdateRedDot: Boolean = false,
+    /** 2.5.1.7 邮仓 (默认空 = 旧调用不变). */
+    warehouses: List<Warehouse> = emptyList(),
+    selectedWarehouseId: Long = 0L,
+    onSelectWarehouse: (Long) -> Unit = {},
+    onNewWarehouse: (Long) -> Unit = {},
+    onRenameWarehouse: (Warehouse) -> Unit = {},
+    onDeleteWarehouse: (Warehouse) -> Unit = {},
 ) {
+    var diaryExpanded by remember { mutableStateOf(true) }
+    var expandedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
         // 1.8.8: the title stays fixed at the top; only the entries below it scroll (1.8.0).
-        ThemeText(tr(R.string.drawer_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
+        ThemeText(tr(R.string.drawer_title_postal), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
         androidx.compose.foundation.layout.Column(
             Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 16.dp),
         ) {
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_all), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = allNotesSelected, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(
+            label = { ThemeText(tr(R.string.drawer_diary), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+            selected = selectedWarehouseId == 0L,
+            onClick = { diaryExpanded = !diaryExpanded },
+            modifier = Modifier.padding(horizontal = 12.dp),
+            icon = {
+                Icon(
+                    if (diaryExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
+                    contentDescription = null, tint = CangxiaMuted,
+                )
+            },
+        )
+        if (diaryExpanded) {
+            NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_all), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = selectedWarehouseId == 0L, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
+            NavigationDrawerItem(
+                label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                selected = false, onClick = { onNewWarehouse(0L) }, modifier = Modifier.padding(horizontal = 12.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
+            )
+            WarehouseTree.childrenOf(warehouses, 0L).forEach { level1 ->
+                val expanded = level1.id in expandedIds
+                WarehouseDrawerRow(
+                    name = level1.name,
+                    selected = selectedWarehouseId == level1.id,
+                    indentDp = 12,
+                    onClick = { onSelectWarehouse(level1.id) },
+                    onRename = { onRenameWarehouse(level1) },
+                    onDelete = { onDeleteWarehouse(level1) },
+                    trailing = {
+                        IconButton(onClick = {
+                            expandedIds = if (expanded) expandedIds - level1.id else expandedIds + level1.id
+                        }) {
+                            Icon(
+                                if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
+                                contentDescription = null, tint = CangxiaMuted,
+                            )
+                        }
+                    },
+                )
+                if (expanded) {
+                    WarehouseTree.childrenOf(warehouses, level1.id).forEach { level2 ->
+                        WarehouseDrawerRow(
+                            name = level2.name,
+                            selected = selectedWarehouseId == level2.id,
+                            indentDp = 36,
+                            onClick = { onSelectWarehouse(level2.id) },
+                            onRename = { onRenameWarehouse(level2) },
+                            onDelete = { onDeleteWarehouse(level2) },
+                        )
+                    }
+                    NavigationDrawerItem(
+                        label = { ThemeText(tr(R.string.warehouse_new_child), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        selected = false, onClick = { onNewWarehouse(level1.id) },
+                        modifier = Modifier.padding(start = 36.dp, end = 12.dp),
+                        icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
+                    )
+                }
+            }
+        }
         NavigationDrawerItem(label = { ThemeText(tr(R.string.calendar_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_media), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_appearance), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
@@ -80,6 +169,40 @@ internal fun HomeDrawerContent(
                 }
             },
         )
+        }
+    }
+}
+
+/** 一行邮仓: 点名字进仓, 右侧是展开位 (一级仓且给了 trailing 时) / 改名 / 删除. */
+@Composable
+private fun WarehouseDrawerRow(
+    name: String,
+    selected: Boolean,
+    indentDp: Int,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = indentDp.dp, end = 4.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ThemeText(
+            name,
+            color = if (selected) CangxiaInk else CangxiaMuted,
+            modifier = Modifier.weight(1f),
+            backgroundForOutline = CangxiaBackground,
+            chosenOutline = CangxiaPalettes.current.outlineColor,
+        )
+        trailing?.invoke()
+        IconButton(onClick = onRename) {
+            Icon(Icons.Default.Edit, contentDescription = tr(R.string.warehouse_rename), tint = CangxiaMuted, modifier = Modifier.size(18.dp))
+        }
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Default.Delete, contentDescription = tr(R.string.warehouse_delete), tint = CangxiaMuted, modifier = Modifier.size(18.dp))
         }
     }
 }

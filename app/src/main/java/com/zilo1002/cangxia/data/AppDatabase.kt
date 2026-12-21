@@ -139,11 +139,22 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
     }
 }
 
+/** 2.5.1.7: 邮仓（两级）+ 笔记归属 + 碎碎念评论。全部带默认值，老数据原样保留。 */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE notes ADD COLUMN warehouseId INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `warehouses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `parentId` INTEGER NOT NULL DEFAULT 0, `createdAt` INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_warehouses_parentId` ON `warehouses` (`parentId`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `note_comments` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `noteId` INTEGER NOT NULL, `text` TEXT NOT NULL DEFAULT '', `mediaPath` TEXT NOT NULL DEFAULT '', `mediaKind` TEXT NOT NULL DEFAULT '', `createdAt` INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_note_comments_noteId` ON `note_comments` (`noteId`)")
+    }
+}
+
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
     MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-    MIGRATION_13_14, MIGRATION_14_15,
+    MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
 )
 
 /**
@@ -151,8 +162,8 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
  * in app/build.gradle.kts) so future migrations can be checked against it.
  */
 @Database(
-    entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class],
-    version = 15,
+    entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class, Warehouse::class, NoteComment::class],
+    version = 16,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -160,6 +171,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun draftDao(): DraftDao
     abstract fun attachmentDao(): AttachmentDao
     abstract fun noteRevisionDao(): NoteRevisionDao
+    abstract fun warehouseDao(): WarehouseDao
+    abstract fun noteCommentDao(): NoteCommentDao
 
     companion object {
         @Volatile

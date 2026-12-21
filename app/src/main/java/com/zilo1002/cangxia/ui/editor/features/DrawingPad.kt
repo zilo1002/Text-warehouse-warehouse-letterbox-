@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 
 import com.zilo1002.cangxia.util.tr
 
@@ -480,10 +481,11 @@ fun DrawingPad(
                 },
                 enabled = strokes.isNotEmpty(),
             ) {
-                Icon(
+                OutlinedThemeIcon(
                     Icons.Default.Undo,
                     contentDescription = stringResource(R.string.m2_draw_undo),
-                    tint = CangxiaInk,
+                    tint = if (strokes.isNotEmpty()) CangxiaInk else CangxiaMuted,
+                    background = CangxiaPaper,
                 )
             }
             IconButton(
@@ -494,10 +496,11 @@ fun DrawingPad(
                 },
                 enabled = redoStack.isNotEmpty(),
             ) {
-                Icon(
+                OutlinedThemeIcon(
                     Icons.Default.Redo,
                     contentDescription = stringResource(R.string.m2_draw_redo),
-                    tint = CangxiaInk,
+                    tint = if (redoStack.isNotEmpty()) CangxiaInk else CangxiaMuted,
+                    background = CangxiaPaper,
                 )
             }
         }

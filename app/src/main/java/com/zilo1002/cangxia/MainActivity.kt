@@ -142,6 +142,10 @@ class MainActivity : ComponentActivity() {
         // without asking for the screen lock again, but never survives process death, so a killed app relocks.
         val lockSession = ViewModelProvider(this)[DiaryLockSession::class.java]
         lockSession.initOnce(preferences.getBoolean("diary_lock_enabled", false))
+        // 2.5.1.7 应用锁 (in-app pattern gate, separate from the system diary lock above):
+        // survives rotation like DiaryLockSession, never survives process death.
+        val appLockSession = ViewModelProvider(this)[AppLockSession::class.java]
+        appLockSession.initOnce(com.zilo1002.cangxia.data.AppLockStore.isEnabled(applicationContext))
         val twoPanePreference = TwoPanePreference(preferences)
         setContent {
             // 2.3.0 倒数纪念日: the minute clock of live countdowns, and the reminders / calendar entries kept in step with
@@ -157,6 +161,11 @@ class MainActivity : ComponentActivity() {
                     }
             }
             var diaryLockEnabled by remember { mutableStateOf(preferences.getBoolean("diary_lock_enabled", false)) }
+            val rootViewModel: CangxiaViewModel = viewModel()
+            val appLockEnabled by rootViewModel.appLockEnabled.collectAsState()
+            val appQuestions by rootViewModel.appSecurityQuestions.collectAsState()
+            var appUnlocked by appLockSession::unlocked
+            var appBackgroundedAt by appLockSession::backgroundedAt
             var unlocked by lockSession::unlocked
             var promptRequested by lockSession::promptRequested
             var promptInFlight by lockSession::promptInFlight
@@ -181,6 +190,23 @@ class MainActivity : ComponentActivity() {
                             }
                             backgroundedAt = null
                             if (!unlocked && !promptInFlight) promptRequested = true
+                        }
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            DisposableEffect(lifecycleOwner, appLockEnabled) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (appLockEnabled) {
+                        if (event == Lifecycle.Event.ON_STOP && appUnlocked) {
+                            appBackgroundedAt = SystemClock.elapsedRealtime()
+                        }
+                        if (event == Lifecycle.Event.ON_START) {
+                            if (com.zilo1002.cangxia.data.AppLockCrypto.shouldRelock(appUnlocked, appBackgroundedAt, SystemClock.elapsedRealtime())) {
+                                appUnlocked = false
+                            }
+                            appBackgroundedAt = null
                         }
                     }
                 }
@@ -518,13 +544,25 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (appLockEnabled && !appUnlocked) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                        com.zilo1002.cangxia.ui.lock.AppLockGate(
+                            patternHash = com.zilo1002.cangxia.data.AppLockStore.patternHash(this@MainActivity),
+                            questions = appQuestions,
+                            onUnlocked = { appUnlocked = true },
+                            onResetPattern = { rootViewModel.setAppPattern(it) },
+                        )
+                    }
+                }
             }
             // 2.4.0 护眼模式全覆盖: a translucent amber sheet over every screen (no pointer input of its own,
             // so touches still reach the screen underneath); dialogs are separate windows and stay uncovered.
             val overlayViewModel: CangxiaViewModel = viewModel()
             val eyeOn by overlayViewModel.eyeProtection.collectAsState()
-            if (eyeOn) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFFFF9E2C).copy(alpha = 0.15f)))
+            // 2.5.1.7 夜间模式与护眼共用这一层 (NightOverlay 只画一层, 不叠加过暗); 两个都关则不画.
+            val nightOn by overlayViewModel.nightMode.collectAsState()
+            com.zilo1002.cangxia.data.NightOverlay.colorArgb(eyeOn, nightOn)?.let { argb ->
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(argb)))
             }
             // 2.2.9 开屏动画: over everything at a cold start when it is on (a tap skips it).
             var splashShowing by rememberSaveable { mutableStateOf(savedInstanceState == null && com.zilo1002.cangxia.ui.splash.SplashStore.shouldShow(this@MainActivity)) }
@@ -572,6 +610,18 @@ class DiaryLockSession : ViewModel() {
         initialized = true
         unlocked = !lockEnabled
         promptRequested = lockEnabled
+    }
+}
+
+/** 2.5.1.7 应用锁会话: 与 DiaryLockSession 同口径(随旋转保留, 进程死后重新上锁). */
+class AppLockSession : ViewModel() {
+    private var initialized = false
+    var unlocked by mutableStateOf(false)
+    var backgroundedAt by mutableStateOf<Long?>(null)
+    fun initOnce(enabled: Boolean) {
+        if (initialized) return
+        initialized = true
+        unlocked = !enabled
     }
 }
 

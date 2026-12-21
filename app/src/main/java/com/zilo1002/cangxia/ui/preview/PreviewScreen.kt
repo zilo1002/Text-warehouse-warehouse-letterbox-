@@ -769,6 +769,14 @@ fun PreviewScreen(
                 .onFailure { Toast.makeText(context, tr(R.string.docx_failed), Toast.LENGTH_LONG).show() }
         }
     }
+    // 2.5.1.7 单篇 epub: 阅读右上角导出里加 epub 模式, 直接经 BookExport 写出 (带锁且已在阅读里解锁的才行).
+    val epubLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BookExport.EPUB_MIME)) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.exportSelected(uri, setOf(noteId), "epub") }
+                .onSuccess { Toast.makeText(context, tr(R.string.export_book_done), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.error_cannot_write_selected), Toast.LENGTH_LONG).show() }
+        }
+    }
     fun exportDocx(share: Boolean) {
         val saved = note ?: return
         val forDoc = attachments.toList()
@@ -790,6 +798,11 @@ fun PreviewScreen(
                 showPdfOptions = true
             },
             onWord = { exportChooser = false; exportDocx(false) },
+            onEpub = {
+                exportChooser = false
+                val stem = note?.title?.trim()?.replace(Regex("[\\/:*?\"<>|]"), "_")?.take(36)?.ifBlank { null } ?: "cangxia"
+                epubLauncher.launch("$stem.epub")
+            },
             onDismiss = { exportChooser = false },
         )
     }
@@ -1775,7 +1788,7 @@ private fun shareNoteCardImage(context: Context, file: File) {
 }
 
 /** 2.3.1: what 「导出」 offers, in order: PDF and Word. */
-internal val EXPORT_CHOICES: List<Int> = listOf(R.string.export_pdf, R.string.save_as_docx)
+internal val EXPORT_CHOICES: List<Int> = listOf(R.string.export_pdf, R.string.save_as_docx, R.string.export_epub)
 
 /** 2.2.7 复制全文: the title, a blank line, then the body without media / divider tokens. */
 internal fun readerPlainText(note: Note): String {
@@ -2240,13 +2253,13 @@ private fun ReaderSearchBar(
 
 /** 2.3.0 「导出」: PDF (its options sheet and preview follow) or Word. 2.3.1: only these two (no 分享 Word). */
 @Composable
-private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit) {
+private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit, onEpub: () -> Unit = {}) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column {
-                for ((label, action) in EXPORT_CHOICES.map { it to (if (it == R.string.export_pdf) onPdf else onWord) }) {
+                for ((label, action) in EXPORT_CHOICES.map { it to (when (it) { R.string.export_pdf -> onPdf; R.string.export_epub -> onEpub; else -> onWord }) }) {
                     ThemeText(
                         tr(label), style = MaterialTheme.typography.bodyLarge, backgroundForOutline = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 14.dp, horizontal = 4.dp),

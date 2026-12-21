@@ -25,11 +25,13 @@ internal object HomeViewMode {
     /** 1.6.4: 瀑布流 (staggered masonry) and 卡片 (one large card per row); remembered like the others. */
     const val WATERFALL = "waterfall"
     const val CARDS = "cards"
+    /** 2.5.1.7: 朋友圈——笔记下方可发碎碎念评论（只在此视图显示）。 */
+    const val MOMENTS = "moments"
 
     /** Value used by 1.5.x for 信封叠放. */
     const val LEGACY_STACK = "stack"
 
-    val all = listOf(LIST, TIMELINE, MINDMAP, DRAW, PILE, MEDIA, GRID, TABLE, FEED, WATERFALL, CARDS)
+    val all = listOf(LIST, TIMELINE, MINDMAP, DRAW, PILE, MEDIA, GRID, TABLE, FEED, WATERFALL, CARDS, MOMENTS)
 }
 
 /** Restores a saved view mode: the 1.5.x "stack" becomes 信封抽取, anything unknown falls back to the list. */

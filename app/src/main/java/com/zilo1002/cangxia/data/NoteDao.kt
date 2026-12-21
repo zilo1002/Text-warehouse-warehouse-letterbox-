@@ -21,6 +21,10 @@ interface NoteDao {
     @Query("UPDATE notes SET pinnedAt = :pinnedAt WHERE id = :id")
     suspend fun setPinnedAt(id: Long, pinnedAt: Long): Int
 
+    /** 2.5.1.7 邮仓归属: moving a letter between warehouses is not an edit (updatedAt kept). */
+    @Query("UPDATE notes SET warehouseId = :warehouseId WHERE id = :id")
+    suspend fun setWarehouse(id: Long, warehouseId: Long): Int
+
     /** 2.2.9 笔记连线密码: set / change / remove a letter's own lock ("" = none); not an edit (updatedAt kept). */
     @Query("UPDATE notes SET lockHash = :hash WHERE id = :id")
     suspend fun setLockHash(id: Long, hash: String): Int
