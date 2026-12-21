@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.preview
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -130,12 +131,12 @@ internal fun drawAlignedPdfLine(canvas: Canvas, line: String, left: Float, width
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
-    Text(title, fontSize = 14.sp, color = CangxiaMuted)
+    ThemeText(title, fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
     Spacer(Modifier.height(6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (option in options) {
             val on = option == selected
-            Text(
+            ThemeText(
                 label(option),
                 fontSize = 14.sp,
                 color = if (on) CangxiaPaper else CangxiaInk,
@@ -145,7 +146,7 @@ private fun <T> ChoiceRow(title: String, options: List<T>, selected: T, label: (
                     .border(1.dp, if (on) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(16.dp))
                     .clickable { onPick(option) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
-            )
+            backgroundForOutline = if (on) CangxiaAccentDark else CangxiaPaper,)
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -190,7 +191,7 @@ fun PdfOptionsDialog(
                 .background(CangxiaPaper)
                 .padding(20.dp),
         ) {
-            Text(tr(R.string.pdf_options_title), fontSize = 18.sp, color = CangxiaInk)
+            ThemeText(tr(R.string.pdf_options_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)
             Spacer(Modifier.height(14.dp))
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 if (preview != null) {
@@ -213,11 +214,11 @@ fun PdfOptionsDialog(
                                         .aspectRatio(shown.bitmap.width.toFloat() / shown.bitmap.height.coerceAtLeast(1)),
                                 )
                                 Spacer(Modifier.height(4.dp))
-                                Text(if (shown.pages > 0) tr(R.string.pdf_thumb_pages, shown.pages) else tr(R.string.pdf_thumb_tap_all), fontSize = 12.sp, color = CangxiaMuted)
+                                ThemeText(if (shown.pages > 0) tr(R.string.pdf_thumb_pages, shown.pages) else tr(R.string.pdf_thumb_tap_all), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = Color(0xFFE9E6DE))
                                 // The paper's own size in points, so a paper switch reads at a glance even for
                                 // proportional drawings (plain and template alike).
                                 if (options.paper.widthPt > 0) {
-                                    Text("${tr(options.paper.label)} · ${options.paper.widthPt}×${options.paper.heightPt} pt", fontSize = 12.sp, color = CangxiaMuted)
+                                    ThemeText("${tr(options.paper.label)} · ${options.paper.widthPt}×${options.paper.heightPt} pt", fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = Color(0xFFE9E6DE))
                                 }
                             }
                         } else if (thumbError == null) {
@@ -229,25 +230,25 @@ fun PdfOptionsDialog(
                             )
                         }
                     }
-                    thumbError?.let { Text(it, fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(top = 4.dp)) }
+                    thumbError?.let { ThemeText(it, fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(top = 4.dp), backgroundForOutline = CangxiaPaper) }
                     Spacer(Modifier.height(12.dp))
                 }
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_columns), listOf(1, 2, 3, 4), options.columns, { tr(columnLabel(it)) }) { options = options.copy(columns = it) }
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_align), PdfAlign.entries, options.align, { tr(it.label) }) { options = options.copy(align = it) }
                 ChoiceRow(tr(R.string.pdf_paper), PdfPaper.choices, options.paper, { tr(it.label) }) { options = options.copy(paper = it) }
                 // 2.2.6: how a template letter is paged (one page / one long page / pages broken between paragraphs).
-                if (templateLetter) Text(tr(R.string.pdf_template_paging_hint), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(bottom = 10.dp))
+                if (templateLetter) ThemeText(tr(R.string.pdf_template_paging_hint), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(bottom = 10.dp), backgroundForOutline = CangxiaPaper)
                 if (!templateLetter) ChoiceRow(tr(R.string.pdf_text_size), listOf(.85f, 1f, 1.2f), options.textScale, {
                     tr(if (it < 1f) R.string.pdf_size_small else if (it > 1f) R.string.pdf_size_large else R.string.pdf_size_medium)
                 }) { options = options.copy(textScale = it) }
                 if (!templateLetter) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.pdf_show_date), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.weight(1f))
+                    ThemeText(tr(R.string.pdf_show_date), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaPaper)
                     Switch(checked = options.showDate, onCheckedChange = { options = options.copy(showDate = it) })
                 }
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismiss) { Text(tr(R.string.m2_cancel), color = CangxiaAccentDark) }
+                TextButton(onClick = onDismiss) { ThemeText(tr(R.string.m2_cancel), color = CangxiaAccentDark, backgroundForOutline = CangxiaPaper) }
                 Spacer(Modifier.padding(4.dp))
                 // The sheet is already 导出 PDF, so the bottom-right action exports straight away; the full-page
                 // preview stays behind tapping the thumbnail above.
@@ -258,8 +259,8 @@ fun PdfOptionsDialog(
                 ) {
                     if (preparing) {
                         androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 8.dp).height(16.dp).width(16.dp), strokeWidth = 2.dp, color = CangxiaInk)
-                        Text(tr(R.string.pdf_preparing))
-                    } else Text(tr(R.string.pdf_export))
+                        ThemeText(tr(R.string.pdf_preparing), backgroundForOutline = CangxiaAccent)
+                    } else ThemeText(tr(R.string.pdf_export), backgroundForOutline = CangxiaAccent)
                 }
             }
         }

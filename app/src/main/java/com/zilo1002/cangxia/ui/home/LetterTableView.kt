@@ -98,6 +98,11 @@ import com.zilo1002.cangxia.ui.theme.readingCardTextColor
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.opaqueOver
+import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
@@ -209,6 +214,11 @@ internal fun LetterTable(
         sortColumn?.let { sortLetterRows(notes, it, ascending, lengthOf = { n -> lengths[n.id] ?: noteLength(n) }) } ?: notes
     }
     val columns = table.fields.filter { !it.hidden && (it.id != TableFields.TAGS || showTags || it.pinned) }
+    // 2.5.1.6 表格与卡片同源: 每行垫当前主题的卡片材质填充(实色/毛玻璃/透明,浓度与卡片同一套),
+    // 选中再叠强调色; meta 按「行底 over 底图各底色」判定。表头来源与表头文字规则不动。
+    val tablePalette = CangxiaPalettes.current
+    val rowFill = themeCardSurfaceColor(tablePalette)
+    val backdropGrounds = UserTheme.currentBackdropOutlineGrounds()
     var menuFor by remember { mutableStateOf<String?>(null) }
     var addMenu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TableField?>(null) }
@@ -239,36 +249,36 @@ internal fun LetterTable(
                                     onLongPress = { menuFor = f.id },
                                 )
                                 DropdownMenu(expanded = menuFor == f.id, onDismissRequest = { menuFor = null }) {
-                                    DropdownMenuItem(text = { Text(tr(R.string.table_edit_field)) }, onClick = { menuFor = null; editing = f })
-                                    DropdownMenuItem(text = { Text(tr(R.string.table_move_left)) }, enabled = columns.first().id != f.id, onClick = {
+                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_edit_field), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = { menuFor = null; editing = f })
+                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_move_left), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, enabled = columns.first().id != f.id, onClick = {
                                         menuFor = null; TableFieldStore.updateFields(context) { TableFields.moved(it, f.id, -1) }
                                     })
-                                    DropdownMenuItem(text = { Text(tr(R.string.table_move_right)) }, enabled = columns.last().id != f.id, onClick = {
+                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_move_right), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, enabled = columns.last().id != f.id, onClick = {
                                         menuFor = null; TableFieldStore.updateFields(context) { TableFields.moved(it, f.id, 1) }
                                     })
-                                    if (f.builtIn) DropdownMenuItem(text = { Text(tr(R.string.table_hide_field)) }, onClick = {
+                                    if (f.builtIn) DropdownMenuItem(text = { ThemeText(tr(R.string.table_hide_field), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = {
                                         menuFor = null
                                         if (sortColumnOf(f) == sortColumn) sortColumn = null
                                         TableFieldStore.updateFields(context) { TableFields.visibility(it, f.id, false) }
                                     })
-                                    else DropdownMenuItem(text = { Text(tr(R.string.table_delete_field), color = Color(0xFFB3261E)) }, onClick = { menuFor = null; deleting = f })
+                                    else DropdownMenuItem(text = { ThemeText(tr(R.string.table_delete_field), color = Color(0xFFB3261E), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = { menuFor = null; deleting = f })
                                 }
                             }
                         }
                         Box(Modifier.width(AddColumnWidth)) {
-                            Text(
-                                "+", fontSize = 20.sp, color = CangxiaMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            ThemeText(
+                                "+", fontSize = 20.sp, color = CangxiaMuted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, backgroundForOutline = CangxiaPaper, chosenOutline = tablePalette.outlineColor,
                                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
                                     val removed = table.fields.filter { it.hidden || (it.id == TableFields.TAGS && !showTags && !it.pinned) }
                                     if (removed.isEmpty()) creating = true else addMenu = true
                                 }.semantics { contentDescription = tr(R.string.table_add_field) }.padding(vertical = 8.dp),
                             )
                             DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                                DropdownMenuItem(text = { Text(tr(R.string.table_new_field)) }, onClick = { addMenu = false; creating = true })
+                                DropdownMenuItem(text = { ThemeText(tr(R.string.table_new_field), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = { addMenu = false; creating = true })
                                 val removed = table.fields.filter { it.hidden || (it.id == TableFields.TAGS && !showTags && !it.pinned) }
                                 if (removed.isNotEmpty()) {
-                                    Text(tr(R.string.table_removed_fields), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                                    for (r in removed) DropdownMenuItem(text = { Text(tableFieldLabel(r)) }, onClick = {
+                                    ThemeText(tr(R.string.table_removed_fields), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor)
+                                    for (r in removed) DropdownMenuItem(text = { ThemeText(tableFieldLabel(r), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = {
                                         addMenu = false
                                         TableFieldStore.updateFields(context) { TableFields.visibility(it, r.id, true) }
                                     })
@@ -281,9 +291,14 @@ internal fun LetterTable(
                 items(rows, key = { it.id }) { note ->
                     val selected = note.id in selectedIds
                     val values = table.values[note.id].orEmpty()
+                    val rowGrounds = backdropGrounds.map { ground ->
+                        val filled = opaqueOver(rowFill, ground)
+                        if (selected) opaqueOver(CangxiaAccent.copy(alpha = .18f), filled) else filled
+                    }
                     Row(
                         Modifier
                             .width(tableWidth)
+                            .background(rowFill)
                             .background(if (selected) CangxiaAccent.copy(alpha = .18f) else Color.Transparent)
                             .combinedClickable(onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, role = Role.Button)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -302,13 +317,13 @@ internal fun LetterTable(
                         for (f in columns) {
                             val w = Modifier.width(columnWidth(f))
                             when (f.id) {
-                                TableFields.CREATED -> Text(formatDate(note.createdAt), w, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
-                                TableFields.UPDATED -> Text(formatDate(note.updatedAt), w, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
-                                TableFields.MOOD -> Text(moodEmoji(note.mood).ifEmpty { "—" }, w, style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+                                TableFields.CREATED -> ThemeText(formatDate(note.createdAt), w, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, backgroundsForOutline = rowGrounds, chosenOutline = tablePalette.outlineColor)
+                                TableFields.UPDATED -> ThemeText(formatDate(note.updatedAt), w, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, backgroundsForOutline = rowGrounds, chosenOutline = tablePalette.outlineColor)
+                                TableFields.MOOD -> ThemeText(moodEmoji(note.mood).ifEmpty { "—" }, w, style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundsForOutline = rowGrounds, chosenOutline = tablePalette.outlineColor)
                                 // Letters without a tag leave the cell blank.
-                                TableFields.TAGS -> Text(HomeTagBar.tableCell(note), w.padding(end = 8.dp),
-                                    style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                TableFields.LENGTH -> Text((lengths[note.id] ?: 0).toString(), w, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1)
+                                TableFields.TAGS -> ThemeText(HomeTagBar.tableCell(note), w.padding(end = 8.dp),
+                                    style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = rowGrounds, chosenOutline = tablePalette.outlineColor)
+                                TableFields.LENGTH -> ThemeText((lengths[note.id] ?: 0).toString(), w, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, maxLines = 1, backgroundsForOutline = rowGrounds, chosenOutline = tablePalette.outlineColor)
                                 else -> Box(
                                     w.padding(end = 6.dp).combinedClickable(
                                         onClick = {
@@ -317,7 +332,7 @@ internal fun LetterTable(
                                         },
                                         onLongClick = { onLongClick(note) },
                                     ),
-                                ) { FieldCell(f, values[f.id]) }
+                                ) { FieldCell(f, values[f.id], rowGrounds) }
                             }
                         }
                     }
@@ -343,13 +358,13 @@ internal fun LetterTable(
     deleting?.let { f ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            text = { Text(tr(R.string.table_delete_field_confirm, tableFieldLabel(f))) },
+            text = { ThemeText(tr(R.string.table_delete_field_confirm, tableFieldLabel(f)), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor) },
             confirmButton = {
                 TextButton(onClick = { deleting = null; TableFieldStore.update(context) { TableFields.deleted(it, f.id) } }) {
-                    Text(tr(R.string.delete), color = Color(0xFFB3261E))
+                    ThemeText(tr(R.string.delete), color = Color(0xFFB3261E), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor)
                 }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor) } },
         )
     }
     val openCell = cell
@@ -386,7 +401,7 @@ private fun HeaderCell(
         ascending -> tr(R.string.table_sorted_ascending, label)
         else -> tr(R.string.table_sorted_descending, label)
     }
-    Text(
+    ThemeText(
         text = label + arrow,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -397,6 +412,7 @@ private fun HeaderCell(
             .combinedClickable(role = Role.Button, onClick = { onSort(column) }, onLongClick = onLongPress)
             .semantics { contentDescription = description; heading() }
             .padding(vertical = 12.dp),
+        backgroundForOutline = CangxiaPaper,
     )
 }
 
@@ -404,15 +420,16 @@ private fun optionColor(o: TableOption): Color = Color(TableFields.OPTION_COLORS
 
 @Composable
 private fun OptionChip(o: TableOption, modifier: Modifier = Modifier) {
-    Text(
+    ThemeText(
         o.name, style = MaterialTheme.typography.labelSmall, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = modifier.clip(RoundedCornerShape(8.dp)).background(optionColor(o)).padding(horizontal = 6.dp, vertical = 2.dp),
+        backgroundForOutline = optionColor(o),
     )
 }
 
 /** A field value as the table shows it. */
 @Composable
-private fun FieldCell(f: TableField, value: String?) {
+private fun FieldCell(f: TableField, value: String?, rowGrounds: List<Color> = emptyList()) {
     val style = MaterialTheme.typography.bodySmall
     when (f.type) {
         TableFieldType.SELECT -> f.options.firstOrNull { it.id == value }?.let { OptionChip(it) }
@@ -420,7 +437,7 @@ private fun FieldCell(f: TableField, value: String?) {
             val picked = value?.split(',')?.mapNotNull { id -> f.options.firstOrNull { it.id == id } }.orEmpty()
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 picked.take(2).forEach { OptionChip(it, Modifier.widthIn(max = 56.dp)) }
-                if (picked.size > 2) Text("+${picked.size - 2}", style = style, color = CangxiaMuted)
+                if (picked.size > 2) ThemeText("+${picked.size - 2}", style = style, color = CangxiaMuted, backgroundsForOutline = rowGrounds)
             }
         }
         TableFieldType.CHECKBOX -> Box(
@@ -445,17 +462,17 @@ private fun FieldEditorDialog(field: TableField?, onDismiss: () -> Unit, onSave:
     var options by remember { mutableStateOf(field?.options.orEmpty()) }
     val builtIn = field?.builtIn == true
     val canSave = builtIn || TableFields.cleanName(name).isNotEmpty()
-    val placeholder: (@Composable () -> Unit)? = if (builtIn) { { Text(tableFieldLabel(field!!.copy(name = ""))) } } else null
-    val supporting: (@Composable () -> Unit)? = if (builtIn) { { Text(tr(R.string.table_builtin_name_hint)) } } else null
+    val placeholder: (@Composable () -> Unit)? = if (builtIn) { { ThemeText(tableFieldLabel(field!!.copy(name = "")), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } } else null
+    val supporting: (@Composable () -> Unit)? = if (builtIn) { { ThemeText(tr(R.string.table_builtin_name_hint), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } } else null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(if (field == null) R.string.table_new_field else R.string.table_edit_field)) },
+        title = { ThemeText(tr(if (field == null) R.string.table_new_field else R.string.table_edit_field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(40) },
-                    label = { Text(tr(R.string.table_field_name)) },
+                    label = { ThemeText(tr(R.string.table_field_name), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                     placeholder = placeholder,
                     supportingText = supporting,
                     singleLine = true,
@@ -463,22 +480,22 @@ private fun FieldEditorDialog(field: TableField?, onDismiss: () -> Unit, onSave:
                 )
                 if (!builtIn) {
                     Spacer(Modifier.height(12.dp))
-                    Text(tr(R.string.table_field_type), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                    ThemeText(tr(R.string.table_field_type), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor)
                     Spacer(Modifier.height(6.dp))
                     if (field == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (t in TableFieldType.entries) {
                             val on = t == type
-                            Text(
-                                tr(typeLabelRes(t)), fontSize = 14.sp, color = if (on) CangxiaPaper else CangxiaInk,
+                            ThemeText(
+                                tr(typeLabelRes(t)), fontSize = 14.sp, color = if (on) CangxiaPaper else CangxiaInk, backgroundForOutline = if (on) CangxiaAccentDark else MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor,
                                 modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) CangxiaAccentDark else Color.Transparent)
                                     .border(1.dp, if (on) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(16.dp))
                                     .clickable { type = t }.padding(horizontal = 12.dp, vertical = 6.dp),
                             )
                         }
-                    } else Text(tr(typeLabelRes(type)), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk)
+                    } else ThemeText(tr(typeLabelRes(type)), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor)
                     if (type.hasOptions) {
                         Spacer(Modifier.height(12.dp))
-                        Text(tr(R.string.table_field_options), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                        ThemeText(tr(R.string.table_field_options), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor)
                         options.forEachIndexed { i, o ->
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
                                 Box(
@@ -494,8 +511,8 @@ private fun FieldEditorDialog(field: TableField?, onDismiss: () -> Unit, onSave:
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Text(
-                                    "✕", color = CangxiaMuted,
+                                ThemeText(
+                                    "✕", color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor,
                                     modifier = Modifier.clickable { options = options.filterIndexed { j, _ -> j != i } }
                                         .semantics { contentDescription = tr(R.string.table_remove_option) }.padding(10.dp),
                                 )
@@ -503,13 +520,13 @@ private fun FieldEditorDialog(field: TableField?, onDismiss: () -> Unit, onSave:
                         }
                         if (options.size < TableFields.MAX_OPTIONS) TextButton(onClick = {
                             options = options + TableOption(TableFields.newId('o'), tr(R.string.table_option_n, options.size + 1), options.size % TableFields.OPTION_COLORS.size)
-                        }) { Text("+ " + tr(R.string.table_add_option)) }
+                        }) { ThemeText("+ " + tr(R.string.table_add_option), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(enabled = canSave, onClick = { onSave(name, if (field == null) type else field.type, options) }) { Text(tr(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        confirmButton = { TextButton(enabled = canSave, onClick = { onSave(name, if (field == null) type else field.type, options) }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } },
     )
 }
 
@@ -517,7 +534,7 @@ private fun FieldEditorDialog(field: TableField?, onDismiss: () -> Unit, onSave:
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () -> Unit, onSet: (String) -> Unit, onEditField: () -> Unit) {
-    val clear: @Composable () -> Unit = { TextButton(onClick = { onSet("") }) { Text(tr(R.string.table_clear_value)) } }
+    val clear: @Composable () -> Unit = { TextButton(onClick = { onSet("") }) { ThemeText(tr(R.string.table_clear_value), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } }
     when (field.type) {
         TableFieldType.DATE -> {
             val initial = value?.let { runCatching { java.time.LocalDate.parse(it).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull() }
@@ -527,9 +544,9 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
                 confirmButton = {
                     TextButton(onClick = {
                         state.selectedDateMillis?.let { ms -> onSet(java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()) } ?: onDismiss()
-                    }) { Text(tr(R.string.save)) }
+                    }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) }
                 },
-                dismissButton = { Row { clear(); TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } } },
+                dismissButton = { Row { clear(); TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } } },
             ) { DatePicker(state = state) }
         }
         TableFieldType.TEXT, TableFieldType.NUMBER -> {
@@ -538,7 +555,7 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
             val valid = !number || text.isBlank() || TableFields.cleanValue(TableFieldType.NUMBER, text) != null
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text(tableFieldLabel(field)) },
+                title = { ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 text = {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it.take(TableFields.MAX_TEXT) },
@@ -547,8 +564,8 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
                         modifier = Modifier.fillMaxWidth(),
                     )
                 },
-                confirmButton = { TextButton(enabled = valid, onClick = { onSet(text) }) { Text(tr(R.string.save)) } },
-                dismissButton = { Row { clear(); TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } } },
+                confirmButton = { TextButton(enabled = valid, onClick = { onSet(text) }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } },
+                dismissButton = { Row { clear(); TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } } },
             )
         }
         TableFieldType.SELECT, TableFieldType.MULTI -> {
@@ -556,12 +573,12 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
             var picked by remember { mutableStateOf(value?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()) }
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text(tableFieldLabel(field)) },
+                title = { ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 text = {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         if (field.options.isEmpty()) {
-                            Text(tr(R.string.table_no_options), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
-                            TextButton(onClick = onEditField) { Text(tr(R.string.table_edit_field)) }
+                            ThemeText(tr(R.string.table_no_options), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor)
+                            TextButton(onClick = onEditField) { ThemeText(tr(R.string.table_edit_field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) }
                         }
                         for (o in field.options) Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -577,17 +594,17 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
                     }
                 },
                 confirmButton = {
-                    if (multi) TextButton(onClick = { onSet(field.options.filter { it.id in picked }.joinToString(",") { it.id }) }) { Text(tr(R.string.save)) }
-                    else TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
+                    if (multi) TextButton(onClick = { onSet(field.options.filter { it.id in picked }.joinToString(",") { it.id }) }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) }
+                    else TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) }
                 },
-                dismissButton = { if (multi) Row { clear(); TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } } else clear() },
+                dismissButton = { if (multi) Row { clear(); TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } } else clear() },
             )
         }
         TableFieldType.RATING -> {
             val n = value?.toIntOrNull() ?: 0
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text(tableFieldLabel(field)) },
+                title = { ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 text = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (i in 1..5) Text(
@@ -596,7 +613,7 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
                         )
                     }
                 },
-                confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+                confirmButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } },
                 dismissButton = clear,
             )
         }

@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.lock
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -113,9 +115,9 @@ fun NoteUnlockGate(title: String, lockHash: String, onUnlocked: () -> Unit, onCa
     ) {
         Text("\uD83D\uDD12", fontSize = 36.sp)
         Spacer(Modifier.height(8.dp))
-        if (title.isNotBlank()) Text(title, color = CangxiaInk, fontSize = 18.sp, textAlign = TextAlign.Center)
+        if (title.isNotBlank()) ThemeText(title, color = CangxiaInk, fontSize = 18.sp, textAlign = TextAlign.Center, backgroundForOutline = CangxiaBackground)
         Spacer(Modifier.height(6.dp))
-        Text(tr(if (error) R.string.note_lock_wrong else R.string.note_lock_draw_to_open), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center)
+        ThemeText(tr(if (error) R.string.note_lock_wrong else R.string.note_lock_draw_to_open), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center, backgroundForOutline = CangxiaBackground)
         Spacer(Modifier.height(20.dp))
         // 2.3.1: the pad has a fixed size here (never measured from a wrap-content column), so it always shows.
         val padSide = minOf(300, (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).toInt().coerceAtLeast(160),
@@ -124,7 +126,7 @@ fun NoteUnlockGate(title: String, lockHash: String, onUnlocked: () -> Unit, onCa
             if (NoteLock.verify(lockHash, dots)) { error = false; onUnlocked() } else error = true
         }
         Spacer(Modifier.height(16.dp))
-        TextButton(onClick = onCancel) { Text(tr(R.string.cancel)) }
+        TextButton(onClick = onCancel) { ThemeText(tr(R.string.cancel), backgroundForOutline = CangxiaBackground) }
     }
     }
 }
@@ -150,10 +152,10 @@ fun PatternLockDialog(mode: PatternMode, currentHash: String, onResult: (String)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(when (mode) { PatternMode.SET -> R.string.note_lock_set; PatternMode.CHANGE -> R.string.note_lock_change; PatternMode.REMOVE -> R.string.note_lock_remove })) },
+        title = { ThemeText(tr(when (mode) { PatternMode.SET -> R.string.note_lock_set; PatternMode.CHANGE -> R.string.note_lock_change; PatternMode.REMOVE -> R.string.note_lock_remove }), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Text(tr(message ?: prompt), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center)
+                ThemeText(tr(message ?: prompt), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     // 2.3.1: the pad has a fixed size here (never measured from a wrap-content column), so it always shows.
@@ -175,6 +177,6 @@ fun PatternLockDialog(mode: PatternMode, currentHash: String, onResult: (String)
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }

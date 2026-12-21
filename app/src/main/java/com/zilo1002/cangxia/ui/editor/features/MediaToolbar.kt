@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -330,7 +331,7 @@ private fun ToolItem(icon: ImageVector, label: String, enabled: Boolean, onClick
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
-        Text(label, color = tint, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
+        ThemeText(label, color = tint, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, backgroundForOutline = MediaToolbarColor)
     }
 }
 

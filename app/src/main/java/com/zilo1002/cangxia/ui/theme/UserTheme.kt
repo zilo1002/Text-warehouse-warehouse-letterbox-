@@ -110,6 +110,17 @@ object UserTheme {
         private set
 
     /**
+     * 2.5.1.6: the picture's lightest-10% and darkest-10% average colours. The whole-picture
+     * average alone let a white preview title pass judgement over a dark photo while the same
+     * title crossed a light cookie/plate corner and vanished — the extremes are the other
+     * grounds such text really sits on.
+     */
+    var imageLightColor by mutableStateOf<Color?>(null)
+        private set
+    var imageDarkColor by mutableStateOf<Color?>(null)
+        private set
+
+    /**
      * 2.5.1.5: the colour actually behind text that sits directly on the home backdrop right now —
      * the current palette's background with the user picture's average colour blended over it at
      * its real transparency (built-in themes have no picture). Used to judge whether outside-note
@@ -122,6 +133,25 @@ object UserTheme {
         } else {
             palette.background.copy(alpha = 1f)
         }
+    }
+
+    /**
+     * 2.5.1.6: every colour actually visible behind text sitting directly on the home backdrop —
+     * the base background with the picture's average AND its lightest/darkest extremes blended at
+     * the picture's real transparency (plus the frosted wash when glass is on, since that wash is
+     * drawn over background+picture at the very bottom). Judging against the average alone missed
+     * local light/dark corners of the picture.
+     */
+    fun currentBackdropOutlineGrounds(): List<Color> {
+        val palette = CangxiaPalettes.current
+        val base = if (palette.key == KEY) {
+            backdropOutlineGrounds(palette.background, imageAverageColor, imageLightColor, imageDarkColor, config?.transparency ?: 1f)
+        } else {
+            listOf(palette.background.copy(alpha = 1f))
+        }
+        return if (palette.glassEnabled) {
+            base.map { opaqueOver(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)), it) }.distinct()
+        } else base
     }
 
     /** The ink to display on the theme backdrop + picture for [palette] (see [themeBackdropInk]). */
@@ -145,14 +175,18 @@ object UserTheme {
         val base = CangxiaPalettes.options.firstOrNull { it.key == cfg.base } ?: CangxiaPalettes.options.first()
         val set = buttonSet(Color(cfg.accent), base)
         val chosenInk = cfg.textColor?.let { Color(it) }
-        // 2.5.1.5: an explicitly picked card fill wins; archives without one (cardMaterial "")
-        // keep the base theme's own card look exactly (frosted-based saved themes stay glass).
-        val material = when (cfg.cardMaterial) {
+        // 2.5.1.5/2.5.1.6: an explicitly picked card fill wins; archives without one
+        // (cardMaterial "") keep the base theme's own card look exactly (frosted-based saved
+        // themes stay glass) — but only an explicit pick is stored as a non-null material, so
+        // home card paths can tell "the writer chose this" (applies everywhere) from a legacy
+        // archive (old per-view gating unchanged). Display is identical either way.
+        val explicitMaterial = when (cfg.cardMaterial) {
             "glass" -> ThemeCardMaterial.GLASS
             "transparent" -> ThemeCardMaterial.TRANSPARENT
             "solid" -> ThemeCardMaterial.SOLID
-            else -> base.card.effectiveMaterial
+            else -> null
         }
+        val material = explicitMaterial ?: base.card.effectiveMaterial
         return base.copy(
             key = KEY, nameRes = R.string.palette_user,
             ink = chosenInk ?: base.ink,
@@ -165,7 +199,7 @@ object UserTheme {
             pattern = if (hasImage) ThemePattern.NONE else base.pattern,
             card = base.card.copy(
                 onAccent = set.onAccent, stripe = base.card.stripe.map { set.accent },
-                glass = material == ThemeCardMaterial.GLASS, material = material,
+                glass = material == ThemeCardMaterial.GLASS, material = explicitMaterial,
             ),
         )
     }
@@ -176,10 +210,14 @@ object UserTheme {
         CangxiaPalettes.userPalette = cfg?.let { palette(it) }
         image = null
         imageAverageColor = null
+        imageLightColor = null
+        imageDarkColor = null
         if (cfg != null && cfg.image.isNotEmpty()) Thread {
-            val decoded = decodeDetailed(File(dir(context), cfg.image))
+            val decoded = decodeDetailedExtremes(File(dir(context), cfg.image))
             image = decoded?.first
             imageAverageColor = decoded?.second
+            imageLightColor = decoded?.third?.first
+            imageDarkColor = decoded?.third?.second
         }.start()
     }
 
@@ -212,6 +250,21 @@ object UserTheme {
         bitmap.asImageBitmap() to averageColorOfBitmap(bitmap)
     }.getOrNull()
 
+    /** 2.5.1.6: [decodeDetailed] plus the (lightest-10%, darkest-10%) extreme averages. */
+    fun decodeDetailedExtremes(file: File): Triple<ImageBitmap, Color, Pair<Color, Color>>? = runCatching {
+        if (!file.isFile) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var sample = 1
+        while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+        val small = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
+        val pixels = IntArray(24 * 24)
+        small.getPixels(pixels, 0, 24, 0, 0, 24, 24)
+        if (small !== bitmap) small.recycle()
+        Triple(bitmap.asImageBitmap(), averageColorOfPixels(pixels), extremeColorsOfPixels(pixels))
+    }.getOrNull()
+
     private fun averageColorOfBitmap(bitmap: Bitmap): Color {
         val small = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
         val pixels = IntArray(24 * 24)
@@ -226,6 +279,39 @@ object UserTheme {
  * Empty input counts as mid-grey. This is a whole-picture representative only — never a per-pixel
  * or per-region judgement.
  */
+/**
+ * 2.5.1.6: (lightest-10% average, darkest-10% average) of ARGB [pixels] by perceived luminance —
+ * the local extremes a line of theme text can really sit on inside one picture. Empty input
+ * counts as mid-grey both ways, like [averageColorOfPixels].
+ */
+fun extremeColorsOfPixels(pixels: IntArray): Pair<Color, Color> {
+    if (pixels.isEmpty()) return Color(0xFF808080) to Color(0xFF808080)
+    val sorted = pixels.sortedBy { p ->
+        299L * ((p shr 16) and 0xFF) + 587L * ((p shr 8) and 0xFF) + 114L * (p and 0xFF)
+    }
+    val take = maxOf(1, (sorted.size + 9) / 10)
+    val dark = averageColorOfPixels(sorted.take(take).toIntArray())
+    val light = averageColorOfPixels(sorted.takeLast(take).toIntArray())
+    return light to dark
+}
+
+/**
+ * 2.5.1.6: the distinct grounds behind backdrop text — [background] with each available picture
+ * sample (average / lightest / darkest) blended over it at opacity 1 − [transparency], exactly
+ * how [themePicture] draws them. No picture sample means just the base background.
+ */
+fun backdropOutlineGrounds(
+    background: Color,
+    pictureAverage: Color?,
+    pictureLight: Color?,
+    pictureDark: Color?,
+    transparency: Float,
+): List<Color> {
+    val samples = listOfNotNull(pictureAverage, pictureLight, pictureDark)
+    if (samples.isEmpty()) return listOf(background.copy(alpha = 1f))
+    return samples.map { themeEffectiveBackdropColor(background, it, transparency) }.distinct()
+}
+
 fun averageColorOfPixels(pixels: IntArray): Color {
     if (pixels.isEmpty()) return Color(0xFF808080)
     var r = 0L; var g = 0L; var b = 0L

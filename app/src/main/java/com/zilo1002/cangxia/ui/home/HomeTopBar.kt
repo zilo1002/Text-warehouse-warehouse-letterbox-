@@ -128,15 +128,17 @@ internal fun HomeTopBar(
                     text = stringResource(R.string.home_title),
                     style = if (paperMinimal) MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp) else MaterialTheme.typography.displaySmall,
                     color = CangxiaInkOnThemeBackdrop,
-                    backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                    backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                     chosenOutline = CangxiaPalettes.current.outlineColor,
                 )
                 if (paperMinimal && paperMinimalSubtitle != null) {
-                    Text(
+                    ThemeText(
                         text = paperMinimalSubtitle,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
                         color = CangxiaMuted,
                         maxLines = 1,
+                        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
+                        chosenOutline = CangxiaPalettes.current.outlineColor,
                     )
                 }
             }
@@ -169,7 +171,7 @@ internal fun HomeTopBar(
                         if (twoPaneToggleVisible) {
                             // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
                             DropdownMenuItem(
-                                text = { Text(tr(R.string.two_pane)) },
+                                text = { ThemeText(tr(R.string.two_pane), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                                 leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
                                 trailingIcon = {
                                     Icon(
@@ -181,20 +183,20 @@ internal fun HomeTopBar(
                             )
                             HorizontalDivider()
                         }
-                        DropdownMenuItem(text = { Text(tr(R.string.view_list)) }, onClick = { onViewModeChange("list"); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(R.string.view_grid)) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(R.string.view_waterfall)) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(R.string.view_cards)) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(R.string.view_table)) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(R.string.view_feed)) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(R.string.view_timeline)) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time)) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time)) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.DRAW))) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
-                        DropdownMenuItem(text = { Text(tr(letterStackModeLabel(LetterStackMode.PILE))) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_list), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("list"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_grid), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_waterfall), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_cards), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_table), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_feed), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_timeline), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.DRAW)), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.PILE)), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
                         // 2.2.4 sort / 2.4.1 grouping: the last items open their small popups.
-                        DropdownMenuItem(text = { Text(tr(R.string.sort_title)) }, onClick = { menuExpanded = false; sortOpen = true })
-                        DropdownMenuItem(text = { Text(tr(R.string.group_title)) }, onClick = { menuExpanded = false; groupOpen = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.sort_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; sortOpen = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.group_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; groupOpen = true })
                     }
                 }
                 HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
@@ -207,7 +209,7 @@ internal fun HomeTopBar(
                 onValueChange = onQueryChange,
                 modifier = Modifier.readableWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 singleLine = true,
-                label = { Text(tr(R.string.search_hint)) },
+                label = { ThemeText(tr(R.string.search_hint), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) },
                 trailingIcon = if (query.isNotEmpty()) {
                     { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Close, contentDescription = tr(R.string.search_clear)) } }
                 } else null,
@@ -218,8 +220,8 @@ internal fun HomeTopBar(
                 IconButton(onClick = onExitSelection) {
                     Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = CangxiaInkOnThemeBackdrop)
                 }
-                ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop, backgroundForOutline = UserTheme.currentBackdropEffectiveColor(), chosenOutline = CangxiaPalettes.current.outlineColor)
-                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { Text(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all)) }
+                ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
+                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { ThemeText(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) }
                 IconButton(onClick = onDeleteSelected) {
                     Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)
                 }
@@ -240,16 +242,18 @@ internal fun HomeSortMenu(expanded: Boolean, current: HomeSort, onDismiss: () ->
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         listOf(R.string.sort_section_general to false, R.string.sort_section_time to true).forEachIndexed { i, (header, time) ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp))
-            Text(
+            ThemeText(
                 tr(header),
                 style = MaterialTheme.typography.labelMedium,
                 color = CangxiaMuted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
+                backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer,
+                chosenOutline = CangxiaPalettes.current.outlineColor,
             )
             HomeSort.entries.filter { it.time == time }.forEach { option ->
                 val chosen = option == current
                 DropdownMenuItem(
-                    text = { Text(tr(option.labelRes), color = CangxiaInk) },
+                    text = { ThemeText(tr(option.labelRes), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                     trailingIcon = if (chosen) {
                         { Icon(Icons.Default.Check, contentDescription = tr(R.string.sort_current_cd), tint = com.zilo1002.cangxia.ui.theme.CangxiaAccentDark) }
                     } else null,
@@ -267,7 +271,7 @@ internal fun HomeGroupMenu(expanded: Boolean, current: HomeGroup, onDismiss: () 
         HomeGroup.entries.forEach { option ->
             val chosen = option == current
             DropdownMenuItem(
-                text = { Text(tr(option.labelRes), color = CangxiaInk) },
+                text = { ThemeText(tr(option.labelRes), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 trailingIcon = if (chosen) {
                     { Icon(Icons.Default.Check, contentDescription = tr(R.string.group_current_cd), tint = com.zilo1002.cangxia.ui.theme.CangxiaAccentDark) }
                 } else null,
@@ -289,8 +293,8 @@ internal fun UpdateFoundBanner(versionName: String, onOpen: () -> Unit, onDismis
             .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
     ) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.update_banner, versionName), style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f))
-            androidx.compose.material3.TextButton(onClick = onOpen) { Text(tr(R.string.update_banner_install)) }
+            ThemeText(tr(R.string.update_banner, versionName), style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaPaper, chosenOutline = CangxiaPalettes.current.outlineColor)
+            androidx.compose.material3.TextButton(onClick = onOpen) { ThemeText(tr(R.string.update_banner_install), backgroundForOutline = CangxiaPaper, chosenOutline = CangxiaPalettes.current.outlineColor) }
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.dismiss_hint), tint = CangxiaMuted)
             }
@@ -310,13 +314,15 @@ internal fun BackupReminderBanner(onBackup: () -> Unit, onDismiss: () -> Unit) {
             .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
     ) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            ThemeText(
                 tr(R.string.backup_reminder),
                 style = MaterialTheme.typography.bodySmall,
                 color = CangxiaInk,
                 modifier = Modifier.weight(1f),
+                backgroundForOutline = CangxiaPaper,
+                chosenOutline = CangxiaPalettes.current.outlineColor,
             )
-            androidx.compose.material3.TextButton(onClick = onBackup) { Text(tr(R.string.backup_reminder_action)) }
+            androidx.compose.material3.TextButton(onClick = onBackup) { ThemeText(tr(R.string.backup_reminder_action), backgroundForOutline = CangxiaPaper, chosenOutline = CangxiaPalettes.current.outlineColor) }
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.backup_reminder_later), tint = CangxiaMuted)
             }

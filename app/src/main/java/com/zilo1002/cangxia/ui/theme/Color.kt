@@ -395,6 +395,27 @@ fun themeTextOutlineColor(foreground: Color, background: Color, chosen: Color? =
 }
 
 /**
+ * 2.5.1.6: multi-ground judgement — text over a picture/bottom layer can sit on several very
+ * different local grounds (a whole-picture average can read fine while one light corner does
+ * not). An outline is needed when ANY ground fails; the automatic colour is picked against the
+ * worst failing ground (the one the ink contrasts least with). A chosen colour still wins.
+ */
+fun themeTextNeedsOutlineMulti(foreground: Color, backgrounds: List<Color>): Boolean =
+    backgrounds.any { themeTextNeedsOutline(foreground, it) }
+
+/** 2.5.1.6: [themeTextOutlineColor] over several grounds; null when every ground reads. */
+fun themeTextOutlineColorMulti(foreground: Color, backgrounds: List<Color>, chosen: Color? = null): Color? {
+    val failing = backgrounds.filter { themeTextNeedsOutline(foreground, it) }
+    if (failing.isEmpty()) return null
+    chosen?.let { return it.copy(alpha = 1f) }
+    val worst = failing.minByOrNull { contrastRatio(foreground.copy(alpha = 1f), it.copy(alpha = 1f)) } ?: failing.first()
+    val bg = worst.copy(alpha = 1f)
+    val dark = Color(0xFF1F1E1D)
+    val light = Color(0xFFFBFAF6)
+    return if (contrastRatio(dark, bg) >= contrastRatio(light, bg)) dark else light
+}
+
+/**
  * 2.5.1.5: total stroke width (dp) of the theme-text outline for a font of [fontSizeSp] — a fine
  * line at every size, roughly half of it landing outside the glyph when overdrawn under the fill.
  * Small text gets the thinnest line that still shows, so glyphs are not thickened into糊字.

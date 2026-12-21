@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.util.tr
 
@@ -107,11 +109,11 @@ fun MoodPickerSheet(
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_mood_title),
                 fontSize = 18.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(16.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
@@ -130,13 +132,13 @@ fun MoodPickerSheet(
                             fontSize = 32.sp,
                             textAlign = TextAlign.Center,
                         )
-                        Text(
+                        ThemeText(
                             text = mood.label,
                             fontSize = 12.sp,
                             color = CangxiaMuted,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
-                        )
+                        backgroundForOutline = MaterialTheme.colorScheme.surface,)
                     }
                 }
             }

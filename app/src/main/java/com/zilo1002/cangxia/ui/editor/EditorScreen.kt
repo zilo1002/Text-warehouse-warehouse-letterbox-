@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.data.LineAlign
 import com.zilo1002.cangxia.data.ParaStyle
@@ -1045,8 +1046,8 @@ fun EditorScreen(
     when (exitDialog) {
         "empty" -> AlertDialog(
             onDismissRequest = { exitDialog = null },
-            title = { Text(tr(R.string.editor_empty_delete_title)) },
-            text = { Text(tr(R.string.editor_empty_delete_body)) },
+            title = { ThemeText(tr(R.string.editor_empty_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.editor_empty_delete_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     exitDialog = null
@@ -1055,19 +1056,19 @@ fun EditorScreen(
                         noteId?.let { viewModel.deleteNoteForever(it) }
                         onDeleted()
                     }
-                }) { Text(tr(R.string.editor_empty_delete_confirm)) }
+                }) { ThemeText(tr(R.string.editor_empty_delete_confirm), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { TextButton(onClick = { exitDialog = null }) { Text(tr(R.string.editor_keep_editing)) } },
+            dismissButton = { TextButton(onClick = { exitDialog = null }) { ThemeText(tr(R.string.editor_keep_editing), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
         "unsaved" -> AlertDialog(
             onDismissRequest = { exitDialog = null },
-            title = { Text(tr(R.string.editor_unsaved_title)) },
-            text = { Text(tr(R.string.editor_unsaved_body)) },
-            confirmButton = { TextButton(onClick = { exitDialog = null; save() }) { Text(tr(R.string.editor_unsaved_save)) } },
+            title = { ThemeText(tr(R.string.editor_unsaved_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.editor_unsaved_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            confirmButton = { TextButton(onClick = { exitDialog = null; save() }) { ThemeText(tr(R.string.editor_unsaved_save), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { exitDialog = null; discardAndLeave() }) { Text(tr(R.string.editor_unsaved_discard)) }
-                    TextButton(onClick = { exitDialog = null }) { Text(tr(R.string.m2_cancel)) }
+                    TextButton(onClick = { exitDialog = null; discardAndLeave() }) { ThemeText(tr(R.string.editor_unsaved_discard), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    TextButton(onClick = { exitDialog = null }) { ThemeText(tr(R.string.m2_cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 }
             },
         )
@@ -1373,7 +1374,7 @@ fun EditorScreen(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier.defaultMinSize(minWidth = 1.dp),
                 ) {
-                    Text(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
+                    ThemeText(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
                 }
                 TextButton(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
@@ -1385,11 +1386,11 @@ fun EditorScreen(
                     showCreatedTimeDialog = true
                 }) {
                     // 2.3.0: in the 12-hour clock when 主题 → 时间显示 says so (the edit box keeps HH:mm).
-                    Text(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternFor(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark)
+                    ThemeText(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
+                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternFor(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
                 }
                 if (draftSaved) {
-                    Text(
+                    ThemeText(
                         text = stringResource(R.string.editor_draft_saved),
                         style = MaterialTheme.typography.labelMedium,
                         color = hintColor,
@@ -1397,7 +1398,7 @@ fun EditorScreen(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
                         modifier = Modifier.weight(1f).padding(start = 4.dp),
-                    )
+                    backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground,)
                 } else {
                     Spacer(modifier = Modifier.weight(1f))
                 }
@@ -1465,11 +1466,11 @@ fun EditorScreen(
                 val side = paraSpec.verticalSide ?: ParaStyle.SIDE_RIGHT
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.vertical_side_title), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp))
+                    ThemeText(tr(R.string.vertical_side_title), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp), backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
                     for ((value, label) in listOf(ParaStyle.SIDE_LEFT to R.string.vertical_side_left, ParaStyle.SIDE_RIGHT to R.string.vertical_side_right)) {
                         val on = side == value
                         val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-                        Text(
+                        ThemeText(
                             tr(label), fontSize = 13.sp, color = if (on) Color.White else effectiveTextColor,
                             modifier = Modifier
                                 .padding(end = 8.dp)
@@ -1478,7 +1479,7 @@ fun EditorScreen(
                                 .then(Modifier.border(1.dp, if (on) CangxiaAccentDark else CangxiaBorder, shape))
                                 .clickable { paraStyle = paraSpec.copy(verticalSide = value).encode() }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                        backgroundForOutline = if (on) CangxiaAccentDark else if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground,)
                     }
                 }
             }
@@ -1753,20 +1754,20 @@ fun EditorScreen(
                 )
             }
             if (showBodyError) {
-                Text(
+                ThemeText(
                     text = stringResource(R.string.editor_body_required),
                     style = MaterialTheme.typography.bodyMedium,
                     color = CangxiaAccentDark,
                     modifier = Modifier.padding(vertical = 8.dp),
-                )
+                backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground,)
             }
             if (fallbackAttachmentIndexes.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(
+                ThemeText(
                     text = tr(R.string.unanchored_attachments),
                     style = MaterialTheme.typography.labelMedium,
                     color = hintColor,
-                )
+                backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground,)
                 Spacer(modifier = Modifier.height(8.dp))
                 for (index in fallbackAttachmentIndexes) {
                     val item = attachments[index]
@@ -1795,7 +1796,7 @@ fun EditorScreen(
         // 2.2.7 字数: live, small and muted at the bottom left of the page, above the toolbar / keyboard.
         val wordCount by remember { androidx.compose.runtime.derivedStateOf { com.zilo1002.cangxia.data.WordCount.ofBody(bodyState.text) } }
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomStart) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.word_count, wordCount),
                 style = MaterialTheme.typography.labelSmall,
                 color = hintColor,
@@ -1804,7 +1805,7 @@ fun EditorScreen(
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
                     .background(if (hasPhoto) Color.Transparent else pageBackground.copy(alpha = .85f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+            backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground.copy(alpha = .85f),)
         }
         }
     }
@@ -1817,13 +1818,13 @@ fun EditorScreen(
     pendingPlaceAsks.firstOrNull()?.let { ask ->
         AlertDialog(
             onDismissRequest = { pendingPlaceAsks.removeAt(0) },
-            title = { Text(tr(R.string.photo_location_insert_title)) },
-            text = { Text(tr(R.string.photo_location_insert_message) + "\n" + com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(ask.lat, ask.lng, ask.name)) },
+            title = { ThemeText(tr(R.string.photo_location_insert_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.photo_location_insert_message) + "\n" + com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(ask.lat, ask.lng, ask.name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0); applyNotePlace(ask) }) { Text(tr(R.string.photo_location_insert_action)) }
+                androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0); applyNotePlace(ask) }) { ThemeText(tr(R.string.photo_location_insert_action), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0) }) { Text(tr(R.string.photo_location_not_insert_action)) }
+                androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0) }) { ThemeText(tr(R.string.photo_location_not_insert_action), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
         )
     }

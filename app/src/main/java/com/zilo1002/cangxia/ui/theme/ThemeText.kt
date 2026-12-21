@@ -1,6 +1,7 @@
 package com.zilo1002.cangxia.ui.theme
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -50,6 +51,7 @@ fun ThemeText(
     minLines: Int = 1,
     style: TextStyle = TextStyle.Default,
     backgroundForOutline: Color? = null,
+    backgroundsForOutline: List<Color> = emptyList(),
     chosenOutline: Color? = null,
 ) {
     ThemeTextCore(
@@ -58,7 +60,7 @@ fun ThemeText(
         fontFamily = fontFamily, fontStyle = fontStyle, letterSpacing = letterSpacing,
         textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
         overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
-        style = style, backgroundForOutline = backgroundForOutline, chosenOutline = chosenOutline,
+        style = style, backgroundForOutline = backgroundForOutline, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline,
     )
 }
 
@@ -81,6 +83,7 @@ fun ThemeText(
     minLines: Int = 1,
     style: TextStyle = TextStyle.Default,
     backgroundForOutline: Color? = null,
+    backgroundsForOutline: List<Color> = emptyList(),
     chosenOutline: Color? = null,
 ) {
     ThemeTextCore(
@@ -89,7 +92,7 @@ fun ThemeText(
         fontFamily = fontFamily, fontStyle = fontStyle, letterSpacing = letterSpacing,
         textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
         overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
-        style = style, backgroundForOutline = backgroundForOutline, chosenOutline = chosenOutline,
+        style = style, backgroundForOutline = backgroundForOutline, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline,
     )
 }
 
@@ -112,18 +115,24 @@ private fun ThemeTextCore(
     minLines: Int,
     style: TextStyle,
     backgroundForOutline: Color?,
+    backgroundsForOutline: List<Color>,
     chosenOutline: Color?,
 ) {
-    // The fill colour this text would wear on its own (explicit colour, else the style's, else
-    // the ambient content colour is left to Text — an unspecified fill cannot be judged or
-    // outlined, and falls back to a single plain Text).
+    // The fill colour this text would wear on its own: explicit colour, else the style's, else
+    // the ambient LocalContentColor (2.5.1.6 — many Material texts rely on that ambient colour,
+    // e.g. dialog titles and menu labels; leaving it Unspecified made them unjudgeable, which is
+    // exactly how the theme panel title and the view-switch menu stayed white with no outline).
+    // The colour actually passed to Text below is unchanged, so appearance never shifts.
     val fillColor = when {
         color != Color.Unspecified -> color
         style.color != Color.Unspecified -> style.color
-        else -> Color.Unspecified
+        else -> LocalContentColor.current
     }
-    val outline = if (backgroundForOutline != null && fillColor != Color.Unspecified) {
-        themeTextOutlineColor(fillColor, backgroundForOutline, chosenOutline ?: CangxiaPalettes.current.outlineColor)
+    // 2.5.1.6: several actual grounds can sit under one line of text (picture extremes over a
+    // backdrop, a card fill over each of them) — an outline is drawn when ANY ground fails.
+    val grounds = listOfNotNull(backgroundForOutline) + backgroundsForOutline
+    val outline = if (grounds.isNotEmpty()) {
+        themeTextOutlineColorMulti(fillColor, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor)
     } else null
     if (outline == null) {
         Text(

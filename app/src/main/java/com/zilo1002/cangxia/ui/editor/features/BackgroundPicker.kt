@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
@@ -211,21 +213,21 @@ fun BackgroundPickerSheet(
     // 2.2.5: opens at half the screen and drags up to two thirds; the papers come two by two under a heading.
     HalfScreenSheet(onDismissRequest = onDismiss, scroll = false, maxFraction = 2f / 3f) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_bg_title),
                 fontSize = 18.sp,
                 color = CangxiaInk,
                 modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(12.dp))
-            Text(tr(R.string.paper_size_hint), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 20.dp))
+            ThemeText(tr(R.string.paper_size_hint), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 20.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
                 FoldPaperSizes.forEach { size ->
                     val selected = selectedPaperSize == size.key
-                    Text(
+                    ThemeText(
                         text = size.label,
                         color = if (selected) Color.White else CangxiaInk,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp))
@@ -233,7 +235,7 @@ fun BackgroundPickerSheet(
                             .border(1.dp, if (selected) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(16.dp))
                             .clickable { onPaperSizeSelected(size.key) }
                             .padding(horizontal = 12.dp, vertical = 7.dp),
-                    )
+                    backgroundForOutline = if (selected) CangxiaAccentDark else MaterialTheme.colorScheme.surface,)
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -241,12 +243,12 @@ fun BackgroundPickerSheet(
                 items(PaperGroups, key = { it.keys.first() }) { group ->
                     if (group.layoutPapers) {
                         LayoutPaperSection(group, byKey, selectedKey, ruleColor, ruleWidth, onSelected, onRuleStyleChange)
-                        Text(
+                        ThemeText(
                             tr(R.string.paper_section_texture), fontSize = 15.sp, color = CangxiaInk,
                             modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp),
-                        )
+                        backgroundForOutline = MaterialTheme.colorScheme.surface,)
                     } else Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                        Text(stringResource(group.titleRes), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+                        ThemeText(stringResource(group.titleRes), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                             for (key in group.keys) {
                                 val option = byKey[key] ?: continue
@@ -283,8 +285,8 @@ private fun LayoutPaperSection(
             .background(CangxiaAccentDark.copy(alpha = .05f))
             .padding(10.dp),
     ) {
-        Text(stringResource(group.titleRes), fontSize = 15.sp, color = CangxiaInk, modifier = Modifier.padding(start = 4.dp))
-        Text(tr(R.string.paper_group_layout_desc), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp))
+        ThemeText(stringResource(group.titleRes), fontSize = 15.sp, color = CangxiaInk, modifier = Modifier.padding(start = 4.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
+        ThemeText(tr(R.string.paper_group_layout_desc), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
         group.keys.chunked(2).forEach { pair ->
             Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 for (key in pair) {
@@ -295,7 +297,7 @@ private fun LayoutPaperSection(
             }
         }
         if (selectedKey in group.keys) {
-            Text(tr(R.string.rule_color), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp))
+            ThemeText(tr(R.string.rule_color), fontSize = 13.sp, color = CangxiaMuted, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
@@ -311,13 +313,13 @@ private fun LayoutPaperSection(
                             .padding(5.dp).clip(RoundedCornerShape(10.dp)).background(swatch),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (hex == null) Text("A", fontSize = 11.sp, color = Color.White)
+                        if (hex == null) ThemeText("A", fontSize = 11.sp, color = Color.White, backgroundForOutline = swatch)
                     }
                 }
             }
             val width = ruleWidth ?: 1f
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp, top = 6.dp)) {
-                Text(tr(R.string.rule_width), fontSize = 13.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.rule_width), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.material3.Slider(
                     value = width,
@@ -325,13 +327,13 @@ private fun LayoutPaperSection(
                     valueRange = com.zilo1002.cangxia.data.ParaStyle.RULE_WIDTH_RANGE,
                     modifier = Modifier.weight(1f),
                 )
-                Text(String.format(java.util.Locale.ROOT, "%.1f×", width), fontSize = 13.sp, color = CangxiaInk, modifier = Modifier.width(40.dp))
+                ThemeText(String.format(java.util.Locale.ROOT, "%.1f×", width), fontSize = 13.sp, color = CangxiaInk, modifier = Modifier.width(40.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
             if (ruleColor != null || ruleWidth != null) {
-                Text(
+                ThemeText(
                     tr(R.string.rule_reset), fontSize = 13.sp, color = CangxiaAccentDark,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { onRuleStyleChange(null, null) }.padding(6.dp),
-                )
+                backgroundForOutline = MaterialTheme.colorScheme.surface,)
             }
         }
     }
@@ -369,7 +371,7 @@ private fun PaperTile(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(option.label, fontSize = 14.sp, color = CangxiaInk, maxLines = 1, modifier = Modifier.padding(start = 2.dp))
+        ThemeText(option.label, fontSize = 14.sp, color = CangxiaInk, maxLines = 1, modifier = Modifier.padding(start = 2.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
     }
 }
 

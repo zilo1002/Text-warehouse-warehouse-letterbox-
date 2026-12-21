@@ -14,7 +14,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Text
+import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,11 +97,15 @@ internal fun EditorToolButton(
     ) {
         EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), background = if (enabled) background else null)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(
+        // 2.5.1.6: the label is outside-note theme text on the toolbar ground the caller already
+        // passes for the glyph (toolbar paper/scrim) — outline only when unreadable there (this is
+        // the faint 媒体库 label). Colour stays the literal tint; disabled alpha is judged as shown.
+        ThemeText(
             text = label,
             fontSize = 11.sp,
             color = labelColor,
             maxLines = 1,
+            backgroundForOutline = background,
         )
     }
 }

@@ -1,4 +1,7 @@
 package com.zilo1002.cangxia.ui.home
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
+import com.zilo1002.cangxia.ui.theme.UserTheme
 
 import android.content.SharedPreferences
 import androidx.compose.animation.core.animateFloatAsState
@@ -105,7 +108,7 @@ internal fun HomeTagFilterBar(
             Icon(Icons.Filled.ArrowDropUp, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.size(28.dp).rotate(rotation))
         }
         if (!open) {
-            Text(tr(R.string.tag_bar_title), color = CangxiaMuted, modifier = Modifier.padding(start = 2.dp))
+            ThemeText(tr(R.string.tag_bar_title), color = CangxiaMuted, modifier = Modifier.padding(start = 2.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds())
             return@Row
         }
         val chipColors = FilterChipDefaults.filterChipColors(
@@ -133,14 +136,14 @@ internal fun HomeTagFilterBar(
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
             item(key = "all") {
-                FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(tr(R.string.tag_bar_all)) },
+                FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { ThemeText(tr(R.string.tag_bar_all), backgroundForOutline = if (selected == null) palette.accent else MaterialTheme.colorScheme.surfaceVariant) },
                     colors = chipColors, shape = RoundedCornerShape(50))
             }
             items(tags, key = { "tag-$it" }) { tag ->
                 FilterChip(
                     selected = selected == tag,
                     onClick = { onSelect(if (selected == tag) null else tag) },
-                    label = { Text("#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { ThemeText("#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundForOutline = if (selected == tag) palette.accent else MaterialTheme.colorScheme.surfaceVariant) },
                     colors = chipColors, shape = RoundedCornerShape(50),
                 )
             }
@@ -156,13 +159,13 @@ private fun PaperMinimalTagLabel(text: String, selected: Boolean, onClick: () ->
     Column(
         modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 6.dp),
     ) {
-        Text(
+        ThemeText(
             text = text,
             color = if (selected) palette.ink else palette.muted,
             fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
+        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),)
         Spacer(modifier = Modifier.height(3.dp))
         Box(
             modifier = Modifier

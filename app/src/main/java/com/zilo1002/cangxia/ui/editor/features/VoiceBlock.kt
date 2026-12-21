@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.util.tr
 
@@ -347,17 +349,17 @@ fun VoiceRecorderSheet(
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_voice_title),
                 fontSize = 18.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(16.dp))
-            Text(
+            ThemeText(
                 text = formatMmSs((elapsedMs / 1000).toInt()),
                 fontSize = 36.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(12.dp))
             // Waveform-ish level bar: recent amplitude samples as columns.
             Row(
@@ -380,10 +382,10 @@ fun VoiceRecorderSheet(
             }
             Spacer(modifier = Modifier.height(8.dp))
             if (!isRecording && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                Text(tr(R.string.sys_audio_hint), fontSize = 12.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.sys_audio_hint), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
             if (isRecording && systemAudioMode) {
-                Text(tr(R.string.sys_audio_capturing), fontSize = 12.sp, color = CangxiaAccentDark)
+                ThemeText(tr(R.string.sys_audio_capturing), fontSize = 12.sp, color = CangxiaAccentDark, backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
             if (isRecording) {
                 // Blinking red dot + "Recording" so it is obvious the microphone is live.
@@ -394,25 +396,25 @@ fun VoiceRecorderSheet(
                             .background(if (blink) androidx.compose.ui.graphics.Color(0xFFE5484D) else androidx.compose.ui.graphics.Color(0x55E5484D)),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(
+                    ThemeText(
                         text = stringResource(R.string.m2_voice_recording),
                         fontSize = 14.sp,
                         color = CangxiaAccentDark,
-                    )
+                    backgroundForOutline = CangxiaAccent,)
                 }
             } else if (isReadyToSave && recordedDurationMs > 0) {
-                Text(tr(R.string.voice_recorded_length, formatMmSs(voiceDurationSec(recordedDurationMs, elapsedMs))), fontSize = 14.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.voice_recorded_length, formatMmSs(voiceDurationSec(recordedDurationMs, elapsedMs))), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
             if (!hasPermission) {
-                Text(
+                ThemeText(
                     text = stringResource(R.string.m2_voice_permission_note),
                     fontSize = 14.sp,
                     color = CangxiaMuted,
-                )
+                backgroundForOutline = MaterialTheme.colorScheme.surface,)
                 Spacer(modifier = Modifier.height(16.dp))
             }
             error?.let {
-                Text(text = it, fontSize = 14.sp, color = CangxiaAccentDark)
+                ThemeText(text = it, fontSize = 14.sp, color = CangxiaAccentDark, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(modifier = Modifier.height(8.dp))
             }
             Spacer(modifier = Modifier.height(16.dp))
@@ -432,7 +434,7 @@ fun VoiceRecorderSheet(
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.m2_voice_stop))
+                            ThemeText(text = stringResource(R.string.m2_voice_stop), backgroundForOutline = CangxiaAccent)
                         }
                     }
                     tempFile != null && isReadyToSave -> {
@@ -440,10 +442,10 @@ fun VoiceRecorderSheet(
                             discardTake()
                             onDismiss()
                         }) {
-                            Text(
+                            ThemeText(
                                 text = stringResource(R.string.m2_voice_discard),
                                 color = CangxiaAccentDark,
-                            )
+                            backgroundForOutline = MaterialTheme.colorScheme.surface,)
                         }
                         Spacer(modifier = Modifier.width(16.dp))
                         Button(
@@ -463,7 +465,7 @@ fun VoiceRecorderSheet(
                                 contentColor = CangxiaInk,
                             ),
                         ) {
-                            Text(text = stringResource(R.string.m2_voice_save))
+                            ThemeText(text = stringResource(R.string.m2_voice_save), backgroundForOutline = CangxiaAccent)
                         }
                     }
                     else -> {
@@ -477,7 +479,7 @@ fun VoiceRecorderSheet(
                         ) {
                             Icon(Icons.Default.Mic, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(text = stringResource(R.string.m2_voice_record))
+                            ThemeText(text = stringResource(R.string.m2_voice_record), backgroundForOutline = CangxiaAccent)
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             Spacer(modifier = Modifier.width(10.dp))
@@ -485,7 +487,7 @@ fun VoiceRecorderSheet(
                                 if (!hasPermission) { error = tr(R.string.mic_permission_first); return@TextButton }
                                 val manager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
                                 playbackCaptureLauncher.launch(manager.createScreenCaptureIntent())
-                            }, enabled = hasPermission) { Text(tr(R.string.record_system_audio)) }
+                            }, enabled = hasPermission) { ThemeText(tr(R.string.record_system_audio), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                         }
                     }
                 }

@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.calendar
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.trPlural
 
@@ -101,14 +102,14 @@ fun CalendarScreen(
     val context = LocalContext.current
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text(tr(R.string.delete_selection_title)) },
-        text = { Text(trPlural(R.plurals.delete_selection_body, selectedIds.size)) },
+        title = { ThemeText(tr(R.string.delete_selection_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = { ThemeText(trPlural(R.plurals.delete_selection_body, selectedIds.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
             val ids = selectedIds.toList(); confirmDelete = false
             scope.launch { val moved = ids.count { runCatching { viewModel.deleteNote(it) }.getOrDefault(false) }; selectedIds = emptySet(); selectionMode = false
                 Toast.makeText(context, trPlural(R.plurals.deleted_n_letters, moved), Toast.LENGTH_SHORT).show() }
-        }) { Text(tr(R.string.delete), color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { Text(tr(R.string.cancel)) } },
+        }) { ThemeText(tr(R.string.delete), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 
     val today = LocalDate.now()
@@ -137,16 +138,16 @@ fun CalendarScreen(
                         tint = CangxiaInk,
                     )
                 }
-                Text(
+                ThemeText(
                     text = if (selectionMode) trPlural(R.plurals.selected_count, selectedIds.size) else stringResource(R.string.calendar_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = CangxiaInk,
                     modifier = Modifier.weight(1f),
-                )
+                backgroundForOutline = CangxiaBackground,)
                 if (selectionMode) {
                     androidx.compose.material3.TextButton(onClick = {
                         selectedIds = if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) emptySet() else selectAllNotes(dayNotes.map { it.id })
-                    }) { Text(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) tr(R.string.deselect_all) else tr(R.string.select_all)) }
+                    }) { ThemeText(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundForOutline = CangxiaBackground) }
                     IconButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }) { Icon(Icons.Default.Delete, tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -172,13 +173,13 @@ fun CalendarScreen(
                             tint = CangxiaInk,
                         )
                     }
-                    Text(
+                    ThemeText(
                         text = formatYearMonth(month.year, month.monthValue),
                         style = MaterialTheme.typography.titleMedium,
                         color = CangxiaInk,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                    )
+                    backgroundForOutline = CangxiaBackground,)
                     IconButton(onClick = { month = month.plusMonths(1) }) {
                         Icon(
                             Icons.Default.ChevronRight,
@@ -191,13 +192,13 @@ fun CalendarScreen(
                 // Weekday header.
                 Row(modifier = Modifier.fillMaxWidth()) {
                     weekdayHeaders(java.util.Locale.getDefault()).forEach { day ->
-                        Text(
+                        ThemeText(
                             text = day,
                             style = MaterialTheme.typography.labelMedium,
                             color = CangxiaMuted,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f),
-                        )
+                        backgroundForOutline = CangxiaBackground,)
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -232,7 +233,7 @@ fun CalendarScreen(
                                                 .clickable { selectedDate = date }
                                                 .padding(6.dp),
                                         ) {
-                                            Text(
+                                            ThemeText(
                                                 text = dayNumber.toString(),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 fontWeight = if (isToday || isSelected) {
@@ -241,7 +242,7 @@ fun CalendarScreen(
                                                     FontWeight.Normal
                                                 },
                                                 color = CangxiaInk,
-                                            )
+                                            backgroundForOutline = when { isSelected -> CangxiaAccent; isToday -> CangxiaAccentSoft; else -> CangxiaBackground },)
                                             Box(
                                                 modifier = Modifier
                                                     .size(5.dp)
@@ -263,7 +264,7 @@ fun CalendarScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                Text(
+                ThemeText(
                     text = formatDate(
                         selectedDate.atStartOfDay()
                             .atZone(java.time.ZoneId.systemDefault())
@@ -271,17 +272,17 @@ fun CalendarScreen(
                     ),
                     style = MaterialTheme.typography.titleMedium,
                     color = CangxiaInk,
-                )
+                backgroundForOutline = CangxiaBackground,)
                 Spacer(modifier = Modifier.height(8.dp))
             }
             if (dayNotes.isEmpty()) {
                 item {
-                    Text(
+                    ThemeText(
                         text = stringResource(R.string.calendar_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         color = CangxiaMuted,
                         modifier = Modifier.padding(vertical = 16.dp),
-                    )
+                    backgroundForOutline = CangxiaBackground,)
                 }
             } else {
                 items(dayNotes, key = { it.id }) { note ->

@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.ui.editor.followCursor
 
@@ -414,10 +415,10 @@ fun DividerPickerSheet(onPicked: (DividerToken) -> Unit, onDismiss: () -> Unit) 
     var colorHex by remember { mutableStateOf(DividerColors.first()) }
     HalfScreenSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().background(CangxiaPaper).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(tr(R.string.divider_title), fontSize = 18.sp, color = CangxiaInk)
-            Text(tr(R.string.divider_tap_to_insert), fontSize = 12.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.divider_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+            ThemeText(tr(R.string.divider_tap_to_insert), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(12.dp))
-            Text(tr(R.string.divider_color), fontSize = 14.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.divider_color), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(8.dp))
             SwatchRow(colors = DividerColors, selected = colorHex, onPick = { colorHex = it })
             Spacer(Modifier.height(12.dp))
@@ -432,7 +433,7 @@ fun DividerPickerSheet(onPicked: (DividerToken) -> Unit, onDismiss: () -> Unit) 
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(dividerStyleLabel(style), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.width(64.dp))
+                    ThemeText(dividerStyleLabel(style), fontSize = 14.sp, color = CangxiaInk, modifier = Modifier.width(64.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     DividerLine(token, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
@@ -469,7 +470,7 @@ fun SwatchRow(
                                 .clickable { onClear?.invoke() },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(tr(R.string.style_clear), fontSize = 10.sp, color = CangxiaInk, maxLines = 1)
+                            ThemeText(tr(R.string.style_clear), fontSize = 10.sp, color = CangxiaInk, maxLines = 1, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                     } else {
                     val color = colorOfHex(hex, Color.White)

@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -75,7 +76,7 @@ fun TagEditor(
             TextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { Text(text = stringResource(R.string.m2_tag_hint)) },
+                placeholder = { ThemeText(text = stringResource(R.string.m2_tag_hint), backgroundForOutline = CangxiaPaper) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { addTag() }),
@@ -115,7 +116,7 @@ fun TagEditor(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(text = "#$tag", fontSize = 14.sp, color = CangxiaInk)
+                            ThemeText(text = "#$tag", fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(
                                 Icons.Default.Close,

@@ -52,20 +52,20 @@ internal fun HomeDrawerContent(
         androidx.compose.foundation.layout.Column(
             Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 16.dp),
         ) {
-        NavigationDrawerItem(label = { Text(tr(R.string.drawer_all)) }, selected = allNotesSelected, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.calendar_title)) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.drawer_media)) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.settings_appearance)) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.splash_title)) }, selected = false, onClick = onSplash, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.settings_diary_lock)) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.tags_manage)) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.trash_title)) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.manual_title)) }, selected = false, onClick = onManual, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.backup_title)) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.clear_cache)) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { Text(tr(R.string.drawer_share)) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_all), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = allNotesSelected, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.calendar_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_media), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_appearance), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.splash_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSplash, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_diary_lock), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.tags_manage), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.trash_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.manual_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onManual, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.backup_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_share), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(
-            label = { Text(tr(R.string.about_title)) },
+            label = { ThemeText(tr(R.string.about_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
             selected = false,
             onClick = onAbout,
             modifier = Modifier.padding(horizontal = 12.dp),

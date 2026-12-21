@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.templates
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
@@ -242,8 +243,8 @@ fun TemplateMarketScreen(
             IconButton(onClick = { if (openFolder != null) folder = null else onBack() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
             }
-            Text(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
-            if (picking && openFolder == null) TextButton(onClick = onPickNone) { Text(tr(R.string.template_none), color = CangxiaInk) }
+            ThemeText(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = MarketBg)
+            if (picking && openFolder == null) TextButton(onClick = onPickNone) { ThemeText(tr(R.string.template_none), color = CangxiaInk, backgroundForOutline = MarketBg) }
         }
         if (all == null) return@Column
         if (openFolder != null) {
@@ -265,7 +266,7 @@ fun TemplateMarketScreen(
             )
         } else {
             ScrollableTabRow(selectedTabIndex = tab.coerceAtMost(tabs.size - 1), containerColor = MarketBg, contentColor = CangxiaInk, edgePadding = 12.dp, divider = {}) {
-                tabs.forEachIndexed { i, (_, res) -> Tab(selected = tab == i, onClick = { tab = i }, text = { Text(tr(res)) }) }
+                tabs.forEachIndexed { i, (_, res) -> Tab(selected = tab == i, onClick = { tab = i }, text = { ThemeText(tr(res), backgroundForOutline = MarketBg) }) }
             }
             val category = tabs[tab.coerceAtMost(tabs.size - 1)].first
             val shown: List<String> = when (category) {
@@ -304,12 +305,12 @@ fun TemplateMarketScreen(
                                             Box(Modifier.weight(1f)) {
                                                 FolderTile(f.name, f.templateIds.mapNotNull { byId[it] }, onLongClick = { folderMenu = true }) { folder = f.id }
                                                 DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
-                                                    DropdownMenuItem(text = { Text(tr(R.string.template_folder_rename)) }, onClick = { folderMenu = false; naming = f.id })
-                                                    if (at > 0) DropdownMenuItem(text = { Text(tr(R.string.template_move_up)) },
+                                                    DropdownMenuItem(text = { ThemeText(tr(R.string.template_folder_rename), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { folderMenu = false; naming = f.id })
+                                                    if (at > 0) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_up), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                                                         onClick = { folderMenu = false; UserFolderStore.moveFolder(context, f.id, -1); refresh() })
-                                                    if (at < userFolders.size - 1) DropdownMenuItem(text = { Text(tr(R.string.template_move_down)) },
+                                                    if (at < userFolders.size - 1) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_down), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                                                         onClick = { folderMenu = false; UserFolderStore.moveFolder(context, f.id, 1); refresh() })
-                                                    DropdownMenuItem(text = { Text(tr(R.string.template_folder_delete)) }, onClick = { folderMenu = false; deletingFolder = f.id })
+                                                    DropdownMenuItem(text = { ThemeText(tr(R.string.template_folder_delete), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { folderMenu = false; deletingFolder = f.id })
                                                 }
                                             }
                                         }
@@ -327,18 +328,18 @@ fun TemplateMarketScreen(
                     Box {
                         Column(Modifier.combinedClickable(onClick = { onOpen(id) }, onLongClick = { menu = true })) {
                             TemplateThumb(t, Modifier.fillMaxWidth())
-                            Text(templateName(id), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                            ThemeText(templateName(id), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp), backgroundForOutline = MarketBg)
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             val fav = id in favorites
-                            DropdownMenuItem(text = { Text(tr(if (fav) R.string.template_unfavorite else R.string.template_favorite)) },
+                            DropdownMenuItem(text = { ThemeText(tr(if (fav) R.string.template_unfavorite else R.string.template_favorite), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                                 onClick = { menu = false; TemplateMarketPrefs.toggleFavorite(context, id); refresh() })
-                            DropdownMenuItem(text = { Text(tr(R.string.template_add_to_folder)) },
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.template_add_to_folder), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                                 onClick = { menu = false; pickingFor = id; pickingFrom = "" })
                             if (isMine) {
-                                DropdownMenuItem(text = { Text(tr(R.string.template_edit)) }, onClick = { menu = false; editing = id })
-                                DropdownMenuItem(text = { Text(tr(R.string.template_delete)) }, onClick = { menu = false; deleting = t })
+                                DropdownMenuItem(text = { ThemeText(tr(R.string.template_edit), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; editing = id })
+                                DropdownMenuItem(text = { ThemeText(tr(R.string.template_delete), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; deleting = t })
                             }
                         }
                     }
@@ -350,8 +351,8 @@ fun TemplateMarketScreen(
     deleting?.let { t ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text(tr(R.string.template_delete_confirm_title, t.displayName)) },
-            text = { Text(tr(R.string.template_delete_confirm_body)) },
+            title = { ThemeText(tr(R.string.template_delete_confirm_title, t.displayName), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.template_delete_confirm_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     UserTemplateStore.delete(context, t.id)
@@ -359,9 +360,9 @@ fun TemplateMarketScreen(
                     UserFolderStore.forgetTemplate(context, t.id)
                     deleting = null
                     refresh()
-                }) { Text(tr(R.string.delete), color = CangxiaAccentDark) }
+                }) { ThemeText(tr(R.string.delete), color = CangxiaAccentDark, backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
     naming?.let { n ->
@@ -398,7 +399,7 @@ private fun FolderGrid(
     val builtIn = ShelfFolders.isBuiltIn(folder)
     val hasUserFolders = remember(ids) { UserFolderStore.list(context).isNotEmpty() }
     if (ids.isEmpty()) {
-        Text(
+        ThemeText(
             tr(when (folder) {
                 TemplateFolders.FAVORITES -> R.string.template_folder_empty_favorites
                 TemplateFolders.RECENT -> R.string.template_folder_empty_recent
@@ -406,7 +407,7 @@ private fun FolderGrid(
             }),
             style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
-        )
+        backgroundForOutline = MarketBg,)
         return
     }
     LazyVerticalGrid(
@@ -417,7 +418,7 @@ private fun FolderGrid(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "hint", span = { GridItemSpan(3) }) {
-            Text(tr(R.string.template_folder_hint), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+            ThemeText(tr(R.string.template_folder_hint), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = MarketBg)
         }
         items(ids, key = { it }) { id ->
             val t = templates[id] ?: return@items
@@ -426,34 +427,34 @@ private fun FolderGrid(
             Box {
                 Column(Modifier.combinedClickable(onClick = { onOpen(id) }, onLongClick = { menu = true })) {
                     TemplateThumb(t, Modifier.fillMaxWidth())
-                    Text(templateName(id), fontSize = 12.sp, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 5.dp))
+                    ThemeText(templateName(id), fontSize = 12.sp, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 5.dp), backgroundForOutline = MarketBg)
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     if (builtIn) DropdownMenuItem(
-                        text = { Text(tr(if (favorites) R.string.template_move_to_recent else R.string.template_move_to_favorites)) },
+                        text = { ThemeText(tr(if (favorites) R.string.template_move_to_recent else R.string.template_move_to_favorites), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                         onClick = { menu = false; TemplateMarketPrefs.moveToOther(context, folder, id); onChanged() },
                     )
                     // 2.2.3: 移到文件夹… lists every other folder (and 新建文件夹).
-                    if (!builtIn || hasUserFolders) DropdownMenuItem(text = { Text(tr(R.string.template_move_to_folder)) },
+                    if (!builtIn || hasUserFolders) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_to_folder), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                         onClick = { menu = false; onMoveToFolder(id) })
-                    if (index > 0) DropdownMenuItem(text = { Text(tr(R.string.template_move_up)) },
+                    if (index > 0) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_up), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                         onClick = { menu = false; ShelfFolders.moveWithin(context, folder, id, -1); onChanged() })
-                    if (index < ids.size - 1) DropdownMenuItem(text = { Text(tr(R.string.template_move_down)) },
+                    if (index < ids.size - 1) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_down), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
                         onClick = { menu = false; ShelfFolders.moveWithin(context, folder, id, 1); onChanged() })
                     DropdownMenuItem(
                         text = {
-                            Text(when (folder) {
+                            ThemeText(when (folder) {
                                 TemplateFolders.FAVORITES -> tr(R.string.template_remove_from_favorites)
                                 TemplateFolders.RECENT -> tr(R.string.template_remove_from_recent)
                                 else -> tr(R.string.template_remove_from_folder, folderName)
-                            })
+                            }, backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer)
                         },
                         onClick = { menu = false; ShelfFolders.remove(context, folder, id); onChanged() },
                     )
                     if (UserTemplateStore.isUserId(id)) {
-                        DropdownMenuItem(text = { Text(tr(R.string.template_edit)) }, onClick = { menu = false; onEdit(id) })
-                        DropdownMenuItem(text = { Text(tr(R.string.template_delete)) }, onClick = { menu = false; onDelete(id) })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.template_edit), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; onEdit(id) })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.template_delete), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; onDelete(id) })
                     }
                 }
             }
@@ -494,12 +495,12 @@ private fun FolderTile(
                             .background(androidx.compose.ui.graphics.Color(0xFFF3EDE3)),
                     ) { TemplateSampleCanvas(t, Modifier.wrapContentHeight(Alignment.Top, unbounded = true)) }
                 }
-                if (shown.isEmpty()) Text("\u2014", color = CangxiaMuted, modifier = Modifier.align(Alignment.Center))
+                if (shown.isEmpty()) ThemeText("\u2014", color = CangxiaMuted, modifier = Modifier.align(Alignment.Center), backgroundForOutline = FolderBody)
             }
         }
-        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-        Text(tr(R.string.template_folder_count, covers.size), fontSize = 11.sp, color = CangxiaMuted, maxLines = 1)
+        ThemeText(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = CangxiaInk, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp), backgroundForOutline = MarketBg)
+        ThemeText(tr(R.string.template_folder_count, covers.size), fontSize = 11.sp, color = CangxiaMuted, maxLines = 1, backgroundForOutline = MarketBg)
     }
 }
 
@@ -541,8 +542,8 @@ private fun NewTileHalf(label: String, icon: ImageVector, modifier: Modifier, on
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        ThemeText(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = CangxiaInk,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp), backgroundForOutline = MarketBg)
     }
 }
 
@@ -578,7 +579,7 @@ fun TemplateDetailScreen(
     Column(Modifier.fillMaxSize().background(MarketBg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk) }
-            Text(template?.displayName?.ifEmpty { null } ?: templateName(id), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
+            ThemeText(template?.displayName?.ifEmpty { null } ?: templateName(id), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = MarketBg)
             IconButton(onClick = { favorite = TemplateMarketPrefs.toggleFavorite(context, id) }) {
                 Icon(
                     if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -595,7 +596,7 @@ fun TemplateDetailScreen(
             Spacer(Modifier.height(12.dp))
             val desc = TemplateCatalog.entry(id)?.let { tr(it.descRes) }
                 ?: tr(R.string.template_user_desc, t.fields.joinToString(" \u00B7 ") { it.label(templateLanguage(context.resources.configuration.locales[0])) })
-            Text(desc, style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+            ThemeText(desc, style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = MarketBg)
             Spacer(Modifier.height(16.dp))
         }
         Button(
@@ -603,7 +604,7 @@ fun TemplateDetailScreen(
             colors = ButtonDefaults.buttonColors(containerColor = CangxiaAccent, contentColor = CangxiaInk),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).navigationBarsPadding(),
         ) {
-            Text(tr(if (picking) R.string.template_use_for_letter else R.string.template_use), fontWeight = FontWeight.Medium)
+            ThemeText(tr(if (picking) R.string.template_use_for_letter else R.string.template_use), fontWeight = FontWeight.Medium, backgroundForOutline = CangxiaAccent)
         }
     }
 }

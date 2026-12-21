@@ -98,6 +98,9 @@ import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.themeGlassBlur
+import com.zilo1002.cangxia.ui.theme.themeGlassWash
+import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
+import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.userThemePicture
@@ -442,8 +445,8 @@ fun HomeScreen(
     clearCacheSize?.let { bytes ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { clearCacheSize = null },
-            title = { Text(tr(R.string.clear_cache)) },
-            text = { Text(tr(R.string.clear_cache_confirm, android.text.format.Formatter.formatShortFileSize(context, bytes))) },
+            title = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.clear_cache_confirm, android.text.format.Formatter.formatShortFileSize(context, bytes)), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     clearCacheSize = null
@@ -451,9 +454,9 @@ fun HomeScreen(
                         val freed = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.clear(context) }
                         Toast.makeText(context, tr(R.string.clear_cache_done, android.text.format.Formatter.formatShortFileSize(context, freed)), Toast.LENGTH_SHORT).show()
                     }
-                }) { Text(tr(R.string.clear_cache_action)) }
+                }) { ThemeText(tr(R.string.clear_cache_action), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { clearCacheSize = null }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { clearCacheSize = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
     // 2.5.1.2: timeline weather/place source chooser, opened only by tapping the timeline header
@@ -461,7 +464,7 @@ fun HomeScreen(
     if (placeChooserOpen) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { placeChooserOpen = false },
-            title = { Text(tr(R.string.timeline_place_chooser_title)) },
+            title = { ThemeText(tr(R.string.timeline_place_chooser_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
                     androidx.compose.material3.TextButton(onClick = {
@@ -479,36 +482,36 @@ fun HomeScreen(
                                 ),
                             )
                         }
-                    }) { Text(tr(R.string.timeline_place_use_device)) }
+                    }) { ThemeText(tr(R.string.timeline_place_use_device), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                     androidx.compose.material3.TextButton(onClick = {
                         placeChooserOpen = false
                         placeManualError = null
                         placeManualOpen = true
-                    }) { Text(tr(R.string.timeline_place_use_manual)) }
+                    }) { ThemeText(tr(R.string.timeline_place_use_manual), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { placeChooserOpen = false }) { Text(tr(R.string.cancel)) }
+                androidx.compose.material3.TextButton(onClick = { placeChooserOpen = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
         )
     }
     if (placeManualOpen) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!placeManualBusy) placeManualOpen = false },
-            title = { Text(tr(R.string.timeline_place_manual_title)) },
+            title = { ThemeText(tr(R.string.timeline_place_manual_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
                         value = placeManualText,
                         onValueChange = { placeManualText = it; placeManualError = null },
-                        label = { Text(tr(R.string.timeline_place_manual_hint)) },
+                        label = { ThemeText(tr(R.string.timeline_place_manual_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                         singleLine = true,
                         isError = placeManualError != null,
                         enabled = !placeManualBusy,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     placeManualError?.let { error ->
-                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                        ThemeText(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     }
                 }
             },
@@ -538,10 +541,10 @@ fun HomeScreen(
                             }
                         }
                     }
-                }) { Text(tr(R.string.timeline_place_choose)) }
+                }) { ThemeText(tr(R.string.timeline_place_choose), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { if (!placeManualBusy) placeManualOpen = false }) { Text(tr(R.string.cancel)) }
+                androidx.compose.material3.TextButton(onClick = { if (!placeManualBusy) placeManualOpen = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
         )
     }
@@ -656,9 +659,22 @@ fun HomeScreen(
             )
         },
     ) {
+    // 2.5.1.6 毛玻璃置底: the whole backdrop stack (colour/pattern, picture, frosted wash and the
+    // API31+ blur) lives in this content-free sibling Box behind the Scaffold. Blur wraps the
+    // element AND its descendants, so it must never wrap the Scaffold/content itself — that was
+    // the "glass on top" bug (content blurred/hidden under the layer). The wash is drawn last
+    // inside the backdrop stack (over pattern+picture), still under every piece of content.
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize()
+                .themeGlassBlur(CangxiaPalettes.current)
+                .themeBackdrop(CangxiaPalettes.current, drawGlassWash = false)
+                .userThemePicture()
+                .themeGlassWash(CangxiaPalettes.current),
+        )
     Scaffold(
-        // 1.9.0 主题: the theme's colour and backdrop pattern behind the letters.
-        modifier = Modifier.themeGlassBlur(CangxiaPalettes.current).themeBackdrop(CangxiaPalettes.current).userThemePicture(),
+        // 1.9.0 主题: the theme's colour and backdrop pattern behind the letters (drawn by the
+        // background-only Box above since 2.5.1.6); the Scaffold itself stays transparent.
         containerColor = Color.Transparent,
         topBar = {
             // 2.4.9.7 方案 A: month/count subtitle, only under 纸笺极简 (HomeTopBar double-checks the gate).
@@ -734,11 +750,11 @@ fun HomeScreen(
                 }
                 androidx.compose.material3.DropdownMenu(expanded = createMenu, onDismissRequest = { createMenu = false }) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.create_plain_note)) },
+                        text = { ThemeText(stringResource(R.string.create_plain_note), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { createMenu = false; onCreateClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.template_market_title)) },
+                        text = { ThemeText(stringResource(R.string.template_market_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { createMenu = false; onOpenTemplateMarket() },
                     )
                 }
@@ -810,14 +826,14 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(horizontal = 32.dp),
                 ) {
-                    Text(text = stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInkOnThemeBackdrop)
+                    ThemeText(text = stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInkOnThemeBackdrop, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(text = stringResource(R.string.home_empty_body), style = MaterialTheme.typography.bodyLarge, color = CangxiaMuted)
+                    ThemeText(text = stringResource(R.string.home_empty_body), style = MaterialTheme.typography.bodyLarge, color = CangxiaMuted, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
             }
         } else if (visibleNotes.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(tr(R.string.no_matching_letters), color = CangxiaMuted)
+                ThemeText(tr(R.string.no_matching_letters), color = CangxiaMuted, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
             }
         } else if (viewMode == "media") {
             // 1.8.1: grouped once per change of letters / media, and laid out lazily (only visible tiles compose).
@@ -830,7 +846,7 @@ fun HomeScreen(
             val notesById = remember(notes) { notes.associateBy { it.id } }
             if (mediaGroups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text(tr(R.string.media_empty), color = CangxiaMuted)
+                    ThemeText(tr(R.string.media_empty), color = CangxiaMuted, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
             } else {
                 // Same look as before: 100 dp tiles packed from the start, 8 dp apart, a month title over each group.
@@ -841,7 +857,7 @@ fun HomeScreen(
                 ) {
                     mediaGroups.forEach { (month, monthItems) ->
                         item(key = "media-month-$month", span = { GridItemSpan(maxLineSpan) }, contentType = "media-month") {
-                            Text(month.formatAs(DateStyle.YEAR_MONTH), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                            ThemeText(month.formatAs(DateStyle.YEAR_MONTH), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                         }
                         gridItems(monthItems, key = { "media-${it.id}" }, contentType = { "media-tile" }) { attachment ->
                             Box(Modifier.padding(bottom = 8.dp)) {
@@ -967,7 +983,7 @@ fun HomeScreen(
                                         todayDate.formatAs(DateStyle.MONTH_DAY),
                                         style = MaterialTheme.typography.headlineSmall,
                                         color = CangxiaInkOnThemeBackdrop,
-                                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                                         chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
                                     if (todayFestival != null) {
@@ -975,9 +991,9 @@ fun HomeScreen(
                                         ThemeText(
                                             tr(todayFestival.labelRes),
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = CangxiaMuted,
+                                            color = CangxiaInkOnThemeBackdrop,
                                             modifier = Modifier.padding(bottom = 4.dp),
-                                            backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                            backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                                             chosenOutline = CangxiaPalettes.current.outlineColor,
                                         )
                                     }
@@ -986,9 +1002,9 @@ fun HomeScreen(
                                     ThemeText(
                                         todayLine,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = CangxiaMuted,
+                                        color = CangxiaInkOnThemeBackdrop,
                                         modifier = Modifier.padding(top = 2.dp).clickable { if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) timelinePlaceRefreshTick++; placeChooserOpen = true },
-                                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                                         chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
                                 } else {
@@ -997,7 +1013,7 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = CangxiaAccent,
                                         modifier = Modifier.padding(top = 2.dp).clickable { if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) timelinePlaceRefreshTick++; placeChooserOpen = true },
-                                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                                        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                                         chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
                                 }
@@ -1009,12 +1025,12 @@ fun HomeScreen(
                                 Spacer(Modifier.weight(1f))
                                 Box {
                                     androidx.compose.material3.TextButton(onClick = { granularityMenuOpen = true }) {
-                                        Text(tr(timelineGranularity.labelRes) + " ▾")
+                                        ThemeText(tr(timelineGranularity.labelRes) + " ▾", backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                     }
                                     androidx.compose.material3.DropdownMenu(expanded = granularityMenuOpen, onDismissRequest = { granularityMenuOpen = false }) {
                                         TimelineGranularity.values().forEach { option ->
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { Text(tr(option.labelRes)) },
+                                                text = { ThemeText(tr(option.labelRes), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                                                 trailingIcon = if (option == timelineGranularity) {
                                                     {
                                                         Icon(
@@ -1065,7 +1081,7 @@ fun HomeScreen(
                         }
                         groups.forEach { (tag, taggedNotes) ->
                             item(key = "tag-$tag") {
-                                Text(tr(R.string.my_letters_tag, tag), style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+                                ThemeText(tr(R.string.my_letters_tag, tag), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                             }
                             items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
                                 Spacer(modifier = Modifier.height(12.dp)) }
@@ -1090,15 +1106,15 @@ fun HomeScreen(
                             branches.forEach { branch -> groups.getOrPut(branch) { mutableListOf() }.add(note) }
                         }
                         item(key = "mindmap-root") {
-                            Text(tr(R.string.my_letters), style = MaterialTheme.typography.titleMedium, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(vertical = 12.dp))
+                            ThemeText(tr(R.string.my_letters), style = MaterialTheme.typography.titleMedium, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(vertical = 12.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                         }
                         groups.forEach { (branch, branchNotes) ->
                             item(key = "mindmap-branch-$branch") {
-                                Text("└  $branch", style = MaterialTheme.typography.titleSmall, color = CangxiaMuted, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp))
+                                ThemeText("└  $branch", style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                             }
                             items(branchNotes, key = { "branch-$branch-${it.id}" }) { note ->
                                 Row(modifier = Modifier.padding(start = 24.dp)) {
-                                    Text("✉", color = CangxiaAccent, modifier = Modifier.padding(end = 8.dp, top = 12.dp))
+                                    ThemeText("✉", color = CangxiaAccent, modifier = Modifier.padding(end = 8.dp, top = 12.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                     Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms) }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -1123,7 +1139,7 @@ fun HomeScreen(
                             }
                             homeGroups(groupedNotes, homeGroup, tr(R.string.untagged)).forEach { group ->
                                 item(key = "home-group-head-${homeGroup.key}-${group.key}") {
-                                    ThemeText(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), backgroundForOutline = UserTheme.currentBackdropEffectiveColor(), chosenOutline = CangxiaPalettes.current.outlineColor)
+                                    ThemeText(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                 }
                                 items(group.notes, key = { "home-group-${homeGroup.key}-${group.key}-${it.id}" }) { note ->
                                     NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
@@ -1139,6 +1155,7 @@ fun HomeScreen(
         }
         }
         }
+    }
     }
     }
 }
@@ -1169,7 +1186,7 @@ private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.
                 trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size),
                 style = MaterialTheme.typography.titleMedium,
                 color = CangxiaInkOnThemeBackdrop,
-                backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                 chosenOutline = CangxiaPalettes.current.outlineColor,
             )
             if (showFestival) {
@@ -1184,16 +1201,16 @@ private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.
                     ThemeText(
                         tr(fest.labelRes),
                         style = MaterialTheme.typography.labelMedium,
-                        color = CangxiaMuted,
+                        color = CangxiaInkOnThemeBackdrop,
                         modifier = Modifier.padding(bottom = 2.dp),
-                        backgroundForOutline = UserTheme.currentBackdropEffectiveColor(),
+                        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                         chosenOutline = CangxiaPalettes.current.outlineColor,
                     )
                 }
             }
         }
         if (line != null) {
-            ThemeText(line, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp), backgroundForOutline = UserTheme.currentBackdropEffectiveColor(), chosenOutline = CangxiaPalettes.current.outlineColor)
+            ThemeText(line, style = MaterialTheme.typography.bodySmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 2.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
         }
     }
 }
@@ -1243,20 +1260,35 @@ private fun TimelineNoteRow(
             ),
         )
     }
+    // 2.5.1.6: an explicitly picked card material fills this row too (photo backs never do);
+    // the row's interface meta (time/tags/own weather line) is judged against the fill composited
+    // over each backdrop ground. The preview text below stays reading-mode content (excluded).
+    val palette = CangxiaPalettes.current
+    val rowFill = if (palette.card.material != null && note.backgroundKey != "photo") themeCardSurfaceColor(palette) else Color.Transparent
+    val metaGrounds = if (rowFill == Color.Transparent) UserTheme.currentBackdropOutlineGrounds() else UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(rowFill, it) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
+            .background(rowFill)
             .then(if (isSelected) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Text(
+        // 2.5.1.6: the left time is interface meta on the backdrop itself — it used to be plain
+        // muted-slate text with no outline path at all (dark on dark, invisible). It now follows
+        // the theme ink exactly like the date rows (custom chosen literal, else base/built-in
+        // fallback via CangxiaInkOnThemeBackdrop), through the same ThemeText/typography path as
+        // the headers; being labelMedium it takes the finest outline tier (themeTextOutlineWidthDp
+        // clamps small sizes to the 0.7dp minimum in ThemeText).
+        ThemeText(
             timeText,
             style = MaterialTheme.typography.labelMedium,
-            color = CangxiaMuted,
+            color = CangxiaInkOnThemeBackdrop,
             modifier = Modifier.width(56.dp).padding(top = 2.dp),
+            backgroundsForOutline = metaGrounds,
+            chosenOutline = palette.outlineColor,
         )
         Column(Modifier.weight(1f)) {
             if (firstMedia != null) {
@@ -1297,12 +1329,14 @@ private fun TimelineNoteRow(
             val tags = tagsOf(note)
             if (tags.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Text(
+                ThemeText(
                     tags.joinToString(" ") { "#$it" },
                     style = MaterialTheme.typography.labelMedium,
-                    color = CangxiaMuted,
+                    color = CangxiaInkOnThemeBackdrop,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    backgroundsForOutline = metaGrounds,
+                    chosenOutline = palette.outlineColor,
                 )
             }
             // 2.5.1.2: this note's own saved place/weather, small under its tags (the phone's
@@ -1312,12 +1346,14 @@ private fun TimelineNoteRow(
             }
             if (ownLine != null) {
                 Spacer(Modifier.height(2.dp))
-                Text(
+                ThemeText(
                     ownLine,
                     style = MaterialTheme.typography.labelSmall,
-                    color = CangxiaMuted,
+                    color = CangxiaInkOnThemeBackdrop,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    backgroundsForOutline = metaGrounds,
+                    chosenOutline = palette.outlineColor,
                 )
             }
         }

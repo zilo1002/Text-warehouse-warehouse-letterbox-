@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.manual
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -90,7 +91,7 @@ fun ManualScreen(onBack: () -> Unit) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
-                Text(tr(R.string.manual_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+                ThemeText(tr(R.string.manual_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
             }
         },
     ) { padding ->
@@ -102,7 +103,7 @@ fun ManualScreen(onBack: () -> Unit) {
                 .readableWidth()
                 .padding(horizontal = 20.dp),
         ) {
-            Text(tr(R.string.manual_intro), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+            ThemeText(tr(R.string.manual_intro), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
             Spacer(Modifier.height(8.dp))
             MANUAL_GROUPS.forEachIndexed { g, group ->
                 val open = g !in collapsed
@@ -114,14 +115,14 @@ fun ManualScreen(onBack: () -> Unit) {
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(tr(group.title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f))
-                    Text(if (open) "\u25BE" else "\u25B8", color = CangxiaMuted)
+                    ThemeText(tr(group.title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                    ThemeText(if (open) "\u25BE" else "\u25B8", color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
                 }
                 if (open) group.items.forEach { (title, body) ->
                     Column(Modifier.padding(start = 10.dp, bottom = 12.dp)) {
-                        Text("\u00B7 " + tr(title), style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+                        ThemeText("\u00B7 " + tr(title), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
                         Spacer(Modifier.height(4.dp))
-                        Text(tr(body), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk)
+                        ThemeText(tr(body), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
                     }
                 }
             }

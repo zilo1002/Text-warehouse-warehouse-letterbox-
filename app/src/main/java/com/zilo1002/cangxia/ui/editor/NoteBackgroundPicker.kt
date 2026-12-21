@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import kotlin.math.roundToInt
 import com.zilo1002.cangxia.util.tr
@@ -70,44 +72,44 @@ fun NoteBackgroundPickerSheet(
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(tr(R.string.note_background), fontSize = 19.sp, color = CangxiaInk)
+            ThemeText(tr(R.string.note_background), fontSize = 19.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(8.dp))
-            Text(tr(R.string.pick_color_freely), fontSize = 14.sp, color = CangxiaInk)
+            ThemeText(tr(R.string.pick_color_freely), fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             androidx.compose.foundation.layout.Box(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp))
                     .background(androidx.compose.ui.graphics.Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))))
                     .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
             )
-            Text(tr(R.string.hue), fontSize = 12.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.hue), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Slider(value = hue, onValueChange = { hue = it; apply(it, saturation, brightness) }, valueRange = 0f..360f)
-            Text(tr(R.string.saturation), fontSize = 12.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.saturation), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Slider(value = saturation, onValueChange = { saturation = it; apply(hue, it, brightness) }, valueRange = 0f..1f)
-            Text(tr(R.string.brightness), fontSize = 12.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.brightness), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Slider(value = brightness, onValueChange = { brightness = it; apply(hue, saturation, it) }, valueRange = 0f..1f)
             Spacer(Modifier.height(8.dp))
-            Button(onClick = onUploadImage, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.bg_pick_photo)) }
+            Button(onClick = onUploadImage, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.bg_pick_photo), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             if (imageSelected) {
-                androidx.compose.material3.TextButton(onClick = onRemoveImage, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.bg_remove_photo)) }
+                androidx.compose.material3.TextButton(onClick = onRemoveImage, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.bg_remove_photo), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 // 1.6.4: the picture covers the whole page; choose which part stays in view, and how strongly it is dimmed.
                 val context = androidx.compose.ui.platform.LocalContext.current
                 val scrim = com.zilo1002.cangxia.ui.photo.rememberPhotoScrimPercent()
-                Text(tr(R.string.bg_photo_scrim) + "  " + scrim + "%", fontSize = 12.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.bg_photo_scrim) + "  " + scrim + "%", fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Slider(
                     value = scrim.toFloat(),
                     onValueChange = { com.zilo1002.cangxia.ui.photo.PhotoScrim.set(context, it.roundToInt()) },
                     valueRange = 0f..com.zilo1002.cangxia.ui.photo.PhotoScrim.MAX.toFloat(),
                     steps = com.zilo1002.cangxia.ui.photo.PhotoScrim.MAX / 5 - 1,
                 )
-                Text(tr(R.string.bg_photo_scrim_hint), fontSize = 12.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.bg_photo_scrim_hint), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(8.dp))
                 var fx by remember(focusX) { mutableFloatStateOf(focusX) }
                 var fy by remember(focusY) { mutableFloatStateOf(focusY) }
-                Text(tr(R.string.bg_photo_position_x), fontSize = 12.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.bg_photo_position_x), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Slider(value = fx, onValueChange = { fx = it; onFocusChanged(it, fy) }, valueRange = 0f..1f)
-                Text(tr(R.string.bg_photo_position_y), fontSize = 12.sp, color = CangxiaMuted)
+                ThemeText(tr(R.string.bg_photo_position_y), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Slider(value = fy, onValueChange = { fy = it; onFocusChanged(fx, it) }, valueRange = 0f..1f)
             }
-            Text(tr(R.string.bg_photo_hint), fontSize = 12.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.bg_photo_hint), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
         }
     }
 }

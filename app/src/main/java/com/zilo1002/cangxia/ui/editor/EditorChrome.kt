@@ -49,6 +49,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -91,7 +92,7 @@ internal fun EditorTopBar(
                 background = background,
             )
         }
-        if (!paperMinimal) Text(
+        if (!paperMinimal) ThemeText(
             text = if (isEditing) {
                 stringResource(R.string.edit)
             } else {
@@ -99,6 +100,8 @@ internal fun EditorTopBar(
             },
             style = MaterialTheme.typography.titleLarge,
             color = displayContentColor,
+            backgroundForOutline = background,
+            chosenOutline = CangxiaPalettes.current.outlineColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
@@ -137,10 +140,12 @@ internal fun EditorTopBar(
         }
         }
         TextButton(onClick = onSave) {
-            Text(
+            ThemeText(
                 text = stringResource(if (paperMinimal) R.string.done else R.string.save),
                 style = MaterialTheme.typography.titleMedium,
                 color = saveColor,
+                backgroundForOutline = background,
+                chosenOutline = CangxiaPalettes.current.outlineColor,
             )
         }
         var menuOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -152,20 +157,20 @@ internal fun EditorTopBar(
                 // 纸笺极简：顶栏上收起的心情 / 预览保存效果 / 护眼都收进这张现有菜单，入口不丢。
                 if (paperMinimal) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.m2_mood_button)) },
+                        text = { ThemeText(stringResource(R.string.m2_mood_button), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onMoodClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(tr(R.string.preview_saved_look)) },
+                        text = { ThemeText(tr(R.string.preview_saved_look), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onPreviewClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text(stringResource(R.string.eye_protection)) },
+                        text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onToggleEyeProtection() },
                     )
                 }
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title)) },
+                    text = { ThemeText(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
                     onClick = { menuOpen = false; onToggleTitle() },
                 )
             }

@@ -141,6 +141,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
+import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.runtime.produceState
@@ -643,8 +644,8 @@ fun PreviewScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text(tr(R.string.delete_letter_title)) },
-            text = { Text(tr(R.string.delete_letter_body)) },
+            title = { ThemeText(tr(R.string.delete_letter_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.delete_letter_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteDialog = false
@@ -657,39 +658,39 @@ fun PreviewScreen(
                             onBack()
                         }
                     }
-                }) { Text(tr(R.string.delete)) }
+                }) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { showDeleteDialog = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
 
     if (showHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showHistoryDialog = false },
-            title = { Text(tr(R.string.history_title, revisions.size)) },
+            title = { ThemeText(tr(R.string.history_title, revisions.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
-                if (revisions.isEmpty()) Text(tr(R.string.history_empty))
+                if (revisions.isEmpty()) ThemeText(tr(R.string.history_empty), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(revisions, key = { it.id }) { revision ->
                         Column(Modifier.fillMaxWidth().clickable { selectedRevision = revision; showHistoryDialog = false }.padding(vertical = 10.dp)) {
-                            Text(revision.title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
-                            Text(formatDateTime(revision.savedAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
-                            Text(revision.body.take(100), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = CangxiaMuted)
+                            ThemeText(revision.title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            ThemeText(formatDateTime(revision.savedAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            ThemeText(revision.body.take(100), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showHistoryDialog = false }) { Text(tr(R.string.close)) } },
+            confirmButton = { TextButton(onClick = { showHistoryDialog = false }) { ThemeText(tr(R.string.close), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
     selectedRevision?.let { revision ->
         AlertDialog(
             onDismissRequest = { selectedRevision = null },
-            title = { Text(revision.title.ifBlank { tr(R.string.untitled_version) }) },
+            title = { ThemeText(revision.title.ifBlank { tr(R.string.untitled_version) }, backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                Text(tr(R.string.history_saved_at, formatDateTime(revision.savedAt)), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+                ThemeText(tr(R.string.history_saved_at, formatDateTime(revision.savedAt)), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
-                Text(revision.body, color = CangxiaInk)
+                ThemeText(revision.body, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             } },
             confirmButton = { TextButton(onClick = {
                 scope.launch {
@@ -703,8 +704,8 @@ fun PreviewScreen(
                     }
                     selectedRevision = null
                 }
-            }) { Text(tr(R.string.history_restore)) } },
-            dismissButton = { TextButton(onClick = { selectedRevision = null }) { Text(tr(R.string.back)) } },
+            }) { ThemeText(tr(R.string.history_restore), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+            dismissButton = { TextButton(onClick = { selectedRevision = null }) { ThemeText(tr(R.string.back), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
 
@@ -805,8 +806,8 @@ fun PreviewScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
                     if (untitled) Column(Modifier.weight(1f)) {
-                        Text(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
-                        Text(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                        ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
+                        ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
                     } else Text(
                         text = c.title,
                         // 2.4.9.7 方案 A: 纸笺极简下标题约 22sp；没选过字体时用系统衬线回退（思源宋体未随包内置）。
@@ -830,8 +831,8 @@ fun PreviewScreen(
                 }
                 if (!untitled) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor)
-                    Text(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor)
+                    ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
+                    ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
                 }
                 val tags = tagsOf(c)
                 if (tags.isNotEmpty()) {
@@ -1164,10 +1165,11 @@ fun PreviewScreen(
                         background = chromeBackground,
                     )
                 }
-                Text(
+                ThemeText(
                     text = tr(R.string.reader_title),
                     style = MaterialTheme.typography.titleLarge,
                     color = chromeDisplayColor,
+                    backgroundForOutline = chromeBackground,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
@@ -1206,16 +1208,16 @@ fun PreviewScreen(
                         OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor, background = chromeBackground)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { Text(tr(R.string.search)) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.search), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
                             menuExpanded = false
                             searchOpen = true
                         })
                         // 2.4.0 阅读设置 / 笔记信息.
-                        DropdownMenuItem(text = { Text(tr(R.string.reader_settings_title)) }, onClick = { menuExpanded = false; showReaderSettings = true })
-                        DropdownMenuItem(text = { Text(tr(R.string.note_info)) }, onClick = { menuExpanded = false; showNoteInfo = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; showReaderSettings = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.note_info), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; showNoteInfo = true })
                         // 1.8.6 置顶: pinned letters list first on every home view.
                         val pinned = (note?.pinnedAt ?: 0L) > 0L
-                        DropdownMenuItem(text = { Text(tr(if (pinned) R.string.unpin_note else R.string.pin_note)) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(if (pinned) R.string.unpin_note else R.string.pin_note), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
                             menuExpanded = false
                             note?.let { saved ->
                                 scope.launch {
@@ -1226,7 +1228,7 @@ fun PreviewScreen(
                                 }
                             }
                         })
-                        DropdownMenuItem(text = { Text(tr(R.string.share_card)) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.share_card), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
                             menuExpanded = false
                             // 1.8.1: the card is drawn, encoded and written off the main thread; only the share sheet opens here.
                             note?.let { saved ->
@@ -1239,16 +1241,16 @@ fun PreviewScreen(
                             }
                         })
                         // 2.3.0: one 「导出」 entry; PDF / Word (save or share) are chosen in the next step.
-                        DropdownMenuItem(text = { Text(tr(R.string.export_menu)) }, onClick = { menuExpanded = false; if (note != null) exportChooser = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; if (note != null) exportChooser = true })
                         // 2.2.9 笔记连线密码: set / change / remove this letter's own pattern.
                         if (note?.lockHash.isNullOrEmpty()) {
-                            DropdownMenuItem(text = { Text(tr(R.string.note_lock_set)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.SET })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_set), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.SET })
                         } else {
-                            DropdownMenuItem(text = { Text(tr(R.string.note_lock_change)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.CHANGE })
-                            DropdownMenuItem(text = { Text(tr(R.string.note_lock_remove)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.REMOVE })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_change), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.CHANGE })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_remove), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.REMOVE })
                         }
                         // 2.2.7 复制全文: title + body as plain text (media / dividers left out; template fields stay "label：value" lines).
-                        DropdownMenuItem(text = { Text(tr(R.string.copy_all_text)) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.copy_all_text), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
                             menuExpanded = false
                             note?.let { saved ->
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
@@ -1256,7 +1258,7 @@ fun PreviewScreen(
                                 Toast.makeText(context, tr(R.string.copied), Toast.LENGTH_SHORT).show()
                             }
                         })
-                        DropdownMenuItem(text = { Text(tr(R.string.delete_this_letter)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.delete_this_letter), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
                 }
             }
@@ -1267,6 +1269,7 @@ fun PreviewScreen(
                     position = if (searchMatchCount == 0) 0 else searchIndex + 1,
                     count = searchMatchCount,
                     color = chromeDisplayColor,
+                    background = chromeBackground,
                     onPrevious = { searchIndex = com.zilo1002.cangxia.data.TextSearch.step(searchIndex, searchMatchCount, -1).coerceAtLeast(0) },
                     onNext = { searchIndex = com.zilo1002.cangxia.data.TextSearch.step(searchIndex, searchMatchCount, 1).coerceAtLeast(0) },
                     onClose = { searchOpen = false; searchQuery = ""; searchIndex = 0 },
@@ -1282,10 +1285,11 @@ fun PreviewScreen(
                     .padding(padding),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                ThemeText(
                     text = "…",
                     style = MaterialTheme.typography.bodyLarge,
                     color = CangxiaMuted,
+                    backgroundForOutline = pageBackground,
                 )
             }
         } else {
@@ -1394,7 +1398,7 @@ fun PreviewScreen(
                                 .background(pageBackground.copy(alpha = .85f), RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 5.dp),
                         ) {
-                            Text(tr(R.string.reader_page_of, (pending ?: pageNow) + 1, pageCountNow), color = effectiveTextColor, fontSize = 12.sp)
+                            ThemeText(tr(R.string.reader_page_of, (pending ?: pageNow) + 1, pageCountNow), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
                         }
                     }
                 }
@@ -2182,6 +2186,7 @@ private fun ReaderSearchBar(
     position: Int,
     count: Int,
     color: Color,
+    background: Color? = null,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit,
@@ -2200,7 +2205,7 @@ private fun ReaderSearchBar(
                 .border(1.dp, color.copy(alpha = .35f), RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp, vertical = 9.dp),
         ) {
-            if (query.isEmpty()) Text(tr(R.string.reader_search_hint), color = color.copy(alpha = .5f), fontSize = 15.sp, maxLines = 1)
+            if (query.isEmpty()) ThemeText(tr(R.string.reader_search_hint), color = color.copy(alpha = .5f), fontSize = 15.sp, maxLines = 1, backgroundForOutline = background)
             androidx.compose.foundation.text.BasicTextField(
                 value = query,
                 onValueChange = onQuery,
@@ -2213,9 +2218,9 @@ private fun ReaderSearchBar(
             )
         }
         if (query.isNotBlank()) {
-            Text(
+            ThemeText(
                 text = if (count == 0) tr(R.string.reader_search_none) else "$position/$count",
-                color = color.copy(alpha = .7f),
+                color = color.copy(alpha = .7f), backgroundForOutline = background,
                 fontSize = 13.sp,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 10.dp),
@@ -2238,19 +2243,19 @@ private fun ReaderSearchBar(
 private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(R.string.export_menu)) },
+        title = { ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column {
                 for ((label, action) in EXPORT_CHOICES.map { it to (if (it == R.string.export_pdf) onPdf else onWord) }) {
-                    Text(
-                        tr(label), style = MaterialTheme.typography.bodyLarge,
+                    ThemeText(
+                        tr(label), style = MaterialTheme.typography.bodyLarge, backgroundForOutline = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 14.dp, horizontal = 4.dp),
                     )
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -2275,7 +2280,7 @@ private fun ReaderSettingsDialog(
         ) {
             androidx.compose.material3.RadioButton(selected = selected, onClick = onPick)
             Spacer(Modifier.size(6.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            ThemeText(label, style = MaterialTheme.typography.bodyLarge, backgroundForOutline = MaterialTheme.colorScheme.surface)
         }
     }
     @Composable
@@ -2284,13 +2289,13 @@ private fun ReaderSettingsDialog(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         ) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            ThemeText(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
             Switch(checked = checked, onCheckedChange = onChange)
         }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(R.string.reader_settings_title)) },
+        title = { ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -2299,7 +2304,7 @@ private fun ReaderSettingsDialog(
                     ModeRow(tr(R.string.reading_mode_volume), mode == ReaderFlipMode.VOLUME) { onMode(ReaderFlipMode.VOLUME) }
                     if (mode == ReaderFlipMode.FLIP) {
                         Spacer(Modifier.height(10.dp))
-                        Text(tr(R.string.reading_cover_title), style = MaterialTheme.typography.titleSmall)
+                        ThemeText(tr(R.string.reading_cover_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         Spacer(Modifier.height(2.dp))
                         ModeRow(tr(R.string.reading_cover_smooth), cover == ReaderFlipCover.SMOOTH) { onCover(ReaderFlipCover.SMOOTH) }
                         ModeRow(tr(R.string.reading_cover_cover), cover == ReaderFlipCover.COVER) { onCover(ReaderFlipCover.COVER) }
@@ -2312,7 +2317,7 @@ private fun ReaderSettingsDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.done), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -2322,14 +2327,14 @@ private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateNam
     @Composable
     fun InfoRow(label: String, value: String) {
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = CangxiaMuted, modifier = Modifier.weight(.38f))
-            Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(.62f))
+            ThemeText(label, style = MaterialTheme.typography.labelLarge, color = CangxiaMuted, modifier = Modifier.weight(.38f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+            ThemeText(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(.62f), backgroundForOutline = MaterialTheme.colorScheme.surface)
         }
     }
     fun yesNo(b: Boolean): String = tr(if (b) R.string.note_info_yes else R.string.note_info_no)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(R.string.note_info)) },
+        title = { ThemeText(tr(R.string.note_info), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 InfoRow(tr(R.string.note_info_title), info.title.ifBlank { tr(R.string.untitled_short) })
@@ -2357,6 +2362,6 @@ private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateNam
             }
         },
         confirmButton = {},
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr(R.string.done)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.done), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }

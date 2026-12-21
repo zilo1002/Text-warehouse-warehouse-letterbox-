@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.trash
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -76,10 +77,10 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
-                Text(tr(R.string.trash_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f))
+                ThemeText(tr(R.string.trash_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
                 if (notes.isNotEmpty()) {
                     TextButton(onClick = { confirmEmpty = true }) {
-                        Text(tr(R.string.trash_empty_all), color = MaterialTheme.colorScheme.error)
+                        ThemeText(tr(R.string.trash_empty_all), color = MaterialTheme.colorScheme.error, backgroundForOutline = CangxiaBackground)
                     }
                 }
             }
@@ -88,9 +89,9 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
         if (notes.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(tr(R.string.trash_empty), color = CangxiaInk, fontSize = 17.sp)
+                    ThemeText(tr(R.string.trash_empty), color = CangxiaInk, fontSize = 17.sp, backgroundForOutline = CangxiaBackground)
                     Spacer(Modifier.height(8.dp))
-                    Text(tr(R.string.trash_hint), color = CangxiaMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    ThemeText(tr(R.string.trash_hint), color = CangxiaMuted, fontSize = 13.sp, textAlign = TextAlign.Center, backgroundForOutline = CangxiaBackground)
                 }
             }
         } else {
@@ -99,10 +100,10 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
-                    Text(
+                    ThemeText(
                         tr(R.string.trash_hint), color = CangxiaMuted, fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                    )
+                    backgroundForOutline = CangxiaBackground,)
                 }
                 items(notes, key = { it.id }) { note ->
                     Column(
@@ -113,17 +114,17 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                             .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
                             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
                     ) {
-                        Text(
+                        ThemeText(
                             trashItemTitle(note).ifBlank { tr(R.string.untitled_short) },
                             color = CangxiaInk, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
+                        backgroundForOutline = CangxiaPaper,)
                         Spacer(Modifier.height(4.dp))
                         val days = Trash.daysLeft(note.deletedAt, now)
-                        Text(trPlural(R.plurals.trash_days_left, days), color = CangxiaMuted, fontSize = 12.sp)
+                        ThemeText(trPlural(R.plurals.trash_days_left, days), color = CangxiaMuted, fontSize = 12.sp, backgroundForOutline = CangxiaPaper)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = { confirmForever = note }) {
-                                Text(tr(R.string.trash_delete_forever), color = MaterialTheme.colorScheme.error)
+                                ThemeText(tr(R.string.trash_delete_forever), color = MaterialTheme.colorScheme.error, backgroundForOutline = CangxiaPaper)
                             }
                             TextButton(onClick = {
                                 scope.launch {
@@ -131,7 +132,7 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                                         Toast.makeText(context, tr(R.string.trash_restored), Toast.LENGTH_SHORT).show()
                                     }
                                 }
-                            }) { Text(tr(R.string.trash_restore), color = CangxiaInk) }
+                            }) { ThemeText(tr(R.string.trash_restore), color = CangxiaInk, backgroundForOutline = CangxiaPaper) }
                         }
                     }
                 }
@@ -143,8 +144,8 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
     confirmForever?.let { note ->
         AlertDialog(
             onDismissRequest = { confirmForever = null },
-            title = { Text(tr(R.string.trash_delete_forever_title)) },
-            text = { Text(tr(R.string.trash_delete_forever_body)) },
+            title = { ThemeText(tr(R.string.trash_delete_forever_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.trash_delete_forever_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmForever = null
@@ -153,16 +154,16 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                             Toast.makeText(context, tr(R.string.deleted_forever), Toast.LENGTH_SHORT).show()
                         }
                     }
-                }) { Text(tr(R.string.trash_delete_forever), color = MaterialTheme.colorScheme.error) }
+                }) { ThemeText(tr(R.string.trash_delete_forever), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { TextButton(onClick = { confirmForever = null }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmForever = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            title = { Text(tr(R.string.trash_empty_title)) },
-            text = { Text(trPlural(R.plurals.trash_empty_body, notes.size)) },
+            title = { ThemeText(tr(R.string.trash_empty_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(trPlural(R.plurals.trash_empty_body, notes.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false
@@ -170,9 +171,9 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                         viewModel.emptyTrash()
                         Toast.makeText(context, tr(R.string.deleted_forever), Toast.LENGTH_SHORT).show()
                     }
-                }) { Text(tr(R.string.trash_empty_all), color = MaterialTheme.colorScheme.error) }
+                }) { ThemeText(tr(R.string.trash_empty_all), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { confirmEmpty = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
 }

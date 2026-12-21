@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.util.tr
 
@@ -143,16 +145,16 @@ fun FoldPanel(
                         .clickable { onSelected(option.key) }
                         .padding(horizontal = 8.dp, vertical = 12.dp),
                 ) {
-                    Text(text = option.label, fontSize = 15.sp, color = CangxiaInk)
+                    ThemeText(text = option.label, fontSize = 15.sp, color = CangxiaInk, backgroundForOutline = if (isSelected) CangxiaPaper else MaterialTheme.colorScheme.surface)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(text = option.description, fontSize = 12.sp, color = CangxiaMuted)
+                    ThemeText(text = option.description, fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = if (isSelected) CangxiaPaper else MaterialTheme.colorScheme.surface)
                 }
                 if (option != FoldOptions.last()) Spacer(modifier = Modifier.width(8.dp))
             }
         }
         // 1.6.6: the fold is only visible where a folded letter is shown.
         Spacer(modifier = Modifier.height(10.dp))
-        Text(text = tr(R.string.fold_only_stack_hint), fontSize = 12.sp, color = CangxiaMuted)
+        ThemeText(text = tr(R.string.fold_only_stack_hint), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
 
     }
 }

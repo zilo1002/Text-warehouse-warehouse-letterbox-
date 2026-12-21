@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.about
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -47,26 +48,26 @@ internal fun UpdatePackageDialog(
     when (dialog) {
         UpdateDialog.Searching -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.install_update)) },
+            title = { ThemeText(tr(R.string.install_update), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp))
-                    Text(tr(R.string.update_searching))
+                    ThemeText(tr(R.string.update_searching), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
         UpdateDialog.NeedFolder -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.update_need_folder_title)) },
+            title = { ThemeText(tr(R.string.update_need_folder_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
-                Text(tr(R.string.update_need_folder_body))
+                ThemeText(tr(R.string.update_need_folder_body), backgroundForOutline = MaterialTheme.colorScheme.surface)
             },
             confirmButton = {
                 FlowRow(horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
-                    TextButton(onClick = onPickFile) { Text(tr(R.string.update_pick_file)) }
-                    TextButton(onClick = onPickFolder) { Text(tr(R.string.update_pick_folder)) }
+                    TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    TextButton(onClick = onPickFile) { ThemeText(tr(R.string.update_pick_file), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    TextButton(onClick = onPickFolder) { ThemeText(tr(R.string.update_pick_folder), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 }
             },
         )
@@ -80,42 +81,42 @@ internal fun UpdatePackageDialog(
             }
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text(title) },
+                title = { ThemeText(title, backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 text = {
                     Column {
-                        Text(current)
+                        ThemeText(current, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         if (latest != null) {
                             Spacer(Modifier.height(6.dp))
-                            Text(tr(R.string.update_file, latest.displayName), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
+                            ThemeText(tr(R.string.update_file, latest.displayName), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                             if (dialog.verdict == UpdateVerdict.SAME_OR_OLDER) {
                                 Spacer(Modifier.height(8.dp))
-                                Text(
+                                ThemeText(
                                     if (latest.versionCode == installedCode) tr(R.string.update_same_version)
                                     else tr(R.string.update_older_version),
-                                )
+                                backgroundForOutline = MaterialTheme.colorScheme.surface,)
                             }
                             if (latest.sameSignature == false) {
                                 Spacer(Modifier.height(8.dp))
-                                Text(
+                                ThemeText(
                                     tr(R.string.update_signature_mismatch),
                                     color = MaterialTheme.colorScheme.error,
-                                )
+                                backgroundForOutline = MaterialTheme.colorScheme.surface,)
                             }
                         } else {
                             Spacer(Modifier.height(8.dp))
-                            Text(tr(R.string.update_none_in_folder))
+                            ThemeText(tr(R.string.update_none_in_folder), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                     }
                 },
                 confirmButton = {
                     FlowRow(horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) }
-                        if (!dialog.manual) TextButton(onClick = onPickFolder) { Text(tr(R.string.change_folder)) }
-                        TextButton(onClick = onPickFile) { Text(tr(R.string.update_pick_other)) }
+                        TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                        if (!dialog.manual) TextButton(onClick = onPickFolder) { ThemeText(tr(R.string.change_folder), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                        TextButton(onClick = onPickFile) { ThemeText(tr(R.string.update_pick_other), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                         val canInstall = latest != null && (dialog.verdict == UpdateVerdict.NEWER || dialog.manual)
                         if (canInstall && latest != null) {
                             TextButton(onClick = { onInstall(latest) }) {
-                                Text(if (dialog.verdict == UpdateVerdict.NEWER) tr(R.string.update_install) else tr(R.string.update_install_anyway))
+                                ThemeText(if (dialog.verdict == UpdateVerdict.NEWER) tr(R.string.update_install) else tr(R.string.update_install_anyway), backgroundForOutline = MaterialTheme.colorScheme.surface)
                             }
                         }
                     }

@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -136,20 +137,20 @@ fun FontPanel(
     ) {
       item(key = "font-tools") {
       Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
+        ThemeText(
             text = stringResource(R.string.m2_font_title),
             fontSize = 18.sp,
             color = CangxiaInk,
-        )
+        backgroundForOutline = CangxiaPaper,)
         Spacer(modifier = Modifier.height(16.dp))
 
         // 2.0.0 小工具: 粗体 / 斜体 / 下划线 / 删除线 / 上标 / 下标 on the selection (no selection = the whole letter),
         // and 多选 ☐ / 单选 ○ in front of the selected lines (or the cursor's line).
-        Text(
+        ThemeText(
             text = tr(if (selectionOnly) R.string.font_tools_selected else R.string.font_tools_hint),
             fontSize = 12.sp,
             color = if (selectionOnly) CangxiaAccentDark else CangxiaMuted,
-        )
+        backgroundForOutline = CangxiaPaper,)
         Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -169,7 +170,7 @@ fun FontPanel(
                     description = description,
                     onClick = { onMark(key) },
                 ) {
-                    Text(
+                    ThemeText(
                         text = label,
                         fontSize = 17.sp,
                         color = if (on) CangxiaPaper else CangxiaInk,
@@ -180,7 +181,7 @@ fun FontPanel(
                             com.zilo1002.cangxia.data.Mark.STRIKE -> androidx.compose.ui.text.style.TextDecoration.LineThrough
                             else -> null
                         },
-                    )
+                    backgroundForOutline = if (on) CangxiaAccentDark else CangxiaPaper,)
                 }
             }
             ToolChip(on = false, description = tr(R.string.font_checkbox), onClick = { onChoice(com.zilo1002.cangxia.data.ChoiceMarks.CHECKBOX) }) {
@@ -195,11 +196,11 @@ fun FontPanel(
 
         // Size slider, 14–24sp in 1sp steps.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_font_size),
                 fontSize = 14.sp,
                 color = CangxiaMuted,
-            )
+            backgroundForOutline = CangxiaPaper,)
             Slider(
                 value = currentSizeSp,
                 onValueChange = onSize,
@@ -207,17 +208,17 @@ fun FontPanel(
                 steps = 9,
                 modifier = Modifier.weight(1f),
             )
-            Text(
+            ThemeText(
                 text = "${currentSizeSp.toInt()}sp",
                 fontSize = 14.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = CangxiaPaper,)
         }
 
         Spacer(modifier = Modifier.height(8.dp))
 
         // Colour swatches.
-        Text(text = stringResource(R.string.m2_font_color), fontSize = 14.sp, color = CangxiaMuted)
+        ThemeText(text = stringResource(R.string.m2_font_color), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
         Spacer(modifier = Modifier.height(8.dp))
         for ((rowIndex, rowColors) in FontColors.chunked(FONT_COLOR_ROW).withIndex()) {
         if (rowIndex > 0) Spacer(modifier = Modifier.height(10.dp))
@@ -262,12 +263,12 @@ fun FontPanel(
 
         // 1.8.6 字体高亮: marks the selected characters; works together with 段落背景.
         Spacer(modifier = Modifier.height(16.dp))
-        Text(text = tr(R.string.font_highlight), fontSize = 14.sp, color = CangxiaMuted)
-        Text(
+        ThemeText(text = tr(R.string.font_highlight), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
+        ThemeText(
             text = tr(if (selectionOnly) R.string.font_highlight_selected else R.string.font_highlight_hint),
             fontSize = 12.sp,
             color = if (selectionOnly) CangxiaAccentDark else CangxiaMuted,
-        )
+        backgroundForOutline = CangxiaPaper,)
         Spacer(modifier = Modifier.height(8.dp))
         SwatchRow(colors = HighlightColors, selected = currentHighlight, onPick = { onHighlight(it) }, onClear = { onHighlight(null) })
 
@@ -314,12 +315,12 @@ internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit,
             }
         }
         Spacer(modifier = Modifier.width(10.dp))
-        Text(
+        ThemeText(
             text = tr(R.string.font_color_custom) + if (custom) "  " + currentColorHex.uppercase() else "",
             fontSize = 14.sp,
             color = CangxiaInk,
             modifier = Modifier.clickable { open = !open },
-        )
+        backgroundForOutline = CangxiaPaper,)
     }
     if (!open) return
     // Sliders keep their own state while open, so dragging saturation to 0 does not lose the hue.
@@ -341,11 +342,11 @@ internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit,
             .background(Color(AndroidColor.HSVToColor(floatArrayOf(hue, saturation, brightness))))
             .border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp)),
     )
-    Text(tr(R.string.hue), fontSize = 12.sp, color = CangxiaMuted)
+    ThemeText(tr(R.string.hue), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
     Slider(value = hue, onValueChange = { hue = it; apply(it, saturation, brightness) }, valueRange = 0f..360f)
-    Text(tr(R.string.saturation), fontSize = 12.sp, color = CangxiaMuted)
+    ThemeText(tr(R.string.saturation), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
     Slider(value = saturation, onValueChange = { saturation = it; apply(hue, it, brightness) }, valueRange = 0f..1f)
-    Text(tr(R.string.brightness), fontSize = 12.sp, color = CangxiaMuted)
+    ThemeText(tr(R.string.brightness), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
     Slider(value = brightness, onValueChange = { brightness = it; apply(hue, saturation, it) }, valueRange = 0f..1f)
     OutlinedTextField(
         value = hexText,
@@ -358,7 +359,7 @@ internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit,
                 onColor(hex)
             }
         },
-        label = { Text(tr(R.string.font_color_hex)) },
+        label = { ThemeText(tr(R.string.font_color_hex), backgroundForOutline = CangxiaPaper) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )

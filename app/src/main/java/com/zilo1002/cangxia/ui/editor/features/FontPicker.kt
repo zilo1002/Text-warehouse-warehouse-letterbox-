@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.util.tr
 
@@ -177,7 +179,7 @@ internal fun FontPicker(
                     .padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = tr(title), fontSize = 14.sp, color = if (selected) CangxiaPaper else CangxiaInk)
+                ThemeText(text = tr(title), fontSize = 14.sp, color = if (selected) CangxiaPaper else CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
         }
     }
@@ -225,24 +227,24 @@ internal fun FontPicker(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaAccentDark, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        ThemeText(
                             text = if (importing) tr(R.string.font_importing) else tr(R.string.font_import),
                             fontSize = 16.sp,
                             color = CangxiaAccentDark,
-                        )
+                        backgroundForOutline = MaterialTheme.colorScheme.surface,)
                     }
                 }
                 item(key = "import-hint") {
-                    Text(
+                    ThemeText(
                         text = tr(R.string.font_import_hint),
                         fontSize = 12.sp,
                         color = CangxiaMuted,
                         modifier = Modifier.padding(bottom = 8.dp),
-                    )
+                    backgroundForOutline = MaterialTheme.colorScheme.surface,)
                 }
                 if (userFonts.isEmpty()) {
                     item(key = "empty") {
-                        Text(text = tr(R.string.font_none_imported), fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.padding(vertical = 12.dp))
+                        ThemeText(text = tr(R.string.font_none_imported), fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.padding(vertical = 12.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     }
                 } else {
                     item(key = "h-mine") { SectionHeader(tr(R.string.font_tab_mine)) }
@@ -265,8 +267,8 @@ internal fun FontPicker(
     pendingDelete?.let { font ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(tr(R.string.font_delete_title)) },
-            text = { Text(tr(R.string.font_delete_body, font.name)) },
+            title = { ThemeText(tr(R.string.font_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.font_delete_body, font.name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
@@ -275,21 +277,21 @@ internal fun FontPicker(
                         previewFamilies.remove(font.id)
                         if (currentFamily == font.id) onFamily("default")
                     }
-                }) { Text(tr(R.string.delete)) }
+                }) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
 }
 
 @Composable
 private fun SectionHeader(text: String) {
-    Text(
+    ThemeText(
         text = text,
         fontSize = 12.sp,
         color = CangxiaMuted,
         modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
-    )
+    backgroundForOutline = MaterialTheme.colorScheme.surface,)
 }
 
 @Composable
@@ -315,7 +317,7 @@ private fun FontRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             // Sample and name in the font itself; a faint default-font placeholder while it loads.
-            Text(
+            ThemeText(
                 text = sample,
                 fontFamily = family ?: FontFamily.Default,
                 fontWeight = weight,
@@ -323,9 +325,9 @@ private fun FontRow(
                 color = if (family == null) CangxiaMuted.copy(alpha = 0.4f) else CangxiaInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-            )
+            backgroundForOutline = if (selected) CangxiaBorder else MaterialTheme.colorScheme.surface,)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
+                ThemeText(
                     text = label,
                     fontFamily = family ?: FontFamily.Default,
                     fontWeight = weight,
@@ -334,8 +336,8 @@ private fun FontRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
-                )
-                if (style != null) Text(text = style, fontSize = 11.sp, color = CangxiaMuted.copy(alpha = 0.8f), maxLines = 1)
+                backgroundForOutline = if (selected) CangxiaBorder else MaterialTheme.colorScheme.surface,)
+                if (style != null) ThemeText(text = style, fontSize = 11.sp, color = CangxiaMuted.copy(alpha = 0.8f), maxLines = 1, backgroundForOutline = if (selected) CangxiaBorder else MaterialTheme.colorScheme.surface)
             }
         }
         if (selected) {

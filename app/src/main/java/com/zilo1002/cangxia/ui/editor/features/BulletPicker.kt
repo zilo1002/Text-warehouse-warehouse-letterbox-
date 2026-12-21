@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.data.CHINESE_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.CIRCLED_IDEOGRAPH_BULLET
@@ -161,11 +163,11 @@ fun BulletPickerSheet(
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_bullet_title),
                 fontSize = 18.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(16.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
@@ -173,12 +175,12 @@ fun BulletPickerSheet(
             ) {
                 for ((titleRes, group) in listOf(R.string.bullet_group_symbols to SymbolBulletStyles, R.string.bullet_group_numbers to NumberedBulletStyles)) {
                     item(key = "h$titleRes", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(
+                        ThemeText(
                             text = stringResource(titleRes),
                             fontSize = 13.sp,
                             color = CangxiaMuted,
                             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
-                        )
+                        backgroundForOutline = MaterialTheme.colorScheme.surface,)
                     }
                     items(group, key = { it.symbol }) { style ->
                         Column(
@@ -190,20 +192,20 @@ fun BulletPickerSheet(
                         ) {
                             // 2.2.9: three-character markers (第一、 / （一）) shrink instead of wrapping (only 「第」 showed).
                             val preview = bulletPreview(style.symbol)
-                            Text(
+                            ThemeText(
                                 text = preview,
                                 maxLines = 1,
                                 softWrap = false,
                                 fontSize = bulletPreviewSizeSp(style.symbol).sp,
                                 textAlign = TextAlign.Center,
-                            )
+                            backgroundForOutline = MaterialTheme.colorScheme.surface,)
                             if (shouldShowBulletStyleLabel(style.symbol)) {
-                                Text(
+                                ThemeText(
                                     text = style.label,
                                     fontSize = 12.sp,
                                     color = CangxiaMuted,
                                     textAlign = TextAlign.Center,
-                                )
+                                backgroundForOutline = MaterialTheme.colorScheme.surface,)
                             }
                         }
                     }

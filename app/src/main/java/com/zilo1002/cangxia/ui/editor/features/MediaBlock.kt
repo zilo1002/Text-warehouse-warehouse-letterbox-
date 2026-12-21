@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.zilo1002.cangxia.util.tr
@@ -572,15 +573,15 @@ fun MovableBlock(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (mediaControls) {
-                        androidx.compose.material3.TextButton(onClick = { scale = 1f; rotation = 0f; offset = Offset.Zero; publish() }) { Text(tr(R.string.fit)) }
-                        androidx.compose.material3.TextButton(onClick = { scale = (scale * 1.2f).coerceAtMost(3f); publish() }) { Text(tr(R.string.zoom_in)) }
-                        androidx.compose.material3.TextButton(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.5f); publish() }) { Text(tr(R.string.zoom_out)) }
-                        androidx.compose.material3.TextButton(onClick = { showFullScreen = true }) { Text(tr(R.string.fullscreen)) }
-                        if (onLayoutClick != null) androidx.compose.material3.TextButton(onClick = onLayoutClick) { Text(tr(R.string.media_layout_button)) }
+                        androidx.compose.material3.TextButton(onClick = { scale = 1f; rotation = 0f; offset = Offset.Zero; publish() }) { ThemeText(tr(R.string.fit), backgroundForOutline = CangxiaPaper) }
+                        androidx.compose.material3.TextButton(onClick = { scale = (scale * 1.2f).coerceAtMost(3f); publish() }) { ThemeText(tr(R.string.zoom_in), backgroundForOutline = CangxiaPaper) }
+                        androidx.compose.material3.TextButton(onClick = { scale = (scale / 1.2f).coerceAtLeast(0.5f); publish() }) { ThemeText(tr(R.string.zoom_out), backgroundForOutline = CangxiaPaper) }
+                        androidx.compose.material3.TextButton(onClick = { showFullScreen = true }) { ThemeText(tr(R.string.fullscreen), backgroundForOutline = CangxiaPaper) }
+                        if (onLayoutClick != null) androidx.compose.material3.TextButton(onClick = onLayoutClick) { ThemeText(tr(R.string.media_layout_button), backgroundForOutline = CangxiaPaper) }
                     }
                     if (nudgeControls) {
-                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x - 20f).coerceAtLeast(-80f), 0f); publish() }) { Text(tr(R.string.move_left)) }
-                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x + 20f).coerceAtMost(80f), 0f); publish() }) { Text(tr(R.string.move_right)) }
+                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x - 20f).coerceAtLeast(-80f), 0f); publish() }) { ThemeText(tr(R.string.move_left), backgroundForOutline = CangxiaPaper) }
+                        androidx.compose.material3.TextButton(onClick = { offset = Offset((offset.x + 20f).coerceAtMost(80f), 0f); publish() }) { ThemeText(tr(R.string.move_right), backgroundForOutline = CangxiaPaper) }
                     }
                 }
             }

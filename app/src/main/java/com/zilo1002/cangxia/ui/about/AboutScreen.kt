@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.about
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -286,7 +287,7 @@ fun AboutScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
-                Text(tr(R.string.about_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+                ThemeText(tr(R.string.about_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
             }
         },
     ) { padding ->
@@ -306,15 +307,15 @@ fun AboutScreen(
                 modifier = Modifier.size(96.dp),
             )
             Spacer(Modifier.height(12.dp))
-            Text(tr(R.string.app_display_name), style = MaterialTheme.typography.headlineMedium, color = CangxiaInk)
-            Text(tr(R.string.about_version, version.first, version.second), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+            ThemeText(tr(R.string.app_display_name), style = MaterialTheme.typography.headlineMedium, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
+            ThemeText(tr(R.string.about_version, version.first, version.second), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
             Spacer(Modifier.height(12.dp))
-            Text(
+            ThemeText(
                 tr(R.string.about_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = CangxiaInk,
                 textAlign = TextAlign.Center,
-            )
+            backgroundForOutline = CangxiaBackground,)
             Spacer(Modifier.height(20.dp))
             AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub), showDot = showUpdateRedDot) { checkForUpdate() }
             HorizontalDivider()
@@ -326,7 +327,7 @@ fun AboutScreen(
             HorizontalDivider()
             AboutEntry(Icons.Default.Email, tr(R.string.contact_developer), DEVELOPER_EMAIL) { emailDeveloper(context) }
             Spacer(Modifier.height(24.dp))
-            Text(tr(R.string.developer_line, DEVELOPER_NAME), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted)
+            ThemeText(tr(R.string.developer_line, DEVELOPER_NAME), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
             Spacer(Modifier.height(32.dp))
         }
     }
@@ -344,8 +345,8 @@ private fun AboutEntry(icon: ImageVector, title: String, subtitle: String, showD
     ) {
         Icon(icon, contentDescription = null, tint = CangxiaAccentDark)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = CangxiaInk)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted)
+            ThemeText(title, style = MaterialTheme.typography.titleMedium, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
+            ThemeText(subtitle, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
         }
         if (showDot) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Color(0xFFF44336)))

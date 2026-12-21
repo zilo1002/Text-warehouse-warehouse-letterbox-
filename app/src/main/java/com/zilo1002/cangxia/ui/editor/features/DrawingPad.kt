@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -244,7 +245,7 @@ fun DrawingPad(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
+            ThemeText(
                 text = if (isSticker) {
                     stringResource(R.string.m2_draw_sticker)
                 } else {
@@ -253,7 +254,7 @@ fun DrawingPad(
                 fontSize = 18.sp,
                 color = CangxiaInk,
                 modifier = Modifier.weight(1f),
-            )
+            backgroundForOutline = CangxiaPaper,)
             // Mode switch: sticker <-> picture.
             Row(
                 modifier = Modifier
@@ -264,7 +265,7 @@ fun DrawingPad(
                     "sticker" to R.string.m2_draw_sticker,
                     "picture" to R.string.m2_draw_picture,
                 )) {
-                    Text(
+                    ThemeText(
                         text = stringResource(labelRes),
                         fontSize = 12.sp,
                         color = if (mode == key) CangxiaPaper else CangxiaInk,
@@ -274,7 +275,7 @@ fun DrawingPad(
                             )
                             .clickable { mode = key }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    backgroundForOutline = if (mode == key) CangxiaAccentDark else CangxiaPaper,)
                 }
             }
             IconButton(onClick = onDismiss) {
@@ -408,7 +409,7 @@ fun DrawingPad(
                 DrawTool.PENCIL to R.string.m2_draw_pencil,
                 DrawTool.ERASER to R.string.m2_draw_eraser,
             )) {
-                Text(
+                ThemeText(
                     text = stringResource(labelRes),
                     fontSize = 13.sp,
                     color = if (selectedTool == tool) CangxiaPaper else CangxiaInk,
@@ -420,7 +421,7 @@ fun DrawingPad(
                         .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
                         .clickable { selectTool(tool) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                backgroundForOutline = if (selectedTool == tool) CangxiaAccentDark else CangxiaPaper,)
             }
         }
 
@@ -428,22 +429,22 @@ fun DrawingPad(
 
         // Brush size.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_draw_brush_size),
                 fontSize = 14.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = CangxiaPaper,)
             Slider(
                 value = brushSizeDp,
                 onValueChange = { brushSizeDp = it },
                 valueRange = 2f..32f,
                 modifier = Modifier.weight(1f),
             )
-            Text(
+            ThemeText(
                 text = "${brushSizeDp.toInt()}",
                 fontSize = 14.sp,
                 color = CangxiaMuted,
-            )
+            backgroundForOutline = CangxiaPaper,)
         }
 
         // Stroke style: solid / dashed / dotted.
@@ -456,7 +457,7 @@ fun DrawingPad(
                 DashStyle.DASHED to R.string.m2_draw_style_dashed,
                 DashStyle.DOTTED to R.string.m2_draw_style_dotted,
             )) {
-                Text(
+                ThemeText(
                     text = stringResource(labelRes),
                     fontSize = 13.sp,
                     color = if (dashStyle == style) CangxiaPaper else CangxiaInk,
@@ -468,7 +469,7 @@ fun DrawingPad(
                         .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
                         .clickable { dashStyle = style }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                )
+                backgroundForOutline = if (dashStyle == style) CangxiaAccentDark else CangxiaPaper,)
             }
             Spacer(modifier = Modifier.weight(1f))
             IconButton(
@@ -509,7 +510,7 @@ fun DrawingPad(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.m2_cancel), color = CangxiaAccentDark)
+                ThemeText(text = stringResource(R.string.m2_cancel), color = CangxiaAccentDark, backgroundForOutline = CangxiaPaper)
             }
             Spacer(modifier = Modifier.width(8.dp))
             // 1.9.0: the button says what it does: 插入.
@@ -528,7 +529,7 @@ fun DrawingPad(
             ) {
                 Icon(Icons.Default.Check, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = if (saving) stringResource(R.string.m2_saving) else saveLabel)
+                ThemeText(text = if (saving) stringResource(R.string.m2_saving) else saveLabel, backgroundForOutline = CangxiaAccent)
             }
         }
     }

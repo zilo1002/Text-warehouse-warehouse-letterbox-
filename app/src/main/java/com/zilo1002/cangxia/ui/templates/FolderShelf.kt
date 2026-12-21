@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.templates
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.content.Context
 import androidx.compose.foundation.clickable
@@ -111,19 +112,19 @@ fun FolderNameDialog(renaming: String?, onDismiss: () -> Unit, onDone: (String) 
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(if (renaming == null) R.string.template_new_folder else R.string.template_folder_rename_title)) },
+        title = { ThemeText(tr(if (renaming == null) R.string.template_new_folder else R.string.template_folder_rename_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = UserFolders.limit(it.replace(Regex("[\\r\\n\\t]"), " ")); touched = true },
-                label = { Text(tr(R.string.template_folder_name_label)) },
-                placeholder = { Text(tr(R.string.template_folder_name_hint), color = CangxiaMuted) },
+                label = { ThemeText(tr(R.string.template_folder_name_label), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                placeholder = { ThemeText(tr(R.string.template_folder_name_hint), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 singleLine = true,
                 isError = error != null,
                 supportingText = {
                     Row(Modifier.fillMaxWidth()) {
-                        Text(error.orEmpty(), modifier = Modifier.weight(1f))
-                        Text(tr(R.string.template_folder_name_counter, name.codePointCount(0, name.length), UserFolders.MAX_NAME))
+                        ThemeText(error.orEmpty(), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        ThemeText(tr(R.string.template_folder_name_counter, name.codePointCount(0, name.length), UserFolders.MAX_NAME), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -131,10 +132,10 @@ fun FolderNameDialog(renaming: String?, onDismiss: () -> Unit, onDone: (String) 
         },
         confirmButton = {
             TextButton(onClick = { confirm() }, enabled = check == FolderNameCheck.OK) {
-                Text(tr(if (renaming == null) R.string.template_folder_create else R.string.save))
+                ThemeText(tr(if (renaming == null) R.string.template_folder_create else R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -145,14 +146,14 @@ fun DeleteFolderDialog(folderId: String, onDismiss: () -> Unit, onDeleted: () ->
     val name = UserFolderStore.get(context, folderId)?.name.orEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(R.string.template_folder_delete_title, name)) },
-        text = { Text(tr(R.string.template_folder_delete_body)) },
+        title = { ThemeText(tr(R.string.template_folder_delete_title, name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = { ThemeText(tr(R.string.template_folder_delete_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = {
             TextButton(onClick = { UserFolderStore.delete(context, folderId); onDeleted() }) {
-                Text(tr(R.string.delete), color = CangxiaAccentDark)
+                ThemeText(tr(R.string.delete), color = CangxiaAccentDark, backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -177,12 +178,12 @@ fun FolderPickerDialog(templateId: String, from: String?, onDismiss: () -> Unit,
     val keys = ShelfFolders.keys(context).filter { it != from }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(if (from == null) R.string.template_pick_folder_add else R.string.template_pick_folder_move)) },
+        title = { ThemeText(tr(if (from == null) R.string.template_pick_folder_add else R.string.template_pick_folder_move), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (from == null) {
-                    Text(tr(R.string.template_pick_folder_note), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted,
-                        modifier = Modifier.padding(bottom = 8.dp))
+                    ThemeText(tr(R.string.template_pick_folder_note), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted,
+                        modifier = Modifier.padding(bottom = 8.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 }
                 keys.forEach { key ->
                     val inIt = from == null && ShelfFolders.contains(context, key, templateId)
@@ -198,8 +199,8 @@ fun FolderPickerDialog(templateId: String, from: String?, onDismiss: () -> Unit,
                         }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(ShelfFolders.name(context, key), color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f))
+                        ThemeText(ShelfFolders.name(context, key), color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         if (inIt) Icon(Icons.Filled.Check, contentDescription = tr(R.string.template_folder_contains), tint = CangxiaAccentDark,
                             modifier = Modifier.size(20.dp))
                     }
@@ -210,10 +211,10 @@ fun FolderPickerDialog(templateId: String, from: String?, onDismiss: () -> Unit,
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(tr(R.string.template_new_folder), color = CangxiaInk)
+                    ThemeText(tr(R.string.template_new_folder), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }

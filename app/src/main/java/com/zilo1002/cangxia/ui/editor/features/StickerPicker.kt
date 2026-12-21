@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -200,12 +201,12 @@ fun InlinePanelFrame(
                     Tab(
                         selected = index == selected,
                         onClick = { onTab(index) },
-                        text = { Text(label, fontSize = 14.sp, color = if (index == selected) CangxiaAccentDark else CangxiaMuted) },
+                        text = { ThemeText(label, fontSize = 14.sp, color = if (index == selected) CangxiaAccentDark else CangxiaMuted, backgroundForOutline = CangxiaPaper) },
                     )
                 }
             }
         }
-        Text(hint, fontSize = 11.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
+        ThemeText(hint, fontSize = 11.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), backgroundForOutline = CangxiaPaper)
         Box(Modifier.fillMaxWidth().height(260.dp)) { content() }
     }
 }

@@ -3,6 +3,7 @@ package com.zilo1002.cangxia.ui.theme
 import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
@@ -29,7 +30,7 @@ enum class ThemePattern { NONE, LINES, GRID, DOTS, CROSS, GINGHAM, WAVES, PETALS
  * Paints the theme's background colour and its pattern. The pattern's path is built once per size (drawWithCache),
  * so scrolling and recomposition cost nothing extra.
  */
-fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolean = true, catLedgeInsetDp: Float = 72f, catAlpha: Float = 1f): Modifier = drawWithCache {
+fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolean = true, catLedgeInsetDp: Float = 72f, catAlpha: Float = 1f, drawGlassWash: Boolean = true): Modifier = drawWithCache {
     // Theme-list thumbnails are tiny: shrink the pattern so it still reads as the theme.
     val unit = density * (if (size.width < 160f * density) .45f else 1f)
     val w = size.width
@@ -374,11 +375,11 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
     val stroke = Stroke(width = lineWidth)
     onDrawBehind {
         if (drawBackground) drawRect(background)
-        // 2.5.1.5 毛玻璃: a paper-toned wash over background+pattern. On API 31+ the caller's
-        // themeGlassBlur (applied before themeBackdrop in the chain) blurs this whole layer and
-        // the wash softens it further; on older Android the wash alone is the frosted fallback —
-        // a translucent veil, honestly not a real backdrop blur.
-        if (palette.glassEnabled) drawRect(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)))
+        // 2.5.1.5 毛玻璃洗底 / 2.5.1.6 置底: the paper-toned wash is the bottom frosted layer.
+        // Callers that also draw the user picture after this backdrop pass drawGlassWash=false
+        // here and apply [themeGlassWash] after the picture instead, so the wash stays inside the
+        // background stack (over background+picture, under all content) on every Android version.
+        if (palette.glassEnabled && drawGlassWash) drawRect(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)))
         if (!line.isEmpty) drawPath(line, lineColor, style = stroke)
         if (!fill.isEmpty) drawPath(fill, fillColor, style = Fill)
         extras.forEach { it() }
@@ -389,11 +390,23 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
 fun Modifier.themeBackdrop(): Modifier = themeBackdrop(CangxiaPalettes.current)
 
 /**
- * 2.5.1.5 毛玻璃: real backdrop blur for a custom theme with the switch on. Apply BEFORE
- * [themeBackdrop] in the chain so the background pattern/picture layer is what gets blurred
- * (content drawn later is never blurred). API 31+ only; below that this is a no-op and the
- * wash in [themeBackdrop] carries the frosted look. One static backdrop layer, so home
- * scrolling does not re-blur per card.
+ * 2.5.1.6 毛玻璃置底: the frosted wash as its own bottom-layer step — draw it AFTER the
+ * background colour/pattern and the user picture, still behind every piece of content. On
+ * API < 31 this wash alone is the frosted fallback (a translucent veil over the backdrop,
+ * honestly not a real blur); on API 31+ it softens the [themeGlassBlur] layer beneath it.
+ */
+fun Modifier.themeGlassWash(palette: CangxiaPaletteOption): Modifier =
+    if (palette.glassEnabled) drawBehind {
+        drawRect(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)))
+    } else this
+
+/**
+ * 2.5.1.5 毛玻璃: real backdrop blur for a custom theme with the switch on. API 31+ only;
+ * below that this is a no-op and [themeGlassWash] carries the frosted look. 2.5.1.6 correction:
+ * blur wraps the element it is applied to AND its descendants, so this may only be applied to
+ * a background-only layer (a content-free backdrop box) — applying it to a container that also
+ * holds the screen content blurs the content too, which is the "glass on top" bug. One static
+ * backdrop layer, so home scrolling does not re-blur per card.
  */
 fun Modifier.themeGlassBlur(palette: CangxiaPaletteOption): Modifier =
     if (palette.glassEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

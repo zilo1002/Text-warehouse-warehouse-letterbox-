@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -201,10 +203,10 @@ fun MediaLayoutSheet(
     fun update(next: MediaLayout) { current = next; onChange(next) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else if (isGif) R.string.media_layout_title_gif else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk)
+            ThemeText(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else if (isGif) R.string.media_layout_title_gif else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(14.dp))
             if (!moreOnly) {
-            Text(tr(R.string.media_layout_align), fontSize = 13.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.media_layout_align), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     MediaAlign.LEFT to R.string.media_align_left, MediaAlign.CENTER to R.string.media_align_center,
@@ -215,56 +217,56 @@ fun MediaLayoutSheet(
                         // Picking 左/中/右 from a full-width layout starts at a visible size (75%).
                         val width = if (align.usesWidth && !current.align.usesWidth && current.widthPercent == 100) 75 else current.widthPercent
                         update(current.copy(align = align, widthPercent = width))
-                    }, label = { Text(tr(label)) })
+                    }, label = { ThemeText(tr(label), backgroundForOutline = MaterialTheme.colorScheme.surface) })
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(tr(R.string.media_layout_size), fontSize = 13.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.media_layout_size), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MediaLayout.WIDTHS.forEach { w ->
                     FilterChip(
                         selected = current.align.usesWidth && current.widthPercent == w,
                         enabled = current.align.usesWidth,
                         onClick = { update(current.copy(widthPercent = w)) },
-                        label = { Text("$w%") },
+                        label = { ThemeText("$w%", backgroundForOutline = MaterialTheme.colorScheme.surface) },
                     )
                 }
             }
-            if (!current.align.usesWidth) Text(tr(R.string.media_layout_size_hint), fontSize = 12.sp, color = CangxiaMuted)
+            if (!current.align.usesWidth) ThemeText(tr(R.string.media_layout_size_hint), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(10.dp))
             }
             if (showWrap) {
-            Text(tr(R.string.media_layout_wrap), fontSize = 13.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.media_layout_wrap), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     MediaWrap.INLINE to R.string.media_wrap_inline, MediaWrap.BEHIND to R.string.media_wrap_behind,
                     MediaWrap.SQUARE to R.string.media_wrap_square, MediaWrap.TIGHT to R.string.media_wrap_tight,
                     MediaWrap.TOP_BOTTOM to R.string.media_wrap_top_bottom,
                 ).forEach { (wrap, label) ->
-                    FilterChip(selected = current.wrap == wrap, onClick = { update(current.copy(wrap = wrap)) }, label = { Text(tr(label)) })
+                    FilterChip(selected = current.wrap == wrap, onClick = { update(current.copy(wrap = wrap)) }, label = { ThemeText(tr(label), backgroundForOutline = MaterialTheme.colorScheme.surface) })
                 }
             }
             Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.media_layout_rounded), fontSize = 15.sp, color = CangxiaInk, modifier = Modifier.weight(1f))
+                ThemeText(tr(R.string.media_layout_rounded), fontSize = 15.sp, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Switch(checked = current.rounded, onCheckedChange = { update(current.copy(rounded = it)) })
             }
             Spacer(Modifier.height(6.dp))
-            Text(tr(R.string.media_layout_frame), fontSize = 13.sp, color = CangxiaMuted)
+            ThemeText(tr(R.string.media_layout_frame), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
                     MediaFrame.NONE to R.string.media_frame_none, MediaFrame.THIN to R.string.media_frame_thin,
                     MediaFrame.POLAROID to R.string.media_frame_polaroid, MediaFrame.SHADOW to R.string.media_frame_shadow,
                 ).forEach { (frame, label) ->
-                    FilterChip(selected = current.frame == frame, onClick = { update(current.copy(frame = frame)) }, label = { Text(tr(label)) })
+                    FilterChip(selected = current.frame == frame, onClick = { update(current.copy(frame = frame)) }, label = { ThemeText(tr(label), backgroundForOutline = MaterialTheme.colorScheme.surface) })
                 }
             }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = caption,
                 onValueChange = { caption = it.take(MediaLayout.MAX_CAPTION); update(current.copy(caption = caption)) },
-                label = { Text(tr(R.string.media_layout_caption)) },
+                label = { ThemeText(tr(R.string.media_layout_caption), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 singleLine = false, maxLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -272,7 +274,7 @@ fun MediaLayoutSheet(
             androidx.compose.material3.TextButton(onClick = {
                 caption = ""
                 update(if (moreOnly) current.copy(rounded = true, frame = MediaFrame.NONE, caption = "") else MediaLayout.DEFAULT)
-            }) { Text(tr(R.string.media_layout_reset)) }
+            }) { ThemeText(tr(R.string.media_layout_reset), backgroundForOutline = MaterialTheme.colorScheme.surface) }
         }
     }
 }
@@ -313,7 +315,7 @@ fun FullscreenPhotoViewer(fileName: String, onDismiss: () -> Unit) {
                         .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
                 )
             } else {
-                Text(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White)
+                ThemeText(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White, backgroundForOutline = Color.Black)
             }
             // 2.2.9: 下载 (the original file into the gallery) and 分享.
             if (!missing) MediaSaveShareBar(fileName, Modifier.align(Alignment.BottomCenter))
@@ -374,13 +376,13 @@ fun FullscreenPhotoPager(fileNames: List<String>, startIndex: Int, onDismiss: ()
                             }
                             .pointerInput(name) { detectTapGestures(onDoubleTap = { scale = if (scale > 1f) 1f else 2.5f; offset = Offset.Zero }) }
                             .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
-                    ) else Text(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White)
+                    ) else ThemeText(tr(if (missing) R.string.image_missing else R.string.loading), color = Color.White, backgroundForOutline = Color.Black)
                 }
             }
-            if (fileNames.size > 1) Text(
+            if (fileNames.size > 1) ThemeText(
                 "${pager.currentPage + 1} / ${fileNames.size}", color = Color.White,
                 modifier = Modifier.align(Alignment.TopStart).padding(24.dp),
-            )
+            backgroundForOutline = Color.Black,)
             fileNames.getOrNull(pager.currentPage)?.let { MediaSaveShareBar(it, Modifier.align(Alignment.BottomCenter)) }
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)

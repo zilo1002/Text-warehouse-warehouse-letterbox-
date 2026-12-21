@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.content.ContentValues
 import android.content.Context
@@ -117,7 +118,7 @@ fun MediaSaveShareBar(fileName: String, modifier: Modifier = Modifier) {
                 val ok = withContext(Dispatchers.IO) { runCatching { MediaExport.saveToGallery(context, fileName) }.getOrDefault(false) }
                 Toast.makeText(context, tr(if (ok) R.string.media_saved_to_gallery else R.string.media_save_failed), Toast.LENGTH_SHORT).show()
             }
-        }) { Text(tr(R.string.media_download), color = Color.White) }
-        TextButton(onClick = { MediaExport.share(context, fileName) }) { Text(tr(R.string.media_share), color = Color.White) }
+        }) { ThemeText(tr(R.string.media_download), color = Color.White, backgroundForOutline = Color.Black) }
+        TextButton(onClick = { MediaExport.share(context, fileName) }) { ThemeText(tr(R.string.media_share), color = Color.White, backgroundForOutline = Color.Black) }
     }
 }

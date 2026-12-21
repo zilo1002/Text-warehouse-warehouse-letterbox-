@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -510,9 +511,9 @@ class MainActivity : ComponentActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text(tr(R.string.locked_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                            ThemeText(tr(R.string.locked_title), style = androidx.compose.material3.MaterialTheme.typography.headlineSmall, backgroundForOutline = androidx.compose.material3.MaterialTheme.colorScheme.background)
                             Button(onClick = { promptRequested = true }, enabled = !promptInFlight) {
-                                Text(if (promptInFlight) tr(R.string.unlock_waiting) else tr(R.string.unlock_button))
+                                ThemeText(if (promptInFlight) tr(R.string.unlock_waiting) else tr(R.string.unlock_button), backgroundForOutline = androidx.compose.material3.MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -543,7 +544,7 @@ class MainActivity : ComponentActivity() {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("✉", style = androidx.compose.material3.MaterialTheme.typography.displaySmall, color = CangxiaMuted)
-                Text(tr(R.string.reader_placeholder), color = CangxiaMuted)
+                ThemeText(tr(R.string.reader_placeholder), color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
             }
         }
     }

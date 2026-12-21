@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.templates
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -86,31 +87,31 @@ fun UserTemplateEditorScreen(id: String?, onBack: () -> Unit, onSaved: () -> Uni
     Column(Modifier.fillMaxSize().background(EditorBg).imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk) }
-            Text(tr(if (id == null) R.string.template_new_title else R.string.template_edit_title), style = MaterialTheme.typography.titleLarge,
-                color = CangxiaInk, modifier = Modifier.weight(1f))
+            ThemeText(tr(if (id == null) R.string.template_new_title else R.string.template_edit_title), style = MaterialTheme.typography.titleLarge,
+                color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = EditorBg)
             TextButton(onClick = ::save, enabled = draft != null) {
-                Text(tr(R.string.save), color = if (draft != null) CangxiaAccentDark else CangxiaMuted, fontWeight = FontWeight.Medium)
+                ThemeText(tr(R.string.save), color = if (draft != null) CangxiaAccentDark else CangxiaMuted, fontWeight = FontWeight.Medium, backgroundForOutline = EditorBg)
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = 20.dp)) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it.replace(Regex("[\\r\\n\\t]"), "").take(UserTemplate.MAX_NAME) },
-                label = { Text(tr(R.string.template_editor_name)) },
-                placeholder = { Text(tr(R.string.template_editor_name_hint)) },
+                label = { ThemeText(tr(R.string.template_editor_name), backgroundForOutline = EditorBg) },
+                placeholder = { ThemeText(tr(R.string.template_editor_name_hint), backgroundForOutline = EditorBg) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(18.dp))
-            Text(tr(R.string.template_editor_fields), style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
-            Text(tr(R.string.template_editor_rules), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+            ThemeText(tr(R.string.template_editor_fields), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = EditorBg)
+            ThemeText(tr(R.string.template_editor_rules), style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp), backgroundForOutline = EditorBg)
             rows.forEachIndexed { i, row ->
                 androidx.compose.runtime.key(row.rowId) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = row.label,
                             onValueChange = { v -> rows[i] = row.copy(label = typedLabel(v)) },
-                            placeholder = { Text(tr(if (row.image) R.string.template_editor_image_hint else R.string.template_editor_field_hint)) },
+                            placeholder = { ThemeText(tr(if (row.image) R.string.template_editor_image_hint else R.string.template_editor_field_hint), backgroundForOutline = EditorBg) },
                             // 2.2.4 图片框: an image box is marked with a picture icon.
                             leadingIcon = if (row.image) {
                                 { Icon(Icons.Outlined.Image, contentDescription = tr(R.string.template_editor_image_box), tint = CangxiaMuted) }
@@ -134,24 +135,24 @@ fun UserTemplateEditorScreen(id: String?, onBack: () -> Unit, onSaved: () -> Uni
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { rows.add(FieldRow(nextRow++, "")) }) {
                         Icon(Icons.Filled.Add, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(18.dp))
-                        Text(tr(R.string.template_editor_add_field), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp))
+                        ThemeText(tr(R.string.template_editor_add_field), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp), backgroundForOutline = EditorBg)
                     }
                     // 2.2.4 图片框: a picture place with a label, for templates with pictures and words.
                     TextButton(onClick = { rows.add(FieldRow(nextRow++, "", image = true)) }) {
                         Icon(Icons.Outlined.Image, contentDescription = null, tint = CangxiaInk, modifier = Modifier.size(18.dp))
-                        Text(tr(R.string.template_editor_add_image), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp))
+                        ThemeText(tr(R.string.template_editor_add_image), color = CangxiaInk, modifier = Modifier.padding(start = 6.dp), backgroundForOutline = EditorBg)
                     }
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text(tr(R.string.template_editor_preview), style = MaterialTheme.typography.titleSmall, color = CangxiaInk)
+            ThemeText(tr(R.string.template_editor_preview), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = EditorBg)
             Spacer(Modifier.height(8.dp))
             if (preview != null) {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(1.dp, CangxiaBorder, RoundedCornerShape(10.dp))) {
                     TemplateSampleCanvas(preview)
                 }
             } else {
-                Text(tr(R.string.template_editor_need), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted)
+                ThemeText(tr(R.string.template_editor_need), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = EditorBg)
             }
             Spacer(Modifier.height(24.dp).navigationBarsPadding())
         }

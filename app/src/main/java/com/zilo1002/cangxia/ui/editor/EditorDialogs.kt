@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
 
@@ -84,8 +85,8 @@ internal fun EditorDraftPreviewDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(pageBackground).readableWidth()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.draft_preview_title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(tr(R.string.back_to_editing)) }
+                ThemeText(tr(R.string.draft_preview_title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = pageBackground)
+                TextButton(onClick = onDismiss) { ThemeText(tr(R.string.back_to_editing), backgroundForOutline = pageBackground) }
             }
             Box(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(14.dp)).background(backgroundColors(backgroundKey).first)) {
                 if (backgroundKey == "photo" && envelopeBackgroundPath.isNotBlank()) {
@@ -161,9 +162,9 @@ internal fun CreatedDatePickerDialog(
                     onDatePicked(LocalDateTime.of(selectedDate, localTime).atZone(localZone).toInstant().toEpochMilli())
                 }
                 onDismiss()
-            }) { Text(tr(R.string.ok)) }
+            }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     ) { DatePicker(state = datePickerState) }
 }
 
@@ -178,27 +179,27 @@ internal fun CreatedTimeDialog(
 ) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(R.string.record_time)) },
+        title = { ThemeText(tr(R.string.record_time), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column {
-                Text(tr(R.string.record_time_hint))
+                ThemeText(tr(R.string.record_time_hint), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 TextField(
                     value = timeInput,
                     onValueChange = { onTimeInputChange(it.take(5)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     isError = timeInputError,
-                    placeholder = { Text(tr(R.string.record_time_placeholder)) },
+                    placeholder = { ThemeText(tr(R.string.record_time_placeholder), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 )
-                if (timeInputError) Text(tr(R.string.record_time_invalid), color = MaterialTheme.colorScheme.error)
+                if (timeInputError) ThemeText(tr(R.string.record_time_invalid), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 onConfirm()
-            }) { Text(tr(R.string.ok)) }
+            }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -213,11 +214,11 @@ internal fun DrawModeChooserSheet(onPick: (String) -> Unit, onDismiss: () -> Uni
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
         ) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_draw_choose_title),
                 fontSize = 18.sp,
                 color = CangxiaInk,
-            )
+            backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(16.dp))
             Button(
                 onClick = {
@@ -229,7 +230,7 @@ internal fun DrawModeChooserSheet(onPick: (String) -> Unit, onDismiss: () -> Uni
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(text = stringResource(R.string.m2_draw_sticker))
+                ThemeText(text = stringResource(R.string.m2_draw_sticker), backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
             Spacer(modifier = Modifier.height(12.dp))
             Button(
@@ -242,7 +243,7 @@ internal fun DrawModeChooserSheet(onPick: (String) -> Unit, onDismiss: () -> Uni
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(text = stringResource(R.string.m2_draw_picture))
+                ThemeText(text = stringResource(R.string.m2_draw_picture), backgroundForOutline = MaterialTheme.colorScheme.surface)
             }
         }
     }

@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.about
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import com.zilo1002.cangxia.util.tr
 
@@ -49,68 +51,68 @@ internal fun CheckUpdateDialog(
     when (state) {
         CheckUpdateState.Checking -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.install_update)) },
+            title = { ThemeText(tr(R.string.install_update), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp))
-                    Text(tr(R.string.update_checking))
+                    ThemeText(tr(R.string.update_checking), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
         is CheckUpdateState.Downloading -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.install_update)) },
+            title = { ThemeText(tr(R.string.install_update), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
-                    Text(tr(R.string.update_downloading))
+                    ThemeText(tr(R.string.update_downloading), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     Spacer(Modifier.height(14.dp))
                     val fraction = downloadFraction(state.downloadedBytes, state.totalBytes)
                     if (fraction != null) {
                         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        Text(
+                        ThemeText(
                             tr(
                                 R.string.update_downloading_progress,
                                 downloadPercent(state.downloadedBytes, state.totalBytes) ?: 0,
                                 formatDownloadSize(state.downloadedBytes),
                                 formatDownloadSize(state.totalBytes),
                             ),
-                        )
+                        backgroundForOutline = MaterialTheme.colorScheme.surface,)
                     } else {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        Text(tr(R.string.update_downloaded_so_far, formatDownloadSize(state.downloadedBytes)))
+                        ThemeText(tr(R.string.update_downloaded_so_far, formatDownloadSize(state.downloadedBytes)), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
+            confirmButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
         is CheckUpdateState.UpToDate -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.update_up_to_date)) },
+            title = { ThemeText(tr(R.string.update_up_to_date), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
-                    Text(current)
+                    ThemeText(current, backgroundForOutline = MaterialTheme.colorScheme.surface)
                     Spacer(Modifier.height(6.dp))
-                    Text(tr(R.string.update_latest_is, state.latestName))
+                    ThemeText(tr(R.string.update_latest_is, state.latestName), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.ok)) } },
+            confirmButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
         is CheckUpdateState.Available -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.update_new_available, state.release.versionName)) },
-            text = { Text(current) },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.cancel)) } },
-            confirmButton = { TextButton(onClick = { onDownload(state.release) }) { Text(tr(R.string.update_download_install)) } },
+            title = { ThemeText(tr(R.string.update_new_available, state.release.versionName), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(current, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+            confirmButton = { TextButton(onClick = { onDownload(state.release) }) { ThemeText(tr(R.string.update_download_install), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
         is CheckUpdateState.Failed -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(tr(R.string.install_update)) },
-            text = { Text(state.message) },
-            dismissButton = { TextButton(onClick = onPickFile) { Text(tr(R.string.update_install_from_file)) } },
-            confirmButton = { TextButton(onClick = onRetry) { Text(tr(R.string.update_retry)) } },
+            title = { ThemeText(tr(R.string.install_update), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(state.message, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            dismissButton = { TextButton(onClick = onPickFile) { ThemeText(tr(R.string.update_install_from_file), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+            confirmButton = { TextButton(onClick = onRetry) { ThemeText(tr(R.string.update_retry), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
 }

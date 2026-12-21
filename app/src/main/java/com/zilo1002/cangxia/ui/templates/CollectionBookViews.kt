@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.templates
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 
 import android.graphics.Bitmap
 import android.net.Uri
@@ -209,13 +211,13 @@ internal fun Modifier.dashedFrame(color: Color = Dash, radiusDp: Float = 8f): Mo
 internal fun CollectionDeleteMediaDialog(isVideo: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr(if (isVideo) R.string.collection_delete_media_title_video else R.string.collection_delete_media_title_photo)) },
-        text = { Text(tr(R.string.collection_delete_media_message)) },
+        title = { ThemeText(tr(if (isVideo) R.string.collection_delete_media_title_video else R.string.collection_delete_media_title_photo), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = { ThemeText(tr(R.string.collection_delete_media_message), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(tr(R.string.delete), color = Rust) }
+            TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete), color = Rust, backgroundForOutline = MaterialTheme.colorScheme.surface) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr(R.string.back), color = Ink) }
+            TextButton(onClick = onDismiss) { ThemeText(tr(R.string.back), color = Ink, backgroundForOutline = MaterialTheme.colorScheme.surface) }
         },
     )
 }
@@ -242,7 +244,7 @@ fun CollectionBookEditor(
     // 2.4.1: the (page, picture) a long-press is asking about, pending the confirm dialog.
     var pendingDelete by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     Column(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(tr(R.string.collection_editor_note), style = MaterialTheme.typography.bodySmall, color = Sub, modifier = Modifier.padding(bottom = 8.dp))
+        ThemeText(tr(R.string.collection_editor_note), style = MaterialTheme.typography.bodySmall, color = Sub, modifier = Modifier.padding(bottom = 8.dp), backgroundForOutline = CangxiaPaper)
         rows.forEachIndexed { i, entry ->
             Row(
                 Modifier.fillMaxWidth().padding(vertical = 6.dp)
@@ -251,23 +253,23 @@ fun CollectionBookEditor(
                 verticalAlignment = Alignment.Top,
             ) {
                 Column(Modifier.width(112.dp)) {
-                    Text(tr(R.string.collection_page_n, i + 1), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.padding(bottom = 4.dp))
+                    ThemeText(tr(R.string.collection_page_n, i + 1), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Rust, modifier = Modifier.padding(bottom = 4.dp), backgroundForOutline = Card)
                     val paths = entry.anchors.map(photoOf)
                     if (paths.size <= 1) PictureSlot(path = paths.firstOrNull(), label = tr(R.string.collection_pick_media), isVideo = entry.anchors.firstOrNull()?.let { entry.isVideo(it) } == true, onClick = { onPickImage(i) },
                         onLongClick = if (paths.isNotEmpty()) ({ pendingDelete = i to 0 }) else null,
                         modifier = Modifier.width(112.dp).aspectRatio(1f))
                     else PhotoGrid(paths, Modifier.width(112.dp).aspectRatio(1f).clip(RoundedCornerShape(6.dp)), maxPx = 300, isVideo = { k -> entry.anchors.getOrNull(k)?.let { entry.isVideo(it) } == true }, onLongTap = { k -> pendingDelete = i to k }) { onPickImage(i) }
                     // 2.2.7: tap adds pictures (up to 9); this clears them.
-                    if (paths.isNotEmpty()) Text(
+                    if (paths.isNotEmpty()) ThemeText(
                         tr(R.string.collection_clear_images), fontSize = 11.sp, color = Sub,
                         modifier = Modifier.clickable { onClearImages(i) }.padding(top = 4.dp),
-                    )
+                    backgroundForOutline = Card,)
                 }
                 Spacer(Modifier.width(10.dp))
                 OutlinedTextField(
                     value = entry.text,
                     onValueChange = { v -> onChange(rows.toMutableList().also { it[i] = entry.copy(text = v) }) },
-                    placeholder = { Text(tr(R.string.collection_description_hint)) },
+                    placeholder = { ThemeText(tr(R.string.collection_description_hint), backgroundForOutline = Card) },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = textColor),
                     minLines = 5,
                     modifier = Modifier.weight(1f).padding(top = 18.dp),
@@ -287,7 +289,7 @@ fun CollectionBookEditor(
         }
         TextButton(onClick = { onChange(rows + CollectionEntry()) }, modifier = Modifier.padding(top = 4.dp)) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
-            Text(tr(R.string.collection_add_page), color = Ink, modifier = Modifier.padding(start = 6.dp))
+            ThemeText(tr(R.string.collection_add_page), color = Ink, modifier = Modifier.padding(start = 6.dp), backgroundForOutline = CangxiaPaper)
         }
     }
     pendingDelete?.let { (page, media) ->
@@ -353,7 +355,7 @@ internal fun PictureSlot(path: String?, label: String, onClick: () -> Unit, modi
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Dash, modifier = Modifier.size(28.dp))
-                Text(label, fontSize = 11.sp, color = Sub, modifier = Modifier.padding(top = 4.dp))
+                ThemeText(label, fontSize = 11.sp, color = Sub, modifier = Modifier.padding(top = 4.dp), backgroundForOutline = Color(0xFFEFE7DA))
             }
         }
     }
@@ -496,7 +498,7 @@ private fun AlbumLeaf(entry: CollectionEntry, paths: List<String?>, onOpenPhoto:
 @Composable
 fun TemplateImageFieldsBar(fields: List<Triple<String, String, String?>>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        Text(tr(R.string.template_image_fields_title), style = MaterialTheme.typography.labelMedium, color = Sub, modifier = Modifier.padding(bottom = 6.dp))
+        ThemeText(tr(R.string.template_image_fields_title), style = MaterialTheme.typography.labelMedium, color = Sub, modifier = Modifier.padding(bottom = 6.dp), backgroundForOutline = CangxiaPaper)
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -509,8 +511,8 @@ fun TemplateImageFieldsBar(fields: List<Triple<String, String, String?>>, onPick
                         onClick = { onPick(key) },
                         modifier = Modifier.width(104.dp).aspectRatio(3f / 2f),
                     )
-                    Text(label, fontSize = 12.sp, color = Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp))
+                    ThemeText(label, fontSize = 12.sp, color = Ink, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp), backgroundForOutline = CangxiaPaper)
                 }
             }
         }

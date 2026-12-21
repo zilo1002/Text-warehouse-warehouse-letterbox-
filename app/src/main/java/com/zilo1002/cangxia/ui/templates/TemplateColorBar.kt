@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.templates
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,7 +57,7 @@ fun TemplateColorBar(
     val labels = listOf(R.string.tpl_color_ink, R.string.tpl_color_accent, R.string.tpl_color_line)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.tpl_colors_title), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp))
+            ThemeText(tr(R.string.tpl_colors_title), fontSize = 13.sp, color = hintColor, modifier = Modifier.padding(end = 10.dp), backgroundForOutline = CangxiaPaper)
             labels.forEachIndexed { i, label ->
                 val on = target == i
                 Row(
@@ -69,10 +71,10 @@ fun TemplateColorBar(
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     values[i]?.let { hex -> Swatch(swatchColor(hex), selected = false, size = 12) {}; Spacer(Modifier.width(6.dp)) }
-                    Text(tr(label), fontSize = 13.sp, color = if (on) Color.White else textColor)
+                    ThemeText(tr(label), fontSize = 13.sp, color = if (on) Color.White else textColor, backgroundForOutline = if (on) CangxiaAccentDark else CangxiaPaper)
                 }
             }
-            TextButton(onClick = onAddPhoto) { Text(tr(R.string.tpl_add_photo), fontSize = 13.sp) }
+            TextButton(onClick = onAddPhoto) { ThemeText(tr(R.string.tpl_add_photo), fontSize = 13.sp, backgroundForOutline = CangxiaPaper) }
         }
         if (target in 0..2) {
             fun set(hex: String?) {
@@ -81,7 +83,7 @@ fun TemplateColorBar(
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val current = values[target]
-                Text(
+                ThemeText(
                     tr(R.string.tpl_color_default), fontSize = 12.sp, color = if (current == null) Color.White else textColor,
                     modifier = Modifier
                         .padding(end = 8.dp)
@@ -90,7 +92,7 @@ fun TemplateColorBar(
                         .border(1.dp, if (current == null) CangxiaAccentDark else CangxiaBorder, shape)
                         .clickable { set(null) }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
-                )
+                backgroundForOutline = if (current == null) CangxiaAccentDark else CangxiaPaper,)
                 for ((hex, color) in FontColors) {
                     Swatch(color, selected = current != null && hex.removePrefix("#").equals(current, ignoreCase = true), size = 28) { set(hex) }
                     Spacer(Modifier.width(6.dp))

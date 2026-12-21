@@ -1,4 +1,14 @@
 package com.zilo1002.cangxia.ui.about
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.isSpecified
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.themeTextOutlineColorMulti
+import com.zilo1002.cangxia.ui.theme.themeTextOutlineWidthDp
 
 import com.zilo1002.cangxia.util.tr
 
@@ -60,7 +70,7 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
-                Text(tr(doc.titleRes), style = MaterialTheme.typography.titleLarge, color = CangxiaInk)
+                ThemeText(tr(doc.titleRes), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
             }
         },
     ) { padding ->
@@ -76,7 +86,7 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
                 when (block) {
                     is LegalBlock.Heading -> {
                         if (index > 0) Spacer(Modifier.height(if (block.level <= 2) 22.dp else 14.dp))
-                        Text(
+                        ThemeText(
                             block.text,
                             style = when (block.level) {
                                 1 -> MaterialTheme.typography.headlineSmall
@@ -85,7 +95,7 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
                             },
                             fontWeight = FontWeight.SemiBold,
                             color = if (block.level == 1) CangxiaInk else CangxiaAccentDark,
-                        )
+                        backgroundForOutline = CangxiaBackground,)
                         if (block.level == 1) {
                             Spacer(Modifier.height(8.dp))
                             HorizontalDivider()
@@ -97,7 +107,7 @@ fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
                         Spacer(Modifier.height(10.dp))
                     }
                     is LegalBlock.Item -> Row(Modifier.padding(start = (block.depth * 20).dp, bottom = 6.dp)) {
-                        Text(block.marker, style = bodyStyle, color = CangxiaMuted, modifier = Modifier.width(if (block.marker == "•") 16.dp else 26.dp))
+                        ThemeText(block.marker, style = bodyStyle, color = CangxiaMuted, modifier = Modifier.width(if (block.marker == "•") 16.dp else 26.dp), backgroundForOutline = CangxiaBackground)
                         Column(Modifier.weight(1f)) { LegalText(block.text, bodyStyle, onEmail = { emailDeveloper(context) }) }
                     }
                 }
@@ -127,8 +137,28 @@ private fun LegalText(text: String, style: TextStyle, onEmail: () -> Unit) {
             }
         }
     }
+    // 2.5.1.6: legal body stays a tappable ClickableText; when its ink cannot be read on the
+    // page background a fine stroked underlay in the outline colour sits beneath the same glyphs
+    // (fill unchanged, click handling untouched), exactly as ThemeText does for plain labels.
+    val outline = themeTextOutlineColorMulti(style.color, listOf(CangxiaBackground), CangxiaPalettes.current.outlineColor)
     @Suppress("DEPRECATION")
-    ClickableText(text = annotated, style = style, onClick = { offset ->
-        if (annotated.getStringAnnotations("email", offset, offset).isNotEmpty()) onEmail()
-    })
+    if (outline == null) {
+        ClickableText(text = annotated, style = style, onClick = { offset ->
+            if (annotated.getStringAnnotations("email", offset, offset).isNotEmpty()) onEmail()
+        })
+    } else {
+        val fontSp = if (style.fontSize.isSpecified) style.fontSize.value else 16f
+        val strokeWidthPx = with(LocalDensity.current) { themeTextOutlineWidthDp(fontSp).dp.toPx() }
+        Box {
+            Text(
+                text = annotated,
+                modifier = Modifier.clearAndSetSemantics { },
+                color = outline,
+                style = style.copy(drawStyle = Stroke(width = strokeWidthPx, join = StrokeJoin.Round)),
+            )
+            ClickableText(text = annotated, style = style, onClick = { offset ->
+                if (annotated.getStringAnnotations("email", offset, offset).isNotEmpty()) onEmail()
+            })
+        }
+    }
 }

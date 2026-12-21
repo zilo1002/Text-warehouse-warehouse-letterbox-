@@ -70,7 +70,6 @@ import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
-import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
 import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
@@ -89,13 +88,14 @@ internal fun MediaMiniThumbnail(attachment: Attachment, onClick: () -> Unit) {
     val thumbnail = rememberAttachmentThumbnail(attachment)
     Box(Modifier.size(42.dp).clip(RoundedCornerShape(6.dp)).background(CangxiaBackground).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            ?: Text(
+            ?: ThemeText(
                 when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) {
                     "video" -> "▶"
                     "gif" -> tr(R.string.kind_gif)
                     else -> "✎"
                 },
                 color = CangxiaMuted, style = MaterialTheme.typography.labelSmall,
+                backgroundForOutline = CangxiaBackground,
             )
     }
 }
@@ -155,19 +155,20 @@ internal fun MediaTile(attachment: Attachment, onClick: () -> Unit, onLongClick:
     ) {
         Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(7.dp)).background(CangxiaBackground), contentAlignment = Alignment.Center) {
             thumbnail?.let { Image(bitmap = it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                ?: Text(
+                ?: ThemeText(
                     when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) {
                         "video" -> tr(R.string.video_tile)
                         "gif" -> tr(R.string.kind_gif)
                         else -> tr(R.string.kind_drawing)
                     },
                     color = CangxiaMuted,
+                    backgroundForOutline = CangxiaBackground,
                 )
             if (attachment.kind == "video") {
                 Text("▶", color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0x77000000), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
-        Text(when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) { "photo" -> tr(R.string.kind_photo); "gif" -> tr(R.string.kind_gif); "video" -> tr(R.string.kind_video); else -> tr(R.string.kind_drawing) }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted)
+        ThemeText(when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)) { "photo" -> tr(R.string.kind_photo); "gif" -> tr(R.string.kind_gif); "video" -> tr(R.string.kind_video); else -> tr(R.string.kind_drawing) }, style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
     }
 }
 
@@ -205,22 +206,27 @@ internal fun NoteCard(
     val palette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
     val style = palette.card
     val themedPaper = style.onAccent != null && photo == null && note.backgroundKey == "paper"
+    // 2.5.1.6: an explicitly picked card material applies to every non-photo card (the writer's
+    // pick in the theme editor must visibly change all cards, not only plain-paper ones), while
+    // legacy archives without a pick (material == null) keep the old gating exactly. Photo cards
+    // always keep their own picture/palette. Meta lettering follows the surface it sits on.
+    val explicitSurface = palette.card.material != null && photo == null
     // 2.4.9.7 方案 A: 纸笺极简 + plain paper -> borderless list row (title + date, one-line summary, thin divider). Own-colour / photo letters keep their card look.
     val paperMinimalRow = palette.isPaperMinimal && themedPaper
     // 2.5.1.5: a plain-paper letter takes the theme's chosen card fill (实色 / 毛玻璃 / 透明);
     // a letter's own colour or picture still wins. Built-ins resolve through the same helper
     // (frosted stays glass), so their look is unchanged apart from the shared glass alpha.
-    val surface = if (themedPaper) themeCardSurfaceColor(palette) else noteSurfaceColor
+    val surface = if (themedPaper || explicitSurface) themeCardSurfaceColor(palette) else noteSurfaceColor
     // 2.5.1.5 outline ground: what is actually visible behind this card's theme lettering — the
     // card fill composited over the home backdrop (+ user picture at its transparency). Null
     // off the themed path, where the letter's own paper/photo keeps governing its text.
-    val themedCardGround = if (themedPaper) {
-        val backdrop = if (palette.key == UserTheme.KEY) {
-            themeEffectiveBackdropColor(palette.background, UserTheme.imageAverageColor, UserTheme.config?.transparency ?: 1f)
-        } else palette.background.copy(alpha = 1f)
-        opaqueOver(surface, backdrop)
+    // 2.5.1.6: judged against EVERY backdrop ground (picture average + light/dark extremes,
+    // frosted wash included) composited under this card's fill — the average alone let white
+    // lettering vanish on a light corner of a dark photo.
+    val themedCardGrounds: List<Color>? = if (themedPaper || explicitSurface) {
+        UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(surface, it) }
     } else null
-    val noteTextColor = photo?.palette?.text ?: if (themedPaper) palette.ink else paperTextColor
+    val noteTextColor = photo?.palette?.text ?: if (themedPaper || explicitSurface) palette.ink else paperTextColor
     // 2.5.1.5 纠正口径: 标题/正文预览镜像该篇阅读字体与有效色(不跟主题、无主题描边); dates/tags/meta 仍走 noteTextColor。照片背景篇阅读页用照片调色,卡片沿用照片 palette 字色。
     val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     val contentTextColor = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperTextColor, noteSurfaceColor)
@@ -266,14 +272,14 @@ internal fun NoteCard(
                 if (note.pinnedAt > 0) PinnedMark(noteTextColor.copy(alpha = .78f), Modifier.padding(end = 6.dp))
                 val moodIcon = moodEmoji(note.mood)
                 if (moodIcon.isNotEmpty()) Text(text = moodIcon, fontSize = 18.sp, modifier = Modifier.padding(end = 6.dp))
-                Text(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal), color = PaperMinimalDate, maxLines = 1)
+                ThemeText(formatDate(note.createdAt), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal), color = PaperMinimalDate, maxLines = 1, backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
             }
-            Text(tr(R.string.modified_short, formatDateTime(note.updatedAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = PaperMinimalDate, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ThemeText(tr(R.string.modified_short, formatDateTime(note.updatedAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = PaperMinimalDate, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
         } else {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                ThemeText(tr(R.string.created_at, formatDateTime(note.createdAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, backgroundForOutline = themedCardGround, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f), backgroundForOutline = themedCardGround, chosenOutline = palette.outlineColor)
+                ThemeText(tr(R.string.created_at, formatDateTime(note.createdAt)) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelMedium, color = noteTextColor.copy(alpha = .78f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
+                ThemeText(tr(R.string.modified_short, formatDateTime(note.updatedAt)), style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f), backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
             }
             if (style.echoIcon) EchoMark(palette.accent, Modifier.padding(end = 6.dp))
             if (style.pawMark) PawMark(readableInk(palette.accent, surface), Modifier.padding(end = 6.dp))
@@ -312,12 +318,14 @@ internal fun NoteCard(
         }
         if (com.zilo1002.cangxia.data.PhotoLocationStore.hasLocation(note.locationLat, note.locationLng, note.locationName)) {
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
+            ThemeText(
                 "◎ " + com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(note.locationLat, note.locationLng, note.locationName),
                 style = MaterialTheme.typography.labelMedium,
                 color = (if (paperMinimalRow) palette.muted else noteTextColor).copy(alpha = .85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                backgroundsForOutline = themedCardGrounds ?: emptyList(),
+                chosenOutline = palette.outlineColor,
             )
         }
         val voices = attachments.filter { it.kind == "voice" }
@@ -328,20 +336,20 @@ internal fun NoteCard(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 voices.forEach { voice ->
                     val seconds = voiceDurationFromExtra(voice.extra)
-                    Text("♫ ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
+                    ThemeText("♫ ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f), backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
                 }
                 media.forEach { attachment ->
                     MediaMiniThumbnail(attachment = attachment, onClick = onClick)
                 }
                 if (mediaAll.size > media.size) {
-                    Text("+${mediaAll.size - media.size}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f))
+                    ThemeText("+${mediaAll.size - media.size}", style = MaterialTheme.typography.labelSmall, color = noteTextColor.copy(alpha = .78f), backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
                 }
             }
         }
         val tags = tagsOf(note)
         if (tags.isNotEmpty() && paperMinimalRow) {
             Spacer(modifier = Modifier.height(6.dp))
-            Text(tags.joinToString(" ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = PaperMinimalDate, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ThemeText(tags.joinToString(" ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = PaperMinimalDate, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = themedCardGrounds ?: emptyList(), chosenOutline = palette.outlineColor)
         } else if (tags.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
             FlowRow(
@@ -359,7 +367,7 @@ internal fun NoteCard(
                             text = if (searchTerms.isEmpty()) AnnotatedString("#$tag") else highlightSearchMatches("#$tag", searchTerms, highlightStyle),
                             style = MaterialTheme.typography.labelMedium,
                             color = noteTextColor.copy(alpha = .78f),
-                            backgroundForOutline = themedCardGround,
+                            backgroundsForOutline = themedCardGrounds ?: emptyList(),
                             chosenOutline = palette.outlineColor,
                         )
                     }

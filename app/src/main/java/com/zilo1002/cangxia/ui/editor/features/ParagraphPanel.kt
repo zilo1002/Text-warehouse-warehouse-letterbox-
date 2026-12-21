@@ -1,4 +1,5 @@
 package com.zilo1002.cangxia.ui.editor.features
+import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,16 +62,16 @@ fun ParagraphPanel(
             .background(CangxiaPaper)
             .padding(16.dp),
     ) {
-        Text(text = tr(R.string.para_title), fontSize = 18.sp, color = CangxiaInk)
-        Text(
+        ThemeText(text = tr(R.string.para_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)
+        ThemeText(
             text = tr(if (selectionOnly) R.string.para_selected_only else R.string.para_whole_hint),
             fontSize = 12.sp,
             color = if (selectionOnly) CangxiaAccentDark else CangxiaMuted,
-        )
+        backgroundForOutline = CangxiaPaper,)
         Spacer(Modifier.height(14.dp))
 
         // 对齐 + 首行缩进 + 悬挂缩进.
-        Text(text = tr(R.string.m2_font_align), fontSize = 14.sp, color = CangxiaMuted)
+        ThemeText(text = tr(R.string.m2_font_align), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((align, icon, description) in listOf(
@@ -85,7 +86,7 @@ fun ParagraphPanel(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(text = tr(R.string.para_indents), fontSize = 14.sp, color = CangxiaMuted)
+        ThemeText(text = tr(R.string.para_indents), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,17 +94,17 @@ fun ParagraphPanel(
                     Icon(Icons.Default.FormatIndentIncrease, contentDescription = null, tint = if (indentActive) CangxiaPaper else CangxiaInk)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(tr(R.string.font_indent), fontSize = 14.sp, color = CangxiaInk)
+                ThemeText(tr(R.string.font_indent), fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ToolChip(on = hangActive, description = tr(R.string.para_hang), onClick = onHang) {
                     Icon(Icons.Default.FormatIndentDecrease, contentDescription = null, tint = if (hangActive) CangxiaPaper else CangxiaInk)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(tr(R.string.para_hang), fontSize = 14.sp, color = CangxiaInk)
+                ThemeText(tr(R.string.para_hang), fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = CangxiaPaper)
             }
         }
-        Text(text = tr(R.string.para_hang_hint), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(top = 4.dp))
+        ThemeText(text = tr(R.string.para_hang_hint), fontSize = 12.sp, color = CangxiaMuted, modifier = Modifier.padding(top = 4.dp), backgroundForOutline = CangxiaPaper)
 
         // 字间距 / 行间距.
         Spacer(Modifier.height(14.dp))
@@ -126,7 +127,7 @@ fun ParagraphPanel(
 
         // 段落背景: presets and a custom colour, like 字体颜色.
         Spacer(Modifier.height(14.dp))
-        Text(text = tr(R.string.font_para_bg), fontSize = 14.sp, color = CangxiaMuted)
+        ThemeText(text = tr(R.string.font_para_bg), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
         Spacer(Modifier.height(8.dp))
         SwatchRow(colors = ParagraphColors, selected = currentParagraphColor, onPick = { onParagraphColor(it) }, onClear = { onParagraphColor(null) })
         Spacer(Modifier.height(10.dp))
@@ -150,19 +151,19 @@ private fun SpacingSlider(
     onValue: (Float?) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.width(56.dp))
+        ThemeText(label, fontSize = 14.sp, color = CangxiaMuted, modifier = Modifier.width(56.dp), backgroundForOutline = CangxiaPaper)
         Slider(
             value = (value ?: normal).coerceIn(range),
             onValueChange = { onValue((Math.round(it * 100f) / 100f).coerceIn(range)) },
             valueRange = range,
             modifier = Modifier.weight(1f),
         )
-        Text(
+        ThemeText(
             text = if (value == null) tr(R.string.para_spacing_normal) else shown(value),
             fontSize = 13.sp,
             color = CangxiaInk,
             modifier = Modifier.width(48.dp).padding(start = 6.dp),
-        )
-        TextButton(onClick = { onValue(null) }, enabled = value != null) { Text(tr(R.string.para_spacing_reset), fontSize = 13.sp) }
+        backgroundForOutline = CangxiaPaper,)
+        TextButton(onClick = { onValue(null) }, enabled = value != null) { ThemeText(tr(R.string.para_spacing_reset), fontSize = 13.sp, backgroundForOutline = CangxiaPaper) }
     }
 }

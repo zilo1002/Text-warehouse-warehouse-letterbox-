@@ -1,4 +1,7 @@
 package com.zilo1002.cangxia.ui.templates
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
+import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 
 import android.Manifest
 import android.content.Intent
@@ -124,7 +127,7 @@ fun CountdownEditorBar(
     val shape = RoundedCornerShape(14.dp)
     @Composable
     fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
-        Text(
+        ThemeText(
             label, fontSize = 13.sp, color = if (on) Color.White else textColor,
             modifier = Modifier
                 .padding(end = 8.dp)
@@ -133,7 +136,7 @@ fun CountdownEditorBar(
                 .border(1.dp, if (on) CangxiaAccentDark else CangxiaBorder, shape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+        backgroundForOutline = if (on) CangxiaAccentDark else CangxiaPaper,)
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -170,17 +173,17 @@ fun CountdownEditorBar(
         }
         if (rows.size < Countdown.MAX_ENTRIES) {
             TextButton(onClick = { if (rows.size == 1 && rows[0].spec.target == null) pickMoment(0) else pickMoment(null) }) {
-                Text(tr(R.string.countdown_add_date), fontSize = 13.sp)
+                ThemeText(tr(R.string.countdown_add_date), fontSize = 13.sp, backgroundForOutline = CangxiaPaper)
             }
         }
         renaming?.let { i ->
             var text by remember(i) { androidx.compose.runtime.mutableStateOf(rows.getOrNull(i)?.name.orEmpty()) }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { renaming = null },
-                title = { Text(tr(R.string.countdown_date_name)) },
-                text = { androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, placeholder = { Text(tr(R.string.countdown_date_name_hint)) }) },
-                confirmButton = { TextButton(onClick = { renaming = null; updateRow(i) { (_, sp) -> text.trim() to sp } }) { Text(tr(R.string.ok)) } },
-                dismissButton = { TextButton(onClick = { renaming = null }) { Text(tr(R.string.cancel)) } },
+                title = { ThemeText(tr(R.string.countdown_date_name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                text = { androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, placeholder = { ThemeText(tr(R.string.countdown_date_name_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) }) },
+                confirmButton = { TextButton(onClick = { renaming = null; updateRow(i) { (_, sp) -> text.trim() to sp } }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+                dismissButton = { TextButton(onClick = { renaming = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
             )
         }
         // Why a reminder might not ring, and the way to fix it — one line each (read again after a permission answer).
@@ -189,26 +192,26 @@ fun CountdownEditorBar(
         val canExact = remember(stateTick) { CountdownReminders.canExact(context) }
         if (hasMoment && !canNotify) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.countdown_notify_off), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f))
+                ThemeText(tr(R.string.countdown_notify_off), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaPaper)
                 TextButton(onClick = {
                     context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                }) { Text(tr(R.string.countdown_open_settings), fontSize = 12.sp) }
+                }) { ThemeText(tr(R.string.countdown_open_settings), fontSize = 12.sp, backgroundForOutline = CangxiaPaper) }
             }
         } else if (hasMoment && !canExact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.countdown_exact_off), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f))
+                ThemeText(tr(R.string.countdown_exact_off), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaPaper)
                 TextButton(onClick = {
                     runCatching {
                         context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
                     }
-                }) { Text(tr(R.string.countdown_open_settings), fontSize = 12.sp) }
+                }) { ThemeText(tr(R.string.countdown_open_settings), fontSize = 12.sp, backgroundForOutline = CangxiaPaper) }
             }
         } else if (hasMoment) {
             // 2.3.2: background-run guidance shrunk to one line and one button (details in 使用手册).
             val ignoring = remember(stateTick) { CountdownReminders.ignoresBatteryOptimizations(context) }
             if (!ignoring) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(R.string.countdown_bg_short), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f))
-                TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) { Text(tr(R.string.countdown_battery_button), fontSize = 12.sp) }
+                ThemeText(tr(R.string.countdown_bg_short), fontSize = 11.sp, color = hintColor, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaPaper)
+                TextButton(onClick = { requestIgnoreBatteryOptimizations(context) }) { ThemeText(tr(R.string.countdown_battery_button), fontSize = 12.sp, backgroundForOutline = CangxiaPaper) }
             }
         }
     }

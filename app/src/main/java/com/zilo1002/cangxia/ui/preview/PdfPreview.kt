@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.preview
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import androidx.compose.material3.MaterialTheme
 
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
@@ -214,16 +216,16 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
             val n = sizes?.size
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr(R.string.pdf_preview_title), fontSize = 18.sp, color = CangxiaInk)
-                    if (n != null && n > 0) Text(tr(R.string.pdf_preview_count, n), fontSize = 13.sp, color = CangxiaMuted)
+                    ThemeText(tr(R.string.pdf_preview_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = Color(0xFFE9E6DE))
+                    if (n != null && n > 0) ThemeText(tr(R.string.pdf_preview_count, n), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = Color(0xFFE9E6DE))
                 }
-                TextButton(onClick = onBack) { Text(tr(R.string.pdf_preview_back)) }
-                Button(onClick = onSave, enabled = n != null && n > 0) { Text(tr(R.string.pdf_export)) }
+                TextButton(onClick = onBack) { ThemeText(tr(R.string.pdf_preview_back), backgroundForOutline = Color(0xFFE9E6DE)) }
+                Button(onClick = onSave, enabled = n != null && n > 0) { ThemeText(tr(R.string.pdf_export), backgroundForOutline = MaterialTheme.colorScheme.primary) }
             }
             val pages = sizes
             if (pages == null || pages.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(if (pages == null) "…" else tr(R.string.pdf_create_failed), color = CangxiaMuted)
+                    ThemeText(if (pages == null) "…" else tr(R.string.pdf_create_failed), color = CangxiaMuted, backgroundForOutline = Color(0xFFE9E6DE))
                 }
             } else {
                 // Thumbnails of every page (mixed sizes shown at their own proportions).
@@ -241,7 +243,7 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
                             Box(Modifier.height(76.dp).aspectRatio(pw.toFloat() / ph.coerceAtLeast(1)).shadow(1.dp).background(Color.White)) {
                                 thumb?.let { Image(bitmap = androidx.compose.runtime.remember(it) { it.asImageBitmap() }, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
                             }
-                            Text("${i + 1}", fontSize = 11.sp, color = CangxiaMuted)
+                            ThemeText("${i + 1}", fontSize = 11.sp, color = CangxiaMuted, backgroundForOutline = Color(0xFFE9E6DE))
                         }
                     }
                 }
@@ -268,12 +270,12 @@ fun PdfPreviewDialog(file: File, onBack: () -> Unit, onSave: () -> Unit) {
                                 )
                             } else {
                                 Box(Modifier.fillMaxWidth().aspectRatio(pw.toFloat() / ph.coerceAtLeast(1)).background(Color.White), contentAlignment = Alignment.Center) {
-                                    Text("…", color = CangxiaMuted)
+                                    ThemeText("…", color = CangxiaMuted, backgroundForOutline = Color.White)
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
                             val label = tr(R.string.pdf_page_n_of, i + 1, pages.size) + if (isLongPdfPage(pw, ph)) " · " + tr(R.string.pdf_page_long) else ""
-                            Text(label, fontSize = 12.sp, color = CangxiaMuted)
+                            ThemeText(label, fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = Color(0xFFE9E6DE))
                         }
                     }
                 }

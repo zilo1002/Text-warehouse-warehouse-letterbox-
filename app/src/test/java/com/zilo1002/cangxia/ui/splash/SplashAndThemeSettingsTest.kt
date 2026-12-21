@@ -23,6 +23,10 @@ import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
 import com.zilo1002.cangxia.ui.theme.themeTextNeedsOutline
+import com.zilo1002.cangxia.ui.theme.themeTextNeedsOutlineMulti
+import com.zilo1002.cangxia.ui.theme.themeTextOutlineColorMulti
+import com.zilo1002.cangxia.ui.theme.extremeColorsOfPixels
+import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
 import com.zilo1002.cangxia.ui.theme.themeTextOutlineColor
 import com.zilo1002.cangxia.ui.theme.themeTextOutlineWidthDp
 import com.zilo1002.cangxia.ui.theme.ThemeCardMaterial
@@ -839,6 +843,72 @@ class SplashAndThemeSettingsTest {
         assertTrue(SplashStore.loadMeasuredMediaAspect(context, key + "x") == null)
         SplashStore.saveMeasuredMediaAspect(context, key, Float.NaN)
         assertEquals(.45f, SplashStore.loadMeasuredMediaAspect(context, key)!!, .001f)
+    }
+
+    @Test
+    fun multiGroundOutlineWhenAnyGroundFails() {
+        val light = Color(0xFFEDE6D6)
+        val dark = Color(0xFF171A20)
+        // White ink reads on the dark ground but vanishes on the light one: any failing ground
+        // means an outline, picked against the worst (light) ground -> automatic dark.
+        assertTrue(themeTextNeedsOutlineMulti(Color.White, listOf(dark, light)))
+        assertEquals(Color(0xFF1F1E1D), themeTextOutlineColorMulti(Color.White, listOf(dark, light)))
+        // Symmetric: dark ink fails on the dark ground -> automatic light outline.
+        assertTrue(themeTextNeedsOutlineMulti(Color(0xFF232323), listOf(Color.White, dark)))
+        assertEquals(Color(0xFFFBFAF6), themeTextOutlineColorMulti(Color(0xFF232323), listOf(Color.White, dark)))
+        // Readable on every ground: no outline. No grounds at all: no outline either.
+        assertFalse(themeTextNeedsOutlineMulti(Color.White, listOf(dark, Color(0xFF232323))))
+        assertEquals(null, themeTextOutlineColorMulti(Color.White, listOf(dark)))
+        assertFalse(themeTextNeedsOutlineMulti(Color.White, emptyList()))
+        assertEquals(null, themeTextOutlineColorMulti(Color.White, emptyList()))
+        // A picked outline colour still wins over several grounds.
+        assertEquals(Color(0xFFD64541), themeTextOutlineColorMulti(Color.White, listOf(dark, light), Color(0xFFD64541)))
+    }
+
+    @Test
+    fun pictureExtremesAndBackdropGrounds() {
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        // 18 dark + 2 light pixels: extremes are the decile averages at both ends.
+        val pixels = IntArray(20) { if (it < 18) black else white }
+        val (lightExtreme, darkExtreme) = extremeColorsOfPixels(pixels)
+        assertEquals(Color(0xFFFFFFFF), lightExtreme)
+        assertEquals(Color(0xFF000000), darkExtreme)
+        // Empty input counts as mid-grey both ways.
+        val (emptyLight, emptyDark) = extremeColorsOfPixels(intArrayOf())
+        assertEquals(Color(0xFF808080), emptyLight)
+        assertEquals(Color(0xFF808080), emptyDark)
+        // No picture sample: just the base background. A fully opaque picture (transparency 0)
+        // contributes every sample as its own ground; fully transparent contributes none.
+        val bg = Color(0xFF101010)
+        assertEquals(listOf(bg), backdropOutlineGrounds(bg, null, null, null, 0f))
+        val grounds = backdropOutlineGrounds(bg, Color(0xFF202020), Color(0xFFEEEEEE), Color(0xFF000000), 0f)
+        assertEquals(listOf(Color(0xFF202020), Color(0xFFEEEEEE), Color(0xFF000000)), grounds)
+        assertEquals(listOf(bg), backdropOutlineGrounds(bg, Color(0xFFEEEEEE), null, null, 1f))
+    }
+
+    @Test
+    fun explicitCardMaterialPickStoredLegacyStaysNull() {
+        val base = CangxiaPalettes.options.firstOrNull { it.key == "warm" } ?: CangxiaPalettes.options.first()
+        // Legacy archive (no pick): display follows the base theme, but nothing explicit is stored,
+        // so home paths keep their old gating while the look is unchanged.
+        val legacy = UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = ""))
+        assertEquals(null, legacy.card.material)
+        assertEquals(base.card.effectiveMaterial, legacy.card.effectiveMaterial)
+        // An explicit pick is stored as-is and drives the surface everywhere.
+        val solid = UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "solid"))
+        assertEquals(ThemeCardMaterial.SOLID, solid.card.material)
+        assertEquals(solid.paper, themeCardSurfaceColor(solid))
+        val glass = UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "glass", glassIntensity = 1f))
+        assertEquals(ThemeCardMaterial.GLASS, glass.card.material)
+        assertEquals(.75f, themeCardSurfaceColor(glass).alpha, .001f)
+        val clear = UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "transparent"))
+        assertEquals(ThemeCardMaterial.TRANSPARENT, clear.card.material)
+        assertEquals(Color.Transparent, themeCardSurfaceColor(clear))
+        // Junk never survives a save/parse round trip, and the palette treats it as legacy.
+        val junk = UserThemeConfig.parse(UserThemeConfig(base = "warm", cardMaterial = "junk").encode())
+        assertEquals("", junk?.cardMaterial)
+        assertEquals(null, UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "junk")).card.material)
     }
 
 }

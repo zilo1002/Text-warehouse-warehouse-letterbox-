@@ -100,6 +100,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
 import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
 import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
 import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
@@ -179,6 +181,9 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
     // 纠正口径: 内容字镜像阅读字体/有效色; ink/muted 仍供日期等 meta 与边框。
     val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
     val contentInk = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
+    // 2.5.1.6: the date line is interface meta on the theme card fill over the backdrop — judged
+    // against every composited ground (photo cards keep their palette text with no theme ground).
+    val metaGrounds = if (photo == null) UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(cardSurface, it) } else emptyList()
     Column(
         Modifier
             .fillMaxWidth()
@@ -199,7 +204,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
             .padding(start = 12.dp, end = 12.dp, top = 34.dp, bottom = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ThemeText(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
             if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 4.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
@@ -313,6 +318,9 @@ private fun WaterfallCard(
     val bodyColor by animateColorAsState(colors?.let { Color(it.body) } ?: contentInk.copy(alpha = .86f), tween(220), label = "waterfallBody")
     val mutedColor by animateColorAsState(colors?.let { Color(it.muted) } ?: CangxiaMuted, tween(220), label = "waterfallMuted")
     val edge = colors?.let { Color(it.text).copy(alpha = .16f) } ?: CangxiaBorder
+    // 2.5.1.6: a tinted card is judged against its own picture ground; an untinted one against
+    // the theme fill over every backdrop ground. Colour rules themselves are unchanged.
+    val metaGrounds = if (colors != null) listOf(Color(colors.background)) else UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(background, it) }
     Box(Modifier.fillMaxWidth()) {
         Column(
             Modifier
@@ -343,7 +351,7 @@ private fun WaterfallCard(
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = mutedColor, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ThemeText(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = mutedColor, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                     if (note.pinnedAt > 0) PinnedMark(mutedColor, Modifier.padding(end = 4.dp))
                     val mood = moodEmoji(note.mood)
                     if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
@@ -435,10 +443,14 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
     // list card); the letter's own paper colour or picture keeps its colours and gets no outline.
     val palette = CangxiaPalettes.current
     val themedPlain = photo == null && note.backgroundKey == "paper"
-    val cardSurface = if (themedPlain) themeCardSurfaceColor(palette) else paper
+    // 2.5.1.6: an explicitly picked card material also applies here (same gate as the list card);
+    // legacy archives keep the old plain-paper-only gating.
+    val explicitSurface = photo == null && palette.card.material != null
+    val cardSurface = if (themedPlain || explicitSurface) themeCardSurfaceColor(palette) else paper
     // 纠正口径: 大卡片没有照片时内容字同样镜像阅读有效色,不再取主题墨色; muted(meta) 保持原口径。
     val ink = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperText, paper)
-    val muted = photo?.palette?.muted ?: if (themedPlain) palette.muted else paperText.copy(alpha = .7f)
+    val muted = photo?.palette?.muted ?: if (themedPlain || explicitSurface) palette.muted else paperText.copy(alpha = .7f)
+    val metaGrounds = if (themedPlain || explicitSurface) UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(cardSurface, it) } else emptyList()
     val shape = RoundedCornerShape(20.dp)
     val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     Column(
@@ -454,7 +466,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             .padding(horizontal = 24.dp, vertical = 22.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ThemeText(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
             if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 6.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 22.sp)
@@ -479,7 +491,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
         val tags = tagsOf(note)
         if (tags.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Text(tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ThemeText(tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
         }
     }
 }
@@ -534,13 +546,23 @@ private fun FeedItem(
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val ink = photo?.palette?.text ?: CangxiaInk
     val muted = photo?.palette?.muted ?: CangxiaMuted
+    // 2.5.1.6: 动态视图的作者/日期行是全局界面字体，和时间轴同一口径——主题字体族+主题墨色、
+    // 对实际底色不足才细描边。只有显式选过的卡片材质才给条目垫同源填充（选中再叠一层），
+    // 旧存档/内置主题的动态条仍透明垫底、样子不变；标题/正文预览仍镜像阅读模式。
+    val palette = CangxiaPalettes.current
+    val feedFill = if (photo == null && palette.card.material != null) themeCardSurfaceColor(palette) else Color.Transparent
+    val metaInk = photo?.palette?.text ?: CangxiaInkOnThemeBackdrop
+    val metaGrounds = if (photo == null) UserTheme.currentBackdropOutlineGrounds().map { ground ->
+        val filled = opaqueOver(feedFill, ground)
+        if (isSelected) opaqueOver(CangxiaAccent.copy(alpha = .14f), filled) else filled
+    } else emptyList()
     // 纠正口径: 动态条的标题/正文是内容预览,镜像阅读字体与有效色; 作者行/日期仍是界面 meta,保持 ink/muted。
     val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
     val contentInk = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (photo != null) Modifier.padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp)).cardPhoto(photo) else Modifier)
+            .then(if (photo != null) Modifier.padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp)).cardPhoto(photo) else Modifier.background(feedFill))
             .background(if (isSelected) CangxiaAccent.copy(alpha = .14f) else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
@@ -549,20 +571,20 @@ private fun FeedItem(
             Modifier.size(40.dp).clip(CircleShape).border(1.dp, CangxiaBorder, CircleShape).clearAndSetSemantics { },
             contentAlignment = Alignment.Center,
         ) {
-            Text(initial, color = muted, fontSize = 17.sp, fontFamily = family, fontWeight = FontWeight.Medium)
+            ThemeText(initial, color = metaInk, fontSize = 17.sp, fontWeight = FontWeight.Medium, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+                ThemeText(author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = metaInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 Spacer(Modifier.width(8.dp))
-                Text(date, style = MaterialTheme.typography.bodySmall, color = muted.copy(alpha = .8f), maxLines = 1)
+                ThemeText(date, style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 1, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 if (edited) {
-                    Text(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = muted.copy(alpha = .8f), maxLines = 1)
+                    ThemeText(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 1, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 }
                 // 2.2.7 字数 in the date row (no extra height).
-                Text(" · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = muted.copy(alpha = .8f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (note.pinnedAt > 0) PinnedMark(muted.copy(alpha = .8f), Modifier.padding(start = 6.dp, bottom = 2.dp))
+                ThemeText(" · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+                if (note.pinnedAt > 0) PinnedMark(metaInk.copy(alpha = .8f), Modifier.padding(start = 6.dp, bottom = 2.dp))
             }
             Spacer(Modifier.height(6.dp))
             if (note.title.isNotBlank()) Text(
