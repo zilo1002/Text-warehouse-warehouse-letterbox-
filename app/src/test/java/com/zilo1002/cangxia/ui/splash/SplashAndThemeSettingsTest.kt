@@ -10,6 +10,9 @@ import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.contrastRatio
 import com.zilo1002.cangxia.ui.theme.iconNeedsOutline
 import com.zilo1002.cangxia.ui.theme.iconOutlineColor
+import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
+import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.averageColorOfPixels
 import com.zilo1002.cangxia.ui.theme.themeBackdropInk
@@ -622,6 +625,58 @@ class SplashAndThemeSettingsTest {
         val cfg = UserThemeConfig(base = "warm", textColor = 0xFFFFFFFF.toInt())
         themeBackdropInk(UserTheme.palette(cfg), darkPhotoAvg, .4f)
         assertEquals(0xFFFFFFFF.toInt(), cfg.textColor)
+    }
+
+    @Test
+    fun themeFontOutsideNotesShowsChosenColourLiteralWhileNotesStillFlip() {
+        // 2.5.1.4 真机反馈: 字色自动翻色收窄到笔记内部。笔记外（首页标题等主题字体）选什么显示什么、
+        // 不按底色/纸色翻；笔记内（CangxiaNoteInk 与编辑/阅读的 effectiveTextColor 同口径）仍翻到可读侧。
+        // 存储的 textColor 任何时候不被改写；跟随基础（textColor=null）时外表面就是基础墨色原样。
+        val original = CangxiaPalettes.current
+        try {
+            // White chosen on a light (warm) base: literal outside, flipped dark for note content.
+            val cfgWhite = UserThemeConfig(base = "warm", textColor = 0xFFFFFFFF.toInt())
+            CangxiaPalettes.userPalette = UserTheme.palette(cfgWhite)
+            CangxiaPalettes.select(UserTheme.KEY)
+            assertEquals(Color.White, CangxiaInk)
+            assertEquals(Color.White, CangxiaInkOnThemeBackdrop)
+            assertEquals(Color(0xFF1F1E1D), CangxiaNoteInk)
+            assertEquals(0xFFFFFFFF.toInt(), cfgWhite.textColor)
+
+            // A light preset held literal outside notes, flipped dark inside.
+            val cfgLight = UserThemeConfig(base = "warm", textColor = 0xFFF2D58A.toInt())
+            CangxiaPalettes.userPalette = UserTheme.palette(cfgLight)
+            CangxiaPalettes.select(UserTheme.KEY)
+            assertEquals(Color(0xFFF2D58A), CangxiaInk)
+            assertEquals(Color(0xFFF2D58A), CangxiaInkOnThemeBackdrop)
+            assertEquals(Color(0xFF1F1E1D), CangxiaNoteInk)
+
+            // Dark chosen on a dark (night) base: literal outside, flipped light inside.
+            val cfgDark = UserThemeConfig(base = "night", textColor = 0xFF232323.toInt())
+            CangxiaPalettes.userPalette = UserTheme.palette(cfgDark)
+            CangxiaPalettes.select(UserTheme.KEY)
+            assertEquals(Color(0xFF232323), CangxiaInk)
+            assertEquals(Color(0xFF232323), CangxiaInkOnThemeBackdrop)
+            assertEquals(Color(0xFFFBFAF6), CangxiaNoteInk)
+            assertEquals(0xFF232323.toInt(), cfgDark.textColor)
+
+            // Follow-the-base: no chosen colour — outside shows the base ink literal, inside shows
+            // it readable on the base paper (built-in inks already read there, so unchanged).
+            val followNight = UserTheme.palette(UserThemeConfig(base = "night"))
+            CangxiaPalettes.userPalette = followNight
+            CangxiaPalettes.select(UserTheme.KEY)
+            assertEquals(followNight.ink, CangxiaInk)
+            assertEquals(followNight.ink, CangxiaInkOnThemeBackdrop)
+            assertEquals(followNight.ink, CangxiaNoteInk)
+            val followWarm = UserTheme.palette(UserThemeConfig(base = "warm"))
+            CangxiaPalettes.userPalette = followWarm
+            CangxiaPalettes.select(UserTheme.KEY)
+            assertEquals(followWarm.ink, CangxiaInk)
+            assertEquals(followWarm.ink, CangxiaNoteInk)
+        } finally {
+            CangxiaPalettes.userPalette = original.takeIf { it.key == UserTheme.KEY }
+            CangxiaPalettes.select(original.key)
+        }
     }
 
     @Test

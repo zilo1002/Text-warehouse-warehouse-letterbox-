@@ -75,6 +75,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import kotlinx.coroutines.Dispatchers
@@ -181,7 +182,7 @@ fun PhotoBlock(
             Icon(
                 Icons.Default.Delete,
                 contentDescription = stringResource(R.string.m2_media_delete),
-                tint = CangxiaInk,
+                tint = CangxiaNoteInk,
             )
         }
     }
@@ -286,7 +287,7 @@ fun VideoBlock(
                     } else {
                         stringResource(R.string.m2_media_play)
                     },
-                    tint = CangxiaInk,
+                    tint = CangxiaNoteInk,
                     modifier = Modifier.size(32.dp),
                 )
             }
@@ -305,7 +306,7 @@ fun VideoBlock(
             Icon(
                 Icons.Default.Delete,
                 contentDescription = stringResource(R.string.m2_media_delete),
-                tint = CangxiaInk,
+                tint = CangxiaNoteInk,
             )
         }
     }
@@ -384,7 +385,7 @@ fun GifBlock(
                 .size(36.dp)
                 .background(CangxiaPaper, CircleShape),
         ) {
-            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.m2_media_delete), tint = CangxiaInk)
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.m2_media_delete), tint = CangxiaNoteInk)
         }
     }
     @Suppress("UNUSED_EXPRESSION") tried
@@ -585,7 +586,7 @@ fun MovableBlock(
             }
         }
         IconButton(onClick = onDelete, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(32.dp).background(CangxiaPaper, CircleShape)) {
-            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.m2_media_delete), tint = CangxiaInk, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.m2_media_delete), tint = CangxiaNoteInk, modifier = Modifier.size(18.dp))
         }
     }
     if (showFullScreen) {
@@ -594,7 +595,7 @@ fun MovableBlock(
                 (fullScreenContent ?: content).invoke()
                 fullScreenFile?.let { MediaSaveShareBar(it, Modifier.align(Alignment.BottomCenter)) }
                 IconButton(onClick = { showFullScreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).background(CangxiaPaper, CircleShape)) {
-                    Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)
+                    Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaNoteInk)
                 }
             }
         }

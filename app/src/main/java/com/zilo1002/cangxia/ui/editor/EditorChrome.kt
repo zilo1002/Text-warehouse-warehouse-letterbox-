@@ -49,7 +49,6 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
-import com.zilo1002.cangxia.ui.theme.readableInk
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -74,9 +73,10 @@ internal fun EditorTopBar(
 ) {
     // 2.4.9.7 方案 A: 纸笺极简时顶栏只留返回与焦糖「完成」，其余动作收进右上角菜单（不丢入口）。
     val paperMinimal = CangxiaPalettes.current.isPaperMinimal
-    // 2.4.9.8 字体自动翻色: 顶栏文字（标题、保存）与底色对比不足时显示翻到可读一侧，保存的主题色不变。
-    val displayContentColor = readableInk(contentColor, background)
-    val saveColor = readableInk(if (paperMinimal) CangxiaPalettes.current.accent else CangxiaAccentDark, background)
+    // 2.5.1.4: 编辑页顶栏是界面外表面（非笔记内容），主题字体不再按底色翻色，原样显示;
+    // 图标细描边仍按 background 判定（OutlinedThemeIcon），不受影响。
+    val displayContentColor = contentColor
+    val saveColor = if (paperMinimal) CangxiaPalettes.current.accent else CangxiaAccentDark
     Row(
         modifier = modifier
             .fillMaxWidth()

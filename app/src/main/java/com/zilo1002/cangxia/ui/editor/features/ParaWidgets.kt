@@ -67,6 +67,7 @@ import com.zilo1002.cangxia.data.ParaStyle
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.util.tr
@@ -236,7 +237,7 @@ fun choiceMarkOffsets(text: String): List<Int> {
 fun androidx.compose.ui.graphics.drawscope.DrawScope.paintChoiceMarks(layout: TextLayoutResult?, textColor: androidx.compose.ui.graphics.Color) {
     val l = layout ?: return
     val text = l.layoutInput.text.text
-    val ink = if (textColor == androidx.compose.ui.graphics.Color.Unspecified) CangxiaInk else textColor
+    val ink = if (textColor == androidx.compose.ui.graphics.Color.Unspecified) CangxiaNoteInk else textColor
     for (i in choiceMarkOffsets(text)) {
         // 2.0.3: never let a mark that is being edited away take the app down while drawing.
         if (i !in text.indices) continue
@@ -353,7 +354,7 @@ fun ParaTextField(
 /** Draws a 分割线 across the full width. */
 @Composable
 fun DividerLine(divider: DividerToken, modifier: Modifier = Modifier) {
-    val color = colorOfHex(divider.colorHex, CangxiaInk)
+    val color = colorOfHex(divider.colorHex, CangxiaNoteInk)
     Canvas(modifier.fillMaxWidth().height(24.dp)) {
         val y = size.height / 2
         val stroke = 1.5.dp.toPx()

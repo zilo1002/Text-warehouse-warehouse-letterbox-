@@ -137,6 +137,7 @@ import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
@@ -589,21 +590,22 @@ fun PreviewScreen(
         if (fontColorHex.equals("#1F1E1D", ignoreCase = true) && themeTextColor != null) {
             themeTextColor
         } else if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
-            backgroundTextColor != CangxiaInk
+            backgroundTextColor != CangxiaNoteInk
         ) {
             backgroundTextColor
         } else {
             fontColor
         }
-    // 2.4.9.8: 顶栏实际背景（照片时取 scrim 近似色）——标题文字在它上面翻色，图标看不清时细描边。
+    // 2.5.1.4: 阅读页顶栏是界面外表面，主题字体不再按顶栏底色翻色（图标细描边不变）；
+    // 正文仍走下面 effectiveTextColor 的笔记内翻色。
     val chromeBackground = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground
-    val chromeDisplayColor = com.zilo1002.cangxia.ui.theme.readableInk(chromeColor, chromeBackground)
+    val chromeDisplayColor = chromeColor
     // 2.2.9: whatever colour was chosen, on a dark paper / picture the text turns light (and dark on a light one).
     val effectiveTextColor = com.zilo1002.cangxia.ui.theme.readableInk(
         chosenTextColor,
         if (photoColors != null) (if (photoColors.lightText) Color.Black else Color.White) else pageBackground,
     )
-    val hintColor = if (backgroundTextColor != CangxiaInk) {
+    val hintColor = if (backgroundTextColor != CangxiaNoteInk) {
         backgroundTextColor.copy(alpha = 0.6f)
     } else {
         CangxiaMuted

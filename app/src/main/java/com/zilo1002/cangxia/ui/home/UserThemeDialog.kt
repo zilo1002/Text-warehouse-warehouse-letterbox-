@@ -55,8 +55,6 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
-import com.zilo1002.cangxia.ui.theme.readableInk
-import com.zilo1002.cangxia.ui.theme.themeBackdropInk
 import com.zilo1002.cangxia.ui.theme.themePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
@@ -105,8 +103,10 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
     val palette = UserTheme.palette(cfg, hasImage = picture != null)
     // 2.4.9.8: the preview already wears the theme's own font and its ink flipped for display
     // (a light ink on a light ground shows dark here, while the saved choice stays as picked).
-    val previewInkOnBackground = themeBackdropInk(palette, pictureAverage, cfg.transparency)
-    val previewInkOnPaper = readableInk(palette.ink, palette.paper)
+    // 2.5.1.4: 预览与首页同口径——主题字体在笔记外不再按背景/纸色翻色，预览里选中色原样显示，
+    // 哪怕白字落在浅底上看不清（用户新取舍）；保存值不受影响。
+    val previewInkOnBackground = palette.ink
+    val previewInkOnPaper = palette.ink
     val (previewFontFamily, _) = rememberFontFamily(palette.themeFontKey.ifBlank { "default" })
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(

@@ -36,7 +36,6 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.ICON_OUTLINE_STEP_DP
 import com.zilo1002.cangxia.ui.theme.iconOutlineColor
-import com.zilo1002.cangxia.ui.theme.readableInk
 
 /**
  * 2.4.9.6: the daytime C+E composite (A1910242) landed in code at last, as drawn glyphs.
@@ -85,9 +84,9 @@ internal fun EditorToolButton(
     // 1.8.9: a tool that can't be used right now (上一步 / 下一步 with nothing to undo or redo) is greyed out.
     val shown = if (enabled) tint else tint.copy(alpha = tint.alpha * .32f)
     val shownDetail = if (enabled) detailTint else detailTint.copy(alpha = detailTint.alpha * .32f)
-    // 2.4.9.8 字体自动翻色: the label is text, so on a ground it cannot be read on it flips for display
-    // (the glyph itself keeps its colour and gains a thin outline instead — see EditorToolGlyphIcon).
-    val labelColor = if (enabled && background != null) readableInk(shown, background) else shown
+    // 2.5.1.4: 工具栏字属于编辑页外表面，主题字体不按底色翻色，原样显示；字形仍保留细描边
+    // (EditorToolGlyphIcon)，描边逻辑不受这次收窄影响。
+    val labelColor = shown
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier

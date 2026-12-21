@@ -69,6 +69,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import kotlinx.coroutines.delay
@@ -618,7 +619,7 @@ fun VoicePlayer(
                     } else {
                         stringResource(R.string.m2_media_play)
                     },
-                    tint = CangxiaInk,
+                    tint = CangxiaNoteInk,
                 )
             }
             Column(modifier = Modifier.weight(1f)) {

@@ -23,9 +23,10 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
     val c2 = lerp(palette.paper, palette.background, 0.6f)
     val c3 = lerp(palette.paper, palette.background, 0.85f)
     val c4 = palette.background
-    // 2.4.9.8: a custom-theme ink that cannot be read on the paper flips for display only; the stored
-    // palette colour (and the saved choice behind it) is untouched. Built-in inks never flip.
-    val displayInk = readableInk(palette.ink, palette.paper)
+    // 2.5.1.4: Material defaults (dialogs, menus, settings — every surface outside note content)
+    // take the theme ink literal, with no readability flip; inside a note the editor/reader keep
+    // their own flipped effective colour. The stored choice is untouched either way.
+    val displayInk = palette.ink
     val scheme = if (palette.isDark) {
         darkColorScheme(
             primary = palette.accent,

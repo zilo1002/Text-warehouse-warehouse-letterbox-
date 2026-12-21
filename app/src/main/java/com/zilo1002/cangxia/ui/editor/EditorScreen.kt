@@ -114,6 +114,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.applyClockTime
@@ -1163,7 +1164,7 @@ fun EditorScreen(
             alpha = backgroundColor.alpha,
         )
     } else backgroundColor
-    val fontColor = parseHexColor(fontColorHex, CangxiaInk)
+    val fontColor = parseHexColor(fontColorHex, CangxiaNoteInk)
     // On a dark background the default ink is unreadable, so fall back to
     // the background's own light text colour — unless the user picked a
     // font colour, in which case their choice stands.
@@ -1174,7 +1175,7 @@ fun EditorScreen(
         if (fontColorHex.equals("#1F1E1D", ignoreCase = true) && themeTextColor != null) {
             themeTextColor
         } else if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
-            backgroundTextColor != CangxiaInk
+            backgroundTextColor != CangxiaNoteInk
         ) {
             backgroundTextColor
         } else {
@@ -1185,7 +1186,7 @@ fun EditorScreen(
         chosenTextColor,
         if (photoColors != null) (if (photoColors.lightText) Color.Black else Color.White) else pageBackground,
     )
-    val hintColor = if (backgroundTextColor != CangxiaInk) {
+    val hintColor = if (backgroundTextColor != CangxiaNoteInk) {
         backgroundTextColor.copy(alpha = 0.6f)
     } else {
         CangxiaMuted

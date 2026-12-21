@@ -232,20 +232,27 @@ object CangxiaPalettes {
 val CangxiaBackground get() = CangxiaPalettes.current.background
 val CangxiaPaper get() = CangxiaPalettes.current.paper
 /**
- * 2.4.9.8: the ink as displayed against the theme paper. A custom theme colour that cannot be read on
- * the paper (light on light, dark on dark) flips to the readable side for display; the palette's stored
- * [CangxiaPaletteOption.ink] (and the user's saved choice) never changes. Built-in palettes are far past
- * the threshold, so they display exactly as before.
+ * 2.5.1.4: the theme ink exactly as chosen (or as the base derives it) — displayed as-is on every
+ * surface outside note content: home, cards, menus, settings, dialogs and previews show the saved
+ * colour literal, even when it barely reads on its ground (the user's explicit new rule). The saved
+ * choice is never rewritten here either. Note content keeps its readability flip on [CangxiaNoteInk].
  */
-val CangxiaInk get() = readableInk(CangxiaPalettes.current.ink, CangxiaPalettes.current.paper)
+val CangxiaInk get() = CangxiaPalettes.current.ink
 /**
- * 2.4.9.9: like [CangxiaInk] but for surfaces sitting directly on the theme backdrop and any user
- * picture — home top bar, group headers, empty state (and the settings preview, which computes the
- * same via [themeBackdropInk] for its not-yet-saved picture). Judged against the picture's average
- * colour blended over the base background, so white ink on a dark photo stays white; without a
- * picture it is judged against the base background. Paper/card/dialog surfaces keep [CangxiaInk].
+ * 2.4.9.8, narrowed in 2.5.1.4 to note content only: the ink as displayed inside a note (editor,
+ * reader, and the exports that render the note itself). A colour that cannot be read on the theme
+ * paper (light on light, dark on dark) flips to the readable side for display only; the palette's
+ * stored [CangxiaPaletteOption.ink] (and the user's saved choice) never changes. Built-in palettes
+ * are far past the threshold, so they display exactly as before.
  */
-val CangxiaInkOnThemeBackdrop get() = UserTheme.backdropInk()
+val CangxiaNoteInk get() = readableInk(CangxiaPalettes.current.ink, CangxiaPalettes.current.paper)
+/**
+ * 2.5.1.4: home top bar, group headers and the empty state sit on the theme backdrop (+ user
+ * picture), but the theme font no longer follows the ground — it shows the chosen ink literal,
+ * exactly like [CangxiaInk] (2.4.9.9's backdrop judgement now applies only inside notes, via
+ * [UserTheme.backdropInk] / [themeBackdropInk] where note content itself is concerned).
+ */
+val CangxiaInkOnThemeBackdrop get() = CangxiaPalettes.current.ink
 val CangxiaMuted get() = CangxiaPalettes.current.muted
 val CangxiaAccent get() = CangxiaPalettes.current.accent
 val CangxiaAccentDark get() = CangxiaPalettes.current.accentDark
