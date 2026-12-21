@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1590,38 +1591,10 @@ fun EditorScreen(
                             // page keeps its 16 dp top margin here.
                             .padding(top = if (rulingSpec != null) 16.dp else 0.dp),
                     ) {
-                        bodySegments.forEachIndexed { segmentIndex, segment ->
-                            val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
-                            val divider = segment.divider
-                            if (divider != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
-                                EditorDividerBlock(
-                                    divider = divider,
-                                    selected = selectedDivider == segment.start,
-                                    onSelect = { selectedDivider = if (selectedDivider == segment.start) null else segment.start },
-                                    onDelete = { removeDivider(segment.start, segment.endExclusive) },
-                                )
-                            } else if (inlineItem != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
-                                val attachmentIndex = attachments.indexOfFirst { it.anchorId == inlineItem.anchorId }
-                                EditorAttachmentBlock(
-                                    item = inlineItem,
-                                    onDelete = { removeAttachment(attachmentIndex) },
-                                    onTransformChange = { scale, rotation, x, y ->
-                                        attachments.getOrNull(attachmentIndex)?.let { current ->
-                                            attachments[attachmentIndex] = current.copy(
-                                                scale = scale, rotation = rotation, offsetX = x, offsetY = y,
-                                            )
-                                        }
-                                    },
-                                    onLayoutChange = { layout ->
-                                        attachments.getOrNull(attachmentIndex)?.let { current -> attachments[attachmentIndex] = current.copy(layout = layout) }
-                                    },
-                                    captionColor = effectiveTextColor.copy(alpha = .72f),
-                                    selected = selectedMedia == inlineItem.mediaKey,
-                                    onSelect = { selectedMedia = inlineItem.mediaKey },
-                                    onDeselect = { selectedMedia = null },
-                                    onPositioned = { mediaCoordinates[inlineItem.mediaKey] = it },
-                                )
-                            } else {
+                        // 2.5.1.2: one text segment field and one inline media block, shared by the
+                        // plain stack and the wrap pairings below, same field key / tracker / block as before.
+                        @Composable
+                        fun SegmentTextField(segmentIndex: Int, segment: com.zilo1002.cangxia.data.InlineMediaSegment) {
                                 val shownText = segment.text ?: segment.token.orEmpty()
                                 val sourceStart = segment.start.coerceIn(0, bodyState.text.length)
                                 val sourceEnd = segment.endExclusive.coerceIn(sourceStart, bodyState.text.length)
@@ -1693,7 +1666,76 @@ fun EditorScreen(
                                         },
                                     )
                                 }
+                        }
+                        @Composable
+                        fun SegmentMedia(item: EditorAttachment, fillWidth: Boolean) {
+                                val attachmentIndex = attachments.indexOfFirst { it.anchorId == item.anchorId }
+                                EditorAttachmentBlock(
+                                    item = item,
+                                    onDelete = { removeAttachment(attachmentIndex) },
+                                    onTransformChange = { scale, rotation, x, y ->
+                                        attachments.getOrNull(attachmentIndex)?.let { current ->
+                                            attachments[attachmentIndex] = current.copy(
+                                                scale = scale, rotation = rotation, offsetX = x, offsetY = y,
+                                            )
+                                        }
+                                    },
+                                    onLayoutChange = { layout ->
+                                        attachments.getOrNull(attachmentIndex)?.let { current -> attachments[attachmentIndex] = current.copy(layout = layout) }
+                                    },
+                                    captionColor = effectiveTextColor.copy(alpha = .72f),
+                                    selected = selectedMedia == item.mediaKey,
+                                    onSelect = { selectedMedia = item.mediaKey },
+                                    onDeselect = { selectedMedia = null },
+                                    onPositioned = { mediaCoordinates[item.mediaKey] = it },
+                                    fillWidth = fillWidth,
+                                )
+                        }
+                        var segmentIndex = 0
+                        while (segmentIndex < bodySegments.size) {
+                            val segment = bodySegments[segmentIndex]
+                            val inlineItem = segment.anchorId?.let { attachmentsByAnchor[it] }
+                            val divider = segment.divider
+                            val pairedText = bodySegments.getOrNull(segmentIndex + 1)
+                                ?.takeIf { it.anchorId == null && it.divider == null }
+                            // 2.5.1.2 Word-style wrap pairing (same MediaWrapLayout judgement as the reader):
+                            // a picture/GIF pairs with the text right after it. BEHIND puts the text over the
+                            // dimmed picture on the lines it occupies; BESIDE (shrunk INLINE / SQUARE / TIGHT)
+                            // puts the text beside it on the same row (right-aligned picture: text on its left).
+                            val pairing = if (inlineItem != null && pairedText != null && inlineItem.kind in setOf("photo", "gif")) {
+                                com.zilo1002.cangxia.data.MediaWrapLayout.pairing(inlineItem.layout)
+                            } else com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED
+                            if (divider != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                EditorDividerBlock(
+                                    divider = divider,
+                                    selected = selectedDivider == segment.start,
+                                    onSelect = { selectedDivider = if (selectedDivider == segment.start) null else segment.start },
+                                    onDelete = { removeDivider(segment.start, segment.endExclusive) },
+                                )
+                            } else if (inlineItem != null && pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BEHIND) {
+                                Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                    SegmentMedia(inlineItem, fillWidth = false)
+                                    SegmentTextField(segmentIndex + 1, pairedText!!)
+                                }
+                            } else if (inlineItem != null && pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE) {
+                                val frac = com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(inlineItem.layout) ?: 0.5f
+                                Row(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                    if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {
+                                        Box(Modifier.weight((1f - frac).coerceAtLeast(0.2f))) { SegmentTextField(segmentIndex + 1, pairedText!!) }
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                    } else {
+                                        Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                        Spacer(Modifier.width(8.dp))
+                                        Box(Modifier.weight((1f - frac).coerceAtLeast(0.2f))) { SegmentTextField(segmentIndex + 1, pairedText!!) }
+                                    }
+                                }
+                            } else if (inlineItem != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                SegmentMedia(inlineItem, fillWidth = false)
+                            } else {
+                                SegmentTextField(segmentIndex, segment)
                             }
+                            segmentIndex += if (pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED) 1 else 2
                         }
                     }
                 }

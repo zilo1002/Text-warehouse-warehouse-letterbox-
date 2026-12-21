@@ -125,6 +125,10 @@ fun LaidOutMedia(
     rotation: Float = 0f,
     /** 1.6.7: drawn over the picture, inside its clip (magnifier, selection outline, toolbar anchor). */
     overlay: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? = null,
+    /** 2.5.1.2: fill the layout cell given by the caller (a wrap pairing column) instead of
+     *  shrinking again by [MediaLayout.widthFraction] on top of it. The saved layout itself
+     *  is untouched — toolbar and sheet still see the real spec. */
+    fillWidth: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val bleed = LocalMediaBleed.current
@@ -155,7 +159,7 @@ fun LaidOutMedia(
         }
         val tap = if (onTap != null) Modifier.pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) } else Modifier
         val turned = if (rotation != 0f) Modifier.graphicsLayer { rotationZ = rotation } else Modifier
-        Column(Modifier.fillMaxWidth(if (spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).then(turned).then(framed)) {
+        Column(Modifier.fillMaxWidth(if (fillWidth || spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).then(turned).then(framed)) {
             Box(Modifier.fillMaxWidth().clip(shape).then(tap)) {
                 content()
                 overlay?.invoke(this)
@@ -172,7 +176,7 @@ fun LaidOutMedia(
             Text(
                 spec.caption, color = captionColor, fontSize = 13.sp,
                 textAlign = when (spec.align) { MediaAlign.LEFT -> TextAlign.Start; MediaAlign.RIGHT -> TextAlign.End; else -> TextAlign.Center },
-                modifier = Modifier.fillMaxWidth(if (spec.align == MediaAlign.BLEED || spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).padding(top = 6.dp, start = 4.dp, end = 4.dp),
+                modifier = Modifier.fillMaxWidth(if (fillWidth || spec.align == MediaAlign.BLEED || spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).padding(top = 6.dp, start = 4.dp, end = 4.dp),
             )
         }
     }
@@ -399,12 +403,35 @@ fun FullscreenVideoPlayer(fileName: String, onDismiss: () -> Unit) {
     }
 }
 
-/** 2.5.1.1: full-screen GIF viewer (the GIF keeps playing, black around it). */
+/** 2.5.1.1: full-screen GIF viewer (the GIF keeps playing, black around it).
+ *  2.5.1.2: pinch to zoom (1–5×), drag to pan while zoomed, double tap toggles 1×/2.5×,
+ *  like the photo viewer; the download/share bar and ✕ stay on top. */
 @Composable
 fun FullscreenGifViewer(fileName: String, onDismiss: () -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            GifBlock(fileName = fileName, onDelete = null, fullScreen = true)
+            Box(
+                Modifier.fillMaxSize()
+                    .pointerInput(fileName) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 5f)
+                            offset = if (scale == 1f) Offset.Zero else offset + pan
+                        }
+                    }
+                    .pointerInput(fileName) {
+                        detectTapGestures(onDoubleTap = { scale = if (scale > 1f) 1f else 2.5f; offset = Offset.Zero })
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GifBlock(fileName = fileName, onDelete = null, fullScreen = true)
+                }
+            }
             MediaSaveShareBar(fileName, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
             IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp).background(CangxiaPaper, CircleShape)) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.close_fullscreen), tint = CangxiaInk)

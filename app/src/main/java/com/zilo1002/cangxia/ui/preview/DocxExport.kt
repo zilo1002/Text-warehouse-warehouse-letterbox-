@@ -36,7 +36,9 @@ object DocxExport {
     /** One piece of the document. */
     sealed class Block {
         data class Para(val text: String, val bold: Boolean = false, val title: Boolean = false, val label: String? = null, val keepNext: Boolean = false) : Block()
-        data class Picture(val bytes: ByteArray, val png: Boolean, val widthPx: Int, val heightPx: Int) : Block()
+        /** [gif] (2.5.1.2): the bytes are the ORIGINAL animated GIF file, embedded as-is so Word
+         *  plays it; pictures stay re-encoded png/jpeg stills. */
+        data class Picture(val bytes: ByteArray, val png: Boolean, val widthPx: Int, val heightPx: Int, val gif: Boolean = false) : Block()
         object Divider : Block()
     }
 
@@ -63,8 +65,10 @@ object DocxExport {
                 seg.anchorId != null -> {
                     val a = byAnchor[seg.anchorId] ?: continue
                     when (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(a.kind, a.path)) {
-                        // 2.5.1.1: a GIF joins the pictures here and is written as its first frame (static).
-                        "photo", "drawing", "gif" -> picture(context, a.path)?.let { out += it }
+                        // 2.5.1.2: a GIF is embedded as its original animated file (Word plays it);
+                        // a file whose header is not a GIF falls back to the static first frame.
+                        "photo", "drawing" -> picture(context, a.path)?.let { out += it }
+                        "gif" -> (gifPicture(context, a.path) ?: picture(context, a.path))?.let { out += it }
                         "video" -> out += Block.Para(tr(R.string.docx_video))
                         "voice" -> out += Block.Para(tr(R.string.docx_voice))
                     }
@@ -84,6 +88,26 @@ object DocxExport {
         }
         return out
     }
+
+/** Logical screen size from a GIF header (the size Word lays the picture out at), or null when
+     *  [bytes] is not a GIF87a/GIF89a file with a positive size. Pure, unit-tested. */
+    fun gifSize(bytes: ByteArray): Pair<Int, Int>? {
+        if (bytes.size < 13) return null
+        val head = String(bytes, 0, 6, Charsets.US_ASCII)
+        if (head != "GIF87a" && head != "GIF89a") return null
+        fun le(off: Int) = (bytes[off].toInt() and 0xFF) or ((bytes[off + 1].toInt() and 0xFF) shl 8)
+        val w = le(6); val h = le(8)
+        return if (w > 0 && h > 0) w to h else null
+    }
+
+    /** The original GIF file as a [Block.Picture] (no decode, no re-encode), laid out at its header size. */
+    private fun gifPicture(context: Context, name: String): Block.Picture? = runCatching {
+        val file = MediaFiles.file(context, name)
+        if (!file.isFile) return null
+        val bytes = file.readBytes()
+        val (w, h) = gifSize(bytes) ?: return null
+        Block.Picture(bytes, png = false, widthPx = w, heightPx = h, gif = true)
+    }.getOrNull()
 
     private fun picture(context: Context, name: String): Block.Picture? = runCatching {
         val file = MediaFiles.file(context, name)
@@ -193,6 +217,7 @@ object DocxExport {
                 "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
                 "<Default Extension=\"png\" ContentType=\"image/png\"/>" +
                 "<Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/>" +
+                "<Default Extension=\"gif\" ContentType=\"image/gif\"/>" +
                 "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>" +
                 "</Types>")
             put("_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
@@ -202,7 +227,7 @@ object DocxExport {
             put("word/document.xml", documentXml(blocks))
             val rels = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
             pictures.forEachIndexed { i, p ->
-                val name = "image${i + 1}.${if (p.png) "png" else "jpeg"}"
+                val name = "image${i + 1}.${when { p.gif -> "gif"; p.png -> "png"; else -> "jpeg" }}"
                 rels.append("<Relationship Id=\"rIdImg${i + 1}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/$name\"/>")
                 put("word/media/$name", p.bytes)
             }

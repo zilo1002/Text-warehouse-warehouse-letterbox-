@@ -70,7 +70,15 @@ object NoteWeatherStore {
         return NoteWeather(word, temp)
     }
 
+/** 2.5.1.2: the group's representative date (yyyy-MM-dd) — the newest note's local date, the
+     *  day whose weather the device line shows; null for an empty group. Pure. */
+    fun representativeDateIso(notes: List<Note>, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? =
+        notes.maxByOrNull { it.createdAt }?.let {
+            java.time.Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate().toString()
+        }
+
     /** Best-effort one-day archive lookup. Call off the main thread; null on any failure. */
+
     fun fetchArchive(lat: Double, lng: Double, dateIso: String): NoteWeather? {
         if (lat == 0.0 && lng == 0.0) return null
         val url = "https://archive-api.open-meteo.com/v1/archive?latitude=$lat&longitude=$lng&start_date=$dateIso&end_date=$dateIso&daily=weather_code,temperature_2m_max&timezone=auto"
@@ -123,8 +131,11 @@ object NoteWeatherStore {
 /** Per-date device-weather cache in SharedPreferences, keyed by date + rounded coordinates. */
 object DeviceWeatherCache {
     private const val PREFS = "cangxia_preferences"
-    private fun key(lat: Double, lng: Double, dateIso: String): String =
+    /** Cache key for one coordinate+date weather entry (rounded to ~100 m; pure). */
+    fun keyFor(lat: Double, lng: Double, dateIso: String): String =
         "device_weather_" + dateIso + "@" + String.format(Locale.US, "%.3f,%.3f", lat, lng)
+
+    private fun key(lat: Double, lng: Double, dateIso: String): String = keyFor(lat, lng, dateIso)
 
     fun get(context: Context, lat: Double, lng: Double, dateIso: String): NoteWeather? {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key(lat, lng, dateIso), null) ?: return null

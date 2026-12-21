@@ -46,6 +46,32 @@ enum class MediaWrap(val key: String) {
     companion object { fun of(key: String) = values().firstOrNull { it.key == key } }
 }
 
+/** 2.5.1.2: how the text segment after a picture/GIF pairs with it (Word 环绕 semantics, reduced to the
+ * segment model): BESIDE text sits in the column next to the media, BEHIND text is drawn over the
+ * media's rows, STACKED keeps the old block order (media row, then text below). Pure, unit-tested;
+ * the editor (editable) and the reader (display) both consume this one decision. */
+object MediaWrapLayout {
+    enum class Pairing { BESIDE, BEHIND, STACKED }
+
+    /** Width fraction the media column takes when the following text sits beside it, or null when it stacks.
+     *  INLINE only pairs once shrunk (a full-width inline block pushes the following text below it);
+     *  SQUARE / TIGHT always pair, clamped to [.25,.75] (a FILL picture takes three quarters). */
+    fun besideFraction(layout: MediaLayout): Float? = when (layout.wrap) {
+        MediaWrap.INLINE -> layout.widthFraction.takeIf { it < 0.99f }
+        MediaWrap.SQUARE, MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.25f, 0.75f)
+        else -> null
+    }
+
+    fun pairing(layout: MediaLayout): Pairing = when {
+        layout.wrap == MediaWrap.BEHIND -> Pairing.BEHIND
+        besideFraction(layout) != null -> Pairing.BESIDE
+        else -> Pairing.STACKED
+    }
+
+    /** A right-aligned picture keeps the text on its left, like Word's right-side wrap. */
+    fun mediaOnRight(layout: MediaLayout): Boolean = layout.align == MediaAlign.RIGHT
+}
+
 enum class MediaFrame(val key: String) {
     NONE("n"),
     /** Thin 1dp line around the picture. */

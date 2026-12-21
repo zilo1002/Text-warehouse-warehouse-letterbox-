@@ -81,4 +81,25 @@ class MediaToolsTest {
         assertEquals(MediaAlign.RIGHT, MediaLayout.parse(extra).align)
         assertEquals(105f, MediaTools.rotationFromExtra(extra), 0f)
     }
+
+@Test
+    fun dragFactorScalesWithDownRightDistanceAndClamps() {
+        assertEquals(1f, MediaTools.dragFactor(0f, 0f), 0f)
+        assertEquals(2f, MediaTools.dragFactor(140f, 140f), 0.001f)
+        assertEquals(0.5f, MediaTools.dragFactor(-70f, -70f), 0.001f)
+        assertEquals(2.8f, MediaTools.dragFactor(10000f, 0f), 0f)
+        assertEquals(0.35f, MediaTools.dragFactor(-10000f, 0f), 0f)
+        assertEquals(1f, MediaTools.dragFactor(Float.NaN, 10f), 0f)
+        assertEquals(1f, MediaTools.dragFactor(10f, Float.POSITIVE_INFINITY), 0f)
+    }
+
+    @Test
+    fun pinchCumulativeClampsEachEventBeforeMultiplying() {
+        assertEquals(1.5f, MediaTools.pinchCumulative(1f, 1.5f), 0f)
+        assertEquals(4f, MediaTools.pinchCumulative(2f, 10f), 0f)
+        assertEquals(1f, MediaTools.pinchCumulative(2f, 0.01f), 0f)
+        assertEquals(2f, MediaTools.pinchCumulative(2f, Float.NaN), 0f)
+        assertTrue(MediaTools.pinchCumulative(Float.NaN, 1.5f).isNaN())
+        assertEquals(2f, MediaTools.pinchCumulative(2f, Float.POSITIVE_INFINITY), 0f)
+    }
 }

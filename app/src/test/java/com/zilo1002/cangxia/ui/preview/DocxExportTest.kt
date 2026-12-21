@@ -1,6 +1,7 @@
 package com.zilo1002.cangxia.ui.preview
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -51,5 +52,42 @@ class DocxExportTest {
         val xml = DocxExport.documentXml(blocks)
         assertEquals(2, Regex("<w:pageBreakBefore/>").findAll(xml).count())
         assertTrue(h2 > h1)
+    }
+
+private fun gifBytes(magic: String, w: Int, h: Int): ByteArray {
+        val head = magic.toByteArray(Charsets.US_ASCII)
+        val size = byteArrayOf((w and 0xFF).toByte(), ((w shr 8) and 0xFF).toByte(), (h and 0xFF).toByte(), ((h shr 8) and 0xFF).toByte())
+        return head + size + byteArrayOf(0, 0, 0) + byteArrayOf(1, 2, 3)
+    }
+
+    @Test
+    fun gifSizeReadsTheLogicalScreenSizeAndRejectsNonGifs() {
+        assertEquals(320 to 240, DocxExport.gifSize(gifBytes("GIF89a", 320, 240)))
+        assertEquals(16 to 16, DocxExport.gifSize(gifBytes("GIF87a", 16, 16)))
+        assertNull(DocxExport.gifSize(byteArrayOf(1, 2, 3)))
+        assertNull(DocxExport.gifSize(gifBytes("GIF89a", 0, 240)))
+        assertNull(DocxExport.gifSize(byteArrayOf(0x89.toByte(), 0x50.toByte()) + ByteArray(20)))
+    }
+
+    @Test
+    fun gifPicturesEmbedTheOriginalFileAsGif() {
+        val gif = gifBytes("GIF89a", 48, 48)
+        val gifBlocks = listOf(
+            DocxExport.Block.Para("before"),
+            DocxExport.Block.Picture(gif, png = false, widthPx = 48, heightPx = 48, gif = true),
+        )
+        val out = ByteArrayOutputStream()
+        DocxExport.write(gifBlocks, out)
+        val entries = HashMap<String, ByteArray>()
+        ZipInputStream(ByteArrayInputStream(out.toByteArray())).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries[entry.name] = zip.readBytes()
+            }
+        }
+        assertTrue(entries.containsKey("word/media/image1.gif"))
+        assertTrue(entries.getValue("word/media/image1.gif").contentEquals(gif))
+        assertTrue(String(entries.getValue("[Content_Types].xml"), Charsets.UTF_8).contains("image/gif"))
+        assertTrue(DocxExport.documentXml(gifBlocks).contains("r:embed=\"rIdImg1\""))
     }
 }

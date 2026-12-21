@@ -230,18 +230,46 @@ fun HomeScreen(
             pendingUpdateVersion = null
         }
     }
-    // 2.5.1.1 timeline phone place: refreshed only when the settings switch is on (that switch is
-    // also the only place permission is asked). Re-read the switch when settings closes.
+    // 2.5.1.1 timeline phone place: refreshed only when the settings switch is on. 2.5.1.2: the
+    // timeline header carries a visible chooser row (the settings switch alone left the weather/
+    // place line undiscoverable in 2.5.1.1) — 手机定位 (asked only when the writer taps it) or a
+    // hand-typed place; manual wins while chosen. Re-read switch + choice when settings closes.
     var timelineSyncEnabled by remember { mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(context)) }
     var deviceTimelinePlace by remember { mutableStateOf<com.zilo1002.cangxia.data.PhotoLocation?>(null) }
-    LaunchedEffect(settingsOpen) {
-        if (!settingsOpen) timelineSyncEnabled = com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(context)
+    var timelinePlaceChoice by remember { mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)) }
+    var placeChooserOpen by remember { mutableStateOf(false) }
+    var placeManualOpen by remember { mutableStateOf(false) }
+    var placeManualText by remember { mutableStateOf("") }
+    var placeManualError by remember { mutableStateOf<String?>(null) }
+    var placeManualBusy by remember { mutableStateOf(false) }
+    val timelinePlacePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.any { it }) {
+            com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, true)
+            timelineSyncEnabled = true
+            timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+        } else {
+            com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, false)
+            timelineSyncEnabled = false
+            timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+            android.widget.Toast.makeText(context, tr(R.string.timeline_place_denied), android.widget.Toast.LENGTH_LONG).show()
+        }
     }
-    LaunchedEffect(timelineSyncEnabled) {
+    LaunchedEffect(settingsOpen) {
+        if (!settingsOpen) {
+            timelineSyncEnabled = com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(context)
+            timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+        }
+    }
+    LaunchedEffect(timelineSyncEnabled, timelinePlaceChoice.source) {
         deviceTimelinePlace = if (timelineSyncEnabled) {
             withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.DevicePlaceStore.refresh(context) }
         } else null
     }
+    val effectiveTimelinePlace = com.zilo1002.cangxia.data.TimelinePlaceLogic.effective(
+        timelinePlaceChoice, deviceTimelinePlace, timelineSyncEnabled,
+    )
     var selectionMode by rememberSaveable { mutableStateOf(false) }
     var selectedNoteIds by rememberSaveable(stateSaver = SelectedNoteIdsSaver) { mutableStateOf<Set<Long>>(emptySet()) }
     // 2.2.6: in multi-select the system back key / gesture leaves selection (clears it, stays on the list); the bar has ✘ at its top left.
@@ -399,6 +427,94 @@ fun HomeScreen(
                 }) { Text(tr(R.string.clear_cache_action)) }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { clearCacheSize = null }) { Text(tr(R.string.cancel)) } },
+        )
+    }
+    // 2.5.1.2: timeline weather/place source chooser, opened only by tapping the timeline header
+    // row (never on entering the timeline). Phone location asks its permission only here, on tap.
+    if (placeChooserOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { placeChooserOpen = false },
+            title = { Text(tr(R.string.timeline_place_chooser_title)) },
+            text = {
+                Column {
+                    androidx.compose.material3.TextButton(onClick = {
+                        placeChooserOpen = false
+                        if (com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) {
+                            com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, true)
+                            timelineSyncEnabled = true
+                            timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+                        } else {
+                            timelinePlacePermissionLauncher.launch(
+                                arrayOf(
+                                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                ),
+                            )
+                        }
+                    }) { Text(tr(R.string.timeline_place_use_device)) }
+                    androidx.compose.material3.TextButton(onClick = {
+                        placeChooserOpen = false
+                        placeManualError = null
+                        placeManualOpen = true
+                    }) { Text(tr(R.string.timeline_place_use_manual)) }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { placeChooserOpen = false }) { Text(tr(R.string.cancel)) }
+            },
+        )
+    }
+    if (placeManualOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { if (!placeManualBusy) placeManualOpen = false },
+            title = { Text(tr(R.string.timeline_place_manual_title)) },
+            text = {
+                Column {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = placeManualText,
+                        onValueChange = { placeManualText = it; placeManualError = null },
+                        label = { Text(tr(R.string.timeline_place_manual_hint)) },
+                        singleLine = true,
+                        isError = placeManualError != null,
+                        enabled = !placeManualBusy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    placeManualError?.let { error ->
+                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val typed = placeManualText.trim()
+                    if (typed.isEmpty()) {
+                        placeManualError = tr(R.string.timeline_place_manual_empty)
+                    } else if (!placeManualBusy) {
+                        placeManualBusy = true
+                        scope.launch {
+                            val outcome = withContext(Dispatchers.IO) {
+                                com.zilo1002.cangxia.data.DevicePlaceStore.geocodeName(context, typed)
+                            }
+                            placeManualBusy = false
+                            when (outcome) {
+                                is com.zilo1002.cangxia.data.DevicePlaceStore.GeocodeOutcome.Found -> {
+                                    com.zilo1002.cangxia.data.DevicePlaceStore.chooseManual(context, outcome.place)
+                                    timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+                                    placeManualOpen = false
+                                    placeManualText = ""
+                                }
+                                com.zilo1002.cangxia.data.DevicePlaceStore.GeocodeOutcome.NotFound ->
+                                    placeManualError = tr(R.string.timeline_place_geo_failed)
+                                com.zilo1002.cangxia.data.DevicePlaceStore.GeocodeOutcome.Unavailable ->
+                                    placeManualError = tr(R.string.timeline_place_geo_unavailable)
+                            }
+                        }
+                    }
+                }) { Text(tr(R.string.timeline_place_choose)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { if (!placeManualBusy) placeManualOpen = false }) { Text(tr(R.string.cancel)) }
+            },
         )
     }
     if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsScreen(onDismiss = { splashOpen = false })
@@ -789,6 +905,68 @@ fun HomeScreen(
                         // 2.5.1.1: 年/月/日 lives in a small menu at the row's top-right (persisted via
                         // TimelineGranularityPreference); every mode keeps the reference entry shape below
                         // and only the group header changes (今天/昨天, 1~12月, 今年/去年/短或全年份).
+                        // 2.5.1.2: the reference header in the circled area above the first group —
+                        // today's big date with its festival/solar-term name, then the weather+place
+                        // line (chosen source, else today's notes' own cache, else a tappable prompt).
+                        item(key = "timeline-today") {
+                            val todayDate = LocalDate.now(ZoneId.systemDefault())
+                            val todayFestival = com.zilo1002.cangxia.data.FestivalCalendar.festivalOn(todayDate)
+                            var todayDeviceLine by remember(effectiveTimelinePlace?.lat, effectiveTimelinePlace?.lng, effectiveTimelinePlace?.name) {
+                                mutableStateOf<String?>(null)
+                            }
+                            LaunchedEffect(effectiveTimelinePlace?.lat, effectiveTimelinePlace?.lng, effectiveTimelinePlace?.name) {
+                                val place = effectiveTimelinePlace ?: run { todayDeviceLine = null; return@LaunchedEffect }
+                                val dateIso = todayDate.toString()
+                                val weather = com.zilo1002.cangxia.data.DeviceWeatherCache.get(context, place.lat, place.lng, dateIso)
+                                    ?: withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.NoteWeatherStore.fetchArchive(place.lat, place.lng, dateIso) }
+                                        ?.also { com.zilo1002.cangxia.data.DeviceWeatherCache.put(context, place.lat, place.lng, dateIso, it) }
+                                todayDeviceLine = com.zilo1002.cangxia.data.NoteWeatherStore.deviceLine(
+                                    com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(place.lat, place.lng, place.name),
+                                    weather,
+                                )
+                            }
+                            val todayFallback = remember(visibleNotes) {
+                                com.zilo1002.cangxia.data.NoteWeatherStore.groupLine(
+                                    visibleNotes.filter {
+                                        Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate() == todayDate
+                                    },
+                                )
+                            }
+                            val todayLine = todayDeviceLine ?: todayFallback
+                            Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        todayDate.formatAs(DateStyle.MONTH_DAY),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = CangxiaInkOnThemeBackdrop,
+                                    )
+                                    if (todayFestival != null) {
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            tr(todayFestival.labelRes),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = CangxiaMuted,
+                                            modifier = Modifier.padding(bottom = 4.dp),
+                                        )
+                                    }
+                                }
+                                if (todayLine != null) {
+                                    Text(
+                                        todayLine,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = CangxiaMuted,
+                                        modifier = Modifier.padding(top = 2.dp).clickable { placeChooserOpen = true },
+                                    )
+                                } else {
+                                    Text(
+                                        tr(R.string.timeline_place_not_set),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = CangxiaAccent,
+                                        modifier = Modifier.padding(top = 2.dp).clickable { placeChooserOpen = true },
+                                    )
+                                }
+                            }
+                        }
                         item(key = "timeline-granularity") {
                             var granularityMenuOpen by remember { mutableStateOf(false) }
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -826,7 +1004,8 @@ fun HomeScreen(
                             item(key = "timeline-head-${group.key}") {
                                 TimelineGroupHeader(
                                     group = group,
-                                    devicePlace = if (timelineSyncEnabled) deviceTimelinePlace else null,
+                                    devicePlace = effectiveTimelinePlace,
+                                    showFestival = timelineGranularity == TimelineGranularity.DAY,
                                 )
                             }
                             items(group.notes, key = { "timeline-${group.key}-${it.id}" }) { note ->
@@ -933,13 +1112,12 @@ fun HomeScreen(
  *  weather is looked up for the group's representative date and cached per date. Otherwise the
  *  first weathered / located note in the group supplies the line; with neither, the line is omitted. */
 @Composable
-private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.cangxia.data.PhotoLocation?) {
+private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.cangxia.data.PhotoLocation?, showFestival: Boolean = false) {
     val context = LocalContext.current
     var deviceLine by remember(group.key, devicePlace?.lat, devicePlace?.lng, devicePlace?.name) { mutableStateOf<String?>(null) }
     LaunchedEffect(group.key, devicePlace?.lat, devicePlace?.lng, devicePlace?.name) {
         val place = devicePlace ?: run { deviceLine = null; return@LaunchedEffect }
-        val representative = group.notes.maxByOrNull { it.createdAt } ?: return@LaunchedEffect
-        val dateIso = Instant.ofEpochMilli(representative.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+        val dateIso = com.zilo1002.cangxia.data.NoteWeatherStore.representativeDateIso(group.notes) ?: return@LaunchedEffect
         val weather = com.zilo1002.cangxia.data.DeviceWeatherCache.get(context, place.lat, place.lng, dateIso)
             ?: withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.NoteWeatherStore.fetchArchive(place.lat, place.lng, dateIso) }
                 ?.also { com.zilo1002.cangxia.data.DeviceWeatherCache.put(context, place.lat, place.lng, dateIso, it) }
@@ -950,11 +1128,30 @@ private fun TimelineGroupHeader(group: TimelineGroup, devicePlace: com.zilo1002.
     }
     val line = deviceLine ?: com.zilo1002.cangxia.data.NoteWeatherStore.groupLine(group.notes)
     Column(Modifier.padding(top = 12.dp, bottom = 6.dp)) {
-        Text(
-            trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size),
-            style = MaterialTheme.typography.titleMedium,
-            color = CangxiaInkOnThemeBackdrop,
-        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size),
+                style = MaterialTheme.typography.titleMedium,
+                color = CangxiaInkOnThemeBackdrop,
+            )
+            if (showFestival) {
+                val repDate = remember(group.key) {
+                    group.notes.maxByOrNull { it.createdAt }?.let {
+                        Instant.ofEpochMilli(it.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                    }
+                }
+                val fest = repDate?.let { com.zilo1002.cangxia.data.FestivalCalendar.festivalOn(it) }
+                if (fest != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        tr(fest.labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = CangxiaMuted,
+                        modifier = Modifier.padding(bottom = 2.dp),
+                    )
+                }
+            }
+        }
         if (line != null) {
             Text(line, style = MaterialTheme.typography.bodySmall, color = CangxiaMuted, modifier = Modifier.padding(top = 2.dp))
         }
@@ -1057,6 +1254,21 @@ private fun TimelineNoteRow(
                 Text(
                     tags.joinToString(" ") { "#$it" },
                     style = MaterialTheme.typography.labelMedium,
+                    color = CangxiaMuted,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            // 2.5.1.2: this note's own saved place/weather, small under its tags (the phone's
+            // current weather is never read as this note's — that only lives in the headers).
+            val ownLine = remember(note.id, note.locationLat, note.locationLng, note.locationName, note.weatherText, note.weatherTempC) {
+                com.zilo1002.cangxia.data.NoteWeatherStore.groupLine(listOf(note))
+            }
+            if (ownLine != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    ownLine,
+                    style = MaterialTheme.typography.labelSmall,
                     color = CangxiaMuted,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

@@ -81,6 +81,22 @@ object MediaTools {
         return out
     }
 
+/** 2.5.1.2: one-finger drag sizing factor from the drag distance (px, down-right bigger,
+     *  up-left smaller) measured from where the finger landed; clamped, garbage reads as no
+     *  change. The editor gesture and its tests share this one definition. */
+    fun dragFactor(dx: Float, dy: Float): Float {
+        val s = dx + dy
+        if (s.isNaN() || s.isInfinite()) return 1f
+        return (1f + s / 280f).coerceIn(0.35f, 2.8f)
+    }
+
+    /** 2.5.1.2: one pinch event's zoom folded into the gesture's cumulative factor (each
+     *  event's spread ratio clamped to [0.5, 2] before multiplying, as before). */
+    fun pinchCumulative(current: Float, zoom: Float): Float {
+        if (current.isNaN() || current.isInfinite() || zoom.isNaN() || zoom.isInfinite()) return current
+        return current * zoom.coerceIn(0.5f, 2f)
+    }
+
     fun canMoveLeft(layout: MediaLayout): Boolean = layout.align != MediaAlign.LEFT
     fun canMoveRight(layout: MediaLayout): Boolean = layout.align != MediaAlign.RIGHT
 

@@ -108,4 +108,26 @@ class MediaLayoutTest {
         assertEquals(MediaAlign.RIGHT, MediaLayout.parse(second).align)
         assertEquals("|anchor=0123456789ab", MediaLayout.strip(second))
     }
+
+@Test
+    fun wrapPairingSharesOneJudgementForEditorAndReader() {
+        // Shrunk INLINE pairs beside; full-width INLINE stacks (the text goes below, as before).
+        val shrunkInline = MediaLayout(align = MediaAlign.LEFT, widthPercent = 50, wrap = MediaWrap.INLINE)
+        assertEquals(0.5f, MediaWrapLayout.besideFraction(shrunkInline)!!, 0f)
+        assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(shrunkInline))
+        val fullInline = MediaLayout(wrap = MediaWrap.INLINE)
+        assertNull(MediaWrapLayout.besideFraction(fullInline))
+        assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(fullInline))
+        // SQUARE / TIGHT always pair, clamped to [.25,.75] whatever the saved width.
+        assertEquals(0.75f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.SQUARE))!!, 0f)
+        assertEquals(0.33f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TIGHT)))
+        // BEHIND is its own pairing (text over the dimmed picture); TOP_BOTTOM stacks, text only above/below.
+        assertEquals(MediaWrapLayout.Pairing.BEHIND, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.BEHIND)))
+        assertNull(MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.BEHIND)))
+        assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TOP_BOTTOM)))
+        // A right-aligned picture keeps its text on the left.
+        assertTrue(MediaWrapLayout.mediaOnRight(MediaLayout(align = MediaAlign.RIGHT, widthPercent = 50, wrap = MediaWrap.SQUARE)))
+        assertFalse(MediaWrapLayout.mediaOnRight(shrunkInline))
+    }
 }

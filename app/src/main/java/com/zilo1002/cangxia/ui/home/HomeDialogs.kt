@@ -274,8 +274,9 @@ internal fun SettingsDialog(
                         })
                     }
                     Text(tr(R.string.photo_location_auto_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall)
-                    // 2.5.1.1 时间轴同步手机位置: this settings switch is the only place location
-                    // permission is ever requested; declining keeps it off and nothing asks again.
+                    // 2.5.1.1 时间轴同步手机位置; 2.5.1.2: the timeline's own weather/place row also
+                    // offers this (tap → 使用手机定位). Permission is asked only from those two places,
+                    // never just by opening the timeline; declining keeps it off and nothing asks again.
                     Spacer(Modifier.height(12.dp))
                     var timelineSyncPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(timeContext)) }
                     val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -283,17 +284,17 @@ internal fun SettingsDialog(
                     ) { grants ->
                         val granted = grants.values.any { it }
                         timelineSyncPlace = granted
-                        com.zilo1002.cangxia.data.DevicePlaceStore.setSyncEnabled(timeContext, granted)
+                        com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, granted)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr(R.string.timeline_sync_place), modifier = Modifier.weight(1f))
                         Switch(checked = timelineSyncPlace, onCheckedChange = { want ->
                             if (!want) {
                                 timelineSyncPlace = false
-                                com.zilo1002.cangxia.data.DevicePlaceStore.setSyncEnabled(timeContext, false)
+                                com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, false)
                             } else if (com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(timeContext)) {
                                 timelineSyncPlace = true
-                                com.zilo1002.cangxia.data.DevicePlaceStore.setSyncEnabled(timeContext, true)
+                                com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, true)
                             } else {
                                 locationPermissionLauncher.launch(
                                     arrayOf(

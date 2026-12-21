@@ -95,6 +95,8 @@ internal fun EditorAttachmentBlock(
     onSelect: () -> Unit = {},
     onDeselect: () -> Unit = {},
     onPositioned: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {},
+    /** 2.5.1.2: fill the caller's wrap-pairing cell (see EditableMedia). */
+    fillWidth: Boolean = false,
 ) {
     when (item.kind) {
         "voice" -> VoicePlayer(
@@ -131,6 +133,7 @@ internal fun EditorAttachmentBlock(
             onLayoutChange = onLayoutChange,
             onRotationChange = { onTransformChange(item.scale, it, item.offsetX, item.offsetY) },
             onDelete = onDelete,
+            fillWidth = fillWidth,
         )
         "drawing" -> MovableBlock(
             content = {

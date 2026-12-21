@@ -104,6 +104,8 @@ fun EditableMedia(
     onLayoutChange: (MediaLayout) -> Unit,
     onRotationChange: (Float) -> Unit,
     onDelete: () -> Unit,
+    /** 2.5.1.2: fill the caller's wrap-pairing cell instead of shrinking by width again. */
+    fillWidth: Boolean = false,
 ) {
     var showMore by remember { mutableStateOf(false) }
     var showFull by remember { mutableStateOf(false) }
@@ -114,6 +116,7 @@ fun EditableMedia(
             captionColor = captionColor,
             onTap = onSelect,
             rotation = rotation,
+            fillWidth = fillWidth,
             overlay = {
                 Box(
                     Modifier.matchParentSize()
@@ -179,26 +182,31 @@ private fun Modifier.mediaResizeGestures(
     val change by rememberUpdatedState(onLayoutChange)
     pointerInput(Unit) {
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false)
+            // 2.5.1.2: listen on the Initial pass and consume the down there. The editor page is a
+            // scrolling column whose scroll detector reads the main pass first, so a main-pass
+            // gesture lost one-finger drags to page scrolling (the 2.5.1.1 真机 "拖不动");
+            // consuming in Initial keeps the drag for the selected picture instead. Factors come
+            // from the shared pure rules in MediaTools (unit-tested).
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            down.consume()
             val startLayout = currentLayout
             var cumulative = 1f
             var singleFrom: androidx.compose.ui.geometry.Offset? = null
             var multi = false
             var pressedNow = true
             while (pressedNow) {
-                val event = awaitPointerEvent()
+                val event = awaitPointerEvent(PointerEventPass.Initial)
                 val pressed = event.changes.count { it.pressed }
                 if (pressed >= 2) {
                     multi = true
-                    cumulative *= event.calculateZoom().coerceIn(0.5f, 2f)
+                    cumulative = MediaTools.pinchCumulative(cumulative, event.calculateZoom())
                     change(MediaTools.zoomSteps(startLayout, cumulative))
                 } else if (!multi && pressed == 1) {
                     val ch = event.changes.firstOrNull { it.pressed } ?: event.changes.firstOrNull()
                     if (ch != null) {
                         if (singleFrom == null) singleFrom = ch.position
                         val d = ch.position - singleFrom!!
-                        val factor = (1f + (d.x + d.y) / 280f).coerceIn(0.35f, 2.8f)
-                        change(MediaTools.zoomSteps(startLayout, factor))
+                        change(MediaTools.zoomSteps(startLayout, MediaTools.dragFactor(d.x, d.y)))
                     }
                 }
                 event.changes.forEach { if (it.pressed) it.consume() }

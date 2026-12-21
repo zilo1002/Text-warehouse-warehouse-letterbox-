@@ -93,4 +93,27 @@ class NoteWeatherTest {
         assertNull(NoteWeatherStore.deviceLine("", null))
         assertNull(NoteWeatherStore.deviceLine("  ", NoteWeather("", 0.0)))
     }
+
+@Test
+    fun representativeDateIsTheNewestNotesLocalDate() {
+        val zone = java.time.ZoneId.of("Asia/Shanghai")
+        fun at(date: java.time.LocalDate) = date.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val older = note(1).copy(createdAt = at(java.time.LocalDate.of(2026, 4, 18)))
+        val newer = note(2).copy(createdAt = at(java.time.LocalDate.of(2026, 4, 20)))
+        assertEquals("2026-04-20", NoteWeatherStore.representativeDateIso(listOf(older, newer), zone))
+        assertEquals("2026-04-20", NoteWeatherStore.representativeDateIso(listOf(newer, older), zone))
+        assertNull(NoteWeatherStore.representativeDateIso(emptyList(), zone))
+    }
+
+    @Test
+    fun deviceWeatherCacheKeyRoundsCoordinatesToThreeDecimals() {
+        assertEquals(
+            "device_weather_2026-04-20@23.129,113.264",
+            DeviceWeatherCache.keyFor(23.1291, 113.2644, "2026-04-20"),
+        )
+        assertEquals(
+            "device_weather_2026-04-20@23.129,113.264",
+            DeviceWeatherCache.keyFor(23.1294, 113.2636, "2026-04-20"),
+        )
+    }
 }

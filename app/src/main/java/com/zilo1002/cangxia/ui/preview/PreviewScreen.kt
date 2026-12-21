@@ -954,6 +954,9 @@ fun PreviewScreen(
                                     val effKind = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)
                                     val mediaLayout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra)
                                     val wrap = if (effKind == "photo" || effKind == "gif") mediaLayout.wrap else com.zilo1002.cangxia.data.MediaWrap.INLINE
+                                    // 2.5.1.2: one shared pairing judgement with the editor (MediaWrapLayout) —
+                                    // BESIDE covers shrunk INLINE as well as SQUARE / TIGHT, on the media's own side.
+                                    val pairing = if (effKind == "photo" || effKind == "gif") com.zilo1002.cangxia.data.MediaWrapLayout.pairing(mediaLayout) else com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED
                                     val nextSegment = inlineSegments.getOrNull(segIndex + 1)?.takeIf { it.anchorId == null && it.divider == null }
                                     val nextMatches = if (nextSegment != null) segmentMatches.getOrElse(segIndex + 1) { emptyList() } else emptyList()
                                     val nextBase = matchBase
@@ -965,15 +968,25 @@ fun PreviewScreen(
                                             }
                                             consumeNext = true; consumedMatches = nextMatches.size
                                         }
-                                        (wrap == com.zilo1002.cangxia.data.MediaWrap.SQUARE || wrap == com.zilo1002.cangxia.data.MediaWrap.TIGHT) && nextSegment != null -> {
-                                            val frac = mediaLayout.widthFraction.coerceIn(.25f, .75f)
+                                        pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE && nextSegment != null -> {
+                                            val frac = com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(mediaLayout) ?: .5f
+                                            val besideLayout = mediaLayout.copy(align = com.zilo1002.cangxia.data.MediaAlign.FILL, widthPercent = 100)
+                                            val besideMedia: @Composable () -> Unit = {
+                                                ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = besideLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
+                                            }
                                             Row(Modifier.fillMaxWidth()) {
-                                                Box(Modifier.weight(frac)) {
-                                                    ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout.copy(align = com.zilo1002.cangxia.data.MediaAlign.FILL, widthPercent = 100), captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
-                                                }
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
-                                                    paraSegment(nextSegment, nextMatches, nextBase)
+                                                if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) {
+                                                    Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
+                                                        paraSegment(nextSegment, nextMatches, nextBase)
+                                                    }
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Box(Modifier.weight(frac)) { besideMedia() }
+                                                } else {
+                                                    Box(Modifier.weight(frac)) { besideMedia() }
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
+                                                        paraSegment(nextSegment, nextMatches, nextBase)
+                                                    }
                                                 }
                                             }
                                             consumeNext = true; consumedMatches = nextMatches.size
