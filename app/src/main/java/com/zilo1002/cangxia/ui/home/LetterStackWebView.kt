@@ -56,6 +56,8 @@ internal class LetterStackBridge(private val main: Handler) {
     @Volatile var delivered: String? = null
     @Volatile var onOpen: (Long) -> Unit = {}
     @Volatile var onLongPress: (Long) -> Unit = {}
+    /** 2.5.2.7: right-swipe on a pulled envelope asks for the shared importance picker. */
+    @Volatile var onImportance: (Long) -> Unit = {}
     @Volatile var onState: (Int) -> Unit = {}
     /** 1.8.0: the letter's uploaded picture for the opened card (see [LetterStackPhoto]); "" when it has none. */
     @Volatile var onPhoto: (Long) -> String = { "" }
@@ -116,6 +118,13 @@ internal class LetterStackBridge(private val main: Handler) {
     fun longPressLetter(id: String?) {
         val noteId = letterStackNoteIdFromJs(id) ?: return
         main.post { onLongPress(noteId) }
+    }
+
+    /** 2.5.2.7: the page's right-swipe on the pulled letter; opens the Compose importance dialog. */
+    @JavascriptInterface
+    fun setImportance(id: String?) {
+        val noteId = letterStackNoteIdFromJs(id) ?: return
+        main.post { onImportance(noteId) }
     }
 
     @JavascriptInterface
@@ -202,6 +211,7 @@ internal object LetterStackWebViewHolder {
         onPageFinished = {}
         bridge.onOpen = {}
         bridge.onLongPress = {}
+        bridge.onImportance = {}
         bridge.onState = { lastState = it }
         bridge.onPrefetchPhoto = { _, _ -> }
         bridge.onPhoto = { "" }
@@ -310,6 +320,8 @@ internal fun LetterStackWebView(
     onOpenNote: (Note) -> Boolean,
     onLongPressNote: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    /** 2.5.2.7: saves the importance picked from the shared dialog after a page right-swipe. */
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -327,6 +339,8 @@ internal fun LetterStackWebView(
     val currentNotes by rememberUpdatedState(notes)
     val currentOpen by rememberUpdatedState(onOpenNote)
     val currentLongPress by rememberUpdatedState(onLongPressNote)
+    val currentImportance by rememberUpdatedState(onSetImportance)
+    var importanceFor by remember { mutableStateOf<Note?>(null) }
     val scope = rememberCoroutineScope()
     val token = remember { Any() }
     // A kept page may still show a pulled envelope or the opened letter (1.7.3), so back keeps working on it.
@@ -342,6 +356,7 @@ internal fun LetterStackWebView(
             if (!navigated) webView?.evaluateJavascript("window.LetterStack&&LetterStack.reset()", null)
         }
         bridge.onLongPress = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { currentLongPress(it) } }
+        bridge.onImportance = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { importanceFor = it } }
         bridge.onState = { state -> holder.lastState = state; pileState = state }
         bridge.onPhoto = { id -> selectEnvelopeStackNote(currentNotes, id)?.let { LetterStackPhoto.json(appContext, it) }.orEmpty() }
         bridge.onSticker = { name ->
@@ -420,6 +435,9 @@ internal fun LetterStackWebView(
             holder.release(view, token)
         },
     )
+    importanceFor?.let { note ->
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceFor = null }, onSave = currentImportance)
+    }
 }
 
 /** Labels of the bundled letter-pile page, from string resources (see assets/letter_stack/index.html `T`). */

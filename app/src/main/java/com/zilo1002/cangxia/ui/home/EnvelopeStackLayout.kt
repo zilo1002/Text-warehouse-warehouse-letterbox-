@@ -132,6 +132,9 @@ internal fun letterStackPayloadJson(
         append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
         val mood = com.zilo1002.cangxia.ui.editor.features.moodEmoji(note.mood)
         if (mood.isNotEmpty()) append(",\"mood\":").append(jsonString(mood))
+        // 2.5.2.7: importance rides along only when set, so unset envelopes keep their exact look.
+        val importance = note.importance.coerceIn(0, 5)
+        if (importance > 0) append(",\"importance\":").append(importance)
         // 1.6.6: the pulled letter shows real fold creases ("none" | "bi" | "tri").
         append(",\"fold\":").append(jsonString(letterStackFold(note.fold)))
         // 1.7.3: the opened letter shows on a paper card inside the page (not full screen); tapping the card

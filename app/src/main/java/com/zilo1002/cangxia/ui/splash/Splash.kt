@@ -257,6 +257,58 @@ object SplashStore {
     }.getOrNull()
 }
 
+/**
+ * 2.5.2.7: the splash's first frame, decoded ahead of composition.
+ * [SplashPreload.start] runs from MainActivity.onCreate (before setContent), so by the time the
+ * first Compose frame draws, the picture (or a video's first frame) is already decoded and the
+ * window behind it already wears the splash canvas colour — no bare-background flash, no first-frame
+ * stall. Keyed by file + type; a changed splash re-decodes on its own thread.
+ */
+internal fun splashFirstFrame(file: File, type: String): ImageBitmap? =
+    if (type == "image") com.zilo1002.cangxia.ui.theme.UserTheme.decode(file)
+    else runCatching {
+        android.media.MediaMetadataRetriever().let { retriever ->
+            try {
+                retriever.setDataSource(file.absolutePath)
+                retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.asImageBitmap()
+            } finally { retriever.release() }
+        }
+    }.getOrNull()
+
+internal object SplashPreload {
+    private var cachedKey: String? = null
+    private var cachedFrame: ImageBitmap? = null
+
+    private fun key(file: File, type: String): String = file.absolutePath + "|" + type
+
+    fun start(context: Context, cfg: SplashConfig) {
+        if (!cfg.enabled || cfg.file.isEmpty()) return
+        val file = File(SplashStore.dir(context), cfg.file)
+        if (!file.isFile) return
+        val k = key(file, cfg.type)
+        synchronized(this) {
+            if (cachedKey == k) return
+            cachedKey = k
+            cachedFrame = null
+        }
+        Thread {
+            val decoded = runCatching { splashFirstFrame(file, cfg.type) }.getOrNull()
+            synchronized(this) { if (cachedKey == k) cachedFrame = decoded }
+        }.start()
+    }
+
+    fun peek(file: File, type: String): ImageBitmap? = synchronized(this) {
+        if (cachedKey == key(file, type)) cachedFrame else null
+    }
+
+    fun store(file: File, type: String, frame: ImageBitmap?) {
+        synchronized(this) {
+            val k = key(file, type)
+            if (cachedKey == k || cachedKey == null) { cachedKey = k; cachedFrame = frame }
+        }
+    }
+}
+
 /** The text in the strip under the picture, revealed character by character ([progress] 0..1), each one fading and rising in. 2.4.3: wraps and centres in that strip instead of one row that could run off the screen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -604,15 +656,12 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
         delay(cfg.durationSec * 1000L)
         finish()
     }
-    val picture by produceState<ImageBitmap?>(null, file, cfg.type) {
-        value = withContext(Dispatchers.IO) {
-            if (cfg.type == "image") com.zilo1002.cangxia.ui.theme.UserTheme.decode(file)
-            else runCatching {
-                android.media.MediaMetadataRetriever().let { retriever ->
-                    try { retriever.setDataSource(file.absolutePath); retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.asImageBitmap() }
-                    finally { retriever.release() }
-                }
-            }.getOrNull()
+    // 2.5.2.7: the preloaded first frame (started in onCreate) is the initial value, so the very
+    // first composition already draws the picture; the IO decode below only runs on a cache miss
+    // (e.g. the settings preview) and then feeds the preload cache.
+    val picture by produceState<ImageBitmap?>(SplashPreload.peek(file, cfg.type), file, cfg.type) {
+        value = SplashPreload.peek(file, cfg.type) ?: withContext(Dispatchers.IO) {
+            splashFirstFrame(file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
         }
     }
     var videoReady by remember(file) { mutableStateOf(false) }

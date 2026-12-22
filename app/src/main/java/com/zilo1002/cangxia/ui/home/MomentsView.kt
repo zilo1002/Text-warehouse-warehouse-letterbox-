@@ -130,6 +130,34 @@ import com.zilo1002.cangxia.util.formatDateTime
 import com.zilo1002.cangxia.util.tr
 import kotlinx.coroutines.launch
 
+/**
+ * 2.5.2.7: decode the moments cover off the main thread. HomeScreen runs this as a preload while it
+ * stays composed across view switches, so entering 朋友圈视图 shows the finished background at once;
+ * the header keeps the same loader as a fallback for a switch that beats the preload.
+ */
+internal fun loadMomentsCoverBitmap(
+    context: android.content.Context,
+    coverPath: String?,
+    coverKind: String,
+    coverFramePath: String?,
+): androidx.compose.ui.graphics.ImageBitmap? = when {
+    coverPath.isNullOrBlank() -> null
+    coverKind == "video" -> {
+        val cached = coverFramePath?.let { MomentsCoverFrame.read(context, it) }
+        (cached ?: MomentsCoverFrame.extractBitmap(context, coverPath))?.asImageBitmap()
+    }
+    else -> {
+        val file = MediaFiles.file(context, coverPath)
+        if (!file.isFile) null else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+        }
+    }
+}
+
 /** Atomic synchronous gate: protects the interval before the coroutine reaches its first suspension. */
 internal class CommentSendGuard {
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -228,6 +256,8 @@ internal fun MomentsView(
     coverPath: String? = null,
     coverKind: String = "photo",
     coverFramePath: String? = null,
+    /** 2.5.2.7: cover decoded ahead by HomeScreen; null until the preload lands. */
+    preloadedCoverBitmap: androidx.compose.ui.graphics.ImageBitmap? = null,
     dynamicBackgroundEnabled: Boolean = false,
     onDynamicBackgroundChange: (Boolean) -> Unit = {},
     coverVideoTransform: MomentsCoverVideoTransform = MomentsCoverVideoTransform(),
@@ -237,6 +267,8 @@ internal fun MomentsView(
     selectedIds: Set<Long>,
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
+    /** 2.5.2.7: right-swipe a moments card to set its importance. */
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
     onAddComment: suspend (Long, String, Uri?) -> Boolean,
     onDeleteComment: (Long) -> Unit,
     gridSlots: Int = MomentsGridPreference.DEFAULT_SLOTS,
@@ -274,6 +306,7 @@ internal fun MomentsView(
         item(key = "moments-profile-cover") {
             MomentsProfileHeader(
                 author, avatarFileName, coverPath, coverKind, coverFramePath, onChangeCover, onBack,
+                preloadedCoverBitmap = preloadedCoverBitmap,
                 expanded = coverExpanded, audioEnabled = coverAudioEnabled,
                 dynamicBackgroundEnabled = dynamicBackgroundEnabled,
                 onDynamicBackgroundChange = onDynamicBackgroundChange,
@@ -314,6 +347,7 @@ internal fun MomentsView(
                     locked = note.id in lockedIds,
                     onClick = { detailNoteId = note.id },
                     onLongClick = { onLongClick(note) },
+                    onSetImportance = onSetImportance,
                     onAddComment = onAddComment,
                     onDeleteComment = onDeleteComment,
                     gridSlots = gridSlots,
@@ -346,6 +380,7 @@ internal fun MomentsView(
                             expanded = true,
                             onClick = {},
                             onLongClick = { onLongClick(detailNote) },
+                            onSetImportance = onSetImportance,
                             onAddComment = onAddComment,
                             onDeleteComment = onDeleteComment,
                             gridSlots = gridSlots,
@@ -373,6 +408,7 @@ private fun MomentsItem(
     expanded: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
     onAddComment: suspend (Long, String, Uri?) -> Boolean,
     onDeleteComment: (Long) -> Unit,
     gridSlots: Int,
@@ -383,6 +419,7 @@ private fun MomentsItem(
     var pickedUri by remember(note.id) { mutableStateOf<Uri?>(null) }
     var sending by remember(note.id) { mutableStateOf(false) }
     val sendGuard = remember(note.id) { CommentSendGuard() }
+    var importanceDialog by remember(note.id) { mutableStateOf(false) }
     val mediaLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) pickedUri = uri
     }
@@ -413,6 +450,7 @@ private fun MomentsItem(
             .cardPhoto(photo)
             .background(if (isSelected) CangxiaAccent.copy(alpha = .14f) else Color.Transparent)
             .border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp))
+            .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             .padding(16.dp),
     ) {
@@ -439,6 +477,12 @@ private fun MomentsItem(
         if (attachments.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             MomentMediaGrid(attachments, gridSlots)
+        }
+        // 2.5.2.7: importance dots after the media, before the comments divider; shown even on a
+        // locked card (its title/date still show), and nothing at all when unset.
+        if (note.importance.coerceIn(0, 5) > 0) {
+            Spacer(Modifier.height(8.dp))
+            ImportanceDots(note.importance)
         }
         if (!locked) {
             Spacer(Modifier.height(12.dp))
@@ -506,6 +550,9 @@ private fun MomentsItem(
             }
         }
     }
+    if (importanceDialog) {
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceDialog = false }, onSave = onSetImportance)
+    }
 }
 
 @Composable
@@ -523,6 +570,8 @@ private fun MomentsProfileHeader(
     onDynamicBackgroundChange: (Boolean) -> Unit,
     coverVideoTransform: MomentsCoverVideoTransform,
     onCoverVideoTransformChange: (MomentsCoverVideoTransform) -> Unit,
+    /** 2.5.2.7: cover bitmap decoded ahead by HomeScreen; used as the first frame and to skip re-decode. */
+    preloadedCoverBitmap: androidx.compose.ui.graphics.ImageBitmap? = null,
     hasAudioTrack: Boolean?,
     onToggleExpand: () -> Unit,
     onToggleAudio: () -> Unit,
@@ -530,27 +579,10 @@ private fun MomentsProfileHeader(
 ) {
     val context = LocalContext.current
     var coverSettingsExpanded by remember { mutableStateOf(false) }
-    val coverBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind, coverFramePath) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                when {
-                    coverPath.isNullOrBlank() -> null
-                    coverKind == "video" -> {
-                        val cached = coverFramePath?.let { MomentsCoverFrame.read(context, it) }
-                        (cached ?: MomentsCoverFrame.extractBitmap(context, coverPath))?.asImageBitmap()
-                    }
-                    else -> {
-                        val file = MediaFiles.file(context, coverPath)
-                        if (!file.isFile) null else {
-                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                            BitmapFactory.decodeFile(file.absolutePath, bounds)
-                            var sample = 1
-                            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-                            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-                        }
-                    }
-                }
-            }.getOrNull()
+    val coverBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(preloadedCoverBitmap, coverPath, coverKind, coverFramePath, preloadedCoverBitmap) {
+        // 2.5.2.7: a finished HomeScreen preload is the first frame; only decode here when it has not landed.
+        value = preloadedCoverBitmap ?: withContext(Dispatchers.IO) {
+            runCatching { loadMomentsCoverBitmap(context, coverPath, coverKind, coverFramePath) }.getOrNull()
         }
     }
     // The expanded-state blur is fed only by sampled frames from the actively playing TextureView;

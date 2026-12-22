@@ -131,6 +131,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.material.icons.filled.Search
 
 /**
@@ -180,6 +182,8 @@ fun HomeScreen(
     val attachmentsByNote = remember(allAttachments, lockedIds) { allAttachments.filter { it.noteId !in lockedIds }.groupBy { it.noteId } }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // 2.5.2.7: one shared importance saver for every home view (all note types and templates).
+    val setNoteImportance: (Long, Int) -> Unit = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } }
     var backupDialogOpen by remember { mutableStateOf(false) }
     var newWarehouseParent by remember { mutableStateOf<Long?>(null) }
     var renameWarehouseTarget by remember { mutableStateOf<Warehouse?>(null) }
@@ -252,6 +256,14 @@ fun HomeScreen(
                 momentsCoverFramePath = frame
                 momentsCoverPreference.set(video, "video", frame)
             }
+        }
+    }
+    // 2.5.2.7: decode the moments cover while HomeScreen stays composed across view switches, so
+    // switching into 朋友圈视图 renders the finished background on its first frame instead of
+    // showing the palette surface while the header decodes it on entry.
+    val preloadedMomentsCoverBitmap by produceState<ImageBitmap?>(null, momentsCoverPath, momentsCoverKind, momentsCoverFramePath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { loadMomentsCoverBitmap(context, momentsCoverPath, momentsCoverKind, momentsCoverFramePath) }.getOrNull()
         }
     }
     var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(layoutPreference.get()) }
@@ -1177,26 +1189,26 @@ fun HomeScreen(
         } else if (viewMode == HomeViewMode.GRID) {
             LetterGrid(
                 notes = visibleNotes, attachmentsByNote = attachmentsByNote, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
-                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) }, onSetImportance = setNoteImportance,
                 modifier = Modifier.padding(padding),
             )
         } else if (viewMode == HomeViewMode.WATERFALL) {
             LetterWaterfall(
                 notes = visibleNotes, attachmentsByNote = attachmentsByNote, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
-                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) }, onSetImportance = setNoteImportance,
                 modifier = Modifier.padding(padding),
             )
         } else if (viewMode == HomeViewMode.CARDS) {
             LetterCards(
                 notes = visibleNotes, attachmentsByNote = attachmentsByNote, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
-                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) }, onSetImportance = setNoteImportance,
                 modifier = Modifier.padding(padding),
             )
         } else if (viewMode == HomeViewMode.TABLE) {
             LetterTable(
                 notes = visibleNotes, selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
                 showTags = HomeTagBar.tableShowsTags(allTags),
-                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) }, onSetImportance = setNoteImportance,
                 modifier = Modifier.padding(padding),
             )
         } else if (viewMode == HomeViewMode.FEED) {
@@ -1206,7 +1218,7 @@ fun HomeScreen(
                 author = displayAuthor(signature, stringResource(R.string.feed_default_author)),
                 avatarFileName = profileAvatarFile,
                 selectedIds = selectedNoteIds, searchTerms = activeSearchTerms,
-                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) },
+                onClick = ::handleNoteClick, onLongClick = { startSelection(it.id) }, onSetImportance = setNoteImportance,
                 modifier = Modifier.padding(padding),
             )
         } else if (viewMode == HomeViewMode.MOMENTS) {
@@ -1221,6 +1233,7 @@ fun HomeScreen(
                 coverPath = momentsCoverPath,
                 coverKind = momentsCoverKind,
                 coverFramePath = momentsCoverFramePath,
+                preloadedCoverBitmap = preloadedMomentsCoverBitmap,
                 dynamicBackgroundEnabled = momentsDynamicBackgroundEnabled,
                 onDynamicBackgroundChange = { enabled ->
                     momentsDynamicBackgroundEnabled = enabled
@@ -1233,6 +1246,7 @@ fun HomeScreen(
                 selectedIds = selectedNoteIds,
                 onClick = ::handleNoteClick,
                 onLongClick = { startSelection(it.id) },
+                onSetImportance = setNoteImportance,
                 // 2.5.1.8: 直接把挂起的发送交给朋友圈行内处理 (落库结果决定清草稿/提示失败)。
                 onAddComment = { noteId, text, uri -> viewModel.addComment(noteId, text, uri) },
                 onDeleteComment = { scope.launch { viewModel.deleteComment(it) } },
@@ -1268,6 +1282,7 @@ fun HomeScreen(
                     }
                 },
                 onLongPressNote = { note -> startSelection(note.id) },
+                onSetImportance = setNoteImportance,
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
         } else {
@@ -1432,6 +1447,7 @@ fun HomeScreen(
                                     onLongClick = { startSelection(note.id) },
                                     isSelected = note.id in selectedNoteIds,
                                     searchTerms = activeSearchTerms,
+                                    onSetImportance = setNoteImportance,
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
@@ -1591,7 +1607,10 @@ private fun TimelineNoteRow(
     onLongClick: () -> Unit,
     isSelected: Boolean,
     searchTerms: List<String>,
+    /** 2.5.2.7: right-swipe sets importance in the timeline too. */
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
+    var importanceDialog by remember(note.id) { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val timeText = remember(note.createdAt) {
         val pattern = if (com.zilo1002.cangxia.util.NoteTimeFormat.hour12) "h:mm a" else "HH:mm"
@@ -1636,6 +1655,7 @@ private fun TimelineNoteRow(
             .clip(RoundedCornerShape(12.dp))
             .background(rowFill)
             .then(if (isSelected) Modifier.border(2.dp, CangxiaAccent, RoundedCornerShape(12.dp)) else Modifier)
+            .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 6.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.Top,
@@ -1720,8 +1740,17 @@ private fun TimelineNoteRow(
                     chosenOutline = palette.outlineColor,
                 )
             }
+            // 2.5.2.7: set importance shows under the preview/tags/own line, in the same row family;
+            // unset renders nothing, so the timeline row keeps its exact height.
+            if (note.importance.coerceIn(0, 5) > 0) {
+                Spacer(Modifier.height(4.dp))
+                ImportanceDots(note.importance)
+            }
         }
         MoodCardIcon(note.mood, modifier = Modifier.padding(start = 6.dp, top = 2.dp), fontSize = 18.sp)
+    }
+    if (importanceDialog) {
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceDialog = false }, onSave = onSetImportance)
     }
 }
 

@@ -202,6 +202,8 @@ internal fun LetterTable(
     modifier: Modifier = Modifier,
     /** 2.2.3: a 标签 column, only once the writer has tagged a letter (or added it back by hand). */
     showTags: Boolean = false,
+    /** 2.5.2.7: right-swipe on a row sets importance, for every note type. */
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val flow = remember { TableFieldStore.flow(context) }
@@ -225,6 +227,7 @@ internal fun LetterTable(
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<TableField?>(null) }
     var cell by remember { mutableStateOf<Pair<Note, TableField>?>(null) }
+    var importanceFor by remember { mutableStateOf<Note?>(null) }
     fun sortBy(c: LetterTableColumn) = nextTableSort(sortColumn, ascending, c).let { (col, a) -> sortColumn = col; ascending = a }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -306,6 +309,7 @@ internal fun LetterTable(
                             .width(tableWidth)
                             .background(rowFill)
                             .background(if (selected) CangxiaAccent.copy(alpha = .18f) else Color.Transparent)
+                            .importanceSwipe(enabled = !selected) { importanceFor = note }
                             .combinedClickable(onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, role = Role.Button)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -319,7 +323,11 @@ internal fun LetterTable(
                             Box(Modifier.size(20.dp).clip(RoundedCornerShape(4.dp)).photoBackground(thumb, Color.Transparent, note.envelopeCropX, note.envelopeCropY))
                             Spacer(Modifier.width(6.dp))
                         }
-                        Text(highlightedTitle(note, searchTerms), Modifier.width(if (thumb != null) titleWidth - 26.dp else titleWidth).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = readingFamily, fontWeight = readingWeight), color = titleInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // 2.5.2.7: the five dots ride right after the title; the title gives up their
+                        // 61dp (+8dp gap) only when importance is set, so unset rows never shift.
+                        val importanceReserve = if (note.importance.coerceIn(0, 5) > 0) 69.dp else 0.dp
+                        Text(highlightedTitle(note, searchTerms), Modifier.width((if (thumb != null) titleWidth - 26.dp else titleWidth) - importanceReserve).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFamily = readingFamily, fontWeight = readingWeight), color = titleInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ImportanceDots(note.importance, modifier = Modifier.padding(end = 8.dp))
                         for (f in columns) {
                             val w = Modifier.width(columnWidth(f))
                             when (f.id) {
@@ -372,6 +380,9 @@ internal fun LetterTable(
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor) } },
         )
+    }
+    importanceFor?.let { note ->
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceFor = null }, onSave = onSetImportance)
     }
     val openCell = cell
     val cellField = openCell?.let { (_, f0) -> table.fields.firstOrNull { it.id == f0.id } }

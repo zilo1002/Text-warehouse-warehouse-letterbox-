@@ -34,7 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,10 +61,14 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 @Composable
 fun LegalScreen(doc: LegalDoc, onBack: () -> Unit) {
     val context = LocalContext.current
-    val blocks = remember(doc, context.resources.configuration) {
-        runCatching { context.assets.open(tr(doc.assetRes)).bufferedReader(Charsets.UTF_8).use { it.readText() } }
-            .map(::parseLegalMarkdown)
-            .getOrElse { listOf(LegalBlock.Paragraph(tr(R.string.legal_unreadable, tr(doc.titleRes)))) }
+    // 2.5.2.7: reading and parsing the bundled legal text used to happen synchronously inside
+    // remember during the first composition (a visible stall on entry); it now loads on IO.
+    val blocks by produceState<List<LegalBlock>>(emptyList(), doc, context.resources.configuration) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.assets.open(tr(doc.assetRes)).bufferedReader(Charsets.UTF_8).use { it.readText() } }
+                .map(::parseLegalMarkdown)
+                .getOrElse { listOf(LegalBlock.Paragraph(tr(R.string.legal_unreadable, tr(doc.titleRes)))) }
+        }
     }
     val bodyStyle = MaterialTheme.typography.bodyLarge.copy(color = CangxiaInk, fontSize = 16.sp, lineHeight = 27.sp)
     Scaffold(

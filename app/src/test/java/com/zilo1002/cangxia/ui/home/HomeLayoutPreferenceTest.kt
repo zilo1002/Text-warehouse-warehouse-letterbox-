@@ -208,7 +208,9 @@ class HomeLayoutPreferenceTest {
         assertFalse(momentsCoverAudioToggle(true, false, true)) // collapsed state cannot keep audio on
         val source = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
         val header = source.substringAfter("private fun MomentsProfileHeader(").substringBefore("/** Two looping TextureViews")
-        assertTrue("collapsed keyframe remains a clear static cover", header.contains("coverFramePath?.let { MomentsCoverFrame.read(context, it) }"))
+        // 2.5.2.7: the decode moved into the shared loader (HomeScreen preloads through it too),
+        // but the collapsed cover is still the saved keyframe rendered as a clear static image.
+        assertTrue("collapsed keyframe remains a clear static cover", source.contains("fun loadMomentsCoverBitmap(") && source.contains("coverFramePath?.let { MomentsCoverFrame.read(context, it) }") && header.contains("loadMomentsCoverBitmap(context, coverPath, coverKind, coverFramePath)"))
         assertTrue("playing backdrop only renders sampled live frames", header.contains("MomentsCoverBackdropMode.LIVE_VIDEO_FRAME") && header.contains("liveVideoBackdrop?.let"))
         assertFalse("expanded background never falls back to the saved keyframe", header.substringAfter("MomentsCoverBackdropMode.LIVE_VIDEO_FRAME ->").substringBefore("MomentsCoverBackdropMode.STATIC_COVER ->").contains("coverBitmap"))
         assertTrue("live frame capture is throttled and downsampled", source.contains("MOMENTS_LIVE_BACKDROP_SAMPLE_INTERVAL_MS") && source.contains("320f / longestEdge") && source.contains("getBitmap("))

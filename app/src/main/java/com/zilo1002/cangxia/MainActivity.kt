@@ -81,6 +81,12 @@ class MainActivity : ComponentActivity() {
     /** 2.3.1: a letter to open in the reader, from a tapped 倒数纪念日 reminder. */
     private var openNoteRequest by mutableStateOf<Long?>(null)
 
+    // 2.5.2.7: the cold-start splash decision and its first frame are settled in onCreate, before
+    // composition, so the first frame never waits on a composition-time preference read or decode
+    // and the window background is already the splash canvas colour.
+    private var coldSplashConfig: com.zilo1002.cangxia.ui.splash.SplashConfig? = null
+    private var coldSplashShowing: Boolean = false
+
     private fun readOpenRequest(intent: android.content.Intent?) {
         val id = intent?.getLongExtra(com.zilo1002.cangxia.data.CountdownReminders.EXTRA_OPEN_NOTE, -1L) ?: -1L
         if (id > 0) openNoteRequest = id
@@ -128,6 +134,19 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
         // 2.2.9 自定义主题: read first, so "user" can be selected.
         com.zilo1002.cangxia.ui.theme.UserTheme.load(applicationContext)
+        // 2.5.2.7: start the splash first-frame decode now (background thread) and paint the window
+        // with the splash canvas colour synchronously, before any Compose frame exists.
+        if (savedInstanceState == null) {
+            val splashCfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
+            val splashFile = java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), splashCfg.file)
+            if (splashCfg.enabled && splashCfg.file.isNotEmpty() && splashFile.isFile) {
+                coldSplashConfig = splashCfg
+                coldSplashShowing = true
+                com.zilo1002.cangxia.ui.splash.SplashPreload.start(applicationContext, splashCfg)
+                val canvasArgb = runCatching { android.graphics.Color.parseColor(splashCfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK)
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasArgb))
+            }
+        }
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
         // Secure the window before the first frame so a locked diary never shows in recents.
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
@@ -577,9 +596,9 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(argb)))
             }
             // 2.2.9 开屏动画: over everything at a cold start when it is on (a tap skips it).
-            var splashShowing by rememberSaveable { mutableStateOf(savedInstanceState == null && com.zilo1002.cangxia.ui.splash.SplashStore.shouldShow(this@MainActivity)) }
+            var splashShowing by rememberSaveable { mutableStateOf(coldSplashShowing) }
             if (splashShowing) {
-                val splashConfig = remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
+                val splashConfig = coldSplashConfig ?: remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
                 CangxiaTheme { com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig) { splashShowing = false } }
             }
         }

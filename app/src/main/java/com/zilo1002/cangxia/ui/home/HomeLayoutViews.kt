@@ -151,6 +151,7 @@ internal fun LetterGrid(
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 156.dp),
@@ -160,14 +161,15 @@ internal fun LetterGrid(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(notes, key = { it.id }) { note ->
-            EnvelopeGridCard(note, attachmentsByNote[note.id].orEmpty(), note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            EnvelopeGridCard(note, attachmentsByNote[note.id].orEmpty(), note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, onSetImportance = onSetImportance)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit, onSetImportance: (Long, Int) -> Unit = { _, _ -> }) {
+    var importanceDialog by remember(note.id) { mutableStateOf(false) }
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val ink = photo?.palette?.text ?: CangxiaInk
     val muted = photo?.palette?.muted ?: CangxiaMuted
@@ -194,6 +196,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
             .background(cardSurface)
             .cardPhoto(photo)
             .border(if (isSelected) 2.dp else 1.dp, if (isSelected) accent else border, shape)
+            .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             // The envelope flap: a soft V from the top corners, with the theme's accent as the seal.
             .drawBehind {
@@ -207,6 +210,7 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ThemeText(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+            ImportanceDots(note.importance, modifier = Modifier.padding(end = 4.dp))
             if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 4.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
@@ -230,6 +234,9 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
             }
             LetterSideThumb(attachments, GridThumbSize, Modifier.padding(start = 8.dp, top = 2.dp))
         }
+    }
+    if (importanceDialog) {
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceDialog = false }, onSave = onSetImportance)
     }
 }
 
@@ -256,6 +263,7 @@ internal fun LetterWaterfall(
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         // 1.6.4 used Adaptive(160dp) everywhere, which gave a single column in the 320dp 双栏阅读 list pane.
@@ -278,7 +286,7 @@ internal fun LetterWaterfall(
                 val attachments = attachmentsByNote[note.id]
                 val cover = remember(attachments) { waterfallCover(attachments.orEmpty()) }
                 val tintSource = remember(note.backgroundKey, note.envelopeBackgroundPath) { waterfallTintSource(note) }
-                WaterfallCard(note, cover, tintSource, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+                WaterfallCard(note, cover, tintSource, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, onSetImportance = onSetImportance)
             }
         }
     }
@@ -304,7 +312,9 @@ private fun WaterfallCard(
     searchTerms: List<String>,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
+    var importanceDialog by remember(note.id) { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
     val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     val colors = rememberWaterfallTint(tintSource)
@@ -332,6 +342,7 @@ private fun WaterfallCard(
                 // Selected: accent ring with a thin text-coloured line inside it, so it shows on any card colour.
                 .border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else edge, shape)
                 .then(if (isSelected) Modifier.border(3.5.dp, titleColor.copy(alpha = .55f), shape) else Modifier)
+                .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button),
         ) {
             if (cover != null) WaterfallMediaCover(cover, seam = colors?.let { background })
@@ -354,6 +365,7 @@ private fun WaterfallCard(
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelSmall, color = mutedColor, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+                    ImportanceDots(note.importance, modifier = Modifier.padding(end = 4.dp))
                     if (note.pinnedAt > 0) PinnedMark(mutedColor, Modifier.padding(end = 4.dp))
                     val mood = moodEmoji(note.mood)
                     if (mood.isNotEmpty()) Text(mood, fontSize = 14.sp)
@@ -367,6 +379,9 @@ private fun WaterfallCard(
                     .border(1.5.dp, Color.White, CircleShape).padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
+    }
+    if (importanceDialog) {
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceDialog = false }, onSave = onSetImportance)
     }
 }
 
@@ -423,6 +438,7 @@ internal fun LetterCards(
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -431,14 +447,15 @@ internal fun LetterCards(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(notes, key = { it.id }) { note ->
-            BigLetterCard(note, attachmentsByNote[note.id].orEmpty(), note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            BigLetterCard(note, attachmentsByNote[note.id].orEmpty(), note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, onSetImportance = onSetImportance)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected: Boolean, searchTerms: List<String>, onClick: () -> Unit, onLongClick: () -> Unit, onSetImportance: (Long, Int) -> Unit = { _, _ -> }) {
+    var importanceDialog by remember(note.id) { mutableStateOf(false) }
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
     val (paper, paperText) = remember(note.backgroundKey) { backgroundColors(note.backgroundKey) }
     // 2.5.1.5: a plain-paper big card takes the theme's card fill and literal theme ink (like the
@@ -464,11 +481,13 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             .background(cardSurface)
             .cardPhoto(photo)
             .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) CangxiaAccent else CangxiaBorder.copy(alpha = .7f), shape)
+            .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             .padding(horizontal = 24.dp, vertical = 22.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ThemeText(formatDate(note.createdAt) + " · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+            ImportanceDots(note.importance, modifier = Modifier.padding(end = 6.dp))
             if (note.pinnedAt > 0) PinnedMark(muted, Modifier.padding(end = 6.dp))
             val mood = moodEmoji(note.mood)
             if (mood.isNotEmpty()) Text(mood, fontSize = 22.sp)
@@ -496,6 +515,9 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             ThemeText(tags.joinToString("  ") { "#$it" }, style = MaterialTheme.typography.labelMedium, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
         }
     }
+    if (importanceDialog) {
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceDialog = false }, onSave = onSetImportance)
+    }
 }
 
 // ───────────────────────────── 动态 Feed ─────────────────────────────
@@ -516,11 +538,12 @@ internal fun LetterFeed(
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     modifier: Modifier = Modifier,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
     val now = remember(notes) { System.currentTimeMillis() }
     LazyColumn(modifier.fillMaxSize().readableWidth()) {
         items(notes, key = { it.id }) { note ->
-            FeedItem(note, attachmentsByNote[note.id].orEmpty(), author, avatarFileName, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            FeedItem(note, attachmentsByNote[note.id].orEmpty(), author, avatarFileName, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) }, onSetImportance = onSetImportance)
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
         }
         item(key = "feed-bottom") { Spacer(Modifier.height(88.dp)) }
@@ -539,7 +562,9 @@ private fun FeedItem(
     searchTerms: List<String>,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
+    var importanceDialog by remember(note.id) { mutableStateOf(false) }
     val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     val edited = isMeaningfullyEdited(note)
     val date = remember(note.createdAt, now) { feedDateLabel(note.createdAt, now) }
@@ -566,6 +591,7 @@ private fun FeedItem(
             .fillMaxWidth()
             .then(if (photo != null) Modifier.padding(horizontal = 8.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp)).cardPhoto(photo) else Modifier.background(feedFill))
             .background(if (isSelected) CangxiaAccent.copy(alpha = .14f) else Color.Transparent)
+            .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
     ) {
@@ -585,6 +611,7 @@ private fun FeedItem(
                     ThemeText(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 }
                 ThemeText("· " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, modifier = Modifier.widthIn(max = 140.dp), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+                ImportanceDots(note.importance, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
                 if (note.pinnedAt > 0) PinnedMark(metaInk.copy(alpha = .8f), Modifier.padding(start = 2.dp, bottom = 2.dp))
                 MoodCardIcon(note.mood, fontSize = 16.sp)
             }
@@ -629,5 +656,8 @@ private fun FeedItem(
         }
         // 1.7.1: thumbnail at the right edge, level with the title, so the text keeps its width.
         LetterSideThumb(attachments, FeedThumbSize, Modifier.padding(start = 12.dp, top = 30.dp))
+    }
+    if (importanceDialog) {
+        ImportanceDialog(noteId = note.id, initialImportance = note.importance, onDismiss = { importanceDialog = false }, onSave = onSetImportance)
     }
 }
