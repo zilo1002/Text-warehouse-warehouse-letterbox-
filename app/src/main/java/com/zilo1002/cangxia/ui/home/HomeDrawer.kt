@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -29,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.Warehouse
@@ -92,9 +94,21 @@ internal fun HomeDrawerContent(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 18.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f)) {
-                DrawerThemeText(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor)
-                if (signature.isNotBlank()) DrawerThemeText(signature, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1)
+            DrawerThemeText(
+                title, modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleLarge, color = CangxiaInk,
+                backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current),
+                chosenOutline = CangxiaPalettes.current.outlineColor,
+            )
+            if (signature.isNotBlank()) {
+                DrawerThemeText(
+                    signature, modifier = Modifier.widthIn(max = 96.dp),
+                    style = MaterialTheme.typography.titleSmall, color = CangxiaInk,
+                    backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current),
+                    chosenOutline = CangxiaPalettes.current.outlineColor,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             }
             ProfileAvatar(author = signature, fileName = avatarFileName, size = 52.dp, onClick = onAvatarClick)
         }
@@ -285,4 +299,5 @@ private fun DrawerThemeText(
     backgroundForOutline: androidx.compose.ui.graphics.Color? = null,
     chosenOutline: androidx.compose.ui.graphics.Color? = null,
     maxLines: Int = Int.MAX_VALUE,
-) = ThemeText(text, modifier, color = color, style = style, backgroundForOutline = backgroundForOutline, chosenOutline = chosenOutline, maxLines = maxLines)
+    overflow: TextOverflow = TextOverflow.Clip,
+) = ThemeText(text, modifier, color = color, style = style, backgroundForOutline = backgroundForOutline, chosenOutline = chosenOutline, maxLines = maxLines, overflow = overflow)

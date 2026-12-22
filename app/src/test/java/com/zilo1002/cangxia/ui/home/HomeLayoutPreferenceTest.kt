@@ -179,4 +179,52 @@ class HomeLayoutPreferenceTest {
         SignaturePreference(prefs()).set("x".repeat(100))
         assertEquals(SignaturePreference.MAX_LENGTH, SignaturePreference(prefs()).get().length)
     }
+    @Test
+    fun drawerAndMomentsKeepSignatureImmediatelyBeforeSharedAvatarAtCoverSeam() {
+        val drawer = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDrawer.kt").readText()
+        val header = drawer.substringAfter("val title = tr(R.string.drawer_title_postal)").substringBefore("androidx.compose.foundation.layout.Column(")
+        val titleIndex = header.indexOf("title, modifier = Modifier.weight(1f)")
+        val nameIndex = header.indexOf("signature, modifier = Modifier.widthIn(max = 96.dp)")
+        val avatarIndex = header.indexOf("ProfileAvatar(author = signature, fileName = avatarFileName")
+        assertTrue("signature is in the right-hand header row", titleIndex >= 0 && nameIndex > titleIndex && avatarIndex > nameIndex)
+        assertTrue("long signatures are constrained", header.contains("max = 96.dp") && header.contains("TextOverflow.Ellipsis"))
+        assertFalse("signature is not left below the drawer title", header.contains("Column(Modifier.weight(1f))"))
+        val topBar = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
+        val reservedActions = topBar.substringAfter("if (!drawerOpen) {").substringBefore("\n            }\n        }\n        if (searchOpen)")
+        assertTrue("search, calendar, and overflow are hidden behind the profile row", reservedActions.contains("onToggleSearch") && reservedActions.contains("onCalendarClick") && reservedActions.contains("onClick = { menuExpanded = true }"))
+        assertTrue(java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText().contains("drawerOpen = drawerState.isOpen"))
+
+        val moments = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
+        val rowStart = moments.indexOf("modifier = Modifier.align(Alignment.BottomEnd)", moments.indexOf("private fun MomentsProfileHeader("))
+        val rowEnd = moments.indexOf("if (expanded && coverKind == \"video\")", rowStart)
+        val identityRow = moments.substring(rowStart, rowEnd)
+        assertTrue("profile name appears before avatar in one end-aligned row", identityRow.indexOf("author,") in 0 until identityRow.indexOf("ProfileAvatar(author, avatarFileName"))
+        assertTrue("identity row stays grouped beside avatar", identityRow.contains("verticalAlignment = Alignment.CenterVertically") && identityRow.contains("Spacer(Modifier.width(8.dp))"))
+
+        val compact = momentsProfileHeaderGeometry(expanded = false)
+        val expanded = momentsProfileHeaderGeometry(expanded = true)
+        assertEquals(compact.mediaHeightDp, compact.totalHeightDp - compact.identityBottomPaddingDp - compact.avatarSizeDp / 2)
+        assertEquals(expanded.mediaHeightDp, expanded.totalHeightDp - expanded.identityBottomPaddingDp - expanded.avatarSizeDp / 2)
+        assertEquals(230, compact.mediaHeightDp)
+        assertEquals(310, expanded.mediaHeightDp)
+    }
+
+    @Test
+    fun feedRowsReceiveThePersistedProfileAvatarAndRetainAvatarThenNameOrder() {
+        val home = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
+        val feedCall = home.substringAfter("LetterFeed(").substringBefore("} else if (viewMode == HomeViewMode.MOMENTS)")
+        assertTrue(feedCall.contains("avatarFileName = profileAvatarFile"))
+        assertTrue(feedCall.contains("author = displayAuthor(signature,"))
+
+        val feed = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeLayoutViews.kt").readText()
+        val item = feed.substringAfter("private fun FeedItem(")
+        val avatar = item.indexOf("ProfileAvatar(author = author, fileName = avatarFileName, size = 40.dp)")
+        val name = item.indexOf("ThemeText(author, style = MaterialTheme.typography.titleSmall")
+        assertTrue("feed keeps avatar left and author right", avatar >= 0 && name > avatar)
+
+        val shared = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/ProfileAvatar.kt").readText()
+        assertTrue("chosen photo is loaded from the persisted app-owned file", shared.contains("MediaFiles.file(context, fileName)"))
+        assertTrue("initial appears only when no decodable photo exists", shared.contains("if (bitmap != null)") && shared.contains("avatarInitial(author)"))
+    }
+
 }

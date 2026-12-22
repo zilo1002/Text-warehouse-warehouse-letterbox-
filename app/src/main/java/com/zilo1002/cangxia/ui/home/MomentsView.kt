@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -147,6 +148,18 @@ internal fun momentsCoverDisplayMode(kind: String, hasMedia: Boolean, expanded: 
 
 internal fun momentsCoverAudioToggle(enabled: Boolean, expanded: Boolean, hasAudioTrack: Boolean): Boolean =
     if (expanded && hasAudioTrack) !enabled else false
+
+/** Header geometry keeps the profile identity centered on the cover/content seam without falling below it. */
+internal data class MomentsProfileHeaderGeometry(
+    val mediaHeightDp: Int,
+    val totalHeightDp: Int,
+    val avatarSizeDp: Int,
+    val identityBottomPaddingDp: Int,
+)
+
+internal fun momentsProfileHeaderGeometry(expanded: Boolean): MomentsProfileHeaderGeometry =
+    if (expanded) MomentsProfileHeaderGeometry(mediaHeightDp = 310, totalHeightDp = 380, avatarSizeDp = 58, identityBottomPaddingDp = 41)
+    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 260, avatarSizeDp = 58, identityBottomPaddingDp = 1)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -474,8 +487,9 @@ private fun MomentsProfileHeader(
         } else null
     }
     val displayMode = momentsCoverDisplayMode(coverKind, !coverPath.isNullOrBlank(), expanded)
-    val mediaHeight = if (expanded) 310.dp else 230.dp
-    val totalHeight = if (expanded) 340.dp else 260.dp
+    val geometry = momentsProfileHeaderGeometry(expanded)
+    val mediaHeight = geometry.mediaHeightDp.dp
+    val totalHeight = geometry.totalHeightDp.dp
     Box(Modifier.fillMaxWidth().height(totalHeight).background(MaterialTheme.colorScheme.surface)) {
         Box(Modifier.fillMaxWidth().height(mediaHeight).clickable(onClick = onToggleExpand)) {
         when {
@@ -509,12 +523,20 @@ private fun MomentsProfileHeader(
         IconButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
             Icon(Icons.Default.CameraAlt, contentDescription = tr(R.string.moments_change_cover), tint = Color.White)
         }
-        ThemeText(author, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 42.dp),
-            backgroundForOutline = Color.Black.copy(alpha = .4f), chosenOutline = Color.Black)
-        ProfileAvatar(author, avatarFileName, size = 58.dp,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 1.dp).offset(y = 14.dp))
+        Row(
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = 18.dp, bottom = geometry.identityBottomPaddingDp.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ThemeText(
+                author, color = Color.White, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp),
+                backgroundForOutline = Color.Black.copy(alpha = .4f), chosenOutline = Color.Black,
+            )
+            Spacer(Modifier.width(8.dp))
+            ProfileAvatar(author, avatarFileName, size = geometry.avatarSizeDp.dp)
+        }
         if (expanded && coverKind == "video") {
             if (hasAudioTrack == true) {
                 TextButton(onClick = onToggleAudio, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 2.dp)) {

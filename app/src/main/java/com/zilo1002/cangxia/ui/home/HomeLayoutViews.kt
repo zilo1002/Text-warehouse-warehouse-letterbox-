@@ -508,6 +508,7 @@ internal fun LetterFeed(
     notes: List<Note>,
     attachmentsByNote: Map<Long, List<Attachment>>,
     author: String,
+    avatarFileName: String?,
     selectedIds: Set<Long>,
     searchTerms: List<String>,
     onClick: (Note) -> Unit,
@@ -515,10 +516,9 @@ internal fun LetterFeed(
     modifier: Modifier = Modifier,
 ) {
     val now = remember(notes) { System.currentTimeMillis() }
-    val initial = remember(author) { avatarInitial(author) }
     LazyColumn(modifier.fillMaxSize().readableWidth()) {
         items(notes, key = { it.id }) { note ->
-            FeedItem(note, attachmentsByNote[note.id].orEmpty(), author, initial, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
+            FeedItem(note, attachmentsByNote[note.id].orEmpty(), author, avatarFileName, now, note.id in selectedIds, searchTerms, onClick = { onClick(note) }, onLongClick = { onLongClick(note) })
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
         }
         item(key = "feed-bottom") { Spacer(Modifier.height(88.dp)) }
@@ -531,7 +531,7 @@ private fun FeedItem(
     note: Note,
     attachments: List<Attachment>,
     author: String,
-    initial: String,
+    avatarFileName: String?,
     now: Long,
     isSelected: Boolean,
     searchTerms: List<String>,
@@ -567,12 +567,7 @@ private fun FeedItem(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
     ) {
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).border(1.dp, CangxiaBorder, CircleShape).clearAndSetSemantics { },
-            contentAlignment = Alignment.Center,
-        ) {
-            ThemeText(initial, color = metaInk, fontSize = 17.sp, fontWeight = FontWeight.Medium, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
-        }
+        ProfileAvatar(author = author, fileName = avatarFileName, size = 40.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.Bottom) {

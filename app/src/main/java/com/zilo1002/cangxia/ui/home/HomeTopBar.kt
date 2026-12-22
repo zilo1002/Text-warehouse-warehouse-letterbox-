@@ -99,6 +99,8 @@ internal fun HomeTopBar(
     paperMinimalSubtitle: String? = null,
     /** 2.5.1.1: a newer version was discovered and the installed app is still older — dot on the ☰ button. */
     showUpdateRedDot: Boolean = false,
+    /** While the profile drawer header overlays this row, hide actions underneath its name/avatar. */
+    drawerOpen: Boolean = false,
     /** 2.5.1.7: 笔记跨仓移动 (selection bar). */
     onMoveSelected: () -> Unit = {},
 ) {
@@ -145,6 +147,7 @@ internal fun HomeTopBar(
                     )
                 }
             }
+            if (!drawerOpen) {
             Spacer(modifier = Modifier.weight(1f))
             IconButton(onClick = onToggleSearch) {
                 Icon(
@@ -208,6 +211,7 @@ internal fun HomeTopBar(
                 }
                 HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
                 HomeGroupMenu(expanded = groupOpen, current = homeGroup, onDismiss = { groupOpen = false }, onPick = { onGroupChange(it); groupOpen = false })
+            }
             }
         }
         if (searchOpen) {
