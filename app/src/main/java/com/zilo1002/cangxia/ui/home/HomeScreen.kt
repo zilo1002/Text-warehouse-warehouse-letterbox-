@@ -219,8 +219,15 @@ fun HomeScreen(
     // media views are not, so the app never reopens on them.
     val preferences = remember { context.getSharedPreferences("cangxia_preferences", android.content.Context.MODE_PRIVATE) }
     val layoutPreference = remember(preferences) { HomeLayoutPreference(preferences) }
+    val momentsGridPreference = remember(preferences) { MomentsGridPreference(preferences) }
+    var momentsGridSlots by remember { mutableIntStateOf(momentsGridPreference.get()) }
     val signaturePreference = remember(preferences) { SignaturePreference(preferences) }
     var signature by remember { mutableStateOf(signaturePreference.get()) }
+    val avatarPreference = remember(preferences) { ProfileAvatarPreference(preferences) }
+    var profileAvatarFile by remember { mutableStateOf(avatarPreference.get()) }
+    val momentsCoverPreference = remember(preferences) { MomentsCoverPreference(preferences) }
+    var momentsCoverPath by remember { mutableStateOf(momentsCoverPreference.path()) }
+    var momentsCoverKind by remember { mutableStateOf(momentsCoverPreference.kind()) }
     var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(layoutPreference.get()) }
     fun chooseViewMode(mode: String) {
         viewMode = mode
@@ -411,6 +418,30 @@ fun HomeScreen(
                 .onFailure { Toast.makeText(context, tr(R.string.backup_unreadable, it.message ?: tr(R.string.error_invalid_format)), Toast.LENGTH_LONG).show() }
         }
     }
+    val profileAvatarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val copied = withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.MediaFiles.copyUri(context, uri) }
+            if (copied != null) {
+                val old = profileAvatarFile
+                profileAvatarFile = copied
+                avatarPreference.set(copied)
+                if (!old.isNullOrBlank() && old != copied) com.zilo1002.cangxia.data.MediaFiles.delete(context, old)
+            } else Toast.makeText(context, tr(R.string.profile_media_failed), Toast.LENGTH_LONG).show()
+        }
+    }
+    val momentsCoverLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val kind = if (context.contentResolver.getType(uri).orEmpty().startsWith("video/")) "video" else "photo"
+            val copied = withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.MediaFiles.copyUri(context, uri) }
+            if (copied != null) {
+                val old = momentsCoverPath
+                momentsCoverPath = copied
+                momentsCoverKind = kind
+                momentsCoverPreference.set(copied, kind)
+                if (!old.isNullOrBlank() && old != copied) com.zilo1002.cangxia.data.MediaFiles.delete(context, old)
+            } else Toast.makeText(context, tr(R.string.profile_media_failed), Toast.LENGTH_LONG).show()
+        }
+    }
     val backupFolderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) scope.launch {
             backupBusy = true
@@ -598,6 +629,13 @@ fun HomeScreen(
             onEyeAutoStartChange = viewModel::setEyeAutoStartMinute,
             onEyeAutoEndChange = viewModel::setEyeAutoEndMinute,
             signature = signature,
+            avatarFileName = profileAvatarFile,
+            onChooseAvatar = { profileAvatarLauncher.launch(arrayOf("image/*")) },
+            onRemoveAvatar = {
+                profileAvatarFile?.let { com.zilo1002.cangxia.data.MediaFiles.delete(context, it) }
+                profileAvatarFile = null
+                avatarPreference.set(null)
+            },
             onSignatureChange = { value ->
                 signature = value.take(SignaturePreference.MAX_LENGTH)
                 signaturePreference.set(signature)
@@ -799,6 +837,9 @@ fun HomeScreen(
                     scope.launch { drawerState.close() }
                     deleteWarehouseTarget = w
                 },
+                signature = displayAuthor(signature, stringResource(R.string.feed_default_author)),
+                avatarFileName = profileAvatarFile,
+                onAvatarClick = { settingsSection = "appearance"; settingsOpen = true },
             )
         },
     ) {
@@ -892,13 +933,16 @@ fun HomeScreen(
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.create_note))
                     }
                 }
-                androidx.compose.material3.DropdownMenu(expanded = createMenu, onDismissRequest = { createMenu = false }) {
+                androidx.compose.material3.DropdownMenu(expanded = createMenu, onDismissRequest = { createMenu = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(stringResource(R.string.create_plain_note), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(stringResource(R.string.create_plain_note), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { createMenu = false; onCreateClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(stringResource(R.string.template_market_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(stringResource(R.string.template_market_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { createMenu = false; onOpenTemplateMarket() },
                     )
                 }
@@ -1085,12 +1129,18 @@ fun HomeScreen(
                 commentsByNote = commentsByNote,
                 lockedIds = lockedIds,
                 author = displayAuthor(signature, stringResource(R.string.feed_default_author)),
+                avatarFileName = profileAvatarFile,
+                coverPath = momentsCoverPath,
+                coverKind = momentsCoverKind,
+                onChangeCover = { momentsCoverLauncher.launch(arrayOf("image/*", "video/*")) },
                 selectedIds = selectedNoteIds,
                 onClick = ::handleNoteClick,
                 onLongClick = { startSelection(it.id) },
                 // 2.5.1.8: 直接把挂起的发送交给朋友圈行内处理 (落库结果决定清草稿/提示失败)。
                 onAddComment = { noteId, text, uri -> viewModel.addComment(noteId, text, uri) },
                 onDeleteComment = { scope.launch { viewModel.deleteComment(it) } },
+                gridSlots = momentsGridSlots,
+                onGridSlotsChange = { slots -> momentsGridSlots = slots; momentsGridPreference.set(slots) },
                 modifier = Modifier.padding(padding),
             )
         } else if (letterStackModeFor(viewMode) != null) {
@@ -1210,10 +1260,13 @@ fun HomeScreen(
                                     androidx.compose.material3.TextButton(onClick = { granularityMenuOpen = true }) {
                                         ThemeText(tr(timelineGranularity.labelRes) + " ▾", backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                     }
-                                    androidx.compose.material3.DropdownMenu(expanded = granularityMenuOpen, onDismissRequest = { granularityMenuOpen = false }) {
+                                    androidx.compose.material3.DropdownMenu(expanded = granularityMenuOpen, onDismissRequest = { granularityMenuOpen = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
                                         TimelineGranularity.values().forEach { option ->
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { ThemeText(tr(option.labelRes), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                                                text = { ThemeText(tr(option.labelRes), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                                                 trailingIcon = if (option == timelineGranularity) {
                                                     {
                                                         Icon(

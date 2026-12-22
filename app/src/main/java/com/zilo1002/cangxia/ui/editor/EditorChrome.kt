@@ -50,6 +50,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -153,24 +154,27 @@ internal fun EditorTopBar(
             IconButton(onClick = { menuOpen = true }) {
                 OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.media_tool_more), tint = contentColor, background = background)
             }
-            androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
                 // 纸笺极简：顶栏上收起的心情 / 预览保存效果 / 护眼都收进这张现有菜单，入口不丢。
                 if (paperMinimal) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(stringResource(R.string.m2_mood_button), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(stringResource(R.string.m2_mood_button), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onMoodClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(tr(R.string.preview_saved_look), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(tr(R.string.preview_saved_look), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onPreviewClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onToggleEyeProtection() },
                     )
                 }
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { ThemeText(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                    text = { ThemeText(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                     onClick = { menuOpen = false; onToggleTitle() },
                 )
             }
@@ -197,8 +201,9 @@ internal fun EditorToolbar(
     // painted under the gesture / navigation bar too, so the picture still reads as full screen.
     val tint = photoPalette?.text ?: CangxiaInk
     val detailTint = editorToolbarDetailTint(CangxiaPalettes.current, photoPalette?.text)
-    // 2.4.9.8: 工具栏实际底色（照片时为 scrim 近似色，否则纸色）——字形看不清时细描边、标签文字自动翻色。
-    val toolbarBackground = if (photoPalette != null) com.zilo1002.cangxia.ui.photo.toolbarScrimOver(photoPalette) else CangxiaPaper
+    // The same global card material/color setting drives cards, menus and this toolbar surface.
+    // Background is painted before the icons/text so translucent glass never veils its content.
+    val toolbarBackground = themeEditorToolbarSurfaceColor(CangxiaPalettes.current)
     Column(
         modifier = Modifier
             .fillMaxWidth()

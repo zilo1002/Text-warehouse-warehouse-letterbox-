@@ -164,7 +164,10 @@ internal fun HomeTopBar(
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_options), tint = CangxiaInkOnThemeBackdrop)
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
                     // 2.4.2: the menu grew long (view modes + sort + grouping); cap its height and let it scroll.
                     Column(
                         modifier = Modifier
@@ -174,7 +177,7 @@ internal fun HomeTopBar(
                         if (twoPaneToggleVisible) {
                             // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
                             DropdownMenuItem(
-                                text = { ThemeText(tr(R.string.two_pane), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                                text = { ThemeText(tr(R.string.two_pane), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                                 leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
                                 trailingIcon = {
                                     Icon(
@@ -186,21 +189,21 @@ internal fun HomeTopBar(
                             )
                             HorizontalDivider()
                         }
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_list), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("list"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_grid), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_waterfall), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_cards), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_table), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_feed), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_timeline), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.DRAW)), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.PILE)), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_list), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("list"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_grid), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_waterfall), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_cards), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_table), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_feed), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_timeline), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.DRAW)), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
+                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.PILE)), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
                         // 2.2.4 sort / 2.4.1 grouping: the last items open their small popups.
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.sort_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; sortOpen = true })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.group_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; groupOpen = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.sort_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; sortOpen = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.group_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; groupOpen = true })
                     }
                 }
                 HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
@@ -246,7 +249,10 @@ internal fun HomeTopBar(
 /** 2.2.4 排序: two small headed groups, 常规 and 时间, a tick beside the order in use. */
 @Composable
 internal fun HomeSortMenu(expanded: Boolean, current: HomeSort, onDismiss: () -> Unit, onPick: (HomeSort) -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
         listOf(R.string.sort_section_general to false, R.string.sort_section_time to true).forEachIndexed { i, (header, time) ->
             if (i > 0) HorizontalDivider(Modifier.padding(vertical = 4.dp))
             ThemeText(
@@ -254,13 +260,13 @@ internal fun HomeSortMenu(expanded: Boolean, current: HomeSort, onDismiss: () ->
                 style = MaterialTheme.typography.labelMedium,
                 color = CangxiaMuted,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp),
-                backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer,
+                backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
                 chosenOutline = CangxiaPalettes.current.outlineColor,
             )
             HomeSort.entries.filter { it.time == time }.forEach { option ->
                 val chosen = option == current
                 DropdownMenuItem(
-                    text = { ThemeText(tr(option.labelRes), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                    text = { ThemeText(tr(option.labelRes), color = CangxiaInk, backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                     trailingIcon = if (chosen) {
                         { Icon(Icons.Default.Check, contentDescription = tr(R.string.sort_current_cd), tint = com.zilo1002.cangxia.ui.theme.CangxiaAccentDark) }
                     } else null,
@@ -274,11 +280,14 @@ internal fun HomeSortMenu(expanded: Boolean, current: HomeSort, onDismiss: () ->
 /** 2.4.1 grouping: one plain list (no grouping / by year / by month / by day / by tag), a tick beside the choice in use. */
 @Composable
 internal fun HomeGroupMenu(expanded: Boolean, current: HomeGroup, onDismiss: () -> Unit, onPick: (HomeGroup) -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss,
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
         HomeGroup.entries.forEach { option ->
             val chosen = option == current
             DropdownMenuItem(
-                text = { ThemeText(tr(option.labelRes), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                text = { ThemeText(tr(option.labelRes), color = CangxiaInk, backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                 trailingIcon = if (chosen) {
                     { Icon(Icons.Default.Check, contentDescription = tr(R.string.group_current_cd), tint = com.zilo1002.cangxia.ui.theme.CangxiaAccentDark) }
                 } else null,

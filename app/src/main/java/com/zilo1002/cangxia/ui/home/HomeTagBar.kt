@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
+import com.zilo1002.cangxia.ui.theme.themeTextOutlineColorMulti
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import androidx.compose.ui.unit.sp
@@ -89,6 +91,22 @@ class HomeTagBarPreference(private val prefs: SharedPreferences) {
     }
 }
 
+/** Home interface tag chips use the same literal theme ink as the top bar; selected pills use the
+ *  existing on-accent color only when their own accent surface needs it. No automatic theme-ink flip. */
+internal fun homeTagFilterLabelColor(palette: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption, selected: Boolean): Color =
+    if (selected) palette.card.onAccent
+        ?: if (palette.isDark) com.zilo1002.cangxia.ui.theme.CangxiaDarkOnAccent else Color.White
+    else palette.ink
+
+internal fun homeTagFilterOutlineColor(
+    palette: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption,
+    selected: Boolean,
+    backgrounds: List<Color>,
+): Color? {
+    if (!palette.outlineEnabled) return null
+    return themeTextOutlineColorMulti(homeTagFilterLabelColor(palette, selected), backgrounds, palette.outlineColor)
+}
+
 /** The row itself: ▸ 全部 · tag · tag …, scrolling sideways when it is long. */
 @Composable
 internal fun HomeTagFilterBar(
@@ -108,7 +126,7 @@ internal fun HomeTagFilterBar(
             Icon(Icons.Filled.ArrowDropUp, contentDescription = null, tint = CangxiaMuted, modifier = Modifier.size(28.dp).rotate(rotation))
         }
         if (!open) {
-            ThemeText(tr(R.string.tag_bar_title), color = CangxiaMuted, modifier = Modifier.padding(start = 2.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds())
+            ThemeText(tr(R.string.tag_bar_title), color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(start = 2.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
             return@Row
         }
         val chipColors = FilterChipDefaults.filterChipColors(
@@ -136,14 +154,37 @@ internal fun HomeTagFilterBar(
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
             item(key = "all") {
-                FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { ThemeText(tr(R.string.tag_bar_all), backgroundForOutline = if (selected == null) palette.accent else MaterialTheme.colorScheme.surfaceVariant) },
-                    colors = chipColors, shape = RoundedCornerShape(50))
+                FilterChip(
+                    selected = selected == null,
+                    onClick = { onSelect(null) },
+                    label = {
+                        val isSelected = selected == null
+                        ThemeText(
+                            tr(R.string.tag_bar_all),
+                            color = homeTagFilterLabelColor(palette, isSelected),
+                            backgroundsForOutline = if (isSelected) listOf(palette.accent) else UserTheme.currentBackdropOutlineGrounds(),
+                            chosenOutline = palette.outlineColor,
+                        )
+                    },
+                    colors = chipColors,
+                    shape = RoundedCornerShape(50),
+                )
             }
             items(tags, key = { "tag-$it" }) { tag ->
                 FilterChip(
                     selected = selected == tag,
                     onClick = { onSelect(if (selected == tag) null else tag) },
-                    label = { ThemeText("#$tag", maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundForOutline = if (selected == tag) palette.accent else MaterialTheme.colorScheme.surfaceVariant) },
+                    label = {
+                        val isSelected = selected == tag
+                        ThemeText(
+                            "#$tag",
+                            color = homeTagFilterLabelColor(palette, isSelected),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            backgroundsForOutline = if (isSelected) listOf(palette.accent) else UserTheme.currentBackdropOutlineGrounds(),
+                            chosenOutline = palette.outlineColor,
+                        )
+                    },
                     colors = chipColors, shape = RoundedCornerShape(50),
                 )
             }
@@ -161,11 +202,13 @@ private fun PaperMinimalTagLabel(text: String, selected: Boolean, onClick: () ->
     ) {
         ThemeText(
             text = text,
-            color = if (selected) palette.ink else palette.muted,
+            color = CangxiaInkOnThemeBackdrop,
             fontSize = 15.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),)
+            backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
+            chosenOutline = palette.outlineColor,
+        )
         Spacer(modifier = Modifier.height(3.dp))
         Box(
             modifier = Modifier

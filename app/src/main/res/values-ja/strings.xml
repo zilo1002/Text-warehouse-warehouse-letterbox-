@@ -1457,6 +1457,9 @@
     <string name="comment_delete">コメントを削除</string>
     <string name="comment_media_failed">添付ファイルを保存できなかったため、投稿されませんでした。もう一度送信するか、添付を取り除いてください。</string>
     <string name="moments_empty">まだ投稿がありません</string>
+    <string name="moments_grid_view">写真レイアウト</string>
+    <string name="moments_grid_4">4枚表示</string>
+    <string name="moments_grid_9">9枚表示</string>
     <string name="export_choose_files">書き出すファイルを選択</string>
     <string name="export_all">すべて書き出す</string>
     <string name="export_format_title">書き出し形式を選択</string>
@@ -1483,4 +1486,7 @@
     <string name="night_mode">ナイトモード</string>
     <string name="night_mode_hint">眠りやすい暖かい暗さ</string>
     <string name="comment_sending">送信中…</string>
+    <string name="profile_avatar_choose">プロフィール写真を選択</string>
+    <string name="profile_media_failed">選択したメディアを保存できません。もう一度選択してください。</string>
+    <string name="moments_change_cover">カバーを変更</string>
 </resources>

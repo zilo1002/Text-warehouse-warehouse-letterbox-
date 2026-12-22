@@ -1464,6 +1464,9 @@
     <string name="comment_delete">Delete comment</string>
     <string name="comment_media_failed">The attachment could not be saved, so nothing was posted. Tap Send again, or remove the attachment.</string>
     <string name="moments_empty">No moments yet</string>
+    <string name="moments_grid_view">Photo grid</string>
+    <string name="moments_grid_4">4 photos</string>
+    <string name="moments_grid_9">9 photos</string>
     <string name="export_choose_files">Choose files to export</string>
     <string name="export_all">Export all</string>
     <string name="export_format_title">Choose export format</string>
@@ -1490,4 +1493,7 @@
     <string name="night_mode">Night mode</string>
     <string name="night_mode_hint">Warm dim tone for sleeping</string>
     <string name="comment_sending">Sending…</string>
+    <string name="profile_avatar_choose">Choose profile photo</string>
+    <string name="profile_media_failed">Unable to save the selected media. Please choose it again.</string>
+    <string name="moments_change_cover">Change cover</string>
 </resources>

@@ -1,8 +1,14 @@
 package com.zilo1002.cangxia.ui.home
 
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.UserThemeConfig
+import com.zilo1002.cangxia.ui.theme.contrastRatio
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +20,43 @@ class HomeSearchTest {
         Note(id = 2, title = "读书笔记", body = "Kotlin coroutines are FUN", tags = "读书", createdAt = 2),
         Note(id = 3, title = "", body = "普通的一天", tags = "", createdAt = 1),
     )
+
+
+    @Test
+    fun homeTagLabelsUseThemeInkAndAccessibleSelectedPillColors() {
+        val darkPhotoTheme = UserTheme.palette(
+            UserThemeConfig(base = "warm", textColor = Color.White.toArgb(), accent = 0xFF805333.toInt(), outlineEnabled = true)
+        )
+        val darkBackdrop = listOf(Color(0xFF565B60), Color(0xFF484D52))
+        assertEquals(Color.White, homeTagFilterLabelColor(darkPhotoTheme, selected = false))
+        assertEquals(darkPhotoTheme.ink, homeTagFilterLabelColor(darkPhotoTheme, selected = false))
+        val darkSelectedInk = homeTagFilterLabelColor(darkPhotoTheme, selected = true)
+        assertTrue(contrastRatio(darkSelectedInk, darkPhotoTheme.accent) >= 4.5f)
+        assertEquals(Color.White, darkSelectedInk)
+        assertEquals(null, homeTagFilterOutlineColor(darkPhotoTheme, false, darkBackdrop))
+
+        val lightTheme = UserTheme.palette(UserThemeConfig(base = "matcha", outlineEnabled = true))
+        val lightBackdrop = listOf(lightTheme.background, lightTheme.paper)
+        assertEquals(lightTheme.ink, homeTagFilterLabelColor(lightTheme, selected = false))
+        val expectedLightSelected = lightTheme.card.onAccent ?: if (lightTheme.isDark) com.zilo1002.cangxia.ui.theme.CangxiaDarkOnAccent else Color.White
+        assertEquals(expectedLightSelected, homeTagFilterLabelColor(lightTheme, selected = true))
+        assertTrue(contrastRatio(homeTagFilterLabelColor(lightTheme, true), lightTheme.accent) >= 4.5f)
+        assertEquals(null, homeTagFilterOutlineColor(lightTheme, false, lightBackdrop))
+    }
+
+    @Test
+    fun homeTagOutlinesOnlyWhenEnabledAndActuallyNeeded() {
+        val base = CangxiaPalettes.options.first { it.key == "warm" }
+        val customOutline = Color(0xFF00AA88)
+        val ink = Color.White
+        val poorGround = listOf(Color(0xFFF8F8F8))
+        val goodGround = listOf(Color(0xFF252525))
+        val enabled = base.copy(ink = ink, themeTextColor = ink, outlineEnabled = true, outlineColor = customOutline)
+        val disabled = enabled.copy(outlineEnabled = false)
+        assertEquals(customOutline, homeTagFilterOutlineColor(enabled, false, poorGround))
+        assertEquals(null, homeTagFilterOutlineColor(disabled, false, poorGround))
+        assertEquals(null, homeTagFilterOutlineColor(enabled, false, goodGround))
+    }
 
     @Test
     fun termsSplitOnWhitespaceAndDropBlanks() {

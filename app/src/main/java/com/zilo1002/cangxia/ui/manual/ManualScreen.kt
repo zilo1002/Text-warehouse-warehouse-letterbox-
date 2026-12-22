@@ -82,8 +82,8 @@ internal val MANUAL_GROUPS: List<ManualGroup> = listOf(
 
 @Composable
 fun ManualScreen(onBack: () -> Unit) {
-    // Groups the reader folded shut (all open at first); kept across rotation.
-    var collapsed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
+    // All manual sections start closed; only a deliberate tap opens one.
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(emptyList<Int>()) }
     Scaffold(
         containerColor = CangxiaBackground,
         topBar = {
@@ -106,12 +106,12 @@ fun ManualScreen(onBack: () -> Unit) {
             ThemeText(tr(R.string.manual_intro), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
             Spacer(Modifier.height(8.dp))
             MANUAL_GROUPS.forEachIndexed { g, group ->
-                val open = g !in collapsed
+                val open = g in expanded
                 HorizontalDivider(color = CangxiaBorder, modifier = Modifier.padding(top = 8.dp))
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { collapsed = if (open) collapsed + g else collapsed - g }
+                        .clickable { expanded = if (open) expanded - g else expanded + g }
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

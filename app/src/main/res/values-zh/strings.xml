@@ -1457,6 +1457,9 @@
     <string name="comment_delete">删除评论</string>
     <string name="comment_media_failed">附件没能存进来，这条没有发送成功，请再点一次发送，或移除附件。</string>
     <string name="moments_empty">还没有朋友圈</string>
+    <string name="moments_grid_view">图片布局</string>
+    <string name="moments_grid_4">4张视图</string>
+    <string name="moments_grid_9">9张视图</string>
     <string name="export_choose_files">选择要导出的文件</string>
     <string name="export_all">导出全部</string>
     <string name="export_format_title">选择导出格式</string>
@@ -1483,4 +1486,7 @@
     <string name="night_mode">夜间模式</string>
     <string name="night_mode_hint">暖暗助眠色调，整体暗下来</string>
     <string name="comment_sending">发送中…</string>
+    <string name="profile_avatar_choose">选择头像照片</string>
+    <string name="profile_media_failed">所选媒体保存失败，请重新选择。</string>
+    <string name="moments_change_cover">更换封面</string>
 </resources>

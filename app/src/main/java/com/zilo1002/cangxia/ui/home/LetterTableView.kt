@@ -248,20 +248,23 @@ internal fun LetterTable(
                                     onSort = { c -> if (c != null) sortBy(c) else { menuFor = f.id } },
                                     onLongPress = { menuFor = f.id },
                                 )
-                                DropdownMenu(expanded = menuFor == f.id, onDismissRequest = { menuFor = null }) {
-                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_edit_field), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = { menuFor = null; editing = f })
-                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_move_left), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, enabled = columns.first().id != f.id, onClick = {
+                                DropdownMenu(expanded = menuFor == f.id, onDismissRequest = { menuFor = null },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
+                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_edit_field), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, onClick = { menuFor = null; editing = f })
+                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_move_left), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, enabled = columns.first().id != f.id, onClick = {
                                         menuFor = null; TableFieldStore.updateFields(context) { TableFields.moved(it, f.id, -1) }
                                     })
-                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_move_right), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, enabled = columns.last().id != f.id, onClick = {
+                                    DropdownMenuItem(text = { ThemeText(tr(R.string.table_move_right), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, enabled = columns.last().id != f.id, onClick = {
                                         menuFor = null; TableFieldStore.updateFields(context) { TableFields.moved(it, f.id, 1) }
                                     })
-                                    if (f.builtIn) DropdownMenuItem(text = { ThemeText(tr(R.string.table_hide_field), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = {
+                                    if (f.builtIn) DropdownMenuItem(text = { ThemeText(tr(R.string.table_hide_field), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, onClick = {
                                         menuFor = null
                                         if (sortColumnOf(f) == sortColumn) sortColumn = null
                                         TableFieldStore.updateFields(context) { TableFields.visibility(it, f.id, false) }
                                     })
-                                    else DropdownMenuItem(text = { ThemeText(tr(R.string.table_delete_field), color = Color(0xFFB3261E), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = { menuFor = null; deleting = f })
+                                    else DropdownMenuItem(text = { ThemeText(tr(R.string.table_delete_field), color = Color(0xFFB3261E), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, onClick = { menuFor = null; deleting = f })
                                 }
                             }
                         }
@@ -273,12 +276,15 @@ internal fun LetterTable(
                                     if (removed.isEmpty()) creating = true else addMenu = true
                                 }.semantics { contentDescription = tr(R.string.table_add_field) }.padding(vertical = 8.dp),
                             )
-                            DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
-                                DropdownMenuItem(text = { ThemeText(tr(R.string.table_new_field), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = { addMenu = false; creating = true })
+                            DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
+                                DropdownMenuItem(text = { ThemeText(tr(R.string.table_new_field), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, onClick = { addMenu = false; creating = true })
                                 val removed = table.fields.filter { it.hidden || (it.id == TableFields.TAGS && !showTags && !it.pinned) }
                                 if (removed.isNotEmpty()) {
-                                    ThemeText(tr(R.string.table_removed_fields), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor)
-                                    for (r in removed) DropdownMenuItem(text = { ThemeText(tableFieldLabel(r), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer, chosenOutline = tablePalette.outlineColor) }, onClick = {
+                                    ThemeText(tr(R.string.table_removed_fields), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor)
+                                    for (r in removed) DropdownMenuItem(text = { ThemeText(tableFieldLabel(r), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = tablePalette.outlineColor) }, onClick = {
                                         addMenu = false
                                         TableFieldStore.updateFields(context) { TableFields.visibility(it, r.id, true) }
                                     })

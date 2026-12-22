@@ -304,13 +304,16 @@ fun TemplateMarketScreen(
                                             var folderMenu by remember(fid) { mutableStateOf(false) }
                                             Box(Modifier.weight(1f)) {
                                                 FolderTile(f.name, f.templateIds.mapNotNull { byId[it] }, onLongClick = { folderMenu = true }) { folder = f.id }
-                                                DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false }) {
-                                                    DropdownMenuItem(text = { ThemeText(tr(R.string.template_folder_rename), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { folderMenu = false; naming = f.id })
-                                                    if (at > 0) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_up), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                                                DropdownMenu(expanded = folderMenu, onDismissRequest = { folderMenu = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
+                                                    DropdownMenuItem(text = { ThemeText(tr(R.string.template_folder_rename), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { folderMenu = false; naming = f.id })
+                                                    if (at > 0) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_up), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                                                         onClick = { folderMenu = false; UserFolderStore.moveFolder(context, f.id, -1); refresh() })
-                                                    if (at < userFolders.size - 1) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_down), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                                                    if (at < userFolders.size - 1) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_down), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                                                         onClick = { folderMenu = false; UserFolderStore.moveFolder(context, f.id, 1); refresh() })
-                                                    DropdownMenuItem(text = { ThemeText(tr(R.string.template_folder_delete), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { folderMenu = false; deletingFolder = f.id })
+                                                    DropdownMenuItem(text = { ThemeText(tr(R.string.template_folder_delete), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { folderMenu = false; deletingFolder = f.id })
                                                 }
                                             }
                                         }
@@ -331,15 +334,18 @@ fun TemplateMarketScreen(
                             ThemeText(templateName(id), style = MaterialTheme.typography.bodyMedium, color = CangxiaInk, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp), backgroundForOutline = MarketBg)
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
                             val fav = id in favorites
-                            DropdownMenuItem(text = { ThemeText(tr(if (fav) R.string.template_unfavorite else R.string.template_favorite), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                            DropdownMenuItem(text = { ThemeText(tr(if (fav) R.string.template_unfavorite else R.string.template_favorite), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                                 onClick = { menu = false; TemplateMarketPrefs.toggleFavorite(context, id); refresh() })
-                            DropdownMenuItem(text = { ThemeText(tr(R.string.template_add_to_folder), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.template_add_to_folder), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                                 onClick = { menu = false; pickingFor = id; pickingFrom = "" })
                             if (isMine) {
-                                DropdownMenuItem(text = { ThemeText(tr(R.string.template_edit), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; editing = id })
-                                DropdownMenuItem(text = { ThemeText(tr(R.string.template_delete), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; deleting = t })
+                                DropdownMenuItem(text = { ThemeText(tr(R.string.template_edit), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menu = false; editing = id })
+                                DropdownMenuItem(text = { ThemeText(tr(R.string.template_delete), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menu = false; deleting = t })
                             }
                         }
                     }
@@ -430,17 +436,20 @@ private fun FolderGrid(
                     ThemeText(templateName(id), fontSize = 12.sp, color = CangxiaInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 5.dp), backgroundForOutline = MarketBg)
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
                     if (builtIn) DropdownMenuItem(
-                        text = { ThemeText(tr(if (favorites) R.string.template_move_to_recent else R.string.template_move_to_favorites), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                        text = { ThemeText(tr(if (favorites) R.string.template_move_to_recent else R.string.template_move_to_favorites), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                         onClick = { menu = false; TemplateMarketPrefs.moveToOther(context, folder, id); onChanged() },
                     )
                     // 2.2.3: 移到文件夹… lists every other folder (and 新建文件夹).
-                    if (!builtIn || hasUserFolders) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_to_folder), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                    if (!builtIn || hasUserFolders) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_to_folder), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                         onClick = { menu = false; onMoveToFolder(id) })
-                    if (index > 0) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_up), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                    if (index > 0) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_up), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                         onClick = { menu = false; ShelfFolders.moveWithin(context, folder, id, -1); onChanged() })
-                    if (index < ids.size - 1) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_down), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) },
+                    if (index < ids.size - 1) DropdownMenuItem(text = { ThemeText(tr(R.string.template_move_down), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) },
                         onClick = { menu = false; ShelfFolders.moveWithin(context, folder, id, 1); onChanged() })
                     DropdownMenuItem(
                         text = {
@@ -448,13 +457,13 @@ private fun FolderGrid(
                                 TemplateFolders.FAVORITES -> tr(R.string.template_remove_from_favorites)
                                 TemplateFolders.RECENT -> tr(R.string.template_remove_from_recent)
                                 else -> tr(R.string.template_remove_from_folder, folderName)
-                            }, backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer)
+                            }, backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current))
                         },
                         onClick = { menu = false; ShelfFolders.remove(context, folder, id); onChanged() },
                     )
                     if (UserTemplateStore.isUserId(id)) {
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.template_edit), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; onEdit(id) })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.template_delete), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menu = false; onDelete(id) })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.template_edit), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menu = false; onEdit(id) })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.template_delete), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menu = false; onDelete(id) })
                     }
                 }
             }

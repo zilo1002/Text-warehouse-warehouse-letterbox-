@@ -56,6 +56,57 @@ class HomeLayoutPreferenceTest {
     }
 
     @Test
+    fun momentsImageGridChoiceDefaultsToNineAndPersistsFourOrNine() {
+        val pref = MomentsGridPreference(prefs())
+        assertEquals(9, pref.get())
+        pref.set(4)
+        assertEquals(4, MomentsGridPreference(prefs()).get())
+        pref.set(9)
+        assertEquals(9, MomentsGridPreference(prefs()).get())
+        pref.set(7)
+        assertEquals(9, MomentsGridPreference(prefs()).get())
+    }
+
+    @Test
+    fun selectedAvatarAndCoverKeepTheirAppOwnedFilesAfterPreferenceReopen() {
+        val avatarName = com.zilo1002.cangxia.data.MediaFiles.saveBytes(context, byteArrayOf(1, 2, 3), "jpg")
+        val coverName = com.zilo1002.cangxia.data.MediaFiles.saveBytes(context, byteArrayOf(4, 5, 6), "mp4")
+        try {
+            ProfileAvatarPreference(prefs()).set(avatarName)
+            MomentsCoverPreference(prefs()).set(coverName, "video")
+            val reopenedAvatar = ProfileAvatarPreference(prefs()).get()
+            val reopenedCover = MomentsCoverPreference(prefs()).path()
+            assertEquals(avatarName, reopenedAvatar)
+            assertEquals(coverName, reopenedCover)
+            assertTrue(com.zilo1002.cangxia.data.MediaFiles.file(context, reopenedAvatar!!).isFile)
+            assertTrue(com.zilo1002.cangxia.data.MediaFiles.file(context, reopenedCover!!).isFile)
+        } finally {
+            com.zilo1002.cangxia.data.MediaFiles.delete(context, avatarName)
+            com.zilo1002.cangxia.data.MediaFiles.delete(context, coverName)
+        }
+    }
+
+    @Test
+    fun profileAvatarAndCoverMediaNamesPersistAndCanBeCleared() {
+        val avatar = ProfileAvatarPreference(prefs())
+        assertEquals(null, avatar.get())
+        avatar.set("profile-123.jpg")
+        assertEquals("profile-123.jpg", ProfileAvatarPreference(prefs()).get())
+        avatar.set(null)
+        assertEquals(null, ProfileAvatarPreference(prefs()).get())
+
+        val cover = MomentsCoverPreference(prefs())
+        assertEquals(null, cover.path())
+        assertEquals("photo", cover.kind())
+        cover.set("cover-video-456.mp4", "video")
+        assertEquals("cover-video-456.mp4", MomentsCoverPreference(prefs()).path())
+        assertEquals("video", MomentsCoverPreference(prefs()).kind())
+        cover.clear()
+        assertEquals(null, MomentsCoverPreference(prefs()).path())
+        assertEquals("photo", MomentsCoverPreference(prefs()).kind())
+    }
+
+    @Test
     fun unknownStoredValueFallsBackToTheList() {
         prefs().edit().putString(HomeLayoutPreference.KEY, "pile").commit()
         assertEquals(HomeViewMode.LIST, HomeLayoutPreference(prefs()).get())

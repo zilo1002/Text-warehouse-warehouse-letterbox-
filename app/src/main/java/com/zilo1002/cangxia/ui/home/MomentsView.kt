@@ -12,8 +12,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,11 +45,27 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.viewinterop.AndroidView
+import android.view.TextureView
+import android.graphics.SurfaceTexture
+import android.graphics.Matrix
+import android.view.Surface
+import android.media.MediaPlayer
+import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.produceState
@@ -71,6 +89,7 @@ import com.zilo1002.cangxia.data.MediaKinds
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.NoteComment
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
+import com.zilo1002.cangxia.ui.editor.features.FullscreenPhotoPager
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.photo.cardPhoto
@@ -119,17 +138,46 @@ internal fun MomentsView(
     commentsByNote: Map<Long, List<NoteComment>>,
     lockedIds: Set<Long>,
     author: String,
+    avatarFileName: String? = null,
+    coverPath: String? = null,
+    coverKind: String = "photo",
+    onChangeCover: () -> Unit = {},
     selectedIds: Set<Long>,
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
     onAddComment: suspend (Long, String, Uri?) -> Boolean,
     onDeleteComment: (Long) -> Unit,
+    gridSlots: Int = MomentsGridPreference.DEFAULT_SLOTS,
+    onGridSlotsChange: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val now = remember(notes) { System.currentTimeMillis() }
     val initial = remember(author) { avatarInitial(author) }
     var detailNoteId by remember { mutableStateOf<Long?>(null) }
-    LazyColumn(modifier.fillMaxSize().readableWidth()) {
+    var coverExpanded by remember { mutableStateOf(false) }
+    var coverDragPx by remember { mutableIntStateOf(0) }
+    val listState = rememberLazyListState()
+    val coverPullConnection = remember(listState) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y > 0f && listState.firstVisibleItemIndex == 0) {
+                    coverDragPx += available.y.toInt()
+                    if (coverDragPx > 28) { coverExpanded = true; coverDragPx = 0 }
+                } else if (available.y < 0f) {
+                    coverDragPx = 0
+                    if (listState.firstVisibleItemIndex == 0) coverExpanded = false
+                }
+                return Offset.Zero // never consume; the list keeps its normal scroll/refresh gesture.
+            }
+        }
+    }
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize().nestedScroll(coverPullConnection).readableWidth()) {
+        item(key = "moments-profile-cover") {
+            MomentsProfileHeader(author, avatarFileName, coverPath, coverKind, onChangeCover, coverExpanded)
+        }
+        item(key = "moments-grid-selector") {
+            MomentsGridSelector(selectedSlots = gridSlots, onSelect = onGridSlotsChange)
+        }
         if (notes.isEmpty()) {
             item(key = "moments-empty") {
                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -142,6 +190,7 @@ internal fun MomentsView(
                 note = note,
                 attachments = attachmentsByNote[note.id].orEmpty(),
                 author = author,
+                avatarFileName = avatarFileName,
                 initial = initial,
                 now = now,
                 isSelected = note.id in selectedIds,
@@ -151,6 +200,7 @@ internal fun MomentsView(
                 onLongClick = { onLongClick(note) },
                 onAddComment = onAddComment,
                 onDeleteComment = onDeleteComment,
+                gridSlots = gridSlots,
             )
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
         }
@@ -170,6 +220,7 @@ internal fun MomentsView(
                             note = detailNote,
                             attachments = attachmentsByNote[detailNote.id].orEmpty(),
                             author = author,
+                            avatarFileName = avatarFileName,
                             initial = initial,
                             now = now,
                             isSelected = detailNote.id in selectedIds,
@@ -180,6 +231,7 @@ internal fun MomentsView(
                             onLongClick = { onLongClick(detailNote) },
                             onAddComment = onAddComment,
                             onDeleteComment = onDeleteComment,
+                            gridSlots = gridSlots,
                         )
                     }
                     item(key = "moment-detail-bottom") { Spacer(Modifier.height(32.dp)) }
@@ -195,6 +247,7 @@ private fun MomentsItem(
     note: Note,
     attachments: List<Attachment>,
     author: String,
+    avatarFileName: String?,
     initial: String,
     now: Long,
     isSelected: Boolean,
@@ -205,6 +258,7 @@ private fun MomentsItem(
     onLongClick: () -> Unit,
     onAddComment: suspend (Long, String, Uri?) -> Boolean,
     onDeleteComment: (Long) -> Unit,
+    gridSlots: Int,
 ) {
     val context = LocalContext.current
     val sendScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -246,12 +300,7 @@ private fun MomentsItem(
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).border(1.dp, CangxiaBorder, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                ThemeText(initial, color = colors.metaInk, fontSize = 17.sp, fontWeight = FontWeight.Medium, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
-            }
+            ProfileAvatar(author = author, fileName = avatarFileName, size = 40.dp)
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
                 ThemeText(author, color = colors.metaInk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor, modifier = Modifier.fillMaxWidth())
@@ -271,7 +320,7 @@ private fun MomentsItem(
         }
         if (attachments.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            MomentMediaGrid(attachments)
+            MomentMediaGrid(attachments, gridSlots)
         }
         if (!locked) {
             Spacer(Modifier.height(12.dp))
@@ -342,8 +391,139 @@ private fun MomentsItem(
 }
 
 @Composable
+private fun MomentsProfileHeader(
+    author: String,
+    avatarFileName: String?,
+    coverPath: String?,
+    coverKind: String,
+    onChangeCover: () -> Unit,
+    expanded: Boolean,
+) {
+    val context = LocalContext.current
+    val coverBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind) {
+        value = if (coverPath.isNullOrBlank() || coverKind == "video") null else withContext(Dispatchers.IO) {
+            runCatching {
+                val file = MediaFiles.file(context, coverPath)
+                if (!file.isFile) null else {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    var sample = 1
+                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+                    BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                }
+            }.getOrNull()
+        }
+    }
+    val height = if (expanded) 340.dp else 230.dp
+    Box(Modifier.fillMaxWidth().height(height)) {
+        when {
+            coverKind == "video" && !coverPath.isNullOrBlank() -> {
+                LoopingCoverVideo(coverPath, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.45f, scaleY = 1.45f), blurred = true)
+                LoopingCoverVideo(coverPath, Modifier.fillMaxWidth().height(190.dp).align(Alignment.Center), blurred = false)
+            }
+            coverBitmap != null -> Image(coverBitmap!!, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else -> Box(Modifier.fillMaxSize().background(CangxiaPalettes.current.background))
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .16f)))
+        Row(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 150.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ProfileAvatar(author, avatarFileName, size = 58.dp)
+            Spacer(Modifier.size(12.dp))
+            ThemeText(author, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundForOutline = Color.Black.copy(alpha = .4f), chosenOutline = Color.Black)
+        }
+        TextButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+            Icon(Icons.Default.Image, contentDescription = null, tint = Color.White)
+            Spacer(Modifier.size(4.dp))
+            Text(tr(R.string.moments_change_cover), color = Color.White)
+        }
+    }
+}
+
+/** Two looping TextureViews use the same app-owned video: blurred enlarged backdrop + centered fit foreground. */
+@Composable
+private fun LoopingCoverVideo(path: String, modifier: Modifier, blurred: Boolean) {
+    val player = remember(path, blurred) { MediaPlayer() }
+    val surfaceRef = remember(player) { arrayOfNulls<Surface>(1) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(player, lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            runCatching {
+                when (event) {
+                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> if (player.isPlaying) player.pause()
+                    androidx.lifecycle.Lifecycle.Event.ON_RESUME -> player.start()
+                    else -> Unit
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            runCatching { player.stop() }; runCatching { player.release() }
+            runCatching { surfaceRef[0]?.release() }
+            surfaceRef[0] = null
+        }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                if (blurred && Build.VERSION.SDK_INT >= 31) {
+                    setRenderEffect(android.graphics.RenderEffect.createBlurEffect(22f, 22f, android.graphics.Shader.TileMode.CLAMP))
+                }
+                val attach: (SurfaceTexture) -> Unit = { texture ->
+                    runCatching {
+                        player.reset()
+                        player.isLooping = true
+                        surfaceRef[0]?.release()
+                        surfaceRef[0] = Surface(texture)
+                        player.setSurface(surfaceRef[0])
+                        player.setDataSource(MediaFiles.file(ctx, path).absolutePath)
+                        player.setOnVideoSizeChangedListener { mp, _, _ -> scaleTypeFit(mp, blurred) }
+                        player.setOnPreparedListener { mp ->
+                            scaleTypeFit(mp, blurred)
+                            if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mp.start()
+                        }
+                        player.prepareAsync()
+                    }
+                }
+                if (isAvailable) surfaceTexture?.let(attach)
+                else surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = attach(surface)
+                    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
+                    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                        runCatching { player.setSurface(null) }
+                        runCatching { surfaceRef[0]?.release() }
+                        surfaceRef[0] = null
+                        return true
+                    }
+                    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+                }
+            }
+        },
+        update = { view ->
+            view.scaleTypeFit(player, blurred)
+        },
+    )
+}
+
+private fun TextureView.scaleTypeFit(player: MediaPlayer, blurred: Boolean) {
+    // TextureView content follows its own transform; center-crop backdrop, center-fit foreground when dimensions are available.
+    runCatching {
+        val vw = width.toFloat(); val vh = height.toFloat()
+        val mw = player.videoWidth.toFloat(); val mh = player.videoHeight.toFloat()
+        if (vw <= 0f || vh <= 0f || mw <= 0f || mh <= 0f) return
+        val scale = if (blurred) maxOf(vw / mw, vh / mh) else minOf(vw / mw, vh / mh)
+        val matrix = Matrix().apply { setScale(mw * scale / vw, mh * scale / vh, vw / 2f, vh / 2f) }
+        setTransform(matrix)
+    }
+}
+
+@Composable
 internal fun MomentCommentRow(comment: NoteComment, ink: Color, muted: Color, backgroundsForOutline: List<Color>, chosenOutline: Color?, onDelete: () -> Unit, showDelete: Boolean = true) {
     val context = LocalContext.current
+    var showPhoto by remember(comment.id) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         if (comment.text.isNotBlank()) {
             ThemeText(comment.text, color = ink, fontSize = 14.sp, lineHeight = 20.sp, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline)
@@ -351,7 +531,13 @@ internal fun MomentCommentRow(comment: NoteComment, ink: Color, muted: Color, ba
         if (comment.mediaPath.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
             val media = Attachment(noteId = 0L, kind = comment.mediaKind.ifBlank { "photo" }, path = comment.mediaPath)
-            MomentMediaTile(media, modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp))
+            MomentMediaTile(
+                media,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp),
+                onClick = {
+                    if (media.kind == "video") openStoredMedia(context, media) else showPhoto = true
+                },
+            )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ThemeText(formatDateTime(comment.createdAt), color = muted, fontSize = 11.sp, modifier = Modifier.weight(1f), backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline)
@@ -362,36 +548,109 @@ internal fun MomentCommentRow(comment: NoteComment, ink: Color, muted: Color, ba
             }
         }
     }
+    if (showPhoto) FullscreenPhotoPager(listOf(comment.mediaPath), 0) { showPhoto = false }
 }
 
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MomentMediaGrid(attachments: List<Attachment>) {
-    val visible = attachments.filter { it.kind in setOf("photo", "video", "gif", "drawing") }
-    if (visible.isEmpty()) return
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        maxItemsInEachRow = 3,
+private fun MomentsGridSelector(selectedSlots: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.End,
     ) {
-        visible.forEach { item ->
-            MomentMediaTile(item, modifier = Modifier.size(96.dp))
+        ThemeText(tr(R.string.moments_grid_view), color = CangxiaMuted, fontSize = 12.sp)
+        Spacer(Modifier.size(8.dp))
+        listOf(4, 9).forEach { slots ->
+            val selected = selectedSlots == slots
+            Box(
+                Modifier
+                    .padding(start = 4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (selected) CangxiaAccent.copy(alpha = .18f) else Color.Transparent)
+                    .border(1.dp, if (selected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(8.dp))
+                    .clickable { onSelect(slots) }
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ThemeText(tr(if (slots == 4) R.string.moments_grid_4 else R.string.moments_grid_9), color = if (selected) CangxiaAccent else CangxiaMuted, fontSize = 12.sp)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MomentMediaTile(attachment: Attachment, modifier: Modifier = Modifier) {
+private fun MomentMediaGrid(attachments: List<Attachment>, gridSlots: Int) {
+    val images = attachments.filter { isMomentsImageKind(it.kind) }
+    val videos = attachments.filter { it.kind == "video" }
+    if (images.isEmpty() && videos.isEmpty()) return
+    // The 4/9 choice is specifically the photo grid. Videos remain visible and keep their
+    // existing player flow, but do not consume photo slots or inflate the photo +N count.
+    val mediaKinds = remember(attachments) { attachments.map { it.kind } }
+    val plan = momentsImageGridPlan(mediaKinds, gridSlots)
+    val imagePaths = images.map { it.path }
     val context = LocalContext.current
+    var viewerStartIndex by remember(attachments) { mutableIntStateOf(-1) }
+    if (images.isNotEmpty()) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = plan.columns,
+        ) {
+            images.take(plan.visibleCount).forEachIndexed { index, item ->
+                val overflow = if (index == plan.visibleCount - 1) plan.overflowCount else 0
+                MomentMediaTile(
+                    attachment = item,
+                    modifier = Modifier.size(96.dp),
+                    overflowCount = overflow,
+                    onClick = { viewerStartIndex = index },
+                )
+            }
+        }
+    }
+    if (videos.isNotEmpty()) {
+        if (images.isNotEmpty()) Spacer(Modifier.height(6.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = plan.columns,
+        ) {
+            videos.forEach { video ->
+                MomentMediaTile(
+                    attachment = video,
+                    modifier = Modifier.size(96.dp),
+                    onClick = { openStoredMedia(context, video) },
+                )
+            }
+        }
+    }
+    if (viewerStartIndex >= 0 && imagePaths.isNotEmpty()) {
+        FullscreenPhotoPager(imagePaths, viewerStartIndex) { viewerStartIndex = -1 }
+    }
+}
+
+@Composable
+private fun MomentMediaTile(
+    attachment: Attachment,
+    modifier: Modifier = Modifier,
+    overflowCount: Int = 0,
+    onClick: () -> Unit,
+) {
     val thumb = rememberAttachmentThumbnail(attachment)
     Box(
-        modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFE7E5E0)).clickable { openStoredMedia(context, attachment) },
+        modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFE7E5E0)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (thumb != null) Image(thumb, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else ThemeText(if (attachment.kind == "video") "▶" else tr(R.string.comment_add_media), color = CangxiaMuted)
         if (attachment.kind == "video") Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+        if (overflowCount > 0) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .52f)), contentAlignment = Alignment.Center) {
+                ThemeText("+$overflowCount", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, backgroundForOutline = Color.Black)
+            }
+        }
     }
 }
 

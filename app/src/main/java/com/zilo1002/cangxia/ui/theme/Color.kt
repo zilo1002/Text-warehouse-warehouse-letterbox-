@@ -358,20 +358,32 @@ fun glassBlurRadiusDp(enabled: Boolean, intensity: Float): Float =
  *  frosted look itself on API < 31, a soft veil over the real blur on API 31+. */
 fun glassWashAlpha(intensity: Float): Float = .10f + .35f * intensity.coerceIn(0f, 1f)
 
-/** 2.5.1.5: a card's fill colour for [palette]'s chosen material. TRANSPARENT is fully clear
- *  (lettering floats on the backdrop, at most the card border may show); GLASS is the paper at
- *  [glassFillAlpha]; SOLID is the paper exactly as before this version. */
-fun themeCardSurfaceColor(palette: CangxiaPaletteOption): Color {
-    // 2.5.1.8: a custom theme's chosen card colour replaces the base paper as the card face
-    // (glass tints with it at the shared alpha; transparent stays clear). This one function is
-    // the single surface resolution for every card view, so no view can drift onto its own fill.
+/** Shared global surface resolution for cards, menus and the editor's bottom toolbar. */
+data class SharedThemeSurfaceStyle(
+    val color: Color,
+    val material: ThemeCardMaterial,
+    val glassIntensity: Float,
+    /** Frosted tint is painted before the surface's labels/icons; never over content. */
+    val glassLayerBelowContent: Boolean = true,
+)
+
+fun sharedThemeSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle {
+    val material = palette.card.effectiveMaterial
     val face = palette.cardColor ?: palette.paper
-    return when (palette.card.effectiveMaterial) {
+    val color = when (material) {
         ThemeCardMaterial.GLASS -> face.copy(alpha = glassFillAlpha(palette.glassIntensity))
         ThemeCardMaterial.TRANSPARENT -> Color.Transparent
         ThemeCardMaterial.SOLID -> face
     }
+    return SharedThemeSurfaceStyle(color, material, palette.glassIntensity.coerceIn(0f, 1f))
 }
+
+/** These named entry points intentionally resolve through one user-selected field and parser. */
+fun themeCardSurfaceColor(palette: CangxiaPaletteOption): Color = sharedThemeSurfaceStyle(palette).color
+fun themeMenuSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle = sharedThemeSurfaceStyle(palette)
+fun themeMenuSurfaceColor(palette: CangxiaPaletteOption): Color = themeMenuSurfaceStyle(palette).color
+fun themeEditorToolbarSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle = sharedThemeSurfaceStyle(palette)
+fun themeEditorToolbarSurfaceColor(palette: CangxiaPaletteOption): Color = themeEditorToolbarSurfaceStyle(palette).color
 
 /** [foreground] composited over opaque [background] (both read as opaque colours). */
 fun opaqueOver(foreground: Color, background: Color): Color {

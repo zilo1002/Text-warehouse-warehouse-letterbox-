@@ -1224,17 +1224,20 @@ fun PreviewScreen(
                     IconButton(onClick = { menuExpanded = true }) {
                         OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor, background = chromeBackground)
                     }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.search), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
+                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                tonalElevation = 0.dp,
+                    ) {
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.search), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
                             menuExpanded = false
                             searchOpen = true
                         })
                         // 2.4.0 阅读设置 / 笔记信息.
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; showReaderSettings = true })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.note_info), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; showNoteInfo = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showReaderSettings = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.note_info), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showNoteInfo = true })
                         // 1.8.6 置顶: pinned letters list first on every home view.
                         val pinned = (note?.pinnedAt ?: 0L) > 0L
-                        DropdownMenuItem(text = { ThemeText(tr(if (pinned) R.string.unpin_note else R.string.pin_note), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(if (pinned) R.string.unpin_note else R.string.pin_note), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
                             menuExpanded = false
                             note?.let { saved ->
                                 scope.launch {
@@ -1245,7 +1248,7 @@ fun PreviewScreen(
                                 }
                             }
                         })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.share_card), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.share_card), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
                             menuExpanded = false
                             // 1.8.1: the card is drawn, encoded and written off the main thread; only the share sheet opens here.
                             note?.let { saved ->
@@ -1258,16 +1261,16 @@ fun PreviewScreen(
                             }
                         })
                         // 2.3.0: one 「导出」 entry; PDF / Word (save or share) are chosen in the next step.
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; if (note != null) exportChooser = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.export_menu), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; if (note != null) exportChooser = true })
                         // 2.2.9 笔记连线密码: set / change / remove this letter's own pattern.
                         if (note?.lockHash.isNullOrEmpty()) {
-                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_set), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.SET })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_set), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.SET })
                         } else {
-                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_change), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.CHANGE })
-                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_remove), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.REMOVE })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_change), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.CHANGE })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.note_lock_remove), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; lockDialog = com.zilo1002.cangxia.ui.lock.PatternMode.REMOVE })
                         }
                         // 2.2.7 复制全文: title + body as plain text (media / dividers left out; template fields stay "label：value" lines).
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.copy_all_text), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = {
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.copy_all_text), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
                             menuExpanded = false
                             note?.let { saved ->
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
@@ -1275,7 +1278,7 @@ fun PreviewScreen(
                                 Toast.makeText(context, tr(R.string.copied), Toast.LENGTH_SHORT).show()
                             }
                         })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.delete_this_letter), backgroundForOutline = MaterialTheme.colorScheme.surfaceContainer) }, onClick = { menuExpanded = false; showDeleteDialog = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.delete_this_letter), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
                 }
             }

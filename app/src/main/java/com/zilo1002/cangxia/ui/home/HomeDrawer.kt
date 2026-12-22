@@ -39,6 +39,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor
 
 /** Drawer entries (1.8.8: 另存为文本文件 removed; 备份与恢复 covers it). Backup lives in one place: 备份与恢复 opens a dialog with export, restore and auto backup. */
 /**
@@ -78,13 +79,25 @@ internal fun HomeDrawerContent(
     onNewWarehouse: (Long) -> Unit = {},
     onRenameWarehouse: (Warehouse) -> Unit = {},
     onDeleteWarehouse: (Warehouse) -> Unit = {},
+    signature: String = "",
+    avatarFileName: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
 ) {
-    var diaryExpanded by remember { mutableStateOf(true) }
+    var diaryExpanded by remember { mutableStateOf(false) }
     var expandedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
+    ModalDrawerSheet(drawerContainerColor = themeMenuSurfaceColor(CangxiaPalettes.current)) {
         // 1.8.8: the title stays fixed at the top; only the entries below it scroll (1.8.0).
         val title = tr(R.string.drawer_title_postal).replace("📮", if (notes.isEmpty()) "📭" else "📬")
-        ThemeText(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 20.dp, top = 18.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                ThemeText(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor)
+                if (signature.isNotBlank()) ThemeText(signature, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1)
+            }
+            ProfileAvatar(author = signature, fileName = avatarFileName, size = 52.dp, onClick = onAvatarClick)
+        }
         androidx.compose.foundation.layout.Column(
             Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 16.dp),
         ) {
@@ -109,7 +122,7 @@ internal fun HomeDrawerContent(
                     ThemeText(
                         tr(R.string.drawer_all),
                         color = if (selectedWarehouseId == 0L) CangxiaInk else CangxiaMuted,
-                        backgroundForOutline = CangxiaBackground,
+                        backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current),
                         chosenOutline = CangxiaPalettes.current.outlineColor,
                     )
                 },
@@ -134,14 +147,14 @@ internal fun HomeDrawerContent(
                     val level1Notes = notes.filter { it.warehouseId == level1.id }
                     level1Notes.forEach { note ->
                         NavigationDrawerItem(
-                            label = { ThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
+                            label = { ThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
                             selected = false, onClick = { onOpenNote(note) },
                             modifier = Modifier.padding(start = 36.dp, end = 12.dp),
                         )
                     }
                     if (level1Notes.isEmpty()) {
                         NavigationDrawerItem(
-                            label = { ThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                            label = { ThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                             selected = false, onClick = { onNewDiary(level1.id) },
                             modifier = Modifier.padding(start = 36.dp, end = 12.dp),
                             icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
@@ -166,14 +179,14 @@ internal fun HomeDrawerContent(
                             val childNotes = notes.filter { it.warehouseId == level2.id }
                             childNotes.forEach { note ->
                                 NavigationDrawerItem(
-                                    label = { ThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
+                                    label = { ThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
                                     selected = false, onClick = { onOpenNote(note) },
                                     modifier = Modifier.padding(start = 60.dp, end = 12.dp),
                                 )
                             }
                             if (childNotes.isEmpty()) {
                                 NavigationDrawerItem(
-                                    label = { ThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                                    label = { ThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                                     selected = false, onClick = { onNewDiary(level2.id) },
                                     modifier = Modifier.padding(start = 60.dp, end = 12.dp),
                                     icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
@@ -183,7 +196,7 @@ internal fun HomeDrawerContent(
                     }
                     // This button always creates the second-level warehouse; the label stays simply “New warehouse”.
                     NavigationDrawerItem(
-                        label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                         selected = false, onClick = { onNewWarehouse(level1.id) },
                         modifier = Modifier.padding(start = 36.dp, end = 12.dp),
                         icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
@@ -192,24 +205,24 @@ internal fun HomeDrawerContent(
             }
             // Keep root-level “New warehouse” after existing warehouses, as requested.
             NavigationDrawerItem(
-                label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
                 selected = false, onClick = { onNewWarehouse(0L) }, modifier = Modifier.padding(horizontal = 12.dp),
                 icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
             )
         }
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.calendar_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.calendar_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_media), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_appearance), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.splash_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSplash, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_diary_lock), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.tags_manage), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.trash_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.manual_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onManual, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.backup_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
-        NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_share), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_appearance), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.splash_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSplash, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.settings_diary_lock), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.tags_manage), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.trash_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.manual_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onManual, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.backup_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp))
+        NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_share), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(
-            label = { ThemeText(tr(R.string.about_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+            label = { ThemeText(tr(R.string.about_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
             selected = false,
             onClick = onAbout,
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -249,7 +262,7 @@ private fun WarehouseDrawerRow(
             name,
             color = if (selected) CangxiaInk else CangxiaMuted,
             modifier = Modifier.weight(1f),
-            backgroundForOutline = CangxiaBackground,
+            backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current),
             chosenOutline = CangxiaPalettes.current.outlineColor,
         )
         trailing?.invoke()

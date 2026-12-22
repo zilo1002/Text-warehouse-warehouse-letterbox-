@@ -22,6 +22,47 @@ internal val PersistedLayoutModes: List<String> = listOf(
 )
 
 /** The last list-type layout the user chose, kept in "cangxia_preferences" under its own new key. */
+/** Persisted 4/9-cell image layout for Moments; defaults to the familiar 3×3 grid. */
+class MomentsGridPreference(private val prefs: SharedPreferences) {
+    fun get(): Int = normalizeMomentsGridSlots(prefs.getInt(KEY, DEFAULT_SLOTS))
+    fun set(slots: Int) { prefs.edit().putInt(KEY, normalizeMomentsGridSlots(slots)).apply() }
+
+    companion object {
+        const val KEY = "moments_grid_slots"
+        const val DEFAULT_SLOTS = 9
+    }
+}
+
+internal data class MomentsGridPlan(val columns: Int, val visibleCount: Int, val overflowCount: Int)
+
+/** Pure layout calculation shared by the 4-cell/9-cell Moments grid and regression tests. */
+internal fun momentsGridPlan(totalItems: Int, requestedSlots: Int): MomentsGridPlan {
+    val slots = normalizeMomentsGridSlots(requestedSlots)
+    return MomentsGridPlan(
+        columns = if (slots == 4) 2 else 3,
+        visibleCount = totalItems.coerceAtLeast(0).coerceAtMost(slots),
+        overflowCount = (totalItems - slots).coerceAtLeast(0),
+    )
+}
+
+internal fun normalizeMomentsGridSlots(slots: Int): Int = if (slots == 4) 4 else 9
+
+/** Images, GIFs and drawings participate in the selectable 4/9 image grid; videos retain their player path. */
+internal fun isMomentsImageKind(kind: String): Boolean = kind in setOf("photo", "gif", "drawing")
+
+internal fun momentsImageGridPlan(mediaKinds: List<String>, requestedSlots: Int): MomentsGridPlan =
+    momentsGridPlan(mediaKinds.count(::isMomentsImageKind), requestedSlots)
+
+/** Index into the image-only viewer for a tapped tile; videos keep their existing external player path. */
+internal fun momentsImageIndex(mediaKinds: List<String>, tappedIndex: Int): Int? {
+    if (tappedIndex !in mediaKinds.indices || !isMomentsImageKind(mediaKinds[tappedIndex])) return null
+    return mediaKinds.take(tappedIndex).count(::isMomentsImageKind)
+}
+
+/** The security label is deliberately green regardless of the red remove-action/theme accent. */
+@Suppress("UNUSED_PARAMETER")
+internal fun appLockSettingsTitleColor(palette: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption) = androidx.compose.ui.graphics.Color(0xFF4A6833)
+
 class HomeLayoutPreference(private val prefs: SharedPreferences) {
     fun get(): String {
         val saved = prefs.getString(KEY, null) ?: return HomeViewMode.LIST
@@ -46,6 +87,29 @@ class SignaturePreference(private val prefs: SharedPreferences) {
     companion object {
         const val KEY = "author_signature"
         const val MAX_LENGTH = 24
+    }
+}
+
+/** App-local, optional profile avatar copied into MediaFiles; null means initials from SignaturePreference. */
+class ProfileAvatarPreference(private val prefs: SharedPreferences) {
+    fun get(): String? = prefs.getString(KEY, null)?.takeIf { it.isNotBlank() }
+    fun set(fileName: String?) { prefs.edit().putString(KEY, fileName?.takeIf { it.isNotBlank() }).apply() }
+    companion object { const val KEY = "profile_avatar_media" }
+}
+
+/** App-local profile cover; media bytes live in MediaFiles so picker URI grants never expire. */
+class MomentsCoverPreference(private val prefs: SharedPreferences) {
+    fun path(): String? = prefs.getString(PATH_KEY, null)?.takeIf { it.isNotBlank() }
+    fun kind(): String = prefs.getString(KIND_KEY, "photo")?.takeIf { it == "photo" || it == "video" } ?: "photo"
+    fun set(path: String, kind: String) {
+        require(path.isNotBlank())
+        require(kind == "photo" || kind == "video")
+        prefs.edit().putString(PATH_KEY, path).putString(KIND_KEY, kind).apply()
+    }
+    fun clear() { prefs.edit().remove(PATH_KEY).remove(KIND_KEY).apply() }
+    companion object {
+        const val PATH_KEY = "moments_profile_cover_path"
+        const val KIND_KEY = "moments_profile_cover_kind"
     }
 }
 

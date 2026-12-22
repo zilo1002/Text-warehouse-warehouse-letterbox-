@@ -35,8 +35,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.ICON_OUTLINE_STEP_DP
-import com.zilo1002.cangxia.ui.theme.iconOutlineColor
-import com.zilo1002.cangxia.ui.theme.opaqueOver
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import androidx.compose.ui.graphics.luminance
 
 /**
@@ -57,6 +56,12 @@ internal fun editorToolbarDetailTint(palette: CangxiaPaletteOption, overPhotoTin
     overPhotoTint != null -> overPhotoTint
     palette.key == "cat_day" || palette.key == "cat_night" -> palette.accent
     else -> palette.accentDark
+}
+
+/** The editor toolbar's outline is controlled by the same custom-theme master switch as the rest of the UI. */
+internal fun editorToolbarOutlineColor(enabled: Boolean, background: Color?, chosen: Color?): Color? {
+    if (!enabled || background == null) return null
+    return chosen?.copy(alpha = 1f) ?: if (background.luminance() > .5f) Color.Black else Color.White
 }
 
 /** Top-bar icons stay Material (the C+E sheet only redrew the bottom strip). */
@@ -89,6 +94,8 @@ internal fun EditorToolButton(
     // 2.5.1.4: 工具栏字属于编辑页外表面，主题字体不按底色翻色，原样显示；字形仍保留细描边
     // (EditorToolGlyphIcon)，描边逻辑不受这次收窄影响。
     val labelColor = shown
+    val palette = CangxiaPalettes.current
+    val outline = editorToolbarOutlineColor(palette.outlineEnabled, background, palette.outlineColor)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -97,7 +104,7 @@ internal fun EditorToolButton(
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), background = background, greyOutline = !enabled)
+        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), outline = outline)
         Spacer(modifier = Modifier.height(2.dp))
         // 2.5.1.6: the label is outside-note theme text on the toolbar ground the caller already
         // passes for the glyph (toolbar paper/scrim) — outline only when unreadable there (this is
@@ -113,7 +120,7 @@ internal fun EditorToolButton(
 }
 
 @Composable
-private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, background: Color? = null, greyOutline: Boolean = false) {
+private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, outline: Color? = null) {
     Canvas(modifier) {
         val s = minOf(size.width, size.height)
         fun p(x: Float, y: Float) = Offset(size.width * x, size.height * y)
@@ -248,30 +255,19 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
             }
             }
         }
-        // 2.4.9.8 图标细描边: 本色或细节色在实际底色上看不清时，先在八个方向各垫一遍细线副本
-        // （浅底黑线、深底白线，色由 iconOutlineColor 按底色定），再画原字形——原色、形状、粗细不变；
-        // 对比足够时副本色与原色相同被盖住，画面与以前完全一致。禁用态不描边（background 传 null）。
-        if (background == null) {
+        // The outline switch is intentionally authoritative for the entire bottom toolbar:
+        // ON draws a thin underlay in the saved theme outline colour (or contrast fallback),
+        // OFF draws only the original glyph. It never changes the glyph's own colors or hit area.
+        if (outline == null) {
             drawGlyph(ink, detail, 0f, 0f)
         } else {
-            // 2.5.1.7: judge the colour as actually drawn (alpha blended over the ground), so a
-            // greyed-out tool (上一步/下一步 with alpha .32) on white is seen as faint and gets its
-            // outline instead of being judged by its opaque source colour. Disabled tools always
-            // get the grey outline pass the user asked for, so their presence reads on white.
-            val effInk = opaqueOver(ink, background)
-            val effDetail = opaqueOver(detail, background)
-            val grey = if (background.luminance() > .5f) Color(0xFF8F8F8F) else Color(0xFFBDBDBD)
-            val inkOutline = if (greyOutline) grey else iconOutlineColor(effInk, background)
-            val detailOutline = if (greyOutline) grey else iconOutlineColor(effDetail, background)
-            if (inkOutline != null || detailOutline != null) {
-                val stepPx = ICON_OUTLINE_STEP_DP.dp.toPx()
-                val diagPx = stepPx * .7071f
-                for ((dx, dy) in listOf(
-                    stepPx to 0f, -stepPx to 0f, 0f to stepPx, 0f to -stepPx,
-                    diagPx to diagPx, diagPx to -diagPx, -diagPx to diagPx, -diagPx to -diagPx,
-                )) {
-                    drawGlyph(inkOutline ?: ink, detailOutline ?: detail, dx, dy)
-                }
+            val stepPx = ICON_OUTLINE_STEP_DP.dp.toPx()
+            val diagPx = stepPx * .7071f
+            for ((dx, dy) in listOf(
+                stepPx to 0f, -stepPx to 0f, 0f to stepPx, 0f to -stepPx,
+                diagPx to diagPx, diagPx to -diagPx, -diagPx to diagPx, -diagPx to -diagPx,
+            )) {
+                drawGlyph(outline, outline, dx, dy)
             }
             drawGlyph(ink, detail, 0f, 0f)
         }

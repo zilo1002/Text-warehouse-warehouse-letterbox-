@@ -33,6 +33,33 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class MomentsCardColorTest {
 
+
+    @Test
+    fun cardsMenusAndEditorToolbarShareOneSurfaceChoiceAndGlassLayerOrder() {
+        val base = CangxiaPalettes.options.first { it.key == "matcha" }
+        val chosen = Color(0xFF386B52)
+        for (material in com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.values()) {
+            val palette = base.copy(
+                cardColor = chosen,
+                glassIntensity = .73f,
+                card = base.card.copy(material = material),
+            )
+            val card = com.zilo1002.cangxia.ui.theme.sharedThemeSurfaceStyle(palette)
+            val menu = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceStyle(palette)
+            val toolbar = com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceStyle(palette)
+            assertEquals(card, menu)
+            assertEquals(card, toolbar)
+            assertEquals(themeCardSurfaceColor(palette), com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(palette))
+            assertEquals(themeCardSurfaceColor(palette), com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))
+            assertEquals(material, card.material)
+            assertEquals(.73f, card.glassIntensity, .001f)
+            assertTrue(card.glassLayerBelowContent)
+            if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.GLASS) assertEquals(glassFillAlpha(.73f), card.color.alpha, .002f)
+            if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.SOLID) assertEquals(chosen, card.color)
+            if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.TRANSPARENT) assertEquals(Color.Transparent, card.color)
+        }
+    }
+
     @Test
     fun screenshotCaseContentInkMirrorsReadingNeverWhiteOnNearWhite() {
         // 截图设置: 自定义主题选了白字 (themeTextColor 白)、卡片材质实色, 笔记是默认浅纸 + 未自选字色哨兵。

@@ -36,6 +36,17 @@ class EditorActionIconsTest {
     }
 
     @Test
+    fun toolbarOutlineFollowsTheThemeMasterSwitchAndChosenColor() {
+        val ground = Color.White
+        val green = Color(0xFF3F7D5C)
+        assertEquals(null, editorToolbarOutlineColor(enabled = false, background = ground, chosen = green))
+        assertEquals(green, editorToolbarOutlineColor(enabled = true, background = ground, chosen = green))
+        assertEquals(Color.Black, editorToolbarOutlineColor(enabled = true, background = ground, chosen = null))
+        assertEquals(Color.White, editorToolbarOutlineColor(enabled = true, background = Color.Black, chosen = null))
+        assertEquals(null, editorToolbarOutlineColor(enabled = true, background = null, chosen = green))
+    }
+
+    @Test
     fun topBarMaterialIconsStayDistinctInEitherEyeProtectionState() {
         val enabled = EditorActionIcons.all(eyeProtectionEnabled = true)
         val disabled = EditorActionIcons.all(eyeProtectionEnabled = false)

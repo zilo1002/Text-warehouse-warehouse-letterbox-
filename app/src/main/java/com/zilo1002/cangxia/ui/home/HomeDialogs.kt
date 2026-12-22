@@ -86,11 +86,12 @@ internal fun TagBrowserDialog(
         onDismissRequest = onDismiss,
         title = { ThemeText(tr(R.string.tags_manage), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
+            Column(Modifier.heightIn(min = 180.dp)) {
             if (tags.isEmpty()) ThemeText(tr(R.string.tags_none), backgroundForOutline = MaterialTheme.colorScheme.surface)
             else Column {
                 ThemeText(tr(R.string.tags_manage_hint), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(10.dp))
-                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(min = 180.dp, max = 360.dp)) {
                     items(tags, key = { it }) { tag ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.TextButton(
@@ -102,6 +103,7 @@ internal fun TagBrowserDialog(
                         }
                     }
                 }
+            }
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.done), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
@@ -141,6 +143,9 @@ internal fun SettingsDialog(
     onPaletteChange: (String) -> Unit,
     signature: String = "",
     onSignatureChange: (String) -> Unit = {},
+    avatarFileName: String? = null,
+    onChooseAvatar: () -> Unit = {},
+    onRemoveAvatar: () -> Unit = {},
     /** 2.2.9 自定义主题: opens the editor. */
     onCustomTheme: () -> Unit = {},
     /** 2.4.0 定时护眼: minutes of day for the scheduled window (default 21:00-07:00). */
@@ -337,12 +342,19 @@ internal fun SettingsDialog(
                         placeholder = { ThemeText(tr(R.string.feed_default_author), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProfileAvatar(author = signature, fileName = avatarFileName, size = 44.dp)
+                        Spacer(Modifier.width(12.dp))
+                        TextButton(onClick = onChooseAvatar) { ThemeText(tr(R.string.profile_avatar_choose), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                        if (avatarFileName != null) TextButton(onClick = onRemoveAvatar) { ThemeText(tr(R.string.remove), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    }
                 }
                 "security" -> Column {
                     // 2.5.1.9: remove the separate device-level diary-lock switch from this page;
                     // each note keeps its own independent password, while the app pattern lock is configured here.
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.app_lock_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        ThemeText(tr(R.string.app_lock_title), color = appLockSettingsTitleColor(CangxiaPalettes.current), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         if (appLockEnabled) {
                             TextButton(onClick = onRemoveAppLock) {
                                 ThemeText(tr(R.string.app_lock_remove), color = Color(0xFFD64541), backgroundForOutline = MaterialTheme.colorScheme.surface)

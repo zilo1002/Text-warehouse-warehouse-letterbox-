@@ -4,6 +4,7 @@ import com.zilo1002.cangxia.data.Note
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.graphics.toArgb
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -109,6 +110,40 @@ class LetterLayoutsTest {
         // 1.7.2: a media-only letter has no preview text (no 〔媒体:…〕 placeholder on its card).
         assertEquals("", previewBody(com.zilo1002.cangxia.data.InlineMediaAnchors.token("photo", "cec8b4bcc818")))
         assertEquals("看", previewBody("看" + com.zilo1002.cangxia.data.InlineMediaAnchors.token("video", "08e67dcdf080")))
+    }
+
+    @Test
+    fun momentsGridSupportsFourAndNineAndShowsExactOverflow() {
+        assertEquals(MomentsGridPlan(2, 4, 0), momentsGridPlan(4, 4))
+        assertEquals(MomentsGridPlan(2, 4, 1), momentsGridPlan(5, 4))
+        assertEquals(MomentsGridPlan(3, 9, 0), momentsGridPlan(9, 9))
+        assertEquals(MomentsGridPlan(3, 9, 1), momentsGridPlan(10, 9))
+        assertEquals(MomentsGridPlan(3, 0, 0), momentsGridPlan(0, 9))
+        assertEquals(9, normalizeMomentsGridSlots(7))
+        // Videos stay visible in their own player row and never count as photos or inflate +N.
+        assertEquals(MomentsGridPlan(2, 3, 0), momentsImageGridPlan(listOf("photo", "video", "gif", "drawing", "video"), 4))
+        assertEquals(MomentsGridPlan(3, 9, 1), momentsImageGridPlan((1..10).flatMap { listOf("photo", "video") }, 9))
+    }
+
+    @Test
+    fun momentsImageViewerIndexKeepsImageOrderAndLeavesVideosToPlayer() {
+        val kinds = listOf("photo", "video", "gif", "drawing", "photo")
+        assertEquals(0, momentsImageIndex(kinds, 0))
+        assertEquals(null, momentsImageIndex(kinds, 1))
+        assertEquals(1, momentsImageIndex(kinds, 2))
+        assertEquals(2, momentsImageIndex(kinds, 3))
+        assertEquals(3, momentsImageIndex(kinds, 4))
+    }
+
+    @Test
+    fun appLockSettingLabelStaysGreenAcrossThemesNotTheRemovalWarningColor() {
+        val expectedGreen = 0xFF4A6833.toInt()
+        val palettes = listOf(
+            com.zilo1002.cangxia.ui.theme.CangxiaPalettes.options.first { it.key == "matcha" },
+            com.zilo1002.cangxia.ui.theme.CangxiaPalettes.options.first(),
+            com.zilo1002.cangxia.ui.theme.CangxiaPalettes.options.first { it.key == "cat_day" },
+        )
+        palettes.forEach { assertEquals(expectedGreen, appLockSettingsTitleColor(it).toArgb()) }
     }
 
     @Test
