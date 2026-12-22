@@ -52,9 +52,13 @@ object TimelinePlaceLogic {
     fun isFreshFix(candidate: LocationFixCandidate?, nowMs: Long, windowMs: Long = FRESH_FIX_WINDOW_MS): Boolean =
         candidate != null && candidate.timeMs > 0L && nowMs - candidate.timeMs <= windowMs
 
-    /** The newest usable fix (real coordinates) among [candidates], or null. */
+    fun hasUsableCoordinates(fix: LocationFixCandidate): Boolean =
+        fix.lat.isFinite() && fix.lng.isFinite() && fix.lat in -90.0..90.0 &&
+            fix.lng in -180.0..180.0 && (fix.lat != 0.0 || fix.lng != 0.0)
+
+    /** The newest usable fix (real, in-range coordinates) among [candidates], or null. */
     fun freshestFix(candidates: List<LocationFixCandidate>): LocationFixCandidate? =
-        candidates.filter { it.lat != 0.0 || it.lng != 0.0 }.maxByOrNull { it.timeMs }
+        candidates.filter(::hasUsableCoordinates).maxByOrNull { it.timeMs }
 
     /** 2.5.1.5 fix order: a fresh last-known fix wins; else the first freshly fetched current fix;
      *  else the newest last-known of any age (better stale than blank). */
@@ -64,7 +68,7 @@ object TimelinePlaceLogic {
         nowMs: Long,
     ): LocationFixCandidate? =
         freshestFix(lastKnown.filter { isFreshFix(it, nowMs) })
-            ?: current.firstOrNull()
+            ?: current.firstOrNull(::hasUsableCoordinates)
             ?: freshestFix(lastKnown)
 
     /** A refresh may report success only when its selected place came from a fresh last-known
@@ -80,10 +84,6 @@ object TimelinePlaceLogic {
         val freshLastKnown = freshestFix(lastKnown.filter { isFreshFix(it, nowMs) })
         return selected == freshLastKnown || current.any { it == selected && hasUsableCoordinates(it) }
     }
-
-    private fun hasUsableCoordinates(fix: LocationFixCandidate): Boolean =
-        fix.lat.isFinite() && fix.lng.isFinite() && fix.lat in -90.0..90.0 &&
-            fix.lng in -180.0..180.0 && (fix.lat != 0.0 || fix.lng != 0.0)
 
     /** Keep the success hint scoped to a successful, explicitly requested phone-location refresh. */
     fun shouldShowLocationUpdatedNotice(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,12 +38,16 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -62,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,6 +93,8 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -162,6 +171,36 @@ internal fun momentsCoverDisplayMode(kind: String, hasMedia: Boolean, expanded: 
 internal fun momentsCoverAudioToggle(enabled: Boolean, expanded: Boolean, hasAudioTrack: Boolean): Boolean =
     if (expanded && hasAudioTrack) !enabled else false
 
+/** Apply one pinch/pan around its centroid and clamp translation so the cover never exposes empty edges. */
+internal fun momentsCoverTransformAfterGesture(
+    current: MomentsCoverVideoTransform,
+    boxWidthPx: Float,
+    boxHeightPx: Float,
+    centroidXpx: Float,
+    centroidYpx: Float,
+    panXpx: Float,
+    panYpx: Float,
+    zoom: Float,
+): MomentsCoverVideoTransform {
+    if (!boxWidthPx.isFinite() || !boxHeightPx.isFinite() || boxWidthPx <= 0f || boxHeightPx <= 0f) return current.normalized()
+    val old = current.normalized()
+    val safeZoom = if (zoom.isFinite() && zoom > 0f) zoom else 1f
+    val nextScale = (old.scale * safeZoom).coerceIn(1f, 5f)
+    val ratio = nextScale / old.scale
+    fun axis(oldFraction: Float, box: Float, centroid: Float, pan: Float): Float {
+        val centerRelative = centroid - box / 2f
+        val oldOffset = oldFraction * box
+        val newOffset = centerRelative - ((centerRelative - pan) - oldOffset) * ratio
+        val limit = box * (nextScale - 1f) / 2f
+        return (newOffset.coerceIn(-limit, limit) / box)
+    }
+    return MomentsCoverVideoTransform(
+        scale = nextScale,
+        offsetXFraction = axis(old.offsetXFraction, boxWidthPx, centroidXpx, panXpx),
+        offsetYFraction = axis(old.offsetYFraction, boxHeightPx, centroidYpx, panYpx),
+    ).normalized()
+}
+
 /** Header geometry keeps the profile identity centered on the cover/content seam without falling below it. */
 internal data class MomentsProfileHeaderGeometry(
     val mediaHeightDp: Int,
@@ -172,10 +211,10 @@ internal data class MomentsProfileHeaderGeometry(
 )
 
 internal fun momentsProfileHeaderGeometry(expanded: Boolean): MomentsProfileHeaderGeometry =
-    if (expanded) MomentsProfileHeaderGeometry(mediaHeightDp = 310, totalHeightDp = 380, avatarSizeDp = 58, identityBottomPaddingDp = 41, identityOffsetDp = 0)
+    if (expanded) MomentsProfileHeaderGeometry(mediaHeightDp = 310, totalHeightDp = 380, avatarSizeDp = 58, identityBottomPaddingDp = 41, identityOffsetDp = -8)
     // Compact content begins exactly at the cover edge. Keep the whole avatar within the cover
     // so the next item (the 4/9 grid selector) remains fully visible without adding a blank strip.
-    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 230, avatarSizeDp = 58, identityBottomPaddingDp = 1, identityOffsetDp = 0)
+    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 248, avatarSizeDp = 58, identityBottomPaddingDp = 1, identityOffsetDp = -8)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -190,6 +229,9 @@ internal fun MomentsView(
     coverKind: String = "photo",
     coverFramePath: String? = null,
     dynamicBackgroundEnabled: Boolean = false,
+    onDynamicBackgroundChange: (Boolean) -> Unit = {},
+    coverVideoTransform: MomentsCoverVideoTransform = MomentsCoverVideoTransform(),
+    onCoverVideoTransformChange: (MomentsCoverVideoTransform) -> Unit = {},
     onChangeCover: () -> Unit = {},
     onBack: () -> Unit = {},
     selectedIds: Set<Long>,
@@ -227,12 +269,16 @@ internal fun MomentsView(
             }
         }
     }
-    LazyColumn(state = listState, modifier = modifier.fillMaxSize().nestedScroll(coverPullConnection).readableWidth()) {
+    // The cover itself is full available-window width. Keep the social cards and controls readable-width below it.
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize().nestedScroll(coverPullConnection)) {
         item(key = "moments-profile-cover") {
             MomentsProfileHeader(
                 author, avatarFileName, coverPath, coverKind, coverFramePath, onChangeCover, onBack,
                 expanded = coverExpanded, audioEnabled = coverAudioEnabled,
                 dynamicBackgroundEnabled = dynamicBackgroundEnabled,
+                onDynamicBackgroundChange = onDynamicBackgroundChange,
+                coverVideoTransform = coverVideoTransform,
+                onCoverVideoTransformChange = onCoverVideoTransformChange,
                 hasAudioTrack = coverAudioTrackAvailable,
                 onToggleExpand = ::toggleCover,
                 onToggleAudio = { coverAudioEnabled = momentsCoverAudioToggle(coverAudioEnabled, coverExpanded || dynamicBackgroundEnabled, coverAudioTrackAvailable == true) },
@@ -243,33 +289,37 @@ internal fun MomentsView(
             )
         }
         item(key = "moments-grid-selector") {
-            MomentsGridSelector(selectedSlots = gridSlots, onSelect = onGridSlotsChange)
+            Box(Modifier.fillMaxWidth().readableWidth()) {
+                MomentsGridSelector(selectedSlots = gridSlots, onSelect = onGridSlotsChange)
+            }
         }
         if (notes.isEmpty()) {
             item(key = "moments-empty") {
-                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().readableWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                     ThemeText(tr(R.string.moments_empty), color = CangxiaMuted)
                 }
             }
         }
         items(notes, key = { it.id }) { note ->
-            MomentsItem(
-                note = note,
-                attachments = attachmentsByNote[note.id].orEmpty(),
-                author = author,
-                avatarFileName = avatarFileName,
-                initial = initial,
-                now = now,
-                isSelected = note.id in selectedIds,
-                comments = commentsByNote[note.id].orEmpty(),
-                locked = note.id in lockedIds,
-                onClick = { detailNoteId = note.id },
-                onLongClick = { onLongClick(note) },
-                onAddComment = onAddComment,
-                onDeleteComment = onDeleteComment,
-                gridSlots = gridSlots,
-            )
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
+            Column(Modifier.fillMaxWidth().readableWidth()) {
+                MomentsItem(
+                    note = note,
+                    attachments = attachmentsByNote[note.id].orEmpty(),
+                    author = author,
+                    avatarFileName = avatarFileName,
+                    initial = initial,
+                    now = now,
+                    isSelected = note.id in selectedIds,
+                    comments = commentsByNote[note.id].orEmpty(),
+                    locked = note.id in lockedIds,
+                    onClick = { detailNoteId = note.id },
+                    onLongClick = { onLongClick(note) },
+                    onAddComment = onAddComment,
+                    onDeleteComment = onDeleteComment,
+                    gridSlots = gridSlots,
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = CangxiaBorder, thickness = .6.dp)
+            }
         }
         item(key = "moments-bottom") { Spacer(Modifier.height(88.dp)) }
     }
@@ -470,12 +520,16 @@ private fun MomentsProfileHeader(
     expanded: Boolean,
     audioEnabled: Boolean,
     dynamicBackgroundEnabled: Boolean,
+    onDynamicBackgroundChange: (Boolean) -> Unit,
+    coverVideoTransform: MomentsCoverVideoTransform,
+    onCoverVideoTransformChange: (MomentsCoverVideoTransform) -> Unit,
     hasAudioTrack: Boolean?,
     onToggleExpand: () -> Unit,
     onToggleAudio: () -> Unit,
     onAudioTrackAvailabilityChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    var coverSettingsExpanded by remember { mutableStateOf(false) }
     val coverBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind, coverFramePath) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -522,10 +576,16 @@ private fun MomentsProfileHeader(
                 } ?: Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
                 LoopingCoverVideo(
                     coverPath!!,
-                    Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter).padding(top = 60.dp),
+                    Modifier.fillMaxSize(),
                     blurred = false, audioEnabled = audioEnabled,
+                    videoTransform = coverVideoTransform,
+                    onVideoTransformChange = onCoverVideoTransformChange,
                     onAudioTrackAvailabilityChange = onAudioTrackAvailabilityChange,
-                    onLiveBackdropFrame = { liveVideoBackdrop = it },
+                    onLiveBackdropFrame = { framePath, frame ->
+                        // A sampled frame can finish after the selected cover changes; reject it
+                        // rather than letting the prior video flash over the newly selected one.
+                        if (framePath == coverPath) liveVideoBackdrop = frame
+                    },
                 )
             }
             MomentsCoverBackdropMode.STATIC_COVER -> {
@@ -539,8 +599,37 @@ private fun MomentsProfileHeader(
         IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(6.dp)) {
             Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = Color.White)
         }
-        IconButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-            Icon(Icons.Default.CameraAlt, contentDescription = tr(R.string.moments_change_cover), tint = Color.White)
+        Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+            IconButton(onClick = { coverSettingsExpanded = true }) {
+                Icon(Icons.Default.Settings, contentDescription = tr(R.string.moments_settings), tint = Color.White)
+            }
+            DropdownMenu(
+                expanded = coverSettingsExpanded,
+                onDismissRequest = { coverSettingsExpanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(tr(R.string.moments_change_cover)) },
+                    leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
+                    onClick = { coverSettingsExpanded = false; onChangeCover() },
+                )
+                DropdownMenuItem(
+                    text = { Text(tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio)) },
+                    leadingIcon = { Icon(if (audioEnabled) Icons.Default.VolumeOff else Icons.Default.VolumeUp, contentDescription = null) },
+                    enabled = hasAudioTrack == true && isCoverVideoPlaying,
+                    onClick = { onToggleAudio() },
+                )
+                DropdownMenuItem(
+                    text = { Text(tr(R.string.moments_dynamic_background)) },
+                    trailingIcon = {
+                        Switch(
+                            checked = dynamicBackgroundEnabled,
+                            onCheckedChange = onDynamicBackgroundChange,
+                            modifier = Modifier.semantics { contentDescription = tr(R.string.moments_dynamic_background) },
+                        )
+                    },
+                    onClick = { onDynamicBackgroundChange(!dynamicBackgroundEnabled) },
+                )
+            }
         }
         Row(
             modifier = Modifier.align(Alignment.BottomEnd)
@@ -557,28 +646,7 @@ private fun MomentsProfileHeader(
             Spacer(Modifier.width(8.dp))
             ProfileAvatar(author, avatarFileName, size = geometry.avatarSizeDp.dp)
         }
-        if (isCoverVideoPlaying) {
-            if (hasAudioTrack == true) {
-                IconButton(
-                    onClick = onToggleAudio,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp)
-                        .clip(CircleShape).background(Color.Black.copy(alpha = .28f)),
-                ) {
-                    Icon(
-                        if (audioEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
-                        contentDescription = tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio),
-                        tint = Color.White,
-                    )
-                }
-            } else if (hasAudioTrack == false) {
-                Text(tr(R.string.moments_no_audio), color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(top = 58.dp, end = 18.dp))
-            }
-            TextButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 2.dp)) {
-                Icon(Icons.Default.Image, contentDescription = null, tint = Color.White)
-                Spacer(Modifier.size(4.dp))
-                Text(tr(R.string.moments_change_cover), color = Color.White)
-            }
-        }
+        // Cover options live in the gear menu so the camera action and sound control are not duplicated.
     }
 }
 
@@ -586,11 +654,15 @@ private fun MomentsProfileHeader(
 @Composable
 private fun LoopingCoverVideo(
     path: String, modifier: Modifier, blurred: Boolean, audioEnabled: Boolean,
+    videoTransform: MomentsCoverVideoTransform,
+    onVideoTransformChange: (MomentsCoverVideoTransform) -> Unit,
     onAudioTrackAvailabilityChange: (Boolean) -> Unit,
-    onLiveBackdropFrame: (androidx.compose.ui.graphics.ImageBitmap) -> Unit,
+    onLiveBackdropFrame: (String, androidx.compose.ui.graphics.ImageBitmap) -> Unit,
 ) {
     val player = remember(path, blurred) { MediaPlayer() }
     val frameSink by rememberUpdatedState(onLiveBackdropFrame)
+    val transformSink by rememberUpdatedState(onVideoTransformChange)
+    val currentVideoTransform by rememberUpdatedState(videoTransform)
     val samplingScope = rememberCoroutineScope()
     val surfaceRef = remember(player) { arrayOfNulls<Surface>(1) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -615,8 +687,35 @@ private fun LoopingCoverVideo(
             surfaceRef[0] = null
         }
     }
-    AndroidView(
-        modifier = modifier,
+    // A new source path needs a fresh TextureView: AndroidView.update only reapplies layout/volume,
+    // while the surface and MediaPlayer data source are attached in factory/onSurfaceTextureAvailable.
+    key(path, blurred) {
+        AndroidView(
+        modifier = modifier
+            .pointerInput(path) {
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    transformSink(
+                        momentsCoverTransformAfterGesture(
+                            current = currentVideoTransform,
+                            boxWidthPx = size.width.toFloat(),
+                            boxHeightPx = size.height.toFloat(),
+                            centroidXpx = centroid.x,
+                            centroidYpx = centroid.y,
+                            panXpx = pan.x,
+                            panYpx = pan.y,
+                            zoom = zoom,
+                        ),
+                    )
+                }
+            }
+            .graphicsLayer {
+                val transform = videoTransform.normalized()
+                scaleX = transform.scale
+                scaleY = transform.scale
+                translationX = transform.offsetXFraction * size.width
+                translationY = transform.offsetYFraction * size.height
+                transformOrigin = TransformOrigin.Center
+            },
         factory = { ctx ->
             TextureView(ctx).apply {
                 if (blurred && Build.VERSION.SDK_INT >= 31) {
@@ -630,9 +729,9 @@ private fun LoopingCoverVideo(
                         surfaceRef[0] = Surface(texture)
                         player.setSurface(surfaceRef[0])
                         player.setDataSource(MediaFiles.file(ctx, path).absolutePath)
-                        player.setOnVideoSizeChangedListener { mp, _, _ -> scaleTypeFit(mp, blurred) }
+                        player.setOnVideoSizeChangedListener { mp, _, _ -> scaleTypeCover(mp) }
                         player.setOnPreparedListener { mp ->
-                            scaleTypeFit(mp, blurred)
+                            scaleTypeCover(mp)
                             val hasAudio = runCatching { mp.trackInfo.any { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } }.getOrDefault(false)
                             onAudioTrackAvailabilityChange(hasAudio)
                             mp.setVolume(if (audioEnabled && hasAudio) 1f else 0f, if (audioEnabled && hasAudio) 1f else 0f)
@@ -675,7 +774,7 @@ private fun LoopingCoverVideo(
                                 val blurredFrame = runCatching { MomentsCoverFrame.blurredCopy(sampled) }.getOrNull()
                                 if (blurredFrame != null) {
                                     val image = blurredFrame.asImageBitmap()
-                                    withContext(Dispatchers.Main.immediate) { frameSink(image) }
+                                    withContext(Dispatchers.Main.immediate) { frameSink(path, image) }
                                 }
                             } finally {
                                 sampled.recycle()
@@ -688,19 +787,20 @@ private fun LoopingCoverVideo(
             }
         },
         update = { view ->
-            view.scaleTypeFit(player, blurred)
+            view.scaleTypeCover(player)
             runCatching { player.setVolume(if (audioEnabled) 1f else 0f, if (audioEnabled) 1f else 0f) }
         },
-    )
+        )
+    }
 }
 
-private fun TextureView.scaleTypeFit(player: MediaPlayer, blurred: Boolean) {
-    // TextureView content follows its own transform; center-crop backdrop, center-fit foreground when dimensions are available.
+private fun TextureView.scaleTypeCover(player: MediaPlayer) {
+    // Always center-crop into the measured cover bounds; Compose gestures then zoom/pan within that clipped frame.
     runCatching {
         val vw = width.toFloat(); val vh = height.toFloat()
         val mw = player.videoWidth.toFloat(); val mh = player.videoHeight.toFloat()
         if (vw <= 0f || vh <= 0f || mw <= 0f || mh <= 0f) return
-        val scale = if (blurred) maxOf(vw / mw, vh / mh) else minOf(vw / mw, vh / mh)
+        val scale = maxOf(vw / mw, vh / mh)
         val matrix = Matrix().apply { setScale(mw * scale / vw, mh * scale / vh, vw / 2f, vh / 2f) }
         setTransform(matrix)
     }

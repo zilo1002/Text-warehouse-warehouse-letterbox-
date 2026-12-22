@@ -124,15 +124,65 @@ class HomeLayoutPreferenceTest {
     }
 
     @Test
-    fun momentsGearIsScopedToMomentsAndRetainsViewMenu() {
+    fun momentsCoverVideoTransformIsClampedAndSavedPerSelectedVideo() {
+        val preference = MomentsCoverVideoTransformPreference(prefs())
+        assertEquals(MomentsCoverVideoTransform(), preference.get("video-a.mp4"))
+        preference.set("video-a.mp4", MomentsCoverVideoTransform(scale = 8f, offsetXFraction = .8f, offsetYFraction = -.8f))
+        assertEquals(MomentsCoverVideoTransform(scale = 5f, offsetXFraction = .8f, offsetYFraction = -.8f), preference.get("video-a.mp4"))
+        assertEquals(MomentsCoverVideoTransform(), preference.get("video-b.mp4"))
+        preference.set("video-a.mp4", MomentsCoverVideoTransform(scale = Float.NaN, offsetXFraction = Float.POSITIVE_INFINITY))
+        assertEquals(MomentsCoverVideoTransform(), preference.get("video-a.mp4"))
+
+        val zoomed = momentsCoverTransformAfterGesture(
+            current = MomentsCoverVideoTransform(), boxWidthPx = 1080f, boxHeightPx = 230f,
+            centroidXpx = 540f, centroidYpx = 115f, panXpx = 0f, panYpx = 0f, zoom = 1.7f,
+        )
+        assertEquals(1.7f, zoomed.scale, .001f)
+        val dragged = momentsCoverTransformAfterGesture(
+            current = zoomed, boxWidthPx = 1080f, boxHeightPx = 230f,
+            centroidXpx = 540f, centroidYpx = 115f, panXpx = 900f, panYpx = 300f, zoom = 1f,
+        )
+        assertTrue(kotlin.math.abs(dragged.offsetXFraction) <= (dragged.scale - 1f) / 2f)
+        assertTrue(kotlin.math.abs(dragged.offsetYFraction) <= (dragged.scale - 1f) / 2f)
+        assertEquals(zoomed.scale, momentsCoverTransformAfterGesture(zoomed, 0f, 0f, 0f, 0f, 0f, 0f, 1f).scale, .001f)
+    }
+
+    @Test
+    fun coverGearIsSeparateFromTheExistingGlobalViewMenu() {
         val topBar = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
-        assertTrue(topBar.contains("if (!momentsViewActive)"))
-        assertTrue(topBar.contains("if (momentsViewActive) Icons.Default.Settings else Icons.Default.MoreVert"))
-        assertTrue(topBar.contains("if (momentsViewActive) R.string.moments_settings else R.string.more_options"))
-        assertTrue(topBar.contains("if (momentsViewActive) {"))
-        assertTrue(topBar.contains("R.string.moments_dynamic_background"))
-        assertTrue(topBar.contains("onMomentsDynamicBackgroundChange(!momentsDynamicBackgroundEnabled)"))
-        assertTrue(topBar.contains("DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments)"))
+        val moments = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
+
+        // The global toolbar keeps its ordinary overflow menu and its existing view choices;
+        // moments-only controls belong to the cover's own gear, never this menu.
+        assertTrue("global overflow remains the standard more-options action", topBar.contains("Icons.Default.MoreVert") && topBar.contains("contentDescription = tr(R.string.more_options)"))
+        assertFalse(topBar.contains("Icons.Default.Settings"))
+        assertFalse(topBar.contains("R.string.moments_dynamic_background"))
+        assertTrue(topBar.contains("R.string.view_moments"))
+        assertTrue(topBar.contains("R.string.view_timeline"))
+        val globalViewMenu = topBar.substringAfter("DropdownMenu(expanded = menuExpanded")
+            .substringBefore("HomeSortMenu(")
+        assertTrue(
+            "the global menu still routes the moments choice through the view-mode callback",
+            globalViewMenu.contains("DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments)") &&
+                globalViewMenu.contains("onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false }")
+        )
+
+        val coverGear = moments.substringAfter("IconButton(onClick = { coverSettingsExpanded = true })")
+            .substringBefore("Row(\n            modifier = Modifier.align(Alignment.BottomEnd)")
+        assertTrue("the cover gear opens its own menu", coverGear.contains("Icons.Default.Settings"))
+        assertTrue("camera action remains in the cover menu", coverGear.contains("R.string.moments_change_cover") && coverGear.contains("Icons.Default.CameraAlt"))
+        assertTrue("audio toggle remains in the cover menu", coverGear.contains("R.string.moments_mute_audio") && coverGear.contains("onToggleAudio()"))
+        assertTrue("dynamic-background switch is connected to its change callback", coverGear.contains("onCheckedChange = onDynamicBackgroundChange"))
+        assertFalse("cover switching is not duplicated as a permanent label", moments.contains("TextButton(onClick = onChangeCover"))
+    }
+
+    @Test
+    fun momentsDynamicBackgroundPreferencePersistsFromCoverWithoutChangingGlobalMenu() {
+        val home = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
+        val topBar = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
+        assertTrue(home.contains("momentsDynamicBackgroundPreference.set(enabled)"))
+        assertTrue(home.contains("onDynamicBackgroundChange = { enabled ->") && home.contains("dynamicBackgroundEnabled = momentsDynamicBackgroundEnabled"))
+        assertFalse("the top-bar view menu has no moments-only toggle", topBar.contains("onMomentsDynamicBackgroundChange"))
     }
 
     @Test
@@ -167,6 +217,8 @@ class HomeLayoutPreferenceTest {
         assertTrue("player is composed only in the live-video backdrop branch", header.contains("MomentsCoverBackdropMode.LIVE_VIDEO_FRAME ->") && header.contains("LoopingCoverVideo("))
         assertTrue("expanded playback is explicitly looping", source.contains("player.isLooping = true"))
         assertTrue("the background sampler shares the actual foreground TextureView playback stream", source.contains("onSurfaceTextureUpdated(surface: SurfaceTexture)") && source.contains("playbackTextureView.getBitmap"))
+        assertTrue("a delayed sample from the previous cover cannot replace the new cover background", source.contains("onLiveBackdropFrame = { framePath, frame ->") && source.contains("if (framePath == coverPath) liveVideoBackdrop = frame") && source.contains("frameSink(path, image)"))
+        assertTrue("changing the selected video recreates the TextureView and rebinds its player", source.contains("key(path, blurred) {") && source.contains("factory = { ctx ->") && source.contains("player.setDataSource(MediaFiles.file(ctx, path).absolutePath)"))
         // The call is intentionally formatted on separate lines; match its actual source shape.
         val playerCalls = Regex("LoopingCoverVideo\\s*\\(\\s*coverPath!!").findAll(header).count()
         assertEquals("only one foreground player call", 1, playerCalls)
@@ -231,7 +283,7 @@ class HomeLayoutPreferenceTest {
 
         val moments = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
         val rowStart = moments.indexOf("modifier = Modifier.align(Alignment.BottomEnd)", moments.indexOf("private fun MomentsProfileHeader("))
-        val rowEnd = moments.indexOf("if (isCoverVideoPlaying)", rowStart)
+        val rowEnd = moments.indexOf("// Cover options live", rowStart)
         val identityRow = moments.substring(rowStart, rowEnd)
         assertTrue("profile name appears before avatar in one end-aligned row", identityRow.indexOf("author,") in 0 until identityRow.indexOf("ProfileAvatar(author, avatarFileName"))
         assertTrue("identity row stays grouped beside avatar", identityRow.contains("verticalAlignment = Alignment.CenterVertically") && identityRow.contains("Spacer(Modifier.width(8.dp))"))
@@ -239,24 +291,31 @@ class HomeLayoutPreferenceTest {
 
         val compact = momentsProfileHeaderGeometry(expanded = false)
         val expanded = momentsProfileHeaderGeometry(expanded = true)
-        assertEquals(compact.mediaHeightDp, compact.totalHeightDp)
-        fun assertAvatarClearsGridSelector(geometry: MomentsProfileHeaderGeometry) {
+        fun assertIdentityCrossesSeamAndClearsGridSelector(geometry: MomentsProfileHeaderGeometry) {
             val avatarTop = geometry.totalHeightDp - geometry.identityBottomPaddingDp - geometry.avatarSizeDp + geometry.identityOffsetDp
             val avatarBottom = avatarTop + geometry.avatarSizeDp
-            val gridSelectorTop = geometry.totalHeightDp // LazyColumn places the 4/9 selector after this header item.
-            assertTrue("avatar stays inside the header and above the 4/9 controls", avatarTop >= 0 && avatarBottom <= gridSelectorTop)
+            val gridSelectorTop = geometry.totalHeightDp // the next LazyColumn item begins after the complete header.
+            assertTrue("avatar begins within the cover", avatarTop >= 0 && avatarTop < geometry.mediaHeightDp)
+            assertTrue("avatar crosses the cover/content seam", avatarBottom > geometry.mediaHeightDp)
+            assertTrue("avatar clears the following 4/9 controls", avatarBottom <= gridSelectorTop)
         }
-        assertAvatarClearsGridSelector(compact)
-        assertAvatarClearsGridSelector(expanded)
+        assertIdentityCrossesSeamAndClearsGridSelector(compact)
+        assertIdentityCrossesSeamAndClearsGridSelector(expanded)
         assertEquals(230, compact.mediaHeightDp)
-        assertEquals(0, compact.identityOffsetDp)
+        assertEquals(248, compact.totalHeightDp)
+        assertEquals(-8, compact.identityOffsetDp)
+        assertEquals(-8, expanded.identityOffsetDp)
+        assertTrue("the signature and avatar share the same raised identity row", identityRow.contains(".offset(y = geometry.identityOffsetDp.dp)"))
         assertEquals(310, expanded.mediaHeightDp)
         val momentsSource = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
         assertFalse("compact profile has no dedicated blank surface strip", momentsSource.contains("height(30.dp).background(MaterialTheme.colorScheme.surface)"))
         assertTrue("compact avatar remains anchored within the cover", momentsSource.contains(".offset(y = geometry.identityOffsetDp.dp)"))
         assertTrue("grid controls are the next LazyColumn item, after the header bounds", momentsSource.indexOf("item(key = \"moments-grid-selector\")") > momentsSource.indexOf("item(key = \"moments-profile-cover\")"))
-        assertTrue("video sound toggle stays at the user's marked upper-right position", momentsSource.contains("Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp)"))
-        assertTrue("sound toggle has a visible state-specific accessible label", momentsSource.contains("contentDescription = tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio)"))
+        assertTrue("cover follows the full available window width", momentsSource.contains("LazyColumn(state = listState, modifier = modifier.fillMaxSize().nestedScroll(coverPullConnection))"))
+        assertTrue("cover's video surface fills its measured cover frame without imposing a narrow fixed width", momentsSource.contains("Modifier.fillMaxSize(),") && momentsSource.contains("Box(Modifier.fillMaxWidth().height(totalHeight)"))
+        assertTrue("the 4/9 selector and feed cards retain readable-width constraints", momentsSource.contains("Box(Modifier.fillMaxWidth().readableWidth())") && momentsSource.contains("Column(Modifier.fillMaxWidth().readableWidth())"))
+        assertTrue("video preserves aspect ratio by center-cropping rather than stretching", momentsSource.contains("val scale = maxOf(vw / mw, vh / mh)"))
+        assertFalse("profile identity remains confined to MomentsProfileHeader rather than feed/drawer code", momentsSource.substringAfter("private fun MomentsProfileHeader(").substringBefore("private fun LoopingCoverVideo(").contains("TextButton(onClick = onChangeCover"))
     }
 
     @Test

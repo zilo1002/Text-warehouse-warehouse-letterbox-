@@ -33,6 +33,53 @@ class MomentsGridPreference(private val prefs: SharedPreferences) {
     }
 }
 
+/** Video cover transform measured relative to the cover frame, so it survives size/density changes. */
+data class MomentsCoverVideoTransform(
+    val scale: Float = 1f,
+    val offsetXFraction: Float = 0f,
+    val offsetYFraction: Float = 0f,
+) {
+    fun normalized(): MomentsCoverVideoTransform {
+        val safeScale = if (scale.isFinite()) scale.coerceIn(1f, 5f) else 1f
+        val range = (safeScale - 1f) / 2f
+        return copy(
+            scale = safeScale,
+            offsetXFraction = if (offsetXFraction.isFinite()) offsetXFraction.coerceIn(-range, range) else 0f,
+            offsetYFraction = if (offsetYFraction.isFinite()) offsetYFraction.coerceIn(-range, range) else 0f,
+        )
+    }
+}
+
+/** Per-video zoom/position preference; each selected app-owned cover retains its own framing. */
+class MomentsCoverVideoTransformPreference(private val prefs: SharedPreferences) {
+    fun get(path: String?): MomentsCoverVideoTransform {
+        if (path.isNullOrBlank()) return MomentsCoverVideoTransform()
+        val prefix = KEY_PREFIX + path
+        return MomentsCoverVideoTransform(
+            scale = prefs.getFloat("$prefix.scale", 1f),
+            offsetXFraction = prefs.getFloat("$prefix.x", 0f),
+            offsetYFraction = prefs.getFloat("$prefix.y", 0f),
+        ).normalized()
+    }
+
+    fun set(path: String, transform: MomentsCoverVideoTransform) {
+        require(path.isNotBlank())
+        val value = transform.normalized()
+        val prefix = KEY_PREFIX + path
+        prefs.edit().putFloat("$prefix.scale", value.scale)
+            .putFloat("$prefix.x", value.offsetXFraction)
+            .putFloat("$prefix.y", value.offsetYFraction).apply()
+    }
+
+    fun clear(path: String?) {
+        if (path.isNullOrBlank()) return
+        val prefix = KEY_PREFIX + path
+        prefs.edit().remove("$prefix.scale").remove("$prefix.x").remove("$prefix.y").apply()
+    }
+
+    companion object { const val KEY_PREFIX = "moments_cover_video_transform_" }
+}
+
 /** Persistent autoplay preference for the 朋友圈封面; defaults off and never controls sound. */
 class MomentsDynamicBackgroundPreference(private val prefs: SharedPreferences) {
     fun get(): Boolean = prefs.getBoolean(KEY, DEFAULT_ENABLED)

@@ -63,6 +63,26 @@ class TimelinePlaceTest {
     }
 
     @Test
+    fun invalidCurrentCoordinatesCannotBeSavedAheadOfUsableStaleFixes() {
+        val now = 10_000_000L
+        val stale = LocationFixCandidate(30.0, 120.0, now - 60 * 60_000L)
+        val invalid = listOf(
+            LocationFixCandidate(0.0, 0.0, now),
+            LocationFixCandidate(Double.NaN, 113.0, now),
+            LocationFixCandidate(23.0, Double.POSITIVE_INFINITY, now),
+            LocationFixCandidate(91.0, 113.0, now),
+            LocationFixCandidate(23.0, -181.0, now),
+        )
+        invalid.forEach { candidate ->
+            assertFalse(TimelinePlaceLogic.hasUsableCoordinates(candidate))
+            assertEquals(stale, TimelinePlaceLogic.pickFix(listOf(stale), listOf(candidate), now))
+            assertFalse(TimelinePlaceLogic.confirmsLocationFix(candidate, emptyList(), listOf(candidate), now))
+        }
+        assertNull(TimelinePlaceLogic.pickFix(emptyList(), invalid, now))
+        assertNull(TimelinePlaceLogic.freshestFix(invalid))
+    }
+
+    @Test
     fun locationUpdatedNoticeRequiresAnExplicitConfirmedDeviceFix() {
         val now = 10_000_000L
         val fresh = LocationFixCandidate(23.0, 113.0, now - 60_000L)

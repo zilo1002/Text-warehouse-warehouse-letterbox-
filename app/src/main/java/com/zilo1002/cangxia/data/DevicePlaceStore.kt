@@ -183,7 +183,7 @@ object DevicePlaceStore {
             }
         }
         val current = providers.firstNotNullOfOrNull { provider ->
-            currentFix(context, manager, provider)
+            currentFix(context, manager, provider)?.takeIf(TimelinePlaceLogic::hasUsableCoordinates)
         }?.let { listOf(it) }.orEmpty()
         val picked = TimelinePlaceLogic.pickFix(lastKnown, current, now)
             ?: return TimelinePlaceRefreshOutcome(cachedPlace, false)

@@ -56,9 +56,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.CheckBox
@@ -76,8 +74,6 @@ internal fun HomeTopBar(
     onQueryChange: (String) -> Unit,
     onCalendarClick: () -> Unit,
     momentsViewActive: Boolean = false,
-    momentsDynamicBackgroundEnabled: Boolean = false,
-    onMomentsDynamicBackgroundChange: (Boolean) -> Unit = {},
     mindMapGrouping: String,
     /** 2.2.4 排序: the current order and a new choice from the 排序 popup. */
     homeSort: HomeSort,
@@ -174,8 +170,8 @@ internal fun HomeTopBar(
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
                         Icon(
-                            if (momentsViewActive) Icons.Default.Settings else Icons.Default.MoreVert,
-                            contentDescription = tr(if (momentsViewActive) R.string.moments_settings else R.string.more_options),
+                            Icons.Default.MoreVert,
+                            contentDescription = tr(R.string.more_options),
                             tint = CangxiaInkOnThemeBackdrop,
                         )
                     }
@@ -189,23 +185,6 @@ internal fun HomeTopBar(
                             .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        if (momentsViewActive) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clickable { onMomentsDynamicBackgroundChange(!momentsDynamicBackgroundEnabled) }
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ThemeText(
-                                    tr(R.string.moments_dynamic_background),
-                                    modifier = Modifier.weight(1f),
-                                    backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
-                                    chosenOutline = CangxiaPalettes.current.outlineColor,
-                                )
-                                Switch(checked = momentsDynamicBackgroundEnabled, onCheckedChange = null)
-                            }
-                            HorizontalDivider()
-                        }
                         if (twoPaneToggleVisible) {
                             // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
                             DropdownMenuItem(

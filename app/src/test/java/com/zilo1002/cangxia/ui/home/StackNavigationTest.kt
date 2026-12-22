@@ -204,6 +204,9 @@ class StackNavigationTest {
         assertTrue(json.contains("\"mood\":\"😊\""))
         val unmarked = letterStackPayloadJson(listOf(note.copy(mood = "")), { "#FFFFFF" }, { "date" })
         assertFalse(unmarked.contains("\"mood\":"))
+        val page = java.io.File("src/main/assets/letter_stack/index.html").readText()
+        assertTrue("pulled-letter title reserves its mood marker lane", page.contains(".letter3d.has-mood .ltitle{right:24%;}") && page.contains("sheet.classList.toggle('has-mood', !!l.mood)"))
+        assertTrue("reel mood sits beside, not over, the postage stamp and shortens title", page.contains(".reel-env .rmood{position:absolute;right:42px") && page.contains(".reel-env.has-mood .rt{right:78px;}") && page.contains("item.env.classList.toggle('has-mood', !!(l && l.mood))"))
     }
 
 }

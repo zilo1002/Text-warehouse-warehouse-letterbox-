@@ -1412,14 +1412,28 @@ fun PreviewScreen(
                     if (targetPage != null && targetVisible) {
                         readerSlice(targetPage, false, targetX, targetY, pageHeightPxNow)
                     }
-                    if (pageCountNow > 1) {
-                        Box(
-                            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-                                .background(pageBackground.copy(alpha = .85f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 12.dp, vertical = 5.dp),
-                        ) {
-                            ThemeText(tr(R.string.reader_page_of, (pending ?: pageNow) + 1, pageCountNow), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
-                        }
+                    // Ordinary paged reading: keep the page count in the left-side gutter shown
+                    // in the user's reference, with the current page above the total. The old
+                    // bottom-center badge covered the last line of reading text.
+                    Column(
+                        modifier = Modifier.align(Alignment.CenterStart).offset(x = (-14).dp)
+                            .background(pageBackground.copy(alpha = .85f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+                    ) {
+                        ThemeText(
+                            text = ((pending ?: pageNow) + 1).toString(),
+                            color = effectiveTextColor,
+                            fontSize = 12.sp,
+                            backgroundForOutline = pageBackground,
+                        )
+                        ThemeText(
+                            text = pageCountNow.toString(),
+                            color = effectiveTextColor,
+                            fontSize = 12.sp,
+                            backgroundForOutline = pageBackground,
+                        )
                     }
                 }
             } else {

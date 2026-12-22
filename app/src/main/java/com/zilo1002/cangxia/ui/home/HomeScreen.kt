@@ -232,6 +232,17 @@ fun HomeScreen(
     var momentsCoverPath by remember { mutableStateOf(momentsCoverPreference.path()) }
     var momentsCoverKind by remember { mutableStateOf(momentsCoverPreference.kind()) }
     var momentsCoverFramePath by remember { mutableStateOf(momentsCoverPreference.framePath()) }
+    val momentsCoverVideoTransformPreference = remember(preferences) { MomentsCoverVideoTransformPreference(preferences) }
+    var momentsCoverVideoTransform by remember(momentsCoverPath) {
+        mutableStateOf(momentsCoverVideoTransformPreference.get(momentsCoverPath))
+    }
+    LaunchedEffect(momentsCoverPath, momentsCoverKind, momentsCoverVideoTransform) {
+        val path = momentsCoverPath
+        if (momentsCoverKind == "video" && !path.isNullOrBlank()) {
+            kotlinx.coroutines.delay(250)
+            momentsCoverVideoTransformPreference.set(path, momentsCoverVideoTransform)
+        }
+    }
     // Older saved video covers predate the persistent representative-frame cache; create it once on upgrade.
     LaunchedEffect(momentsCoverPath, momentsCoverKind, momentsCoverFramePath) {
         val video = momentsCoverPath
@@ -916,12 +927,6 @@ fun HomeScreen(
                 query = query,
                 onQueryChange = { query = it },
                 onCalendarClick = onCalendarClick,
-                momentsViewActive = viewMode == HomeViewMode.MOMENTS,
-                momentsDynamicBackgroundEnabled = momentsDynamicBackgroundEnabled,
-                onMomentsDynamicBackgroundChange = { enabled ->
-                    momentsDynamicBackgroundEnabled = enabled
-                    momentsDynamicBackgroundPreference.set(enabled)
-                },
                 mindMapGrouping = mindMapGrouping,
                 homeSort = homeSort,
                 homeGroup = homeGroup,
@@ -1186,6 +1191,12 @@ fun HomeScreen(
                 coverKind = momentsCoverKind,
                 coverFramePath = momentsCoverFramePath,
                 dynamicBackgroundEnabled = momentsDynamicBackgroundEnabled,
+                onDynamicBackgroundChange = { enabled ->
+                    momentsDynamicBackgroundEnabled = enabled
+                    momentsDynamicBackgroundPreference.set(enabled)
+                },
+                coverVideoTransform = momentsCoverVideoTransform,
+                onCoverVideoTransformChange = { transform -> momentsCoverVideoTransform = transform },
                 onChangeCover = { momentsCoverLauncher.launch(arrayOf("image/*", "video/*")) },
                 onBack = { chooseViewMode(HomeViewMode.CARDS) },
                 selectedIds = selectedNoteIds,
