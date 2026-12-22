@@ -21,9 +21,13 @@ import android.graphics.RectF
 import android.media.MediaMetadataRetriever
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.Manifest
+import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -233,7 +237,49 @@ fun PreviewScreen(
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var pendingReminder by remember { mutableStateOf<PendingNoteReminder?>(null) }
+    val exactAlarmSettingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val request = pendingReminder
+        pendingReminder = null
+        if (request != null && com.zilo1002.cangxia.data.NoteReminders.canScheduleExact(context)) {
+            val result = com.zilo1002.cangxia.data.NoteReminders.schedule(context, request.noteId, request.title, request.atMillis, request.mode)
+            if (result == com.zilo1002.cangxia.data.NoteReminders.ScheduleResult.SCHEDULED) Toast.makeText(context, tr(R.string.note_reminder_saved), Toast.LENGTH_SHORT).show()
+            else Toast.makeText(context, tr(R.string.note_reminder_failed), Toast.LENGTH_LONG).show()
+        } else if (request != null) Toast.makeText(context, tr(R.string.note_reminder_exact_required), Toast.LENGTH_LONG).show()
+    }
+    fun applyReminder(request: PendingNoteReminder) {
+        when (com.zilo1002.cangxia.data.NoteReminders.schedule(context, request.noteId, request.title, request.atMillis, request.mode)) {
+            com.zilo1002.cangxia.data.NoteReminders.ScheduleResult.SCHEDULED -> Toast.makeText(context, tr(R.string.note_reminder_saved), Toast.LENGTH_SHORT).show()
+            com.zilo1002.cangxia.data.NoteReminders.ScheduleResult.EXACT_ALARM_PERMISSION_REQUIRED -> {
+                pendingReminder = request
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    runCatching { exactAlarmSettingsLauncher.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))) }
+                        .onFailure { Toast.makeText(context, tr(R.string.note_reminder_exact_required), Toast.LENGTH_LONG).show(); pendingReminder = null }
+                } else {
+                    Toast.makeText(context, tr(R.string.note_reminder_exact_required), Toast.LENGTH_LONG).show()
+                    pendingReminder = null
+                }
+            }
+            com.zilo1002.cangxia.data.NoteReminders.ScheduleResult.NOTIFICATIONS_DISABLED -> Toast.makeText(context, tr(R.string.note_reminder_notifications_off), Toast.LENGTH_LONG).show()
+            else -> Toast.makeText(context, tr(R.string.note_reminder_failed), Toast.LENGTH_LONG).show()
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingReminder
+        pendingReminder = null
+        if (granted && request != null && com.zilo1002.cangxia.data.NoteReminders.canNotify(context)) applyReminder(request)
+        else if (request != null) Toast.makeText(context, tr(R.string.note_reminder_permission_denied), Toast.LENGTH_LONG).show()
+    }
+    fun requestReminderPermission(request: PendingNoteReminder) {
+        if (Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingReminder = request
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (!com.zilo1002.cangxia.data.NoteReminders.canNotify(context)) {
+            Toast.makeText(context, tr(R.string.note_reminder_notifications_off), Toast.LENGTH_LONG).show()
+        } else applyReminder(request)
+    }
     var menuExpanded by remember { mutableStateOf(false) }
+    var reminderModeOpen by remember { mutableStateOf(false) }
     // 1.9.0: 导出 PDF first asks for the layout (columns, alignment, paper, text size), then where to save.
     var pdfOptions by remember { mutableStateOf(PdfOptions()) }
     var pdfPaperPicked by remember { mutableStateOf(false) }
@@ -727,6 +773,17 @@ fun PreviewScreen(
         com.zilo1002.cangxia.data.NoteLock.hold(noteId)
         onDispose { com.zilo1002.cangxia.data.NoteLock.release(noteId) }
     }
+    if (reminderModeOpen && current != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { reminderModeOpen = false },
+            title = { ThemeText(tr(R.string.note_reminder_set), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { Column {
+                androidx.compose.material3.TextButton(onClick = { reminderModeOpen = false; chooseNoteReminder(context, current.id, current.title, "notification") { at -> requestReminderPermission(PendingNoteReminder(current.id, current.title, at, "notification")) } }) { ThemeText(tr(R.string.note_reminder_notification), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                androidx.compose.material3.TextButton(onClick = { reminderModeOpen = false; chooseNoteReminder(context, current.id, current.title, "alarm") { at -> requestReminderPermission(PendingNoteReminder(current.id, current.title, at, "alarm")) } }) { ThemeText(tr(R.string.note_reminder_alarm), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { reminderModeOpen = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        )
+    }
     if (current != null && !com.zilo1002.cangxia.data.NoteLock.isOpen(current)) {
         com.zilo1002.cangxia.ui.lock.NoteUnlockGate(
             title = current.title,
@@ -777,6 +834,13 @@ fun PreviewScreen(
                 .onFailure { Toast.makeText(context, tr(R.string.error_cannot_write_selected), Toast.LENGTH_LONG).show() }
         }
     }
+    val txtLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.exportSelected(uri, setOf(noteId), "txt") }
+                .onSuccess { Toast.makeText(context, tr(R.string.export_book_done), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.error_cannot_write_selected), Toast.LENGTH_LONG).show() }
+        }
+    }
     fun exportDocx(share: Boolean) {
         val saved = note ?: return
         val forDoc = attachments.toList()
@@ -802,6 +866,11 @@ fun PreviewScreen(
                 exportChooser = false
                 val stem = note?.title?.trim()?.replace(Regex("[\\/:*?\"<>|]"), "_")?.take(36)?.ifBlank { null } ?: "cangxia"
                 epubLauncher.launch("$stem.epub")
+            },
+            onText = {
+                exportChooser = false
+                val stem = note?.title?.trim()?.replace(Regex("[\\/:*?\"<>|]"), "_")?.take(36)?.ifBlank { null } ?: "cangxia"
+                txtLauncher.launch("$stem.txt")
             },
             onDismiss = { exportChooser = false },
         )
@@ -1235,6 +1304,7 @@ fun PreviewScreen(
                         // 2.4.0 阅读设置 / 笔记信息.
                         DropdownMenuItem(text = { ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showReaderSettings = true })
                         DropdownMenuItem(text = { ThemeText(tr(R.string.note_info), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showNoteInfo = true })
+                        DropdownMenuItem(text = { ThemeText(tr(R.string.note_reminder_set), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; reminderModeOpen = true })
                         // 1.8.6 置顶: pinned letters list first on every home view.
                         val pinned = (note?.pinnedAt ?: 0L) > 0L
                         DropdownMenuItem(text = { ThemeText(tr(if (pinned) R.string.unpin_note else R.string.pin_note), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
@@ -1417,23 +1487,14 @@ fun PreviewScreen(
                     // bottom-center badge covered the last line of reading text.
                     Column(
                         modifier = Modifier.align(Alignment.CenterStart).offset(x = (-14).dp)
-                            .background(pageBackground.copy(alpha = .85f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                            .background(pageBackground.copy(alpha = .92f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
                     ) {
-                        ThemeText(
-                            text = ((pending ?: pageNow) + 1).toString(),
-                            color = effectiveTextColor,
-                            fontSize = 12.sp,
-                            backgroundForOutline = pageBackground,
-                        )
-                        ThemeText(
-                            text = pageCountNow.toString(),
-                            color = effectiveTextColor,
-                            fontSize = 12.sp,
-                            backgroundForOutline = pageBackground,
-                        )
+                        ThemeText(text = ((pending ?: pageNow) + 1).toString(), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
+                        // Keep the separator opaque and in the same ink color; it must not fade away against the paper.
+                        ThemeText(text = "/", color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
+                        ThemeText(text = pageCountNow.toString(), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
                     }
                 }
             } else {
@@ -1809,7 +1870,7 @@ private fun shareNoteCardImage(context: Context, file: File) {
 }
 
 /** 2.3.1: what 「导出」 offers, in order: PDF and Word. */
-internal val EXPORT_CHOICES: List<Int> = listOf(R.string.export_pdf, R.string.save_as_docx, R.string.export_epub)
+internal val EXPORT_CHOICES: List<Int> = listOf(R.string.export_pdf, R.string.save_as_docx, R.string.export_epub, R.string.export_txt)
 
 /** 2.2.7 复制全文: the title, a blank line, then the body without media / divider tokens. */
 internal fun readerPlainText(note: Note): String {
@@ -2274,13 +2335,13 @@ private fun ReaderSearchBar(
 
 /** 2.3.0 「导出」: PDF (its options sheet and preview follow) or Word. 2.3.1: only these two (no 分享 Word). */
 @Composable
-private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit, onEpub: () -> Unit = {}) {
+private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit, onEpub: () -> Unit = {}, onText: () -> Unit = {}) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column {
-                for ((label, action) in EXPORT_CHOICES.map { it to (when (it) { R.string.export_pdf -> onPdf; R.string.export_epub -> onEpub; else -> onWord }) }) {
+                for ((label, action) in EXPORT_CHOICES.map { it to (when (it) { R.string.export_pdf -> onPdf; R.string.export_epub -> onEpub; R.string.export_txt -> onText; else -> onWord }) }) {
                     ThemeText(
                         tr(label), style = MaterialTheme.typography.bodyLarge, backgroundForOutline = MaterialTheme.colorScheme.surface,
                         modifier = Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 14.dp, horizontal = 4.dp),
@@ -2398,4 +2459,18 @@ private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateNam
         confirmButton = {},
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.done), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
+}
+
+
+private data class PendingNoteReminder(val noteId: Long, val title: String, val atMillis: Long, val mode: String)
+
+private fun chooseNoteReminder(context: Context, noteId: Long, title: String, mode: String, onTimePicked: (Long) -> Unit) {
+    val now = java.util.Calendar.getInstance()
+    android.app.DatePickerDialog(context, { _, year, month, day ->
+        android.app.TimePickerDialog(context, { _, hour, minute ->
+            val at = java.util.Calendar.getInstance().apply { set(year, month, day, hour, minute, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            if (at > System.currentTimeMillis()) onTimePicked(at)
+            else android.widget.Toast.makeText(context, tr(R.string.note_reminder_future), android.widget.Toast.LENGTH_LONG).show()
+        }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), true).show()
+    }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DAY_OF_MONTH)).show()
 }

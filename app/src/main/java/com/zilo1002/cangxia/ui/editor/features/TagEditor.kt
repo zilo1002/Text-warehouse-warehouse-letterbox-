@@ -24,8 +24,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,9 +64,11 @@ import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 @Composable
 fun TagEditor(
     tags: List<String>,
+    existingTags: List<String> = emptyList(),
     onTagsChange: (List<String>) -> Unit,
 ) {
     var input by remember { mutableStateOf("") }
+    var existingMenu by remember { mutableStateOf(false) }
 
     fun addTag() {
         // 2.0.8: tags are stored comma-joined, so a comma (either width) splits the input into several tags.
@@ -95,7 +102,20 @@ fun TagEditor(
                 ),
                 modifier = Modifier.weight(1f),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
+            Box {
+                TextButton(onClick = { existingMenu = true }, enabled = existingTags.isNotEmpty()) { ThemeText(tr(R.string.existing_tags), fontSize = 12.sp, backgroundForOutline = CangxiaPaper) }
+                DropdownMenu(expanded = existingMenu, onDismissRequest = { existingMenu = false }) {
+                    existingTags.forEach { tag ->
+                        DropdownMenuItem(
+                            text = { ThemeText("#$tag", backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current)) },
+                            leadingIcon = { Checkbox(checked = tag in tags, onCheckedChange = null) },
+                            onClick = { onTagsChange(com.zilo1002.cangxia.data.TagSelection.toggle(tags.toSet(), tag).toList()) },
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
             // 2.5.1.8: 标签「+」在米白编辑底上时主题墨字形可能看不见 (真机截图圈出), 只在实际底色
             // 对比不足时给它加用户自选色的细描边, 图标原色形状不变、对比够时不加。
             IconButton(onClick = { addTag() }) {

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DriveFileMove
@@ -105,6 +107,8 @@ internal fun HomeTopBar(
     drawerOpen: Boolean = false,
     /** 2.5.1.7: 笔记跨仓移动 (selection bar). */
     onMoveSelected: () -> Unit = {},
+    onBulkTags: () -> Unit = {},
+    onBulkLock: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -241,6 +245,8 @@ internal fun HomeTopBar(
                 }
                 ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                 androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { ThemeText(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) }
+                IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = CangxiaInkOnThemeBackdrop) }
+                IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = CangxiaInkOnThemeBackdrop) }
                 IconButton(onClick = onMoveSelected) {
                     Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = CangxiaInkOnThemeBackdrop)
                 }

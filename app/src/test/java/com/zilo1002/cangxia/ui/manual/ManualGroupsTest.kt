@@ -26,7 +26,7 @@ class ManualGroupsTest {
         assertTrue((R.string.manual_countdown_title to R.string.manual_countdown_body) in MANUAL_GROUPS.first { it.title == R.string.manual_group_countdown }.items)
     }
 
-    @Test fun exportOffersOnlyPdfAndWord() {
-        assertEquals(listOf(R.string.export_pdf, R.string.save_as_docx, R.string.export_epub), EXPORT_CHOICES)
+    @Test fun exportOffersPdfWordEpubAndPlainText() {
+        assertEquals(listOf(R.string.export_pdf, R.string.save_as_docx, R.string.export_epub, R.string.export_txt), EXPORT_CHOICES)
     }
 }

@@ -59,6 +59,7 @@
     <string name="backup_reminder_action">Back up</string>
     <string name="backup_reminder_later">Not now</string>
     <string name="backup_restore">Restore backup</string>
+    <string name="backup_restore_import">Restore backup / Import file</string>
     <string name="backup_running">Backing up…</string>
     <string name="backup_title">Backup &amp; restore</string>
     <string name="backup_unreadable">Can\'t read the backup: %1$s</string>
@@ -1444,7 +1445,7 @@
     <string name="festival_qixi">Qixi Festival</string>
     <string name="festival_zhongqiu">Mid-Autumn Festival</string>
     <string name="festival_chongyang">Double Ninth Festival</string>
-    <string name="view_moments">Moments</string>
+    <string name="view_moments">Moments view</string>
     <string name="drawer_title_postal">Cangxia 📮</string>
     <string name="drawer_diary">Diary ✉️</string>
     <string name="warehouse_new">New postal warehouse</string>
@@ -1472,6 +1473,17 @@
     <string name="export_all">Export all</string>
     <string name="export_format_title">Choose export format</string>
     <string name="export_epub">EPUB</string>
+    <string name="export_txt">Plain text (TXT)</string>
+    <string name="note_reminder_set">Set a reminder</string>
+    <string name="note_reminder_notification">Notification reminder</string>
+    <string name="note_reminder_alarm">Alarm reminder</string>
+    <string name="note_reminder_channel">Note reminders</string>
+    <string name="note_reminder_title">Note reminder</string>
+    <string name="note_reminder_saved">Reminder saved</string>
+    <string name="note_reminder_failed">Could not set reminder</string>
+    <string name="note_reminder_future">Choose a future time</string>
+    <string name="bulk_add_tags">Add tags to selected</string>
+    <string name="bulk_lock">Lock selected</string>
     <string name="export_book_done">Exported</string>
     <string name="export_selected_count">%1$d selected</string>
     <string name="app_lock_title">App lock</string>
@@ -1504,4 +1516,10 @@
     <string name="moments_play_audio">Play sound</string>
     <string name="moments_mute_audio">Mute</string>
     <string name="moments_no_audio">No audio track</string>
+    <string name="note_reminder_permission_denied">Notification permission was denied; no reminder was saved.</string>
+    <string name="note_reminder_notifications_off">Notifications are disabled for this app; no reminder was saved.</string>
+    <string name="note_reminder_exact_required">Exact-alarm access was not granted; no alarm reminder was saved. Enable it in system settings and try again.</string>
+    <string name="import_note">Import note</string>
+    <string name="set_importance">Set importance</string>
+    <string name="existing_tags">Existing tags</string>
 </resources>

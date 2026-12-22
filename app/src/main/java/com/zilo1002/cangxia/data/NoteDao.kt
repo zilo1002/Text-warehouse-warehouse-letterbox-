@@ -29,6 +29,12 @@ interface NoteDao {
     @Query("UPDATE notes SET lockHash = :hash WHERE id = :id")
     suspend fun setLockHash(id: Long, hash: String): Int
 
+    @Query("UPDATE notes SET importance = :importance WHERE id = :id")
+    suspend fun setImportance(id: Long, importance: Int): Int
+
+    @Query("UPDATE notes SET tags = :tags, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setTags(id: Long, tags: String, updatedAt: Long): Int
+
     /** 2.5.1.1 笔记天气缓存补写 (保存后的异步天气查询落盘, 不动 updatedAt). */
     @Query("UPDATE notes SET weatherText = :text, weatherTempC = :tempC WHERE id = :id")
     suspend fun setWeather(id: Long, text: String, tempC: Double): Int

@@ -207,6 +207,8 @@ fun EditorScreen(
     val newSession = rememberSaveable { UUID.randomUUID().toString().replace("-", "").take(16) }
     val key = draftKey(noteId, newSession)
     val eyeProtection by viewModel.eyeProtection.collectAsState()
+    val savedNotes by viewModel.notes.collectAsState()
+    val existingTags = remember(savedNotes) { savedNotes.flatMap { com.zilo1002.cangxia.data.TagText.split(it.tags) }.distinct().sorted() }
 
     var title by remember { mutableStateOf("") }
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
@@ -1446,7 +1448,7 @@ fun EditorScreen(
             }
             if (showTags || tags.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                TagEditor(tags = tags, onTagsChange = { tags = it })
+                TagEditor(tags = tags, existingTags = existingTags, onTagsChange = { tags = it })
             }
             // 2.2.4 图片框: a writer's template with image boxes offers a picture place for each one.
             val imageFields = editorTemplate?.fields?.filter { it.image }.orEmpty()

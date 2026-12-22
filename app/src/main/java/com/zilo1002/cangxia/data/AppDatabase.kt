@@ -123,6 +123,11 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
     }
 }
 
+/** 2.5.2.6: discreet importance marker for ordinary notes. */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE notes ADD COLUMN importance INTEGER NOT NULL DEFAULT 0") }
+}
+
 /**
  * Every migration, in order. Room must never fall back to a destructive migration:
  * a missing step should crash loudly in testing rather than silently wipe letters.
@@ -154,7 +159,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
     MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
     MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-    MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
+    MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
 )
 
 /**
@@ -163,7 +168,7 @@ val ALL_MIGRATIONS: Array<Migration> = arrayOf(
  */
 @Database(
     entities = [Note::class, Draft::class, Attachment::class, NoteRevision::class, Warehouse::class, NoteComment::class],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

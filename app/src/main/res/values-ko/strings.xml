@@ -1497,4 +1497,22 @@
     <string name="moments_play_audio">소리 재생</string>
     <string name="moments_mute_audio">음소거</string>
     <string name="moments_no_audio">오디오 트랙 없음</string>
+<string name="backup_restore_import">백업 복원 / 파일 가져오기</string>
+<string name="note_reminder_permission_denied">알림 권한이 거부되어 알림이 저장되지 않았습니다.</string>
+<string name="note_reminder_notifications_off">이 앱의 알림이 꺼져 있어 알림이 저장되지 않았습니다.</string>
+<string name="note_reminder_exact_required">정확한 알람 권한이 없어 알람이 저장되지 않았습니다. 시스템 설정에서 허용한 뒤 다시 시도하세요.</string>
+    <string name="bulk_add_tags">선택 항목에 태그 추가</string>
+    <string name="bulk_lock">선택 항목 잠금</string>
+    <string name="export_txt">일반 텍스트(TXT)</string>
+    <string name="note_reminder_alarm">알람 알림</string>
+    <string name="note_reminder_channel">노트 알림</string>
+    <string name="note_reminder_failed">알림을 설정하지 못했습니다</string>
+    <string name="note_reminder_future">미래 시간을 선택하세요</string>
+    <string name="note_reminder_notification">알림으로 받기</string>
+    <string name="note_reminder_saved">알림을 저장했습니다</string>
+    <string name="note_reminder_set">알림 설정</string>
+    <string name="note_reminder_title">노트 알림</string>
+    <string name="import_note">노트 가져오기</string>
+    <string name="set_importance">중요도 설정</string>
+    <string name="existing_tags">기존 태그</string>
 </resources>

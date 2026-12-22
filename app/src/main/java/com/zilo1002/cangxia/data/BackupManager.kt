@@ -504,7 +504,7 @@ object BackupManager {
         .put("templateId", templateId)
         .put("lockHash", lockHash)
         .put("locationLat", locationLat).put("locationLng", locationLng).put("locationName", locationName)
-        .put("weatherText", weatherText).put("weatherTempC", weatherTempC).put("warehouseId", warehouseId)
+        .put("weatherText", weatherText).put("weatherTempC", weatherTempC).put("warehouseId", warehouseId).put("importance", importance)
 
     private fun JSONObject.toNote() = Note(
         id = getLong("id"), title = optString("title"), body = optString("body"),
@@ -528,6 +528,7 @@ object BackupManager {
         weatherText = optString("weatherText", ""),
         weatherTempC = optDouble("weatherTempC", 0.0),
         warehouseId = optLong("warehouseId", 0L).coerceAtLeast(0L),
+        importance = optInt("importance", 0).coerceIn(0, 5),
     )
 }
 

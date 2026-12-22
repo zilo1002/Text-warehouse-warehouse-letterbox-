@@ -1497,4 +1497,22 @@
     <string name="moments_play_audio">音声を再生</string>
     <string name="moments_mute_audio">ミュート</string>
     <string name="moments_no_audio">音声トラックなし</string>
+<string name="backup_restore_import">バックアップを復元／ファイルをインポート</string>
+<string name="note_reminder_permission_denied">通知の許可が拒否されたため、リマインダーは保存されませんでした。</string>
+<string name="note_reminder_notifications_off">このアプリの通知が無効のため、リマインダーは保存されませんでした。</string>
+<string name="note_reminder_exact_required">正確なアラームの許可がないため、アラームは保存されませんでした。設定で許可してから再度お試しください。</string>
+    <string name="bulk_add_tags">選択した記録にタグを追加</string>
+    <string name="bulk_lock">選択した記録をロック</string>
+    <string name="export_txt">プレーンテキスト（TXT）</string>
+    <string name="note_reminder_alarm">アラーム通知</string>
+    <string name="note_reminder_channel">記録のリマインダー</string>
+    <string name="note_reminder_failed">リマインダーを設定できませんでした</string>
+    <string name="note_reminder_future">未来の時刻を選択してください</string>
+    <string name="note_reminder_notification">通知リマインダー</string>
+    <string name="note_reminder_saved">リマインダーを保存しました</string>
+    <string name="note_reminder_set">リマインダーを設定</string>
+    <string name="note_reminder_title">記録のリマインダー</string>
+    <string name="import_note">ノートをインポート</string>
+    <string name="set_importance">重要度を設定</string>
+    <string name="existing_tags">既存のタグ</string>
 </resources>

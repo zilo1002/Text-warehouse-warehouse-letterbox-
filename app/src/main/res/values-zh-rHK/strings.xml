@@ -1437,7 +1437,7 @@
     <string name="festival_qixi">七夕</string>
     <string name="festival_zhongqiu">中秋節</string>
     <string name="festival_chongyang">重陽節</string>
-    <string name="view_moments">朋友圈</string>
+    <string name="view_moments">朋友圈視圖</string>
     <string name="drawer_title_postal">倉匣📮</string>
     <string name="drawer_diary">日記✉️</string>
     <string name="warehouse_new">新建郵倉</string>
@@ -1497,4 +1497,22 @@
     <string name="moments_play_audio">播放聲音</string>
     <string name="moments_mute_audio">靜音</string>
     <string name="moments_no_audio">此影片沒有音軌</string>
+<string name="backup_restore_import">恢復備份/匯入檔案</string>
+<string name="export_txt">纯文本 (TXT)</string>
+<string name="bulk_add_tags">批量添加標籤</string>
+<string name="bulk_lock">批量上鎖</string>
+<string name="note_reminder_permission_denied">通知權限未允許，提醒沒有保存。</string>
+<string name="note_reminder_notifications_off">此應用程式的通知已關閉，提醒沒有保存。</string>
+<string name="note_reminder_exact_required">未獲精確鬧鐘權限，鬧鐘提醒沒有保存。請在系統設定中允許後重試。</string>
+    <string name="note_reminder_alarm">鬧鐘提醒</string>
+    <string name="note_reminder_channel">筆記提醒</string>
+    <string name="note_reminder_failed">提醒設定失敗</string>
+    <string name="note_reminder_future">請選擇未來時間</string>
+    <string name="note_reminder_notification">通知提醒</string>
+    <string name="note_reminder_saved">提醒已儲存</string>
+    <string name="note_reminder_set">設定提醒</string>
+    <string name="note_reminder_title">筆記提醒</string>
+    <string name="import_note">匯入筆記</string>
+    <string name="set_importance">設定重要程度</string>
+    <string name="existing_tags">已有標籤</string>
 </resources>

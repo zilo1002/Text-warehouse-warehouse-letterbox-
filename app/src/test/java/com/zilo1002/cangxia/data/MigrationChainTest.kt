@@ -121,6 +121,7 @@ class MigrationChainTest {
             assertEquals(0.0, first.locationLng, 0.0)
             assertEquals("", first.locationName)
             assertEquals("", first.weatherText)
+            assertEquals(0, first.importance)
             assertEquals(0.0, first.weatherTempC, 0.0)
             assertEquals("没有标题的信", notes.getValue(7).body)
 
@@ -143,6 +144,12 @@ class MigrationChainTest {
             val pinned = db.noteDao().getById(1)!!
             assertEquals(1_800_000_000_000L, pinned.pinnedAt)
             assertEquals(1_700_000_005_000L, pinned.updatedAt)
+            for (level in 1..5) {
+                assertEquals(1, db.noteDao().setImportance(1, level))
+                assertEquals(level, db.noteDao().getById(1)!!.importance)
+            }
+            assertEquals(1, db.noteDao().setImportance(1, 0))
+            assertEquals(0, db.noteDao().getById(1)!!.importance)
         } finally {
             db.close()
         }
@@ -166,6 +173,6 @@ class MigrationChainTest {
         assertEquals(1, steps.first().first)
         steps.zipWithNext().forEach { (a, b) -> assertEquals(a.second, b.first) }
         steps.forEach { (from, to) -> assertEquals(from + 1, to) }
-        assertEquals(16, steps.last().second)
+        assertEquals(17, steps.last().second)
     }
 }

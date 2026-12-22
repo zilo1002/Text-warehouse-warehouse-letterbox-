@@ -57,6 +57,7 @@
             android:name=".data.CountdownAlarmReceiver"
             android:exported="false" />
 
+        <receiver android:name=".data.NoteReminderReceiver" android:exported="false" />
         <receiver
             android:name=".data.CountdownRescheduleReceiver"
             android:exported="true">

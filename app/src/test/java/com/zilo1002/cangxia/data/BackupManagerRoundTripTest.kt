@@ -84,6 +84,7 @@ class BackupManagerRoundTripTest {
             locationName = "上海市",
             weatherText = "多云",
             weatherTempC = 12.5,
+            importance = 4,
         )
         sourceDb.noteDao().insert(note)
         sourceDb.attachmentDao().insert(

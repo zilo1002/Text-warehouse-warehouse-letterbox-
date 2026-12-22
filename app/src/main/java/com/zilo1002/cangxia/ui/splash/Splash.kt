@@ -81,6 +81,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -604,8 +605,17 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
         finish()
     }
     val picture by produceState<ImageBitmap?>(null, file, cfg.type) {
-        value = if (cfg.type == "image") withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.decode(file) } else null
+        value = withContext(Dispatchers.IO) {
+            if (cfg.type == "image") com.zilo1002.cangxia.ui.theme.UserTheme.decode(file)
+            else runCatching {
+                android.media.MediaMetadataRetriever().let { retriever ->
+                    try { retriever.setDataSource(file.absolutePath); retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.asImageBitmap() }
+                    finally { retriever.release() }
+                }
+            }.getOrNull()
+        }
     }
+    var videoReady by remember(file) { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().alpha(fade.value).background(splashCanvasColor(cfg.bgColor))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
@@ -622,17 +632,22 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                 SplashStore.saveMeasuredMediaAspect(context, mediaKey, mediaAspect)
             }
             if (cfg.type == "video") {
-                AndroidView(
-                    factory = { ctx ->
-                        android.widget.VideoView(ctx).apply {
-                            setVideoPath(file.absolutePath)
-                            setOnPreparedListener { mp -> mp.isLooping = true; if (!cfg.sound) mp.setVolume(0f, 0f); start() }
-                            setOnErrorListener { _, _, _ -> true }
-                        }
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    onRelease = { it.stopPlayback() },
-                )
+                Box(Modifier.fillMaxSize().background(splashCanvasColor(cfg.bgColor))) {
+                    AndroidView(
+                        factory = { ctx ->
+                            android.widget.VideoView(ctx).apply {
+                                setBackgroundColor(splashCanvasColor(cfg.bgColor).toArgb())
+                                setVideoPath(file.absolutePath)
+                                setOnPreparedListener { mp -> mp.isLooping = true; if (!cfg.sound) mp.setVolume(0f, 0f); start() }
+                                setOnInfoListener { _, what, _ -> if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) videoReady = true; false }
+                                setOnErrorListener { _, _, _ -> true }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        onRelease = { it.stopPlayback() },
+                    )
+                    if (!videoReady) picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
+                }
             } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
             ThemeText(
                 tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,

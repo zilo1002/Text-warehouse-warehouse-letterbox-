@@ -376,6 +376,8 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
 
     /** 2.2.9 笔记连线密码. */
     suspend fun setLockHash(id: Long, hash: String): Boolean = repository.setLockHash(id, hash)
+    suspend fun setNoteImportance(id: Long, importance: Int): Boolean = repository.setImportance(id, importance)
+    suspend fun setNoteTags(id: Long, tags: String): Boolean = repository.setTags(id, tags)
 
     suspend fun toggleChoice(id: Long, at: Int, snapshot: Boolean): Note? = repository.toggleChoice(id, at, snapshot)
 
@@ -470,6 +472,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     suspend fun exportSelected(destination: Uri, noteIds: Set<Long>, format: String) {
         when (format) {
             "epub" -> com.zilo1002.cangxia.ui.preview.BookExport.exportEpubToUri(getApplication(), AppDatabase.get(getApplication()), noteIds, destination)
+            "txt" -> com.zilo1002.cangxia.ui.preview.PlainTextExport.exportToUri(getApplication(), AppDatabase.get(getApplication()), noteIds, destination)
             "pdf" -> com.zilo1002.cangxia.ui.preview.BookExport.exportPdfToUri(getApplication(), AppDatabase.get(getApplication()), noteIds, destination)
             else -> {
                 BackupManager.export(getApplication(), AppDatabase.get(getApplication()), destination, noteIds)

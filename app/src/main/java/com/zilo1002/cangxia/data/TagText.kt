@@ -16,3 +16,13 @@ object TagText {
     fun counts(tagLists: List<List<String>>): Map<String, Int> =
         tagLists.flatMap { it.distinct() }.groupingBy { it }.eachCount()
 }
+
+
+/** Shared semantics for the existing-tag multi-select controls in the editor and bulk actions. */
+object TagSelection {
+    fun options(existing: List<String>, typed: String = ""): List<String> =
+        (existing + TagText.split(typed)).map { it.trim().removePrefix("#").trim() }.filter { it.isNotEmpty() }.distinct()
+
+    fun toggle(selected: Set<String>, tag: String): Set<String> =
+        if (tag in selected) selected - tag else selected + tag
+}

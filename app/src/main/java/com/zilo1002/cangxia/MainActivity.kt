@@ -436,7 +436,13 @@ class MainActivity : ComponentActivity() {
                             com.zilo1002.cangxia.ui.manual.ManualScreen(onBack = { navController.popBackStack() })
                         }
                     }
-                    composable("trash") {
+                    composable(
+                        "trash",
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
+                    ) {
                         SystemBarsFrame {
                             com.zilo1002.cangxia.ui.trash.TrashScreen(
                                 viewModel = viewModel,
@@ -444,7 +450,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    composable("calendar") {
+                    composable(
+                        "calendar",
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
+                    ) {
                         SystemBarsFrame {
                             CalendarScreen(
                                 viewModel = viewModel,
@@ -639,4 +651,4 @@ private fun returnPickedTemplate(navController: androidx.navigation.NavHostContr
 /** 1.8.8: the 关于 page route ("about?update={update}"). */
 /** Screens opened from the drawer that appear at once, with no cross-fade over home (关于, 使用手册). */
 internal fun String?.isInstantRoute(): Boolean =
-    this?.startsWith("about") == true || this == "manual" || this?.startsWith("preview/") == true
+    this?.startsWith("about") == true || this == "manual" || this == "trash" || this == "calendar" || this?.startsWith("preview/") == true

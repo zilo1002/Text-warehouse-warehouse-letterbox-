@@ -398,6 +398,8 @@ fun HomeScreen(
         onDispose { trashLifecycleOwner.lifecycle.removeObserver(observer) }
     }
     var deleteSelectionOpen by remember { mutableStateOf(false) }
+    var bulkTagsOpen by remember { mutableStateOf(false) }
+    var bulkLockOpen by remember { mutableStateOf(false) }
     var mindMapGrouping by rememberSaveable { mutableStateOf("tag") }
     // Search input is debounced; keyword filtering runs on a background dispatcher so typing
     // stays smooth with many letters. Without a query the cheap tag/sort result is used directly.
@@ -450,6 +452,13 @@ fun HomeScreen(
     val pdfExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) scope.launch {
             runCatching { viewModel.exportSelected(uri, pendingExportIds, "pdf") }
+                .onSuccess { Toast.makeText(context, tr(R.string.export_book_done), Toast.LENGTH_SHORT).show() }
+                .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
+        }
+    }
+    val txtExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { viewModel.exportSelected(uri, pendingExportIds, "txt") }
                 .onSuccess { Toast.makeText(context, tr(R.string.export_book_done), Toast.LENGTH_SHORT).show() }
                 .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
@@ -709,7 +718,7 @@ fun HomeScreen(
             status = backupStatus,
             busy = backupBusy,
             onExport = { exportDialogOpen = true },
-            onRestore = { importLauncher.launch(arrayOf("application/zip", "application/pdf", "application/epub+zip", "application/octet-stream")) },
+            onRestore = { importLauncher.launch(arrayOf("application/zip", "application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown", "application/octet-stream")) },
             onAutoBackupChange = { enabled ->
                 if (enabled) backupFolderLauncher.launch(null)
                 else {
@@ -793,9 +802,29 @@ fun HomeScreen(
                 when (format) {
                     "pdf" -> pdfExportLauncher.launch("cangxia.pdf")
                     "epub" -> epubExportLauncher.launch("cangxia.epub")
+                    "txt" -> txtExportLauncher.launch("cangxia.txt")
                     else -> zipExportLauncher.launch("cangxia-backup.zip")
                 }
             },
+        )
+    }
+    if (bulkTagsOpen) {
+        BatchTagsDialog(existingTags = allTags, onDismiss = { bulkTagsOpen = false }, onApply = { add ->
+            scope.launch {
+                notesRaw.filter { it.id in selectedNoteIds }.forEach { note ->
+                    val merged = (com.zilo1002.cangxia.data.TagText.split(note.tags) + add).distinct()
+                    viewModel.setNoteTags(note.id, merged.joinToString(","))
+                }
+                bulkTagsOpen = false
+            }
+        })
+    }
+    if (bulkLockOpen) {
+        com.zilo1002.cangxia.ui.lock.PatternLockDialog(
+            mode = com.zilo1002.cangxia.ui.lock.PatternMode.SET,
+            currentHash = "",
+            onResult = { hash -> scope.launch { notesRaw.filter { it.id in selectedNoteIds }.forEach { viewModel.setLockHash(it.id, hash) }; bulkLockOpen = false } },
+            onDismiss = { bulkLockOpen = false },
         )
     }
     if (appLockDialogOpen) {
@@ -843,14 +872,14 @@ fun HomeScreen(
                     viewModel.selectWarehouse(0L)
                     scope.launch { drawerState.close() }
                 },
-                onCalendar = { scope.launch { drawerState.close(); onCalendarClick() } },
+                onCalendar = { onCalendarClick() },
                 onMedia = { viewMode = "media"; scope.launch { drawerState.close() } },
                 onAppearance = { settingsSection = "appearance"; settingsOpen = true; scope.launch { drawerState.close() } },
                 onSecurity = { settingsSection = "security"; settingsOpen = true; scope.launch { drawerState.close() } },
                 onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
                 onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
                 onManual = { onManualClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
-                onTrash = { scope.launch { drawerState.close(); onTrashClick() } },
+                onTrash = { onTrashClick() },
                 onClearCache = {
                     scope.launch { drawerState.close() }
                     scope.launch { clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) } }
@@ -944,6 +973,8 @@ fun HomeScreen(
                 },
                 onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
                 onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
+                onBulkTags = { if (selectedNoteIds.isNotEmpty()) bulkTagsOpen = true },
+                onBulkLock = { if (selectedNoteIds.isNotEmpty()) bulkLockOpen = true },
                 showBackupReminder = backupStatus?.showReminder == true,
                 drawerOpen = drawerState.isOpen,
                 onReminderBackup = { backupDialogOpen = true },
@@ -1416,7 +1447,7 @@ fun HomeScreen(
                             item(key = "tag-$tag") {
                                 ThemeText(tr(R.string.my_letters_tag, tag), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                             }
-                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
                                 Spacer(modifier = Modifier.height(12.dp)) }
                         }
                     }
@@ -1448,7 +1479,7 @@ fun HomeScreen(
                             items(branchNotes, key = { "branch-$branch-${it.id}" }) { note ->
                                 Row(modifier = Modifier.padding(start = 24.dp)) {
                                     ThemeText("✉", color = CangxiaAccent, modifier = Modifier.padding(end = 8.dp, top = 12.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
-                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms) }
+                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } }) }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -1457,7 +1488,7 @@ fun HomeScreen(
                     else -> {
                         if (homeGroup == HomeGroup.NONE) {
                             items(visibleNotes, key = { it.id }) { note ->
-                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                         } else {
@@ -1466,7 +1497,7 @@ fun HomeScreen(
                             val (pinnedNotes, groupedNotes) = visibleNotes.partition { it.pinnedAt > 0 }
                             if (pinnedNotes.isNotEmpty()) {
                                 items(pinnedNotes, key = { it.id }) { note ->
-                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
                                     Spacer(modifier = Modifier.height(12.dp))
                                 }
                             }
@@ -1475,7 +1506,7 @@ fun HomeScreen(
                                     ThemeText(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                 }
                                 items(group.notes, key = { "home-group-${homeGroup.key}-${group.key}-${it.id}" }) { note ->
-                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms)
+                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
                                     Spacer(modifier = Modifier.height(12.dp))
                                 }
                             }

@@ -443,7 +443,7 @@ internal fun BackupDialog(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onExport, enabled = !busy, modifier = Modifier.weight(1f)) { ThemeText(tr(R.string.backup_export), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                    OutlinedButton(onClick = onRestore, enabled = !busy, modifier = Modifier.weight(1f)) { ThemeText(tr(R.string.backup_restore), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    OutlinedButton(onClick = onRestore, enabled = !busy, modifier = Modifier.weight(1f)) { ThemeText(tr(R.string.backup_restore_import), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 }
                 Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(CangxiaBorder))
@@ -563,6 +563,7 @@ internal fun ExportBackupDialog(
                     TextButton(onClick = { onExport(selected, "zip") }, modifier = Modifier.fillMaxWidth()) { ThemeText("Zip", backgroundForOutline = MaterialTheme.colorScheme.surface) }
                     TextButton(onClick = { onExport(selected, "pdf") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_pdf), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                     TextButton(onClick = { onExport(selected, "epub") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_epub), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    TextButton(onClick = { onExport(selected, "txt") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_txt), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 }
             }
         },
@@ -645,3 +646,21 @@ internal fun WarehouseMoveDialog(
     )
 }
 
+
+
+@Composable
+internal fun BatchTagsDialog(existingTags: List<String>, onDismiss: () -> Unit, onApply: (List<String>) -> Unit) {
+    var selected by remember { mutableStateOf(emptySet<String>()) }
+    var input by remember { mutableStateOf("") }
+    val options = com.zilo1002.cangxia.data.TagSelection.options(existingTags, input)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(tr(R.string.bulk_add_tags), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = { Column(Modifier.fillMaxWidth()) {
+            OutlinedTextField(value = input, onValueChange = { input = it }, label = { ThemeText(tr(R.string.m2_tag_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) }, modifier = Modifier.fillMaxWidth())
+            LazyColumn(Modifier.heightIn(max = 280.dp)) { items(options) { tag -> Row(Modifier.fillMaxWidth().clickable { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = tag in selected, onCheckedChange = { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }); ThemeText("#$tag", backgroundForOutline = MaterialTheme.colorScheme.surface) } } }
+        } },
+        confirmButton = { TextButton(onClick = { onApply(selected.toList()) }, enabled = selected.isNotEmpty()) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+    )
+}

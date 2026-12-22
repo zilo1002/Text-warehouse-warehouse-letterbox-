@@ -266,7 +266,10 @@ class CountdownAlarmReceiver : BroadcastReceiver() {
 class CountdownRescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val result = goAsync()
-        CountdownReminders.requestReschedule(context) { result.finish() }
+        val app = context.applicationContext
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try { CountdownReminders.rescheduleAll(app); NoteReminders.rescheduleAll(app) } finally { result.finish() }
+        }
     }
 }
 

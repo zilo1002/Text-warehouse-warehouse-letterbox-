@@ -229,6 +229,10 @@ class NoteRepository(private val db: AppDatabase) {
     /** 2.2.9 笔记连线密码: [hash] from NoteLock.hash, or "" to remove the lock. */
     suspend fun setLockHash(noteId: Long, hash: String): Boolean = noteDao.setLockHash(noteId, hash) > 0
 
+    suspend fun setImportance(noteId: Long, importance: Int): Boolean = noteDao.setImportance(noteId, importance.coerceIn(0, 5)) > 0
+
+    suspend fun setTags(noteId: Long, tags: String): Boolean = noteDao.setTags(noteId, tags, System.currentTimeMillis()) > 0
+
     /** 2.0.0: tick / untick the choice mark at [at] in a saved letter; returns the new body, or null. */
     /**
      * 2.0.8: the tick updates 修改时间, and with [snapshot] (the first tick since the letter was opened) the state

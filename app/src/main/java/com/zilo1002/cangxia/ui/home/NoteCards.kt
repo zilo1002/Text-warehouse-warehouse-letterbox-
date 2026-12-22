@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -199,7 +201,10 @@ internal fun NoteCard(
     onLongClick: () -> Unit = {},
     isSelected: Boolean = false,
     searchTerms: List<String> = emptyList(),
+    onSetImportance: (Long, Int) -> Unit = { _, _ -> },
 ) {
+    var importanceDialog by remember(note.id) { androidx.compose.runtime.mutableStateOf(false) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val (noteSurfaceColor, paperTextColor) = backgroundColors(note.backgroundKey)
     // 1.6.4: an uploaded picture is painted behind the card, cropped to the card's own (text-sized) bounds.
     val photo = rememberCardPhoto(note.backgroundKey, note.envelopeBackgroundPath, note.envelopeCropX, note.envelopeCropY)
@@ -248,6 +253,16 @@ internal fun NoteCard(
             .cardPhoto(photo)
             .themeCardStripe(style.stripe)
             .then(if (paperMinimalRow && !isSelected) Modifier else Modifier.border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape))
+            .pointerInput(note.id, isSelected) {
+                var total = 0f
+                detectHorizontalDragGestures(onHorizontalDrag = { change, amount ->
+                    total += amount
+                    if (total > 0f) change.consume()
+                }, onDragEnd = {
+                    if (!isSelected && note.templateId.isBlank() && total > with(density) { 64.dp.toPx() }) importanceDialog = true
+                    total = 0f
+                }, onDragCancel = { total = 0f })
+            }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = if (paperMinimalRow) 4.dp else 16.dp, vertical = if (paperMinimalRow) 14.dp else 16.dp)) {
@@ -378,6 +393,23 @@ internal fun NoteCard(
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
         }
         }
+    }
+    if (importanceDialog) {
+        var selected by remember(note.id, note.importance) { androidx.compose.runtime.mutableIntStateOf(note.importance.coerceIn(0, 5)) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { importanceDialog = false },
+            title = { ThemeText(tr(R.string.set_importance), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.IconButton(onClick = { selected = 0 }) { Text("×", fontSize = 24.sp, color = CangxiaMuted) }
+                (1..5).forEach { level ->
+                    Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (level <= selected) Color(0xFFE5484D) else CangxiaBorder)
+                        .clickable { selected = level })
+                }
+            } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { onSetImportance(note.id, selected); importanceDialog = false }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { importanceDialog = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        )
     }
 }
 
