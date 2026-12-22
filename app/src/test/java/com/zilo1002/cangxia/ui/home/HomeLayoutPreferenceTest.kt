@@ -203,10 +203,16 @@ class HomeLayoutPreferenceTest {
 
         val compact = momentsProfileHeaderGeometry(expanded = false)
         val expanded = momentsProfileHeaderGeometry(expanded = true)
-        assertEquals(compact.mediaHeightDp, compact.totalHeightDp - compact.identityBottomPaddingDp - compact.avatarSizeDp / 2)
-        assertEquals(expanded.mediaHeightDp, expanded.totalHeightDp - expanded.identityBottomPaddingDp - expanded.avatarSizeDp / 2)
+        assertEquals(compact.mediaHeightDp, compact.totalHeightDp)
+        assertEquals(compact.mediaHeightDp, compact.totalHeightDp - compact.identityBottomPaddingDp - compact.avatarSizeDp / 2 + compact.identityOffsetDp)
+        assertEquals(expanded.mediaHeightDp, expanded.totalHeightDp - expanded.identityBottomPaddingDp - expanded.avatarSizeDp / 2 + expanded.identityOffsetDp)
         assertEquals(230, compact.mediaHeightDp)
+        assertEquals(30, compact.identityOffsetDp)
         assertEquals(310, expanded.mediaHeightDp)
+        val momentsSource = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
+        assertFalse("compact profile has no dedicated blank surface strip", momentsSource.contains("height(30.dp).background(MaterialTheme.colorScheme.surface)"))
+        assertTrue("compact avatar is overlaid onto the seam", momentsSource.contains(".offset(y = geometry.identityOffsetDp.dp)"))
+        assertTrue("expanded audio control is below the camera at top end", momentsSource.contains("Alignment.TopEnd).padding(top = 52.dp, end = 8.dp)"))
     }
 
     @Test
@@ -225,6 +231,24 @@ class HomeLayoutPreferenceTest {
         val shared = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/ProfileAvatar.kt").readText()
         assertTrue("chosen photo is loaded from the persisted app-owned file", shared.contains("MediaFiles.file(context, fileName)"))
         assertTrue("initial appears only when no decodable photo exists", shared.contains("if (bitmap != null)") && shared.contains("avatarInitial(author)"))
+    }
+
+    @Test
+    fun feedMetadataWrapsAndTimelineGranularityHasOutlinedContrastAwareSurface() {
+        val feed = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeLayoutViews.kt").readText()
+        val item = feed.substringAfter("private fun FeedItem(")
+        val metadata = item.substringAfter("FlowRow(").substringBefore("Spacer(Modifier.height(6.dp))")
+        assertTrue(metadata.contains("ThemeText(author") && metadata.contains("ThemeText(date"))
+        assertTrue(metadata.contains("tr(R.string.feed_edited)"))
+        assertTrue(metadata.contains("word_count"))
+        assertFalse("metadata has no one-line ellipsis row", metadata.contains("maxLines = 1"))
+
+        val home = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
+        val control = home.substringAfter("val granularityShape = RoundedCornerShape(18.dp)").substringBefore("TimelineGranularity.values().forEach")
+        assertTrue(control.contains("Modifier.border(1.dp"))
+        assertTrue(control.contains("UserTheme.backdropInk()"))
+        assertTrue(control.contains("readableInk(CangxiaPalettes.current.ink, menuGround)"))
+        assertTrue(control.contains("opaqueOver(menuSurface, UserTheme.currentBackdropEffectiveColor())"))
     }
 
 }

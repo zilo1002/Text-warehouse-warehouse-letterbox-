@@ -1277,16 +1277,25 @@ fun HomeScreen(
                             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(Modifier.weight(1f))
                                 Box {
-                                    androidx.compose.material3.TextButton(onClick = { granularityMenuOpen = true }) {
-                                        ThemeText(tr(timelineGranularity.labelRes) + " ▾", backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
+                                    val granularityShape = RoundedCornerShape(18.dp)
+                                    val granularityInk = UserTheme.backdropInk()
+                                    val menuSurface = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current)
+                                    val menuGround = opaqueOver(menuSurface, UserTheme.currentBackdropEffectiveColor())
+                                    val menuInk = readableInk(CangxiaPalettes.current.ink, menuGround)
+                                    androidx.compose.material3.TextButton(
+                                        onClick = { granularityMenuOpen = true },
+                                        modifier = Modifier.border(1.dp, granularityInk.copy(alpha = .72f), granularityShape),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        ThemeText(tr(timelineGranularity.labelRes) + " ▾", color = granularityInk, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                     }
                                     androidx.compose.material3.DropdownMenu(expanded = granularityMenuOpen, onDismissRequest = { granularityMenuOpen = false },
-                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
-                                tonalElevation = 0.dp,
-                    ) {
+                                        containerColor = menuSurface,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         TimelineGranularity.values().forEach { option ->
                                             androidx.compose.material3.DropdownMenuItem(
-                                                text = { ThemeText(tr(option.labelRes), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                                                text = { ThemeText(tr(option.labelRes), color = menuInk, backgroundForOutline = menuGround, chosenOutline = CangxiaPalettes.current.outlineColor) },
                                                 trailingIcon = if (option == timelineGranularity) {
                                                     {
                                                         Icon(

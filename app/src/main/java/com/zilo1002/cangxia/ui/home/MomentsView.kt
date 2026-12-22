@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -155,11 +156,14 @@ internal data class MomentsProfileHeaderGeometry(
     val totalHeightDp: Int,
     val avatarSizeDp: Int,
     val identityBottomPaddingDp: Int,
+    val identityOffsetDp: Int,
 )
 
 internal fun momentsProfileHeaderGeometry(expanded: Boolean): MomentsProfileHeaderGeometry =
-    if (expanded) MomentsProfileHeaderGeometry(mediaHeightDp = 310, totalHeightDp = 380, avatarSizeDp = 58, identityBottomPaddingDp = 41)
-    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 260, avatarSizeDp = 58, identityBottomPaddingDp = 1)
+    if (expanded) MomentsProfileHeaderGeometry(mediaHeightDp = 310, totalHeightDp = 380, avatarSizeDp = 58, identityBottomPaddingDp = 41, identityOffsetDp = 0)
+    // Compact content begins exactly at the cover edge; the identity row is drawn down over
+    // that edge so the avatar remains centered on the seam without reserving an empty strip.
+    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 230, avatarSizeDp = 58, identityBottomPaddingDp = 1, identityOffsetDp = 30)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -490,7 +494,7 @@ private fun MomentsProfileHeader(
     val geometry = momentsProfileHeaderGeometry(expanded)
     val mediaHeight = geometry.mediaHeightDp.dp
     val totalHeight = geometry.totalHeightDp.dp
-    Box(Modifier.fillMaxWidth().height(totalHeight).background(MaterialTheme.colorScheme.surface)) {
+    Box(Modifier.fillMaxWidth().height(totalHeight).background(MaterialTheme.colorScheme.surface).zIndex(1f)) {
         Box(Modifier.fillMaxWidth().height(mediaHeight).clickable(onClick = onToggleExpand)) {
         when {
             displayMode == MomentsCoverDisplayMode.VIDEO_PLAYING -> {
@@ -514,8 +518,6 @@ private fun MomentsProfileHeader(
             else -> Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
         }
         }
-        // The compact A2025670 state has a small white content overlap below the cover.
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp).background(MaterialTheme.colorScheme.surface))
         Box(Modifier.fillMaxWidth().height(mediaHeight).background(Color.Black.copy(alpha = .12f)))
         IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(6.dp)) {
             Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = Color.White)
@@ -525,7 +527,8 @@ private fun MomentsProfileHeader(
         }
         Row(
             modifier = Modifier.align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = geometry.identityBottomPaddingDp.dp),
+                .padding(end = 18.dp, bottom = geometry.identityBottomPaddingDp.dp)
+                .offset(y = geometry.identityOffsetDp.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ThemeText(
@@ -539,13 +542,13 @@ private fun MomentsProfileHeader(
         }
         if (expanded && coverKind == "video") {
             if (hasAudioTrack == true) {
-                TextButton(onClick = onToggleAudio, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 2.dp)) {
+                TextButton(onClick = onToggleAudio, modifier = Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp)) {
                     Icon(if (audioEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.size(4.dp))
                     Text(tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio), color = Color.White)
                 }
             } else if (hasAudioTrack == false) {
-                Text(tr(R.string.moments_no_audio), color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 14.dp))
+                Text(tr(R.string.moments_no_audio), color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(top = 58.dp, end = 18.dp))
             }
             TextButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 2.dp)) {
                 Icon(Icons.Default.Image, contentDescription = null, tint = Color.White)

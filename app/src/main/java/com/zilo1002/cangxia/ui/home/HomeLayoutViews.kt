@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -525,7 +527,7 @@ internal fun LetterFeed(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FeedItem(
     note: Note,
@@ -570,16 +572,20 @@ private fun FeedItem(
         ProfileAvatar(author = author, fileName = avatarFileName, size = 40.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                ThemeText(author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = metaInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.width(8.dp))
-                ThemeText(date, style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 1, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // Each metadata label may flow onto another line on narrow screens instead of
+                // fighting for one horizontal Row and disappearing behind ellipses.
+                ThemeText(author, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, modifier = Modifier.widthIn(max = 160.dp), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+                ThemeText(date, style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 if (edited) {
-                    ThemeText(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 1, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.feed_edited), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 }
-                // 2.2.7 字数 in the date row (no extra height).
-                ThemeText(" · " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
-                if (note.pinnedAt > 0) PinnedMark(metaInk.copy(alpha = .8f), Modifier.padding(start = 6.dp, bottom = 2.dp))
+                ThemeText("· " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, modifier = Modifier.widthIn(max = 140.dp), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
+                if (note.pinnedAt > 0) PinnedMark(metaInk.copy(alpha = .8f), Modifier.padding(start = 2.dp, bottom = 2.dp))
             }
             Spacer(Modifier.height(6.dp))
             if (note.title.isNotBlank()) Text(
