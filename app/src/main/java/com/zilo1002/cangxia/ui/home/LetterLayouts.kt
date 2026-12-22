@@ -33,6 +33,17 @@ class MomentsGridPreference(private val prefs: SharedPreferences) {
     }
 }
 
+/** Persistent autoplay preference for the 朋友圈封面; defaults off and never controls sound. */
+class MomentsDynamicBackgroundPreference(private val prefs: SharedPreferences) {
+    fun get(): Boolean = prefs.getBoolean(KEY, DEFAULT_ENABLED)
+    fun set(enabled: Boolean) { prefs.edit().putBoolean(KEY, enabled).apply() }
+
+    companion object {
+        const val KEY = "moments_dynamic_background_enabled"
+        const val DEFAULT_ENABLED = false
+    }
+}
+
 internal data class MomentsGridPlan(val columns: Int, val visibleCount: Int, val overflowCount: Int)
 
 /** Pure layout calculation shared by the 4-cell/9-cell Moments grid and regression tests. */

@@ -83,6 +83,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
@@ -221,6 +222,8 @@ fun HomeScreen(
     val layoutPreference = remember(preferences) { HomeLayoutPreference(preferences) }
     val momentsGridPreference = remember(preferences) { MomentsGridPreference(preferences) }
     var momentsGridSlots by remember { mutableIntStateOf(momentsGridPreference.get()) }
+    val momentsDynamicBackgroundPreference = remember(preferences) { MomentsDynamicBackgroundPreference(preferences) }
+    var momentsDynamicBackgroundEnabled by remember { mutableStateOf(momentsDynamicBackgroundPreference.get()) }
     val signaturePreference = remember(preferences) { SignaturePreference(preferences) }
     var signature by remember { mutableStateOf(signaturePreference.get()) }
     val avatarPreference = remember(preferences) { ProfileAvatarPreference(preferences) }
@@ -307,6 +310,8 @@ fun HomeScreen(
     // (syncEnabled, source) — granting permission or re-picking the phone in the chooser set the
     // same values, the effect never re-ran, and no fresh position was ever fetched.
     var timelinePlaceRefreshTick by remember { mutableIntStateOf(0) }
+    var timelinePlaceNoticeRequested by remember { mutableStateOf(false) }
+    var showTimelinePlaceUpdated by remember { mutableStateOf(false) }
     val timelinePlacePermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
@@ -314,8 +319,11 @@ fun HomeScreen(
             com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, true)
             timelineSyncEnabled = true
             timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+            timelinePlaceNoticeRequested = true
             timelinePlaceRefreshTick++
         } else {
+            timelinePlaceNoticeRequested = false
+            showTimelinePlaceUpdated = false
             com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, false)
             timelineSyncEnabled = false
             timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
@@ -330,10 +338,29 @@ fun HomeScreen(
         }
     }
     LaunchedEffect(timelineSyncEnabled, timelinePlaceChoice.source, timelinePlaceRefreshTick) {
-        deviceTimelinePlace = if (timelineSyncEnabled) {
+        val reportThisRefresh = timelinePlaceNoticeRequested && timelineSyncEnabled &&
+            timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE
+        timelinePlaceNoticeRequested = false
+        showTimelinePlaceUpdated = false
+        if (timelineSyncEnabled) {
             val explicit = timelinePlaceRefreshTick > 0
-            withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.DevicePlaceStore.refresh(context, force = explicit) }
-        } else null
+            val outcome = withContext(Dispatchers.IO) {
+                com.zilo1002.cangxia.data.DevicePlaceStore.refreshWithOutcome(context, force = explicit)
+            }
+            deviceTimelinePlace = outcome.place
+            if (com.zilo1002.cangxia.data.TimelinePlaceLogic.shouldShowLocationUpdatedNotice(
+                    userRequested = reportThisRefresh,
+                    deviceSyncEnabled = timelineSyncEnabled,
+                    source = timelinePlaceChoice.source,
+                    outcome = outcome,
+                )) {
+                showTimelinePlaceUpdated = true
+                kotlinx.coroutines.delay(2200)
+                showTimelinePlaceUpdated = false
+            }
+        } else {
+            deviceTimelinePlace = null
+        }
     }
     val effectiveTimelinePlace = com.zilo1002.cangxia.data.TimelinePlaceLogic.effective(
         timelinePlaceChoice, deviceTimelinePlace, timelineSyncEnabled,
@@ -556,6 +583,7 @@ fun HomeScreen(
                             com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(context, true)
                             timelineSyncEnabled = true
                             timelinePlaceChoice = com.zilo1002.cangxia.data.DevicePlaceStore.choice(context)
+                            timelinePlaceNoticeRequested = true
                             timelinePlaceRefreshTick++
                         } else {
                             timelinePlacePermissionLauncher.launch(
@@ -888,6 +916,12 @@ fun HomeScreen(
                 query = query,
                 onQueryChange = { query = it },
                 onCalendarClick = onCalendarClick,
+                momentsViewActive = viewMode == HomeViewMode.MOMENTS,
+                momentsDynamicBackgroundEnabled = momentsDynamicBackgroundEnabled,
+                onMomentsDynamicBackgroundChange = { enabled ->
+                    momentsDynamicBackgroundEnabled = enabled
+                    momentsDynamicBackgroundPreference.set(enabled)
+                },
                 mindMapGrouping = mindMapGrouping,
                 homeSort = homeSort,
                 homeGroup = homeGroup,
@@ -1151,6 +1185,7 @@ fun HomeScreen(
                 coverPath = momentsCoverPath,
                 coverKind = momentsCoverKind,
                 coverFramePath = momentsCoverFramePath,
+                dynamicBackgroundEnabled = momentsDynamicBackgroundEnabled,
                 onChangeCover = { momentsCoverLauncher.launch(arrayOf("image/*", "video/*")) },
                 onBack = { chooseViewMode(HomeViewMode.CARDS) },
                 selectedIds = selectedNoteIds,
@@ -1256,7 +1291,13 @@ fun HomeScreen(
                                         todayLine,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = CangxiaInkOnThemeBackdrop,
-                                        modifier = Modifier.padding(top = 2.dp).clickable { if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) timelinePlaceRefreshTick++; placeChooserOpen = true },
+                                        modifier = Modifier.padding(top = 2.dp).clickable {
+                                            if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) {
+                                                timelinePlaceNoticeRequested = true
+                                                timelinePlaceRefreshTick++
+                                            }
+                                            placeChooserOpen = true
+                                        },
                                         backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                                         chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
@@ -1265,7 +1306,23 @@ fun HomeScreen(
                                         tr(R.string.timeline_place_not_set),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = CangxiaAccent,
-                                        modifier = Modifier.padding(top = 2.dp).clickable { if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) timelinePlaceRefreshTick++; placeChooserOpen = true },
+                                        modifier = Modifier.padding(top = 2.dp).clickable {
+                                            if (timelineSyncEnabled && timelinePlaceChoice.source == com.zilo1002.cangxia.data.TimelinePlaceSource.DEVICE && com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(context)) {
+                                                timelinePlaceNoticeRequested = true
+                                                timelinePlaceRefreshTick++
+                                            }
+                                            placeChooserOpen = true
+                                        },
+                                        backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
+                                        chosenOutline = CangxiaPalettes.current.outlineColor,
+                                    )
+                                }
+                                if (showTimelinePlaceUpdated) {
+                                    ThemeText(
+                                        tr(R.string.timeline_place_updated),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = CangxiaMuted,
+                                        modifier = Modifier.padding(top = 2.dp),
                                         backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                                         chosenOutline = CangxiaPalettes.current.outlineColor,
                                     )
@@ -1622,6 +1679,7 @@ private fun TimelineNoteRow(
                 )
             }
         }
+        MoodCardIcon(note.mood, modifier = Modifier.padding(start = 6.dp, top = 2.dp), fontSize = 18.sp)
     }
 }
 

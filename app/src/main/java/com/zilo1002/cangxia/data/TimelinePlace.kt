@@ -33,6 +33,12 @@ enum class TimelinePlaceRowMode {
 /** One location fix seen by the phone store (2.5.1.5): coordinates + when the fix was taken. */
 data class LocationFixCandidate(val lat: Double, val lng: Double, val timeMs: Long)
 
+/** A refresh can keep a cached place without having obtained an accepted location fix. */
+data class TimelinePlaceRefreshOutcome(
+    val place: PhotoLocation?,
+    val hasConfirmedFix: Boolean,
+)
+
 object TimelinePlaceLogic {
     /** A last-known fix this fresh is trusted without waking GPS (2.5.1.5). */
     const val FRESH_FIX_WINDOW_MS = 5 * 60 * 1000L
@@ -60,6 +66,33 @@ object TimelinePlaceLogic {
         freshestFix(lastKnown.filter { isFreshFix(it, nowMs) })
             ?: current.firstOrNull()
             ?: freshestFix(lastKnown)
+
+    /** A refresh may report success only when its selected place came from a fresh last-known
+     *  fix or a requested current fix, not merely from an older fallback/cache. */
+    fun confirmsLocationFix(
+        picked: LocationFixCandidate?,
+        lastKnown: List<LocationFixCandidate>,
+        current: List<LocationFixCandidate>,
+        nowMs: Long,
+    ): Boolean {
+        val selected = picked ?: return false
+        if (!hasUsableCoordinates(selected)) return false
+        val freshLastKnown = freshestFix(lastKnown.filter { isFreshFix(it, nowMs) })
+        return selected == freshLastKnown || current.any { it == selected && hasUsableCoordinates(it) }
+    }
+
+    private fun hasUsableCoordinates(fix: LocationFixCandidate): Boolean =
+        fix.lat.isFinite() && fix.lng.isFinite() && fix.lat in -90.0..90.0 &&
+            fix.lng in -180.0..180.0 && (fix.lat != 0.0 || fix.lng != 0.0)
+
+    /** Keep the success hint scoped to a successful, explicitly requested phone-location refresh. */
+    fun shouldShowLocationUpdatedNotice(
+        userRequested: Boolean,
+        deviceSyncEnabled: Boolean,
+        source: TimelinePlaceSource,
+        outcome: TimelinePlaceRefreshOutcome,
+    ): Boolean = userRequested && deviceSyncEnabled && source == TimelinePlaceSource.DEVICE &&
+        outcome.place != null && outcome.hasConfirmedFix
 
     /** True when a non-force refresh may keep the cached place: it was saved within the throttle. */
     fun shouldUseCached(cachedAtMs: Long, nowMs: Long, force: Boolean): Boolean =

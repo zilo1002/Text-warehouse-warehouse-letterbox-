@@ -6,6 +6,7 @@ import com.zilo1002.cangxia.util.tr
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
@@ -55,7 +56,9 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material.icons.filled.CheckBox
@@ -72,6 +75,9 @@ internal fun HomeTopBar(
     query: String,
     onQueryChange: (String) -> Unit,
     onCalendarClick: () -> Unit,
+    momentsViewActive: Boolean = false,
+    momentsDynamicBackgroundEnabled: Boolean = false,
+    onMomentsDynamicBackgroundChange: (Boolean) -> Unit = {},
     mindMapGrouping: String,
     /** 2.2.4 排序: the current order and a new choice from the 排序 popup. */
     homeSort: HomeSort,
@@ -148,26 +154,32 @@ internal fun HomeTopBar(
                 }
             }
             if (!drawerOpen) {
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(onClick = onToggleSearch) {
-                Icon(
-                    if (searchOpen) Icons.Default.SearchOff else Icons.Default.Search,
-                    contentDescription = if (searchOpen) tr(R.string.search_close) else tr(R.string.search),
-                    tint = CangxiaInkOnThemeBackdrop,
-                )
-            }
-            IconButton(onClick = onCalendarClick) {
-                Icon(
-                    Icons.Default.CalendarMonth,
-                    contentDescription = stringResource(R.string.calendar_title),
-                    tint = CangxiaInkOnThemeBackdrop,
-                )
-            }
-            Box {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_options), tint = CangxiaInkOnThemeBackdrop)
+                Spacer(modifier = Modifier.weight(1f))
+                if (!momentsViewActive) {
+                    IconButton(onClick = onToggleSearch) {
+                        Icon(
+                            if (searchOpen) Icons.Default.SearchOff else Icons.Default.Search,
+                            contentDescription = if (searchOpen) tr(R.string.search_close) else tr(R.string.search),
+                            tint = CangxiaInkOnThemeBackdrop,
+                        )
+                    }
+                    IconButton(onClick = onCalendarClick) {
+                        Icon(
+                            Icons.Default.CalendarMonth,
+                            contentDescription = stringResource(R.string.calendar_title),
+                            tint = CangxiaInkOnThemeBackdrop,
+                        )
+                    }
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            if (momentsViewActive) Icons.Default.Settings else Icons.Default.MoreVert,
+                            contentDescription = tr(if (momentsViewActive) R.string.moments_settings else R.string.more_options),
+                            tint = CangxiaInkOnThemeBackdrop,
+                        )
+                    }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
                                 containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
                                 tonalElevation = 0.dp,
                     ) {
@@ -177,6 +189,23 @@ internal fun HomeTopBar(
                             .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
+                        if (momentsViewActive) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable { onMomentsDynamicBackgroundChange(!momentsDynamicBackgroundEnabled) }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ThemeText(
+                                    tr(R.string.moments_dynamic_background),
+                                    modifier = Modifier.weight(1f),
+                                    backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                    chosenOutline = CangxiaPalettes.current.outlineColor,
+                                )
+                                Switch(checked = momentsDynamicBackgroundEnabled, onCheckedChange = null)
+                            }
+                            HorizontalDivider()
+                        }
                         if (twoPaneToggleVisible) {
                             // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
                             DropdownMenuItem(

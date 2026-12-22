@@ -130,6 +130,8 @@ internal fun letterStackPayloadJson(
         append(",\"title\":").append(jsonString(note.title.trim()))
         append(",\"color\":").append(jsonString(normalizeEnvelopeHex(envelopeColorHex(note))))
         append(",\"date\":").append(jsonString(formatDate(note.createdAt)))
+        val mood = com.zilo1002.cangxia.ui.editor.features.moodEmoji(note.mood)
+        if (mood.isNotEmpty()) append(",\"mood\":").append(jsonString(mood))
         // 1.6.6: the pulled letter shows real fold creases ("none" | "bi" | "tri").
         append(",\"fold\":").append(jsonString(letterStackFold(note.fold)))
         // 1.7.3: the opened letter shows on a paper card inside the page (not full screen); tapping the card

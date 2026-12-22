@@ -1397,6 +1397,7 @@
     <string name="timeline_place_geo_failed">That place wasn\'t found — try another name</string>
     <string name="timeline_place_geo_unavailable">Couldn\'t resolve that place — check your connection and try again</string>
     <string name="timeline_place_denied">Location permission wasn\'t granted — you can still enter a place manually</string>
+    <string name="timeline_place_updated">Location updated</string>
     <string name="timeline_place_choose">Choose</string>
     <string name="note_location_label">Location</string>
     <!-- 2.5.1.2 festival / solar-term names beside the timeline date. -->
@@ -1496,6 +1497,8 @@
     <string name="profile_avatar_choose">Choose profile photo</string>
     <string name="profile_media_failed">Unable to save the selected media. Please choose it again.</string>
     <string name="moments_change_cover">Change cover</string>
+    <string name="moments_settings">Moments settings</string>
+    <string name="moments_dynamic_background">Play cover video automatically</string>
     <string name="user_theme_menu_surface">Menu surface</string>
     <string name="user_theme_toolbar_surface">Toolbar surface</string>
     <string name="moments_play_audio">Play sound</string>

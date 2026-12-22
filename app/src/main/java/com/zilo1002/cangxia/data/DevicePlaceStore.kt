@@ -159,12 +159,16 @@ object DevicePlaceStore {
      *  last-known of any age, then the cache. [force] (explicit tap / permission grant) skips the
      *  60s cache throttle; ordinary resumes keep the cache. No permission -> cache only, never
      *  prompts. Call off the main thread. */
-    fun refresh(context: Context, force: Boolean = false): PhotoLocation? {
+    fun refresh(context: Context, force: Boolean = false): PhotoLocation? =
+        refreshWithOutcome(context, force).place
+
+    fun refreshWithOutcome(context: Context, force: Boolean = false): TimelinePlaceRefreshOutcome {
         val cachedPlace = cached(context)
-        if (!hasPermission(context)) return cachedPlace
+        if (!hasPermission(context)) return TimelinePlaceRefreshOutcome(cachedPlace, false)
         val now = System.currentTimeMillis()
-        if (TimelinePlaceLogic.shouldUseCached(cachedAt(context), now, force)) return cachedPlace
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return cachedPlace
+        if (TimelinePlaceLogic.shouldUseCached(cachedAt(context), now, force)) return TimelinePlaceRefreshOutcome(cachedPlace, false)
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return TimelinePlaceRefreshOutcome(cachedPlace, false)
         val fine = hasFinePermission(context)
         val anyPermission = true // hasPermission above: coarse or fine both allow network/fused reads
         val providers = currentProviders(fine, anyPermission)
@@ -181,11 +185,15 @@ object DevicePlaceStore {
         val current = providers.firstNotNullOfOrNull { provider ->
             currentFix(context, manager, provider)
         }?.let { listOf(it) }.orEmpty()
-        val picked = TimelinePlaceLogic.pickFix(lastKnown, current, now) ?: return cachedPlace
+        val picked = TimelinePlaceLogic.pickFix(lastKnown, current, now)
+            ?: return TimelinePlaceRefreshOutcome(cachedPlace, false)
         val place = PhotoLocation(picked.lat, picked.lng)
         val name = runCatching { PhotoLocationStore.resolvePlaceName(context, place) }.getOrDefault("")
         save(context, place, name)
-        return PhotoLocation(place.lat, place.lng, name)
+        return TimelinePlaceRefreshOutcome(
+            place = PhotoLocation(place.lat, place.lng, name),
+            hasConfirmedFix = TimelinePlaceLogic.confirmsLocationFix(picked, lastKnown, current, now),
+        )
     }
 
     /** Providers worth asking, in preference order: GPS needs precise (FINE) permission; network

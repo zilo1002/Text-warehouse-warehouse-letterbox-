@@ -1390,6 +1390,7 @@
     <string name="timeline_place_geo_failed">その場所は見つかりませんでした。別の名前でお試しください</string>
     <string name="timeline_place_geo_unavailable">場所を解決できませんでした。接続を確認して再試行してください</string>
     <string name="timeline_place_denied">位置情報の許可が得られませんでした。場所は手動でも入力できます</string>
+    <string name="timeline_place_updated">位置情報を更新しました</string>
     <string name="timeline_place_choose">選ぶ</string>
     <string name="note_location_label">位置</string>
     <!-- 2.5.1.2 festival / solar-term names beside the timeline date. -->
@@ -1489,6 +1490,8 @@
     <string name="profile_avatar_choose">プロフィール写真を選択</string>
     <string name="profile_media_failed">選択したメディアを保存できません。もう一度選択してください。</string>
     <string name="moments_change_cover">カバーを変更</string>
+    <string name="moments_settings">モーメント設定</string>
+    <string name="moments_dynamic_background">カバー動画を自動再生</string>
     <string name="user_theme_menu_surface">メニューの背景</string>
     <string name="user_theme_toolbar_surface">ツールバーの背景</string>
     <string name="moments_play_audio">音声を再生</string>

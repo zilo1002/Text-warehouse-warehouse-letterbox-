@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.ui.home
 
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,14 +52,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -139,10 +143,18 @@ internal class CommentSendGuard {
  * 同卡日期却走主题 muted 才显得一深一白。
  */
 internal enum class MomentsCoverDisplayMode { EMPTY, PHOTO, VIDEO_STILL, VIDEO_PLAYING }
+internal enum class MomentsCoverBackdropMode { EMPTY, STATIC_COVER, LIVE_VIDEO_FRAME }
+internal const val MOMENTS_LIVE_BACKDROP_SAMPLE_INTERVAL_MS = 300L
 
-internal fun momentsCoverDisplayMode(kind: String, hasMedia: Boolean, expanded: Boolean): MomentsCoverDisplayMode = when {
+internal fun momentsCoverBackdropMode(kind: String, hasMedia: Boolean, expanded: Boolean, dynamicBackgroundEnabled: Boolean = false): MomentsCoverBackdropMode = when {
+    !hasMedia -> MomentsCoverBackdropMode.EMPTY
+    kind == "video" && (expanded || dynamicBackgroundEnabled) -> MomentsCoverBackdropMode.LIVE_VIDEO_FRAME
+    else -> MomentsCoverBackdropMode.STATIC_COVER
+}
+
+internal fun momentsCoverDisplayMode(kind: String, hasMedia: Boolean, expanded: Boolean, dynamicBackgroundEnabled: Boolean = false): MomentsCoverDisplayMode = when {
     !hasMedia -> MomentsCoverDisplayMode.EMPTY
-    kind == "video" && expanded -> MomentsCoverDisplayMode.VIDEO_PLAYING
+    kind == "video" && (expanded || dynamicBackgroundEnabled) -> MomentsCoverDisplayMode.VIDEO_PLAYING
     kind == "video" -> MomentsCoverDisplayMode.VIDEO_STILL
     else -> MomentsCoverDisplayMode.PHOTO
 }
@@ -161,9 +173,9 @@ internal data class MomentsProfileHeaderGeometry(
 
 internal fun momentsProfileHeaderGeometry(expanded: Boolean): MomentsProfileHeaderGeometry =
     if (expanded) MomentsProfileHeaderGeometry(mediaHeightDp = 310, totalHeightDp = 380, avatarSizeDp = 58, identityBottomPaddingDp = 41, identityOffsetDp = 0)
-    // Compact content begins exactly at the cover edge; the identity row is drawn down over
-    // that edge so the avatar remains centered on the seam without reserving an empty strip.
-    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 230, avatarSizeDp = 58, identityBottomPaddingDp = 1, identityOffsetDp = 30)
+    // Compact content begins exactly at the cover edge. Keep the whole avatar within the cover
+    // so the next item (the 4/9 grid selector) remains fully visible without adding a blank strip.
+    else MomentsProfileHeaderGeometry(mediaHeightDp = 230, totalHeightDp = 230, avatarSizeDp = 58, identityBottomPaddingDp = 1, identityOffsetDp = 0)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -177,6 +189,7 @@ internal fun MomentsView(
     coverPath: String? = null,
     coverKind: String = "photo",
     coverFramePath: String? = null,
+    dynamicBackgroundEnabled: Boolean = false,
     onChangeCover: () -> Unit = {},
     onBack: () -> Unit = {},
     selectedIds: Set<Long>,
@@ -219,9 +232,10 @@ internal fun MomentsView(
             MomentsProfileHeader(
                 author, avatarFileName, coverPath, coverKind, coverFramePath, onChangeCover, onBack,
                 expanded = coverExpanded, audioEnabled = coverAudioEnabled,
+                dynamicBackgroundEnabled = dynamicBackgroundEnabled,
                 hasAudioTrack = coverAudioTrackAvailable,
                 onToggleExpand = ::toggleCover,
-                onToggleAudio = { coverAudioEnabled = momentsCoverAudioToggle(coverAudioEnabled, coverExpanded, coverAudioTrackAvailable == true) },
+                onToggleAudio = { coverAudioEnabled = momentsCoverAudioToggle(coverAudioEnabled, coverExpanded || dynamicBackgroundEnabled, coverAudioTrackAvailable == true) },
                 onAudioTrackAvailabilityChange = { available ->
                     coverAudioTrackAvailable = available
                     if (!available) coverAudioEnabled = false
@@ -359,6 +373,7 @@ private fun MomentsItem(
                 ThemeText(author, color = colors.metaInk, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor, modifier = Modifier.fillMaxWidth())
                 ThemeText(feedDateLabel(note.createdAt, now), color = colors.metaInk.copy(alpha = .78f), style = MaterialTheme.typography.bodySmall, maxLines = 1, backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
             }
+            MoodCardIcon(note.mood, fontSize = 18.sp)
         }
         if (note.title.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
@@ -454,6 +469,7 @@ private fun MomentsProfileHeader(
     onBack: () -> Unit,
     expanded: Boolean,
     audioEnabled: Boolean,
+    dynamicBackgroundEnabled: Boolean,
     hasAudioTrack: Boolean?,
     onToggleExpand: () -> Unit,
     onToggleAudio: () -> Unit,
@@ -483,39 +499,40 @@ private fun MomentsProfileHeader(
             }.getOrNull()
         }
     }
-    val blurredLegacyFrame by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind, coverFramePath, expanded) {
-        value = if (Build.VERSION.SDK_INT < 31 && expanded && coverKind == "video" && !coverPath.isNullOrBlank()) {
-            withContext(Dispatchers.IO) {
-                MomentsCoverFrame.readBlurred(context, coverPath, coverFramePath)?.asImageBitmap()
-            }
-        } else null
+    // The expanded-state blur is fed only by sampled frames from the actively playing TextureView;
+    // it intentionally has no static-keyframe fallback, so the background never falsely appears live.
+    var liveVideoBackdrop by remember(coverPath, expanded) {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
     }
-    val displayMode = momentsCoverDisplayMode(coverKind, !coverPath.isNullOrBlank(), expanded)
+    val displayMode = momentsCoverDisplayMode(coverKind, !coverPath.isNullOrBlank(), expanded, dynamicBackgroundEnabled)
+    val isCoverVideoPlaying = displayMode == MomentsCoverDisplayMode.VIDEO_PLAYING
+    val backdropMode = momentsCoverBackdropMode(coverKind, !coverPath.isNullOrBlank(), expanded, dynamicBackgroundEnabled)
     val geometry = momentsProfileHeaderGeometry(expanded)
     val mediaHeight = geometry.mediaHeightDp.dp
     val totalHeight = geometry.totalHeightDp.dp
     Box(Modifier.fillMaxWidth().height(totalHeight).background(MaterialTheme.colorScheme.surface).zIndex(1f)) {
-        Box(Modifier.fillMaxWidth().height(mediaHeight).clickable(onClick = onToggleExpand)) {
-        when {
-            displayMode == MomentsCoverDisplayMode.VIDEO_PLAYING -> {
-                // A2020785: one static representative frame is the blurred backdrop; only the centered foreground video plays.
-                val backdrop = if (Build.VERSION.SDK_INT < 31) blurredLegacyFrame ?: coverBitmap else coverBitmap
-                if (backdrop != null) {
-                    Image(backdrop, contentDescription = null, modifier = Modifier.fillMaxWidth().height(mediaHeight)
-                        .graphicsLayer {
-                            scaleX = 1.45f; scaleY = 1.45f
-                            if (Build.VERSION.SDK_INT >= 31) renderEffect = android.graphics.RenderEffect.createBlurEffect(24f, 24f, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect()
-                        }, contentScale = ContentScale.Crop)
-                }
+        Box(Modifier.fillMaxWidth().height(mediaHeight).clipToBounds().clickable(onClick = onToggleExpand)) {
+        when (backdropMode) {
+            MomentsCoverBackdropMode.LIVE_VIDEO_FRAME -> {
+                // Live blur is sampled from the same foreground player at a low rate; never substitute
+                // the saved representative keyframe in this playing state.
+                liveVideoBackdrop?.let { frame ->
+                    Image(frame, contentDescription = null, modifier = Modifier.fillMaxWidth().height(mediaHeight)
+                        .graphicsLayer { scaleX = 1.45f; scaleY = 1.45f }, contentScale = ContentScale.Crop)
+                } ?: Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
                 LoopingCoverVideo(
                     coverPath!!,
                     Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter).padding(top = 60.dp),
                     blurred = false, audioEnabled = audioEnabled,
                     onAudioTrackAvailabilityChange = onAudioTrackAvailabilityChange,
+                    onLiveBackdropFrame = { liveVideoBackdrop = it },
                 )
             }
-            coverBitmap != null -> Image(coverBitmap!!, contentDescription = null, modifier = Modifier.fillMaxWidth().height(mediaHeight), contentScale = ContentScale.Crop)
-            else -> Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
+            MomentsCoverBackdropMode.STATIC_COVER -> {
+                if (coverBitmap != null) Image(coverBitmap!!, contentDescription = null, modifier = Modifier.fillMaxWidth().height(mediaHeight), contentScale = ContentScale.Crop)
+                else Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
+            }
+            MomentsCoverBackdropMode.EMPTY -> Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
         }
         }
         Box(Modifier.fillMaxWidth().height(mediaHeight).background(Color.Black.copy(alpha = .12f)))
@@ -533,19 +550,25 @@ private fun MomentsProfileHeader(
         ) {
             ThemeText(
                 author, color = Color.White, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Bold, maxLines = 3, softWrap = true, overflow = TextOverflow.Clip,
                 modifier = Modifier.widthIn(max = 180.dp),
                 backgroundForOutline = Color.Black.copy(alpha = .4f), chosenOutline = Color.Black,
             )
             Spacer(Modifier.width(8.dp))
             ProfileAvatar(author, avatarFileName, size = geometry.avatarSizeDp.dp)
         }
-        if (expanded && coverKind == "video") {
+        if (isCoverVideoPlaying) {
             if (hasAudioTrack == true) {
-                TextButton(onClick = onToggleAudio, modifier = Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp)) {
-                    Icon(if (audioEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = null, tint = Color.White)
-                    Spacer(Modifier.size(4.dp))
-                    Text(tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio), color = Color.White)
+                IconButton(
+                    onClick = onToggleAudio,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 8.dp)
+                        .clip(CircleShape).background(Color.Black.copy(alpha = .28f)),
+                ) {
+                    Icon(
+                        if (audioEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                        contentDescription = tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio),
+                        tint = Color.White,
+                    )
                 }
             } else if (hasAudioTrack == false) {
                 Text(tr(R.string.moments_no_audio), color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(top = 58.dp, end = 18.dp))
@@ -564,8 +587,11 @@ private fun MomentsProfileHeader(
 private fun LoopingCoverVideo(
     path: String, modifier: Modifier, blurred: Boolean, audioEnabled: Boolean,
     onAudioTrackAvailabilityChange: (Boolean) -> Unit,
+    onLiveBackdropFrame: (androidx.compose.ui.graphics.ImageBitmap) -> Unit,
 ) {
     val player = remember(path, blurred) { MediaPlayer() }
+    val frameSink by rememberUpdatedState(onLiveBackdropFrame)
+    val samplingScope = rememberCoroutineScope()
     val surfaceRef = remember(player) { arrayOfNulls<Surface>(1) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.LaunchedEffect(player, audioEnabled) {
@@ -615,8 +641,11 @@ private fun LoopingCoverVideo(
                         player.prepareAsync()
                     }
                 }
-                if (isAvailable) surfaceTexture?.let(attach)
-                else surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                val playbackTextureView = this
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    private var lastSampleAtMs = 0L
+                    private val sampleInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
                     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = attach(surface)
                     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
                     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
@@ -625,8 +654,37 @@ private fun LoopingCoverVideo(
                         surfaceRef[0] = null
                         return true
                     }
-                    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+                    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                        val now = SystemClock.elapsedRealtime()
+                        if (!player.isPlaying || now - lastSampleAtMs < MOMENTS_LIVE_BACKDROP_SAMPLE_INTERVAL_MS ||
+                            !sampleInFlight.compareAndSet(false, true)) return
+                        lastSampleAtMs = now
+                        val viewWidth = playbackTextureView.width
+                        val viewHeight = playbackTextureView.height
+                        val longestEdge = maxOf(viewWidth, viewHeight).coerceAtLeast(1)
+                        val scale = minOf(1f, 320f / longestEdge)
+                        val sampled = runCatching {
+                            playbackTextureView.getBitmap((viewWidth * scale).toInt().coerceAtLeast(1), (viewHeight * scale).toInt().coerceAtLeast(1))
+                        }.getOrNull()
+                        if (sampled == null) {
+                            sampleInFlight.set(false)
+                            return
+                        }
+                        samplingScope.launch(Dispatchers.Default) {
+                            try {
+                                val blurredFrame = runCatching { MomentsCoverFrame.blurredCopy(sampled) }.getOrNull()
+                                if (blurredFrame != null) {
+                                    val image = blurredFrame.asImageBitmap()
+                                    withContext(Dispatchers.Main.immediate) { frameSink(image) }
+                                }
+                            } finally {
+                                sampled.recycle()
+                                sampleInFlight.set(false)
+                            }
+                        }
+                    }
                 }
+                if (isAvailable) surfaceTexture?.let(attach)
             }
         },
         update = { view ->

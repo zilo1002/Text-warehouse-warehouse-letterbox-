@@ -586,6 +586,7 @@ private fun FeedItem(
                 }
                 ThemeText("· " + tr(R.string.word_count, rememberWordCount(note)), style = MaterialTheme.typography.bodySmall, color = metaInk, maxLines = 2, overflow = TextOverflow.Clip, modifier = Modifier.widthIn(max = 140.dp), backgroundsForOutline = metaGrounds, chosenOutline = palette.outlineColor)
                 if (note.pinnedAt > 0) PinnedMark(metaInk.copy(alpha = .8f), Modifier.padding(start = 2.dp, bottom = 2.dp))
+                MoodCardIcon(note.mood, fontSize = 16.sp)
             }
             Spacer(Modifier.height(6.dp))
             if (note.title.isNotBlank()) Text(

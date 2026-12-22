@@ -197,4 +197,13 @@ class StackNavigationTest {
         assertEquals("calendar", editorSaveReturnDestination("calendar"))
         assertEquals("home", editorSaveReturnDestination("preview"))
     }
+    @Test
+    fun envelopePayloadIncludesMoodEmojiWithoutChangingUnmarkedLetters() {
+        val note = Note(id = 27, title = "letter", createdAt = 100, body = "", mood = "happy")
+        val json = letterStackPayloadJson(listOf(note), { "#FFFFFF" }, { "date" })
+        assertTrue(json.contains("\"mood\":\"😊\""))
+        val unmarked = letterStackPayloadJson(listOf(note.copy(mood = "")), { "#FFFFFF" }, { "date" })
+        assertFalse(unmarked.contains("\"mood\":"))
+    }
+
 }

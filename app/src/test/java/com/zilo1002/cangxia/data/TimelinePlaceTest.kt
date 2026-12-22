@@ -63,6 +63,33 @@ class TimelinePlaceTest {
     }
 
     @Test
+    fun locationUpdatedNoticeRequiresAnExplicitConfirmedDeviceFix() {
+        val now = 10_000_000L
+        val fresh = LocationFixCandidate(23.0, 113.0, now - 60_000L)
+        val stale = LocationFixCandidate(30.0, 120.0, now - 60 * 60_000L)
+        val current = LocationFixCandidate(22.5, 114.0, now)
+        val success = TimelinePlaceRefreshOutcome(device, hasConfirmedFix = true)
+        val cachedOnly = TimelinePlaceRefreshOutcome(device, hasConfirmedFix = false)
+        val noPlace = TimelinePlaceRefreshOutcome(null, hasConfirmedFix = false)
+
+        assertTrue(TimelinePlaceLogic.confirmsLocationFix(fresh, listOf(fresh), emptyList(), now))
+        assertTrue(TimelinePlaceLogic.confirmsLocationFix(current, listOf(stale), listOf(current), now))
+        assertFalse(TimelinePlaceLogic.confirmsLocationFix(stale, listOf(stale), emptyList(), now))
+        assertFalse(TimelinePlaceLogic.confirmsLocationFix(null, emptyList(), emptyList(), now))
+        assertFalse(TimelinePlaceLogic.confirmsLocationFix(LocationFixCandidate(0.0, 0.0, now), emptyList(), listOf(LocationFixCandidate(0.0, 0.0, now)), now))
+
+        assertTrue(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(true, true, TimelinePlaceSource.DEVICE, success))
+        // Permission alone, rejection/failure, and cache-only fallback never produce a success hint.
+        assertFalse(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(true, true, TimelinePlaceSource.DEVICE, cachedOnly))
+        assertFalse(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(true, true, TimelinePlaceSource.DEVICE, noPlace))
+        assertFalse(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(false, true, TimelinePlaceSource.DEVICE, success))
+        assertFalse(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(true, false, TimelinePlaceSource.DEVICE, success))
+        assertFalse(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(true, true, TimelinePlaceSource.MANUAL, success))
+        // A subsequent successful re-location is independently eligible to show the transient hint again.
+        assertTrue(TimelinePlaceLogic.shouldShowLocationUpdatedNotice(true, true, TimelinePlaceSource.DEVICE, success))
+    }
+
+    @Test
     fun cachedPlaceThrottleIsSixtySecondsUnlessForced() {
         val cachedAt = 10_000_000L
         assertEquals(60 * 1000L, TimelinePlaceLogic.DEVICE_PLACE_CACHE_MIN_MS)
