@@ -1225,6 +1225,7 @@
     <string name="user_theme_card_color_hint">首頁、朋友圈與表格卡片共用同一顏色：實色直接用它，毛玻璃用它調色。未設定時跟隨基礎紙色。</string>
     <string name="user_theme_card_follow_base">跟隨基礎紙色</string>
     <string name="user_theme_outline">描邊顏色</string>
+    <string name="user_theme_outline_toggle">描邊</string>
     <string name="user_theme_outline_hint">只有主題字體在實際底色上看不清時才描邊；不選會自動深淺隨底色。不影響筆記內文字。</string>
     <string name="user_theme_outline_auto">自動（按底色）</string>
     <!-- 2.3.0 -->
@@ -1439,6 +1440,7 @@
     <string name="drawer_title_postal">倉匣📮</string>
     <string name="drawer_diary">日記✉️</string>
     <string name="warehouse_new">新建郵倉</string>
+    <string name="warehouse_new_note">新建日記✉️</string>
     <string name="warehouse_new_child">新建二級郵倉</string>
     <string name="warehouse_rename">郵倉重新命名</string>
     <string name="warehouse_delete">刪除郵倉</string>

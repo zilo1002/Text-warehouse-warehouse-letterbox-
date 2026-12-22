@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.Warehouse
+import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.WarehouseTree
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
@@ -69,7 +70,10 @@ internal fun HomeDrawerContent(
     showUpdateRedDot: Boolean = false,
     /** 2.5.1.7 邮仓 (默认空 = 旧调用不变). */
     warehouses: List<Warehouse> = emptyList(),
+    notes: List<Note> = emptyList(),
     selectedWarehouseId: Long = 0L,
+    onOpenNote: (Note) -> Unit = {},
+    onNewDiary: (Long) -> Unit = {},
     onSelectWarehouse: (Long) -> Unit = {},
     onNewWarehouse: (Long) -> Unit = {},
     onRenameWarehouse: (Warehouse) -> Unit = {},
@@ -79,7 +83,8 @@ internal fun HomeDrawerContent(
     var expandedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     ModalDrawerSheet(drawerContainerColor = CangxiaBackground) {
         // 1.8.8: the title stays fixed at the top; only the entries below it scroll (1.8.0).
-        ThemeText(tr(R.string.drawer_title_postal), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
+        val title = tr(R.string.drawer_title_postal).replace("📮", if (notes.isEmpty()) "📭" else "📬")
+        ThemeText(title, style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
         androidx.compose.foundation.layout.Column(
             Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 16.dp),
         ) {
@@ -110,11 +115,6 @@ internal fun HomeDrawerContent(
                 },
                 selected = false, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp),
             )
-            NavigationDrawerItem(
-                label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
-                selected = false, onClick = { onNewWarehouse(0L) }, modifier = Modifier.padding(horizontal = 12.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
-            )
             WarehouseTree.childrenOf(warehouses, 0L).forEach { level1 ->
                 val expanded = level1.id in expandedIds
                 WarehouseDrawerRow(
@@ -125,18 +125,30 @@ internal fun HomeDrawerContent(
                     onRename = { onRenameWarehouse(level1) },
                     onDelete = { onDeleteWarehouse(level1) },
                     trailing = {
-                        IconButton(onClick = {
-                            expandedIds = if (expanded) expandedIds - level1.id else expandedIds + level1.id
-                        }) {
-                            Icon(
-                                if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight,
-                                contentDescription = null, tint = CangxiaMuted,
-                            )
+                        IconButton(onClick = { expandedIds = if (expanded) expandedIds - level1.id else expandedIds + level1.id }) {
+                            Icon(if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight, contentDescription = null, tint = CangxiaMuted)
                         }
                     },
                 )
                 if (expanded) {
+                    val level1Notes = notes.filter { it.warehouseId == level1.id }
+                    level1Notes.forEach { note ->
+                        NavigationDrawerItem(
+                            label = { ThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
+                            selected = false, onClick = { onOpenNote(note) },
+                            modifier = Modifier.padding(start = 36.dp, end = 12.dp),
+                        )
+                    }
+                    if (level1Notes.isEmpty()) {
+                        NavigationDrawerItem(
+                            label = { ThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                            selected = false, onClick = { onNewDiary(level1.id) },
+                            modifier = Modifier.padding(start = 36.dp, end = 12.dp),
+                            icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
+                        )
+                    }
                     WarehouseTree.childrenOf(warehouses, level1.id).forEach { level2 ->
+                        val childExpanded = level2.id in expandedIds
                         WarehouseDrawerRow(
                             name = level2.name,
                             selected = selectedWarehouseId == level2.id,
@@ -144,16 +156,46 @@ internal fun HomeDrawerContent(
                             onClick = { onSelectWarehouse(level2.id) },
                             onRename = { onRenameWarehouse(level2) },
                             onDelete = { onDeleteWarehouse(level2) },
+                            trailing = {
+                                IconButton(onClick = { expandedIds = if (childExpanded) expandedIds - level2.id else expandedIds + level2.id }) {
+                                    Icon(if (childExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight, contentDescription = null, tint = CangxiaMuted)
+                                }
+                            },
                         )
+                        if (childExpanded) {
+                            val childNotes = notes.filter { it.warehouseId == level2.id }
+                            childNotes.forEach { note ->
+                                NavigationDrawerItem(
+                                    label = { ThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
+                                    selected = false, onClick = { onOpenNote(note) },
+                                    modifier = Modifier.padding(start = 60.dp, end = 12.dp),
+                                )
+                            }
+                            if (childNotes.isEmpty()) {
+                                NavigationDrawerItem(
+                                    label = { ThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                                    selected = false, onClick = { onNewDiary(level2.id) },
+                                    modifier = Modifier.padding(start = 60.dp, end = 12.dp),
+                                    icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
+                                )
+                            }
+                        }
                     }
+                    // This button always creates the second-level warehouse; the label stays simply “New warehouse”.
                     NavigationDrawerItem(
-                        label = { ThemeText(tr(R.string.warehouse_new_child), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         selected = false, onClick = { onNewWarehouse(level1.id) },
                         modifier = Modifier.padding(start = 36.dp, end = 12.dp),
                         icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
                     )
                 }
             }
+            // Keep root-level “New warehouse” after existing warehouses, as requested.
+            NavigationDrawerItem(
+                label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                selected = false, onClick = { onNewWarehouse(0L) }, modifier = Modifier.padding(horizontal = 12.dp),
+                icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
+            )
         }
         NavigationDrawerItem(label = { ThemeText(tr(R.string.calendar_title), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp))
         NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_media), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp))

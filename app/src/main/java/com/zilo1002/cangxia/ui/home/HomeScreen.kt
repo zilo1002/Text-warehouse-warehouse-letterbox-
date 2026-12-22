@@ -589,8 +589,6 @@ fun HomeScreen(
     if (settingsOpen) {
         SettingsDialog(
             section = settingsSection,
-            diaryLockEnabled = diaryLockEnabled,
-            onDiaryLockChange = onDiaryLockChange,
             onPaletteChange = onPaletteChange,
             onCustomTheme = { userThemeOpen = true },
             eyeAutoEnabled = eyeAutoEnabled,
@@ -607,6 +605,8 @@ fun HomeScreen(
             nightMode = nightMode,
             onNightModeChange = viewModel::setNightMode,
             onAppLockClick = { settingsOpen = false; appLockDialogOpen = true },
+            appLockEnabled = appLockEnabled,
+            onRemoveAppLock = { viewModel.clearAppLock() },
             appLockQuestionsCount = appQuestions.size,
             onDismiss = { settingsOpen = false },
         )
@@ -710,7 +710,6 @@ fun HomeScreen(
             enabled = appLockEnabled,
             questions = appQuestions,
             onSavePattern = { viewModel.setAppPattern(it) },
-            onClear = { viewModel.clearAppLock() },
             onSaveQuestions = { viewModel.setAppSecurityQuestions(it) },
             onDismiss = { appLockDialogOpen = false },
         )
@@ -776,7 +775,14 @@ fun HomeScreen(
                 onAbout = { onAboutClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
                 showUpdateRedDot = showUpdateRedDot,
                 warehouses = warehouses,
+                notes = notes,
                 selectedWarehouseId = selectedWarehouseId,
+                onOpenNote = { note -> handleNoteClick(note); scope.launch { drawerState.close() } },
+                onNewDiary = { warehouseId ->
+                    viewModel.selectWarehouse(warehouseId)
+                    onCreateClick()
+                    scope.launch { drawerState.close() }
+                },
                 onSelectWarehouse = { id ->
                     viewModel.selectWarehouse(id)
                     scope.launch { drawerState.close() }

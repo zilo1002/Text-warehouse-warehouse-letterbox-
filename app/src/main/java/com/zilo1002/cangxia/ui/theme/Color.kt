@@ -49,6 +49,8 @@ data class CangxiaPaletteOption(
     /** 2.5.1.5 自定义主题: the writer's chosen outline colour for theme text (null = automatic:
      *  a dark outline on a light ground, a light outline on a dark ground). */
     val outlineColor: Color? = null,
+    /** 2.5.1.9: master switch for conditional theme outlines; true preserves legacy behavior. */
+    val outlineEnabled: Boolean = true,
     /** 2.5.1.8 自定义主题卡片颜色: the writer's chosen card face colour (custom themes only);
      *  null = the base paper. Consumed only through [themeCardSurfaceColor], so home cards,
      *  Moments, table rows and the editor preview all share the one field. */

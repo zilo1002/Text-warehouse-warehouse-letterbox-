@@ -346,7 +346,11 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 // 2.5.1.5 描边颜色自选: 只在主题字体与实际底色对比不足时才画(自动黑/白随底色,或这里选的颜色);
                 // 不改字体颜色本身,也不进笔记内(笔记内仍是 2.5.1.4 自动翻色)。从没选过 = 自动。
-                ThemeText(tr(R.string.user_theme_outline), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ThemeText(tr(R.string.user_theme_outline), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.user_theme_outline_toggle), modifier = Modifier.padding(end = 8.dp), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                    Switch(checked = cfg.outlineEnabled, onCheckedChange = { cfg = cfg.copy(outlineEnabled = it) })
+                }
                 ThemeText(tr(R.string.user_theme_outline_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {

@@ -1225,6 +1225,7 @@
     <string name="user_theme_card_color_hint">홈, 모멘츠, 표 카드에서 같은 색을 씁니다. 실색은 그대로, 유리는 그 색으로 조색합니다. 설정하지 않으면 기본 종이색을 따릅니다.</string>
     <string name="user_theme_card_follow_base">기본 종이색 따르기</string>
     <string name="user_theme_outline">테두리 색</string>
+    <string name="user_theme_outline_toggle">테두리</string>
     <string name="user_theme_outline_hint">테마 글자가 실제 배경에서 읽기 어려울 때만 테두리가 그려집니다. 선택하지 않으면 배경에 따라 자동으로 짙고 옅게 바뀝니다. 노트 안 글자에는 영향을 주지 않습니다.</string>
     <string name="user_theme_outline_auto">자동 (배경에 맞춤)</string>
     <!-- 2.3.0 -->
@@ -1439,6 +1440,7 @@
     <string name="drawer_title_postal">창궤📮</string>
     <string name="drawer_diary">일기✉️</string>
     <string name="warehouse_new">새 우체통</string>
+    <string name="warehouse_new_note">새 일기✉️</string>
     <string name="warehouse_new_child">2단계 우체통 추가</string>
     <string name="warehouse_rename">우체통 이름 변경</string>
     <string name="warehouse_delete">우체통 삭제</string>

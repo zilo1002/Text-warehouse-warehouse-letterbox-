@@ -53,7 +53,7 @@ fun ThemeOutlinedTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val style = MaterialTheme.typography.bodyLarge.copy(color = ink)
     val grounds = listOf(background) + backgroundsForOutline
-    val outline = themeTextOutlineColorMulti(ink, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor)
+    val outline = if (CangxiaPalettes.current.outlineEnabled) themeTextOutlineColorMulti(ink, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor) else null
     val strokeWidthPx = with(LocalDensity.current) { themeTextOutlineWidthDp(style.fontSize.value).dp.toPx() }
     val colors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = ink,
@@ -217,7 +217,7 @@ private fun ThemeTextCore(
     // 2.5.1.6: several actual grounds can sit under one line of text (picture extremes over a
     // backdrop, a card fill over each of them) — an outline is drawn when ANY ground fails.
     val grounds = listOfNotNull(backgroundForOutline) + backgroundsForOutline
-    val outline = if (grounds.isNotEmpty()) {
+    val outline = if (CangxiaPalettes.current.outlineEnabled && grounds.isNotEmpty()) {
         themeTextOutlineColorMulti(fillColor, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor)
     } else null
     if (outline == null) {

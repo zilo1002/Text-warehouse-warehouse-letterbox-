@@ -1225,6 +1225,7 @@
     <string name="user_theme_card_color_hint">ホーム、モーメンツ、表のカードで共通です。実色はそのまま、ガラスはその色で調色します。未設定なら基本の紙色に従います。</string>
     <string name="user_theme_card_follow_base">基本の紙色に従う</string>
     <string name="user_theme_outline">輪郭の色</string>
+    <string name="user_theme_outline_toggle">輪郭</string>
     <string name="user_theme_outline_hint">テーマ文字が実際の背景で読みにくいときだけ輪郭を描きます。未選択の場合は背景に合わせて自動で濃淡が変わります。ノート内の文字には影響しません。</string>
     <string name="user_theme_outline_auto">自動（背景に合わせる）</string>
     <!-- 2.3.0 -->
@@ -1439,6 +1440,7 @@
     <string name="drawer_title_postal">倉匣📮</string>
     <string name="drawer_diary">日記✉️</string>
     <string name="warehouse_new">新しい郵便倉庫</string>
+    <string name="warehouse_new_note">新しい日記✉️</string>
     <string name="warehouse_new_child">レベル2倉庫を追加</string>
     <string name="warehouse_rename">倉庫名を変更</string>
     <string name="warehouse_delete">倉庫を削除</string>

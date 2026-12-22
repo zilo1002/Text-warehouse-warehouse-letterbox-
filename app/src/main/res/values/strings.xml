@@ -1232,6 +1232,7 @@
     <string name="user_theme_card_color_hint">One colour for home, Moments and table cards alike: solid uses it directly, glass tints with it. Not set = follow the base paper.</string>
     <string name="user_theme_card_follow_base">Follow base paper</string>
     <string name="user_theme_outline">Outline colour</string>
+    <string name="user_theme_outline_toggle">Outline</string>
     <string name="user_theme_outline_hint">An outline is drawn only when theme text is hard to read on its actual ground; unpicked means automatic dark/light by ground. Text inside notes is unaffected.</string>
     <string name="user_theme_outline_auto">Automatic (by ground)</string>
     <!-- 2.3.0 -->
@@ -1446,6 +1447,7 @@
     <string name="drawer_title_postal">Cangxia 📮</string>
     <string name="drawer_diary">Diary ✉️</string>
     <string name="warehouse_new">New postal warehouse</string>
+    <string name="warehouse_new_note">New diary ✉️</string>
     <string name="warehouse_new_child">New level-2 warehouse</string>
     <string name="warehouse_rename">Rename warehouse</string>
     <string name="warehouse_delete">Delete warehouse</string>

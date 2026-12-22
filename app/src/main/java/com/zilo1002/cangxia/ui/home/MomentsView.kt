@@ -13,11 +13,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +50,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -53,6 +60,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.Attachment
@@ -119,6 +128,7 @@ internal fun MomentsView(
 ) {
     val now = remember(notes) { System.currentTimeMillis() }
     val initial = remember(author) { avatarInitial(author) }
+    var detailNoteId by remember { mutableStateOf<Long?>(null) }
     LazyColumn(modifier.fillMaxSize().readableWidth()) {
         if (notes.isEmpty()) {
             item(key = "moments-empty") {
@@ -130,13 +140,14 @@ internal fun MomentsView(
         items(notes, key = { it.id }) { note ->
             MomentsItem(
                 note = note,
+                attachments = attachmentsByNote[note.id].orEmpty(),
                 author = author,
                 initial = initial,
                 now = now,
                 isSelected = note.id in selectedIds,
                 comments = commentsByNote[note.id].orEmpty(),
                 locked = note.id in lockedIds,
-                onClick = { onClick(note) },
+                onClick = { detailNoteId = note.id },
                 onLongClick = { onLongClick(note) },
                 onAddComment = onAddComment,
                 onDeleteComment = onDeleteComment,
@@ -145,18 +156,51 @@ internal fun MomentsView(
         }
         item(key = "moments-bottom") { Spacer(Modifier.height(88.dp)) }
     }
+    val detailNote = notes.firstOrNull { it.id == detailNoteId }
+    if (detailNote != null) {
+        Dialog(onDismissRequest = { detailNoteId = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ThemeText(tr(R.string.view_moments), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    IconButton(onClick = { detailNoteId = null }) { Icon(Icons.Default.Close, contentDescription = tr(R.string.close)) }
+                }
+                LazyColumn(Modifier.fillMaxSize().readableWidth()) {
+                    item(key = "moment-detail-${detailNote.id}") {
+                        MomentsItem(
+                            note = detailNote,
+                            attachments = attachmentsByNote[detailNote.id].orEmpty(),
+                            author = author,
+                            initial = initial,
+                            now = now,
+                            isSelected = detailNote.id in selectedIds,
+                            comments = commentsByNote[detailNote.id].orEmpty(),
+                            locked = detailNote.id in lockedIds,
+                            expanded = true,
+                            onClick = {},
+                            onLongClick = { onLongClick(detailNote) },
+                            onAddComment = onAddComment,
+                            onDeleteComment = onDeleteComment,
+                        )
+                    }
+                    item(key = "moment-detail-bottom") { Spacer(Modifier.height(32.dp)) }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MomentsItem(
     note: Note,
+    attachments: List<Attachment>,
     author: String,
     initial: String,
     now: Long,
     isSelected: Boolean,
     comments: List<NoteComment>,
     locked: Boolean,
+    expanded: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onAddComment: suspend (Long, String, Uri?) -> Boolean,
@@ -219,10 +263,15 @@ private fun MomentsItem(
             // 笔记内容：镜像阅读字体与有效色，不跟主题、不用描边（与首页卡完全同一口径）。
             Text(note.title, color = colors.contentInk, fontFamily = readingFamily, fontWeight = if (readingWeight == FontWeight.Normal) FontWeight.SemiBold else readingWeight, fontSize = 17.sp, lineHeight = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        val preview = previewBody(note.body)
+        val preview = previewBody(note.body, maxChars = if (expanded) Int.MAX_VALUE else 400)
         if (preview.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
-            Text(preview, color = colors.contentInk, fontFamily = readingFamily, fontWeight = readingWeight, fontSize = 15.sp, lineHeight = 22.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+            Text(preview, color = colors.contentInk, fontFamily = readingFamily, fontWeight = readingWeight, fontSize = 15.sp, lineHeight = 22.sp,
+                maxLines = if (expanded) Int.MAX_VALUE else 6, overflow = if (expanded) TextOverflow.Clip else TextOverflow.Ellipsis)
+        }
+        if (attachments.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            MomentMediaGrid(attachments)
         }
         if (!locked) {
             Spacer(Modifier.height(12.dp))
@@ -283,7 +332,8 @@ private fun MomentsItem(
             }
             if (pickedUri != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.comment_add_media), color = metaMuted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    UriMediaPreview(uri = pickedUri!!, onClick = { openUriMedia(context, pickedUri!!) })
+                    Spacer(Modifier.size(10.dp))
                     TextButton(onClick = { pickedUri = null }) { Text(tr(R.string.remove), color = metaMuted, fontSize = 12.sp) }
                 }
             }
@@ -300,29 +350,8 @@ internal fun MomentCommentRow(comment: NoteComment, ink: Color, muted: Color, ba
         }
         if (comment.mediaPath.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
-            if (comment.mediaKind == "video") {
-                Box(
-                    Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black)
-                        .clickable {
-                            runCatching {
-                                val file = MediaFiles.file(context, comment.mediaPath)
-                                val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
-                                val intent = Intent(Intent.ACTION_VIEW)
-                                    .setDataAndType(uri, "video/*")
-                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                context.startActivity(intent)
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
-                }
-            } else if (comment.mediaKind == "gif" || MediaKinds.isGifPath(comment.mediaPath)) {
-                // 2.5.1.8: 评论里的 GIF 复用笔记内同一条动画路径 (GifBlock), 不再按静态图显示。
-                com.zilo1002.cangxia.ui.editor.features.GifBlock(fileName = comment.mediaPath, onDelete = null)
-            } else {
-                CommentImage(comment.mediaPath)
-            }
+            val media = Attachment(noteId = 0L, kind = comment.mediaKind.ifBlank { "photo" }, path = comment.mediaPath)
+            MomentMediaTile(media, modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ThemeText(formatDateTime(comment.createdAt), color = muted, fontSize = 11.sp, modifier = Modifier.weight(1f), backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline)
@@ -335,23 +364,84 @@ internal fun MomentCommentRow(comment: NoteComment, ink: Color, muted: Color, ba
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CommentImage(path: String) {
-    val context = LocalContext.current
-    val bitmap = remember(path) {
-        val file = MediaFiles.file(context, path)
-        val bounds = BitmapFactory.Options().also { it.inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 800 && bounds.outHeight / (sample * 2) >= 800) sample *= 2
-        val opts = BitmapFactory.Options().also { it.inSampleSize = sample }
-        runCatching { BitmapFactory.decodeFile(file.absolutePath, opts) }.getOrNull()
+private fun MomentMediaGrid(attachments: List<Attachment>) {
+    val visible = attachments.filter { it.kind in setOf("photo", "video", "gif", "drawing") }
+    if (visible.isEmpty()) return
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        maxItemsInEachRow = 3,
+    ) {
+        visible.forEach { item ->
+            MomentMediaTile(item, modifier = Modifier.size(96.dp))
+        }
     }
-    if (bitmap != null) {
-        Image(
-            bitmap.asImageBitmap(), contentDescription = null,
-            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(12.dp)),
-            contentScale = ContentScale.Crop,
-        )
+}
+
+@Composable
+private fun MomentMediaTile(attachment: Attachment, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val thumb = rememberAttachmentThumbnail(attachment)
+    Box(
+        modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFE7E5E0)).clickable { openStoredMedia(context, attachment) },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (thumb != null) Image(thumb, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else ThemeText(if (attachment.kind == "video") "▶" else tr(R.string.comment_add_media), color = CangxiaMuted)
+        if (attachment.kind == "video") Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+    }
+}
+
+@Composable
+private fun UriMediaPreview(uri: Uri, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val type = context.contentResolver.getType(uri).orEmpty()
+                if (type.startsWith("video/")) {
+                    val retriever = android.media.MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, uri)
+                        retriever.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.asImageBitmap()
+                    } finally { retriever.release() }
+                } else {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                        var sample = 1
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 512) sample *= 2
+                        BitmapFactory.decodeStream(input, null, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(72.dp).clip(RoundedCornerShape(8.dp)).background(CangxiaBorder).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        thumb?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            ?: ThemeText(tr(R.string.comment_add_media), color = CangxiaMuted, fontSize = 10.sp)
+    }
+}
+
+private fun openStoredMedia(context: android.content.Context, attachment: Attachment) {
+    runCatching {
+        val file = MediaFiles.file(context, attachment.path)
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val mime = when (attachment.kind) {
+            "video" -> "video/*"
+            "gif" -> "image/gif"
+            else -> "image/*"
+        }
+        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+}
+
+private fun openUriMedia(context: android.content.Context, uri: Uri) {
+    runCatching {
+        val mime = context.contentResolver.getType(uri) ?: "image/*"
+        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 }

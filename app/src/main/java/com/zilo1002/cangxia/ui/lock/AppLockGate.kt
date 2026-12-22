@@ -159,14 +159,12 @@ fun AppLockSettingsDialog(
     enabled: Boolean,
     questions: List<AppSecurityQuestion>,
     onSavePattern: (String) -> Unit,
-    onClear: () -> Unit,
     onSaveQuestions: (List<Pair<String, String>>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var phase by remember { mutableStateOf("menu") }
     var pendingDots by remember { mutableStateOf<List<Int>?>(null) }
     var patternError by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
     var questionTexts by remember { mutableStateOf(questions.map { it.question }) }
     var answerTexts by remember { mutableStateOf(questions.map { "" }) }
     var savedHint by remember { mutableStateOf(false) }
@@ -242,9 +240,6 @@ fun AppLockSettingsDialog(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            TextButton(onClick = { confirmRemove = true }, modifier = Modifier.fillMaxWidth()) {
-                                ThemeText(tr(R.string.app_lock_remove), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                            }
                         }
                         if (questions.isEmpty()) {
                             Spacer(Modifier.height(8.dp))
@@ -270,17 +265,4 @@ fun AppLockSettingsDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.close), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
-    if (confirmRemove) {
-        AlertDialog(
-            onDismissRequest = { confirmRemove = false },
-            title = { ThemeText(tr(R.string.app_lock_remove), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-            text = { ThemeText(tr(R.string.app_lock_title), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface) },
-            confirmButton = {
-                TextButton(onClick = { onClear(); confirmRemove = false; phase = "menu" }) { ThemeText(tr(R.string.remove), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-            },
-        )
-    }
 }

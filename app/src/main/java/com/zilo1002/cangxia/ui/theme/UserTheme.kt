@@ -51,6 +51,8 @@ data class UserThemeConfig(
     /** 2.5.1.5: outline colour (ARGB) chosen for theme text; null (absent) = automatic dark/light
      *  by ground. Only written when the writer actually picked one, so old archives stay untouched. */
     val outlineColor: Int? = null,
+    /** 2.5.1.9: automatic conditional outlines can be disabled without changing the chosen ink. */
+    val outlineEnabled: Boolean = true,
     /** 2.5.1.8: 卡片颜色 (ARGB) chosen for this theme; null (absent) = follow the base paper.
      *  Only written when actually picked, so old archives keep rendering exactly as before. */
     val cardColor: Int? = null,
@@ -59,6 +61,7 @@ data class UserThemeConfig(
         .put("fontFamily", fontFamily).put("glassEnabled", glassEnabled).put("glassIntensity", glassIntensity.toDouble()).put("cardMaterial", cardMaterial)
         .apply { if (textColor != null) put("textColor", textColor) }
         .apply { if (outlineColor != null) put("outlineColor", outlineColor) }
+        .put("outlineEnabled", outlineEnabled)
         .apply { if (cardColor != null) put("cardColor", cardColor) }.toString()
 
     companion object {
@@ -83,6 +86,7 @@ data class UserThemeConfig(
                 glassIntensity = o.optDouble("glassIntensity", .5).toFloat().coerceIn(0f, 1f),
                 cardMaterial = o.optString("cardMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
                 outlineColor = if (!o.has("outlineColor") || o.isNull("outlineColor")) null else o.optInt("outlineColor"),
+                outlineEnabled = o.optBoolean("outlineEnabled", true),
                 cardColor = if (!o.has("cardColor") || o.isNull("cardColor")) null else o.optInt("cardColor"),
             )
         }.getOrNull()
@@ -200,6 +204,7 @@ object UserTheme {
             glassEnabled = cfg.glassEnabled,
             glassIntensity = cfg.glassIntensity.coerceIn(0f, 1f),
             outlineColor = cfg.outlineColor?.let { Color(it) },
+            outlineEnabled = cfg.outlineEnabled,
             cardColor = cfg.cardColor?.let { Color(it) },
             accent = set.accent, accentDark = set.accentDark, accentSoft = set.accentSoft,
             pattern = if (hasImage) ThemePattern.NONE else base.pattern,

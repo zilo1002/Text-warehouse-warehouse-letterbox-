@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -137,8 +138,6 @@ internal fun DeleteTagDialog(tag: String, onConfirm: () -> Unit, onDismiss: () -
 @Composable
 internal fun SettingsDialog(
     section: String,
-    diaryLockEnabled: Boolean,
-    onDiaryLockChange: (Boolean) -> Unit,
     onPaletteChange: (String) -> Unit,
     signature: String = "",
     onSignatureChange: (String) -> Unit = {},
@@ -156,6 +155,8 @@ internal fun SettingsDialog(
     onNightModeChange: (Boolean) -> Unit = {},
     /** 2.5.1.7 应用锁: opens the in-app pattern-lock settings dialog. */
     onAppLockClick: () -> Unit = {},
+    appLockEnabled: Boolean = false,
+    onRemoveAppLock: () -> Unit = {},
     /** 2.5.1.7 应用锁密保问题数: 0 时安全区提示未设密保忘图案的风险. */
     appLockQuestionsCount: Int = 0,
     onDismiss: () -> Unit,
@@ -338,18 +339,15 @@ internal fun SettingsDialog(
                     )
                 }
                 "security" -> Column {
-                    ThemeText(tr(R.string.lock_hint), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(8.dp))
-                    ThemeText(tr(R.string.lock_hint_more), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.lock_enable), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = diaryLockEnabled, onCheckedChange = onDiaryLockChange)
-                    }
-                    // 2.5.1.7 应用锁 (应用内连线图案, 与上面的系统锁并存): 设置/重置/密保在应用内完成.
-                    Spacer(Modifier.height(16.dp))
+                    // 2.5.1.9: remove the separate device-level diary-lock switch from this page;
+                    // each note keeps its own independent password, while the app pattern lock is configured here.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ThemeText(tr(R.string.app_lock_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        if (appLockEnabled) {
+                            TextButton(onClick = onRemoveAppLock) {
+                                ThemeText(tr(R.string.app_lock_remove), color = Color(0xFFD64541), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            }
+                        }
                         TextButton(onClick = onAppLockClick) { ThemeText(tr(R.string.app_lock_set), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                     }
                     if (appLockQuestionsCount == 0) {

@@ -32,7 +32,7 @@ fun OutlinedThemeIcon(
     // 2.5.1.8: the writer-chosen outline colour (persisted in the theme); null = automatic.
     chosenOutline: Color? = null,
 ) {
-    val outline = iconOutlineColor(tint, background, chosenOutline)
+    val outline = if (CangxiaPalettes.current.outlineEnabled) iconOutlineColor(tint, background, chosenOutline) else null
     Box(modifier) {
         if (outline != null) {
             val step = with(LocalDensity.current) { ICON_OUTLINE_STEP_DP.dp.roundToPx() }
