@@ -229,6 +229,45 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                // 2.5.1.8 卡片颜色: the writer's own card face colour, stored in the one global
+                // cardColor field — home cards, Moments and table rows all resolve it through
+                // themeCardSurfaceColor, and this preview card already wears it live. Not picked
+                // (null) keeps the base paper exactly as saved themes rendered before.
+                ThemeText(tr(R.string.user_theme_card_color), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                ThemeText(tr(R.string.user_theme_card_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                Spacer(Modifier.height(8.dp))
+                val chosenCardHex = cfg.cardColor?.let { Color(it).toHexRgb() }
+                for ((rowIndex, rowColors) in FontColors.chunked(FONT_COLOR_ROW).withIndex()) {
+                    if (rowIndex > 0) Spacer(Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for ((hex, color) in rowColors) {
+                            val isChosen = chosenCardHex?.equals(hex, ignoreCase = true) == true
+                            Box(
+                                modifier = Modifier.size(36.dp).clip(CircleShape).background(color)
+                                    .border(if (isChosen) 2.dp else 1.dp, if (isChosen) palette.accentDark else palette.border, CircleShape)
+                                    .clickable { cfg = cfg.copy(cardColor = android.graphics.Color.parseColor(hex)) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isChosen) {
+                                    Icon(
+                                        Icons.Default.Check, contentDescription = hex,
+                                        tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                CustomFontColor(
+                    currentColorHex = chosenCardHex ?: "#1F1E1D",
+                    onColor = { hex -> cfg = cfg.copy(cardColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
+                )
+                if (cfg.cardColor != null) {
+                    TextButton(onClick = { cfg = cfg.copy(cardColor = null) }) { ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+                }
+                Spacer(Modifier.height(12.dp))
                 ThemeText(tr(R.string.user_theme_buttons), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
                 ThemeText(tr(R.string.user_theme_buttons_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
                 Spacer(Modifier.height(6.dp))

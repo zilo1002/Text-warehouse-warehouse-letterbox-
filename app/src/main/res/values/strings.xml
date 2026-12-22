@@ -1228,6 +1228,9 @@
     <string name="user_theme_card_solid">Solid</string>
     <string name="user_theme_card_glass">Glass</string>
     <string name="user_theme_card_transparent">Transparent</string>
+    <string name="user_theme_card_color">Card colour</string>
+    <string name="user_theme_card_color_hint">One colour for home, Moments and table cards alike: solid uses it directly, glass tints with it. Not set = follow the base paper.</string>
+    <string name="user_theme_card_follow_base">Follow base paper</string>
     <string name="user_theme_outline">Outline colour</string>
     <string name="user_theme_outline_hint">An outline is drawn only when theme text is hard to read on its actual ground; unpicked means automatic dark/light by ground. Text inside notes is unaffected.</string>
     <string name="user_theme_outline_auto">Automatic (by ground)</string>
@@ -1457,6 +1460,7 @@
     <string name="comment_send">Send</string>
     <string name="comment_add_media">Add image or video</string>
     <string name="comment_delete">Delete comment</string>
+    <string name="comment_media_failed">The attachment could not be saved, so nothing was posted. Tap Send again, or remove the attachment.</string>
     <string name="moments_empty">No moments yet</string>
     <string name="export_choose_files">Choose files to export</string>
     <string name="export_all">Export all</string>
@@ -1483,4 +1487,5 @@
     <string name="app_lock_save_questions">Save questions</string>
     <string name="night_mode">Night mode</string>
     <string name="night_mode_hint">Warm dim tone for sleeping</string>
+    <string name="comment_sending">Sending…</string>
 </resources>

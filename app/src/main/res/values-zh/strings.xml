@@ -1221,6 +1221,9 @@
     <string name="user_theme_card_solid">实色</string>
     <string name="user_theme_card_glass">毛玻璃</string>
     <string name="user_theme_card_transparent">透明</string>
+    <string name="user_theme_card_color">卡片颜色</string>
+    <string name="user_theme_card_color_hint">首页、朋友圈与表格卡片共用同一颜色：实色直接用它，毛玻璃用它调色。未设置时跟随基础纸色。</string>
+    <string name="user_theme_card_follow_base">跟随基础纸色</string>
     <string name="user_theme_outline">描边颜色</string>
     <string name="user_theme_outline_hint">只有主题字体在实际底色上看不清时才描边；不选会自动深浅随底色。不影响笔记内文字。</string>
     <string name="user_theme_outline_auto">自动（按底色）</string>
@@ -1450,6 +1453,7 @@
     <string name="comment_send">发送</string>
     <string name="comment_add_media">添加图片或视频</string>
     <string name="comment_delete">删除评论</string>
+    <string name="comment_media_failed">附件没能存进来，这条没有发送成功，请再点一次发送，或移除附件。</string>
     <string name="moments_empty">还没有朋友圈</string>
     <string name="export_choose_files">选择要导出的文件</string>
     <string name="export_all">导出全部</string>
@@ -1476,4 +1480,5 @@
     <string name="app_lock_save_questions">保存密保问题</string>
     <string name="night_mode">夜间模式</string>
     <string name="night_mode_hint">暖暗助眠色调，整体暗下来</string>
+    <string name="comment_sending">发送中…</string>
 </resources>

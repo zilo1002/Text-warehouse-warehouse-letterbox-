@@ -106,6 +106,10 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                     backgroundForOutline = CangxiaBackground,)
                 }
                 items(notes, key = { it.id }) { note ->
+                    // 2.5.1.8 回收站顿一下: 标题要整篇解析正文 (searchableBody), 此前每次重组都重算,
+                    // 长篇笔记多时进页明显卡; 按条目缓存一次, 内容没变不重算。掩码映射本身只是浅拷贝,
+                    // DAO 侧也只是按 deletedAt 排序的单表查询, 不是卡点。
+                    val displayTitle = remember(note.id, note.title, note.body) { trashItemTitle(note) }
                     Column(
                         Modifier
                             .padding(horizontal = 16.dp)
@@ -115,7 +119,7 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
                     ) {
                         ThemeText(
-                            trashItemTitle(note).ifBlank { tr(R.string.untitled_short) },
+                            displayTitle.ifBlank { tr(R.string.untitled_short) },
                             color = CangxiaInk, fontSize = 16.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         backgroundForOutline = CangxiaPaper,)

@@ -73,6 +73,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -284,8 +286,9 @@ fun AboutScreen(
         containerColor = CangxiaBackground,
         topBar = {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // 2.5.1.8: 返回箭头在浅顶栏上白形看不见 (截图圈出), 按实际底加自选描边、对比够不加。
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
+                    OutlinedThemeIcon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
                 ThemeText(tr(R.string.about_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
             }

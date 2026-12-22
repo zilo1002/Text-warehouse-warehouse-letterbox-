@@ -1,9 +1,16 @@
 package com.zilo1002.cangxia.ui.theme
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeJoin
@@ -15,11 +22,90 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+
+/**
+ * Theme-colored outlined input. The value always keeps [ink]; on failing grounds only, an
+ * underlay stroke is drawn behind the same glyphs. It uses Material's outlined decoration so
+ * focus, labels, placeholders, semantics and input behavior remain native.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ThemeOutlinedTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    ink: Color,
+    background: Color,
+    modifier: Modifier = Modifier,
+    chosenOutline: Color? = null,
+    backgroundsForOutline: List<Color> = emptyList(),
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    label: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val style = MaterialTheme.typography.bodyLarge.copy(color = ink)
+    val grounds = listOf(background) + backgroundsForOutline
+    val outline = themeTextOutlineColorMulti(ink, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor)
+    val strokeWidthPx = with(LocalDensity.current) { themeTextOutlineWidthDp(style.fontSize.value).dp.toPx() }
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = ink,
+        unfocusedTextColor = ink,
+        cursorColor = ink,
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = style,
+        cursorBrush = SolidColor(ink),
+        interactionSource = interactionSource,
+        singleLine = singleLine,
+        maxLines = maxLines,
+        decorationBox = { innerTextField ->
+            OutlinedTextFieldDefaults.DecorationBox(
+                value = value,
+                innerTextField = {
+                    Box {
+                        if (outline != null && value.isNotEmpty()) {
+                            Text(
+                                text = value,
+                                modifier = Modifier.clearAndSetSemantics { },
+                                style = style.copy(color = outline, drawStyle = Stroke(width = strokeWidthPx, join = StrokeJoin.Round)),
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+                enabled = enabled,
+                singleLine = singleLine,
+                visualTransformation = VisualTransformation.None,
+                interactionSource = interactionSource,
+                isError = false,
+                label = label,
+                placeholder = placeholder,
+                colors = colors,
+                container = {
+                    OutlinedTextFieldDefaults.ContainerBox(
+                        enabled = enabled,
+                        isError = false,
+                        interactionSource = interactionSource,
+                        colors = colors,
+                        shape = OutlinedTextFieldDefaults.shape,
+                    )
+                },
+            )
+        },
+    )
+}
 
 /**
  * 2.5.1.5: text for surfaces OUTSIDE notes (home title, timeline/group headers, theme preview

@@ -49,6 +49,10 @@ data class CangxiaPaletteOption(
     /** 2.5.1.5 自定义主题: the writer's chosen outline colour for theme text (null = automatic:
      *  a dark outline on a light ground, a light outline on a dark ground). */
     val outlineColor: Color? = null,
+    /** 2.5.1.8 自定义主题卡片颜色: the writer's chosen card face colour (custom themes only);
+     *  null = the base paper. Consumed only through [themeCardSurfaceColor], so home cards,
+     *  Moments, table rows and the editor preview all share the one field. */
+    val cardColor: Color? = null,
 )
 
 /**
@@ -321,9 +325,12 @@ fun readableInk(chosen: Color, background: Color, light: Color = Color(0xFFFBFAF
  * outline is black on light backgrounds and white on dark ones (whichever of black/white contrasts
  * more with the background; the crossover is a background luminance of about 0.179).
  */
-fun iconOutlineColor(foreground: Color, background: Color): Color? {
+fun iconOutlineColor(foreground: Color, background: Color, chosen: Color? = null): Color? {
     val bg = background.copy(alpha = 1f)
     if (contrastRatio(foreground.copy(alpha = 1f), bg) >= READABLE_CONTRAST_MIN) return null
+    // 2.5.1.8: a writer-chosen outline colour wins (same rule as theme text); the icon's own
+    // colour is still never changed — [chosen] only colours the thin underlay copies.
+    chosen?.let { return it.copy(alpha = 1f) }
     val black = Color.Black
     val white = Color.White
     return if (contrastRatio(black, bg) >= contrastRatio(white, bg)) black else white
@@ -352,10 +359,16 @@ fun glassWashAlpha(intensity: Float): Float = .10f + .35f * intensity.coerceIn(0
 /** 2.5.1.5: a card's fill colour for [palette]'s chosen material. TRANSPARENT is fully clear
  *  (lettering floats on the backdrop, at most the card border may show); GLASS is the paper at
  *  [glassFillAlpha]; SOLID is the paper exactly as before this version. */
-fun themeCardSurfaceColor(palette: CangxiaPaletteOption): Color = when (palette.card.effectiveMaterial) {
-    ThemeCardMaterial.GLASS -> palette.paper.copy(alpha = glassFillAlpha(palette.glassIntensity))
-    ThemeCardMaterial.TRANSPARENT -> Color.Transparent
-    ThemeCardMaterial.SOLID -> palette.paper
+fun themeCardSurfaceColor(palette: CangxiaPaletteOption): Color {
+    // 2.5.1.8: a custom theme's chosen card colour replaces the base paper as the card face
+    // (glass tints with it at the shared alpha; transparent stays clear). This one function is
+    // the single surface resolution for every card view, so no view can drift onto its own fill.
+    val face = palette.cardColor ?: palette.paper
+    return when (palette.card.effectiveMaterial) {
+        ThemeCardMaterial.GLASS -> face.copy(alpha = glassFillAlpha(palette.glassIntensity))
+        ThemeCardMaterial.TRANSPARENT -> Color.Transparent
+        ThemeCardMaterial.SOLID -> face
+    }
 }
 
 /** [foreground] composited over opaque [background] (both read as opaque colours). */
@@ -393,6 +406,13 @@ fun themeTextOutlineColor(foreground: Color, background: Color, chosen: Color? =
     val light = Color(0xFFFBFAF6)
     return if (contrastRatio(dark, bg) >= contrastRatio(light, bg)) dark else light
 }
+
+/**
+ * 2.5.1.8: input text always keeps the selected theme ink. Readability is handled separately
+ * by drawing a thin outline under the glyphs when [themeTextOutlineColor] returns a colour;
+ * a low-contrast outline must never replace the glyph fill.
+ */
+fun themeFieldTextColor(ink: Color, ground: Color, chosenOutline: Color? = null): Color = ink
 
 /**
  * 2.5.1.6: multi-ground judgement — text over a picture/bottom layer can sit on several very
@@ -455,6 +475,45 @@ fun readingCardTextColor(fontColorHex: String, paperTextColor: Color, readingGro
         }
     }
     return readableInk(selected, readingGround)
+}
+
+/**
+ * 2.5.1.8: the one home-card resolution shared by the list card and the Moments card (the
+ * big card keeps its own plain-paper gating, which predates this). Surface: a plain-paper
+ * letter on a themed palette, or any non-photo letter under an explicitly picked material,
+ * takes [themeCardSurfaceColor]; every other letter keeps its own paper colour. Content ink:
+ * the note's reading colour ([readingCardTextColor], or the photo palette when the letter has
+ * a picture) — never the theme ink. Meta ink (dates, author line): the literal theme ink on
+ * the themed path, the paper's own text colour elsewhere; callers judge/out-line it against
+ * the composited grounds. [plainThemed] is the plain-paper half of the surface gate alone.
+ */
+data class HomeCardColors(
+    val surface: Color,
+    val contentInk: Color,
+    val metaInk: Color,
+    val themedSurface: Boolean,
+    val plainThemed: Boolean,
+)
+
+fun homeCardColors(
+    palette: CangxiaPaletteOption,
+    backgroundKey: String,
+    noteSurface: Color,
+    paperText: Color,
+    fontColorHex: String,
+    photoText: Color?,
+): HomeCardColors {
+    val hasPhoto = photoText != null
+    val plainThemed = palette.card.onAccent != null && !hasPhoto && backgroundKey == "paper"
+    val explicitSurface = palette.card.material != null && !hasPhoto
+    val themed = plainThemed || explicitSurface
+    return HomeCardColors(
+        surface = if (themed) themeCardSurfaceColor(palette) else noteSurface,
+        contentInk = photoText ?: readingCardTextColor(fontColorHex, paperText, noteSurface),
+        metaInk = photoText ?: if (themed) palette.ink else paperText,
+        themedSurface = themed,
+        plainThemed = plainThemed,
+    )
 }
 
 /**

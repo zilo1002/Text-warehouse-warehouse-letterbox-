@@ -10,7 +10,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * 2.5.1.7 碎碎念（评论）：挂在某篇笔记下，只在朋友圈视图显示。
+ * 2.5.1.7 碎碎念（评论）：挂在某篇笔记下，在朋友圈视图编辑，并在朋友圈与单篇阅读页显示。
  * [mediaPath] 是应用 media 目录内的文件名（复制进来，绝不存外部 uri），
  * [mediaKind] 为 photo / gif / video，空 = 纯文字；可文字与媒体并存，也可只有媒体。
  */
@@ -54,8 +54,11 @@ interface NoteCommentDao {
     suspend fun deleteByNote(noteId: Long)
 }
 
-/** Pure grouping used by the Moments view (comments only ever render there). */
+/** Pure grouping used by the Moments and single-note reading views. */
 object CommentGroups {
     fun byNote(comments: List<NoteComment>): Map<Long, List<NoteComment>> =
         comments.groupBy { it.noteId }.mapValues { (_, list) -> list.sortedWith(compareBy({ it.createdAt }, { it.id })) }
+
+    fun forNote(comments: List<NoteComment>, noteId: Long): List<NoteComment> =
+        byNote(comments)[noteId].orEmpty()
 }

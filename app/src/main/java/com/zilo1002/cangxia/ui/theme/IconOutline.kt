@@ -29,8 +29,10 @@ fun OutlinedThemeIcon(
     tint: Color,
     background: Color,
     modifier: Modifier = Modifier.size(24.dp),
+    // 2.5.1.8: the writer-chosen outline colour (persisted in the theme); null = automatic.
+    chosenOutline: Color? = null,
 ) {
-    val outline = iconOutlineColor(tint, background)
+    val outline = iconOutlineColor(tint, background, chosenOutline)
     Box(modifier) {
         if (outline != null) {
             val step = with(LocalDensity.current) { ICON_OUTLINE_STEP_DP.dp.roundToPx() }

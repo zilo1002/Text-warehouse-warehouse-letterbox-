@@ -65,6 +65,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.homeCardColors
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.UserTheme
@@ -205,31 +206,28 @@ internal fun NoteCard(
     // 2.0.5 主题: a plain-paper letter takes the theme's card colour; a letter's own colour or picture stays.
     val palette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
     val style = palette.card
-    val themedPaper = style.onAccent != null && photo == null && note.backgroundKey == "paper"
-    // 2.5.1.6: an explicitly picked card material applies to every non-photo card (the writer's
-    // pick in the theme editor must visibly change all cards, not only plain-paper ones), while
-    // legacy archives without a pick (material == null) keep the old gating exactly. Photo cards
-    // always keep their own picture/palette. Meta lettering follows the surface it sits on.
-    val explicitSurface = palette.card.material != null && photo == null
+    // 2.5.1.8: surface + content/meta ink resolve through the one shared home-card resolver
+    // (homeCardColors) — the identical gating this card had inline since 2.5.1.5/2.5.1.6
+    // (plain-paper themed path, explicit-material path, own paper / photo otherwise; content
+    // mirrors the reading colour, meta follows the surface). Moments cards resolve through
+    // the same function, so the two views cannot drift onto different colours again.
+    val colors = homeCardColors(palette, note.backgroundKey, noteSurfaceColor, paperTextColor, note.fontColorHex, photo?.palette?.text)
     // 2.4.9.7 方案 A: 纸笺极简 + plain paper -> borderless list row (title + date, one-line summary, thin divider). Own-colour / photo letters keep their card look.
-    val paperMinimalRow = palette.isPaperMinimal && themedPaper
-    // 2.5.1.5: a plain-paper letter takes the theme's chosen card fill (实色 / 毛玻璃 / 透明);
-    // a letter's own colour or picture still wins. Built-ins resolve through the same helper
-    // (frosted stays glass), so their look is unchanged apart from the shared glass alpha.
-    val surface = if (themedPaper || explicitSurface) themeCardSurfaceColor(palette) else noteSurfaceColor
+    val paperMinimalRow = palette.isPaperMinimal && colors.plainThemed
+    val surface = colors.surface
     // 2.5.1.5 outline ground: what is actually visible behind this card's theme lettering — the
     // card fill composited over the home backdrop (+ user picture at its transparency). Null
     // off the themed path, where the letter's own paper/photo keeps governing its text.
     // 2.5.1.6: judged against EVERY backdrop ground (picture average + light/dark extremes,
     // frosted wash included) composited under this card's fill — the average alone let white
     // lettering vanish on a light corner of a dark photo.
-    val themedCardGrounds: List<Color>? = if (themedPaper || explicitSurface) {
+    val themedCardGrounds: List<Color>? = if (colors.themedSurface) {
         UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(surface, it) }
     } else null
-    val noteTextColor = photo?.palette?.text ?: if (themedPaper || explicitSurface) palette.ink else paperTextColor
+    val noteTextColor = colors.metaInk
     // 2.5.1.5 纠正口径: 标题/正文预览镜像该篇阅读字体与有效色(不跟主题、无主题描边); dates/tags/meta 仍走 noteTextColor。照片背景篇阅读页用照片调色,卡片沿用照片 palette 字色。
     val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
-    val contentTextColor = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperTextColor, noteSurfaceColor)
+    val contentTextColor = colors.contentInk
     val shape = RoundedCornerShape(style.cornerDp.dp)
     val highlightStyle = SpanStyle(background = CangxiaAccent.copy(alpha = .38f), fontWeight = FontWeight.Bold)
     val titleText = remember(note.title, searchTerms) {

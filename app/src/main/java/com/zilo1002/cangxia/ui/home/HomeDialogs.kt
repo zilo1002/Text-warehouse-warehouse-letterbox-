@@ -513,14 +513,14 @@ internal fun ExportBackupDialog(
     var selected by remember { mutableStateOf(notes.map { it.id }.toSet()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(if (step == 0) R.string.export_choose_files else R.string.export_format_title)) },
+        title = { ThemeText(tr(if (step == 0) R.string.export_choose_files else R.string.export_format_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 if (step == 0) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.export_selected_count, selected.size), modifier = Modifier.weight(1f), color = CangxiaMuted)
-                        TextButton(onClick = { selected = notes.map { it.id }.toSet() }) { ThemeText(tr(R.string.export_all)) }
-                        TextButton(onClick = { selected = emptySet() }) { ThemeText(tr(R.string.deselect_all)) }
+                        ThemeText(tr(R.string.export_selected_count, selected.size), modifier = Modifier.weight(1f), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        TextButton(onClick = { selected = notes.map { it.id }.toSet() }) { ThemeText(tr(R.string.export_all), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                        TextButton(onClick = { selected = emptySet() }) { ThemeText(tr(R.string.deselect_all), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                     }
                     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                         items(notes, key = { it.id }) { note ->
@@ -537,23 +537,24 @@ internal fun ExportBackupDialog(
                                 ThemeText(
                                     note.title.ifBlank { formatDateTime(note.createdAt) },
                                     modifier = Modifier.weight(1f), maxLines = 1,
+                                    backgroundForOutline = MaterialTheme.colorScheme.surface,
                                 )
                             }
                         }
                     }
                 } else {
-                    TextButton(onClick = { onExport(selected, "zip") }, modifier = Modifier.fillMaxWidth()) { ThemeText("Zip") }
-                    TextButton(onClick = { onExport(selected, "pdf") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_pdf)) }
-                    TextButton(onClick = { onExport(selected, "epub") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_epub)) }
+                    TextButton(onClick = { onExport(selected, "zip") }, modifier = Modifier.fillMaxWidth()) { ThemeText("Zip", backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    TextButton(onClick = { onExport(selected, "pdf") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_pdf), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    TextButton(onClick = { onExport(selected, "epub") }, modifier = Modifier.fillMaxWidth()) { ThemeText(tr(R.string.export_epub), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 }
             }
         },
         confirmButton = {
             if (step == 0) {
-                TextButton(onClick = { step = 1 }, enabled = selected.isNotEmpty()) { ThemeText(tr(R.string.export_format_title)) }
+                TextButton(onClick = { step = 1 }, enabled = selected.isNotEmpty()) { ThemeText(tr(R.string.export_format_title), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -568,18 +569,18 @@ internal fun WarehouseNameDialog(
     var name by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(title) },
+        title = { ThemeText(title, backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
-                label = { ThemeText(tr(R.string.warehouse_name_hint)) },
+                label = { ThemeText(tr(R.string.warehouse_name_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { ThemeText(tr(R.string.save)) }
+            TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -592,10 +593,10 @@ internal fun WarehouseDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.warehouse_delete_title)) },
-        text = { ThemeText(body, color = CangxiaMuted) },
-        confirmButton = { TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+        title = { ThemeText(tr(R.string.warehouse_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = { ThemeText(body, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        confirmButton = { TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 
@@ -609,7 +610,7 @@ internal fun WarehouseMoveDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.warehouse_move_title, count)) },
+        title = { ThemeText(tr(R.string.warehouse_move_title, count), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                 items(targets, key = { it.first }) { (id, label) ->
@@ -617,13 +618,13 @@ internal fun WarehouseMoveDialog(
                         Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 10.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ThemeText(label, modifier = Modifier.weight(1f))
+                        ThemeText(label, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     }
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
 }
 

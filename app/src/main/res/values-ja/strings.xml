@@ -1221,6 +1221,9 @@
     <string name="user_theme_card_solid">単色</string>
     <string name="user_theme_card_glass">ガラス</string>
     <string name="user_theme_card_transparent">透明</string>
+    <string name="user_theme_card_color">カードの色</string>
+    <string name="user_theme_card_color_hint">ホーム、モーメンツ、表のカードで共通です。実色はそのまま、ガラスはその色で調色します。未設定なら基本の紙色に従います。</string>
+    <string name="user_theme_card_follow_base">基本の紙色に従う</string>
     <string name="user_theme_outline">輪郭の色</string>
     <string name="user_theme_outline_hint">テーマ文字が実際の背景で読みにくいときだけ輪郭を描きます。未選択の場合は背景に合わせて自動で濃淡が変わります。ノート内の文字には影響しません。</string>
     <string name="user_theme_outline_auto">自動（背景に合わせる）</string>
@@ -1450,6 +1453,7 @@
     <string name="comment_send">送信</string>
     <string name="comment_add_media">画像や動画を追加</string>
     <string name="comment_delete">コメントを削除</string>
+    <string name="comment_media_failed">添付ファイルを保存できなかったため、投稿されませんでした。もう一度送信するか、添付を取り除いてください。</string>
     <string name="moments_empty">まだ投稿がありません</string>
     <string name="export_choose_files">書き出すファイルを選択</string>
     <string name="export_all">すべて書き出す</string>
@@ -1476,4 +1480,5 @@
     <string name="app_lock_save_questions">質問を保存</string>
     <string name="night_mode">ナイトモード</string>
     <string name="night_mode_hint">眠りやすい暖かい暗さ</string>
+    <string name="comment_sending">送信中…</string>
 </resources>

@@ -44,6 +44,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 
 /**
  * Tag editor: a "#" input row (TextField + add button) above a FlowRow
@@ -94,11 +96,15 @@ fun TagEditor(
                 modifier = Modifier.weight(1f),
             )
             Spacer(modifier = Modifier.width(8.dp))
+            // 2.5.1.8: 标签「+」在米白编辑底上时主题墨字形可能看不见 (真机截图圈出), 只在实际底色
+            // 对比不足时给它加用户自选色的细描边, 图标原色形状不变、对比够时不加。
             IconButton(onClick = { addTag() }) {
-                Icon(
+                OutlinedThemeIcon(
                     Icons.Default.Add,
                     contentDescription = stringResource(R.string.m2_tag_add),
                     tint = CangxiaInk,
+                    background = CangxiaPaper,
+                    chosenOutline = CangxiaPalettes.current.outlineColor,
                 )
             }
         }

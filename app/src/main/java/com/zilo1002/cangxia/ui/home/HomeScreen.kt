@@ -1082,7 +1082,8 @@ fun HomeScreen(
                 selectedIds = selectedNoteIds,
                 onClick = ::handleNoteClick,
                 onLongClick = { startSelection(it.id) },
-                onAddComment = { noteId, text, uri -> scope.launch { viewModel.addComment(noteId, text, uri) } },
+                // 2.5.1.8: 直接把挂起的发送交给朋友圈行内处理 (落库结果决定清草稿/提示失败)。
+                onAddComment = { noteId, text, uri -> viewModel.addComment(noteId, text, uri) },
                 onDeleteComment = { scope.launch { viewModel.deleteComment(it) } },
                 modifier = Modifier.padding(padding),
             )

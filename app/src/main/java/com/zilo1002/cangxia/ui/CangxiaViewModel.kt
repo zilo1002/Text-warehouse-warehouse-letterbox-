@@ -442,19 +442,23 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     /** 笔记跨仓移动: ownership only (see repository). */
     suspend fun moveNotes(ids: Collection<Long>, warehouseId: Long) = repository.moveNotesToWarehouse(ids, warehouseId)
 
-    /** Add a 碎碎念 under a note; media is copied into app storage first (never an external uri). */
-    suspend fun addComment(noteId: Long, text: String, mediaUri: Uri? = null) {
+    /**
+     * Add a 碎碎念 under a note; media is copied into app storage first (never an external uri).
+     * 2.5.1.8: returns false when a picked attachment could not be copied in — then NOTHING is
+     * stored (no empty-path record masquerading as sent media, and no silent text-only record);
+     * the caller keeps the draft and tells the writer it failed.
+     */
+    suspend fun addComment(noteId: Long, text: String, mediaUri: Uri? = null): Boolean {
         var path = ""
         var kind = ""
         if (mediaUri != null) {
             val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(getApplication<Application>(), mediaUri) }
-            if (copied != null) {
-                path = copied
-                val mime = getApplication<Application>().contentResolver.getType(mediaUri).orEmpty()
-                kind = MediaKinds.kindForPicked(mime, copied)
-            }
+            path = commentInsertPath(mediaRequested = true, copiedPath = copied) ?: return false
+            val mime = getApplication<Application>().contentResolver.getType(mediaUri).orEmpty()
+            kind = MediaKinds.kindForPicked(mime, path)
         }
         repository.addComment(noteId, text, path, kind)
+        return true
     }
 
     suspend fun deleteComment(id: Long) {
@@ -491,3 +495,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         return result
     }
 }
+
+/**
+ * 2.5.1.8 评论落库的纯判定 (可单测): 没有附件时路径为空串; 请求了附件时只有复制成功的文件名
+ * 才能落库, 复制失败返回 null 表示整条不落库——绝不存空路径假装媒体已发送, 也不静默只存文字。
+ */
+internal fun commentInsertPath(mediaRequested: Boolean, copiedPath: String?): String? =
+    if (!mediaRequested) "" else copiedPath?.takeIf { it.isNotBlank() }

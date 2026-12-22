@@ -58,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -86,6 +88,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,6 +112,9 @@ import com.zilo1002.cangxia.ui.editor.features.displayName
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
+import com.zilo1002.cangxia.ui.theme.themeFieldTextColor
 import com.zilo1002.cangxia.util.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -710,11 +718,11 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onCancel) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
+                    OutlinedThemeIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
-                ThemeText(tr(R.string.splash_crop), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                ThemeText(tr(R.string.splash_crop), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 IconButton(onClick = { save() }) {
-                    Icon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk)
+                    OutlinedThemeIcon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
             }
             // 2.4.8.1: no canvas-coloured rectangle around the frame any more - the workspace is the
@@ -908,17 +916,27 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         )
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // 2.5.1.8 开屏设置页闪一下: 窗口首帧底色与页面底对齐 (默认窗口白底会在内容画上前闪一帧),
+        // 并把下方预览区固定为同高舞台 (见 BoxWithConstraints), 两处一起消除进页时的闪烁。
+        val settingsView = LocalView.current
+        SideEffect {
+            runCatching {
+                (settingsView.parent as? DialogWindowProvider)?.window?.setBackgroundDrawable(
+                    android.graphics.drawable.ColorDrawable(CangxiaBackground.toArgb())
+                )
+            }
+        }
         Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
+                    OutlinedThemeIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
-                ThemeText(tr(R.string.splash_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                ThemeText(tr(R.string.splash_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 IconButton(onClick = { SplashStore.save(context, cfg); onDismiss() }) {
-                    Icon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk)
+                    OutlinedThemeIcon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
             }
             Column(
@@ -928,7 +946,9 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 // a picture the preview area is exactly its frame box (at most 300dp tall), so no
                 // canvas shows above/below or at the sides of the picture at scale 1. Empty/video
                 // keep the old 300dp area.
-                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                // 2.5.1.8: 舞台恒为 300dp 高 — 图片解码前(空盒)与解码后(图片框)占同一块地,
+                // 内容不再上下跳一帧 (此前两分支高度不同, 进页会闪/跳一下)。
+                BoxWithConstraints(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
                     val bmp = if (cfg.type == "image") previewPicture else null
                     if (bmp != null) {
                         val pCanvas = rememberSplashCanvasAspect(cfg)
@@ -1066,11 +1086,14 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    CustomFontColor(currentColorHex = cfg.bgColor, onColor = { cfg = cfg.copy(bgColor = it) })
+                    CustomFontColor(currentColorHex = cfg.bgColor, onColor = { cfg = cfg.copy(bgColor = it) }, ground = CangxiaBackground)
                     ThemeText(tr(R.string.splash_bg_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
                 }
+                // 2.5.1.8: 输入值走主题墨色; 在浅页面底上看不见时才换自选描边色 (等价细描边), 不写死深色。
+                val splashFieldInk = themeFieldTextColor(CangxiaInk, CangxiaBackground, CangxiaPalettes.current.outlineColor)
                 OutlinedTextField(
                     value = cfg.text, onValueChange = { cfg = cfg.copy(text = it.replace('\n', ' ').take(SplashConfig.MAX_TEXT)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = splashFieldInk, unfocusedTextColor = splashFieldInk, cursorColor = splashFieldInk),
                     label = { ThemeText(tr(R.string.splash_text), backgroundForOutline = CangxiaBackground) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     trailingIcon = { if (cfg.text.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(text = "") }) { ThemeText(tr(R.string.splash_text_clear), backgroundForOutline = CangxiaBackground) } },
                 )

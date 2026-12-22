@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 
 import com.zilo1002.cangxia.util.tr
 
@@ -280,7 +281,14 @@ fun FontPanel(
 
 /** The custom-colour swatch (a colour wheel, or the chosen colour when it is not a preset) and its HSV editor. */
 @Composable
-internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit, custom: Boolean = !isPresetFontColor(currentColorHex)) {
+internal fun CustomFontColor(
+    currentColorHex: String,
+    onColor: (String) -> Unit,
+    custom: Boolean = !isPresetFontColor(currentColorHex),
+    // 2.5.1.8: the ground this sits on (default the editor paper); the 「自定义」 label is judged
+    // against it so a pale theme ink gains its outline on e.g. the splash page's light ground.
+    ground: androidx.compose.ui.graphics.Color = CangxiaPaper,
+) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val currentColor = remember(currentColorHex) {
         runCatching { Color(AndroidColor.parseColor(currentColorHex)) }.getOrDefault(Color(0xFF1F1E1D))
@@ -320,7 +328,9 @@ internal fun CustomFontColor(currentColorHex: String, onColor: (String) -> Unit,
             fontSize = 14.sp,
             color = CangxiaInk,
             modifier = Modifier.clickable { open = !open },
-        backgroundForOutline = CangxiaPaper,)
+            backgroundForOutline = ground,
+            chosenOutline = CangxiaPalettes.current.outlineColor,
+        )
     }
     if (!open) return
     // Sliders keep their own state while open, so dragging saturation to 0 does not lose the hue.

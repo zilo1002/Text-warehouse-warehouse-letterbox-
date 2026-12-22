@@ -58,6 +58,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import com.zilo1002.cangxia.ui.adaptive.readableWidth
+import com.zilo1002.cangxia.ui.home.MomentCommentRow
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -230,6 +231,8 @@ fun PreviewScreen(
     // 2.0.8: the first tick after opening keeps one history version of the letter before it.
     var tickedSinceOpen by remember { mutableStateOf(false) }
     var attachments by remember(noteId) { mutableStateOf(seedAttachmentsFor(noteId, viewModel.allAttachments.value)) }
+    val allComments by viewModel.allComments.collectAsState()
+    val readerComments = remember(noteId, allComments) { com.zilo1002.cangxia.data.CommentGroups.forNote(allComments, noteId) }
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1069,6 +1072,27 @@ fun PreviewScreen(
         }
     }
 
+    @Composable
+    fun readerCommentsContent() {
+        // Comments belong to this note and follow its full reader content; NoteLock's gate above
+        // prevents this section from composing until a locked note is unlocked.
+        if (readerComments.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            androidx.compose.material3.HorizontalDivider(color = CangxiaBorder.copy(alpha = .65f), thickness = .7.dp)
+            readerComments.forEach { comment ->
+                MomentCommentRow(
+                    comment = comment,
+                    ink = effectiveTextColor,
+                    muted = hintColor,
+                    backgroundsForOutline = listOf(pageBackground),
+                    chosenOutline = null,
+                    onDelete = {},
+                    showDelete = false,
+                )
+            }
+        }
+    }
+
     /** One clipped page of [plainContent]: the full column shifted so page [index] fills the paged viewport.
      *  2.4.9.2 root cause of the covered-text/blank-page reports: wrapContentHeight defaults to
      *  CenterVertically alignment and its reported height is coerced to the incoming (one-page)
@@ -1086,7 +1110,12 @@ fun PreviewScreen(
                     .offset { IntOffset(xPx, yPx - index * pageHeightPx) }
                     .onGloballyPositioned { if (primary) primarySliceTopY = it.positionInRoot().y }
                     .onSizeChanged { if (primary) readerTotalHeightPx = it.height }
-            ) { plainContent(primary) }
+            ) {
+                Column(Modifier.fillMaxWidth()) {
+                    plainContent(primary)
+                    readerCommentsContent()
+                }
+            }
         }
     }
 
@@ -1507,6 +1536,7 @@ fun PreviewScreen(
                 } else {
                 plainContent(true)
                 }
+                readerCommentsContent()
                 Spacer(modifier = Modifier.height(24.dp))
                 Spacer(Modifier.navigationBarsPadding())
             }

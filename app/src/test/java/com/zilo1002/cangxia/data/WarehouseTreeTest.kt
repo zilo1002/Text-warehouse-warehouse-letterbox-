@@ -50,6 +50,19 @@ class WarehouseTreeTest {
         assertEquals(emptyList<Long>(), WarehouseTree.noteIdsInSubtree(notes, all, 0))
     }
 
+    @Test fun readerCommentsSelectOnlyThisNoteInChronologicalOrder() {
+        val comments = listOf(
+            NoteComment(id = 4, noteId = 9, text = "later", createdAt = 200),
+            NoteComment(id = 2, noteId = 8, text = "other", createdAt = 100),
+            NoteComment(id = 3, noteId = 9, text = "same time higher id", createdAt = 100),
+            NoteComment(id = 1, noteId = 9, text = "first", createdAt = 100),
+        )
+        val selected = CommentGroups.forNote(comments, 9)
+        assertEquals(listOf("first", "same time higher id", "later"), selected.map { it.text })
+        assertEquals(listOf(100L, 100L, 200L), selected.map { it.createdAt })
+        assertTrue(CommentGroups.forNote(comments, 99).isEmpty())
+    }
+
     @Test fun commentsGroupByNoteSortedByTimeThenId() {
         val comments = listOf(
             NoteComment(id = 5, noteId = 7, text = "晚", createdAt = 300),

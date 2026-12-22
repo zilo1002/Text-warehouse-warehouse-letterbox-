@@ -14,7 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,7 +34,9 @@ import com.zilo1002.cangxia.data.NoteLock
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.ThemeOutlinedTextField
 import com.zilo1002.cangxia.util.tr
 
 /**
@@ -98,11 +100,13 @@ fun AppLockGate(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                         backgroundForOutline = CangxiaBackground,
                     )
-                    OutlinedTextField(
+                    ThemeOutlinedTextField(
                         value = answers[index],
                         onValueChange = { v -> answers = answers.toMutableList().also { it[index] = v } },
-                        label = { ThemeText(tr(R.string.app_lock_answer_hint), backgroundForOutline = CangxiaBackground) },
-                        singleLine = true,
+                        ink = CangxiaInk,
+                        background = CangxiaBackground,
+                        chosenOutline = CangxiaPalettes.current.outlineColor,
+                        label = { ThemeText(tr(R.string.app_lock_answer_hint), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     )
                 }
@@ -118,7 +122,7 @@ fun AppLockGate(
                     val ok = questions.indices.all { AppLockCrypto.verifyAnswer(questions[it].answerHash, answers[it]) }
                     if (ok) { verified = true; wrongAnswer = false } else wrongAnswer = true
                 }) {
-                    ThemeText(tr(R.string.app_lock_reset), backgroundForOutline = androidx.compose.ui.graphics.Color.Transparent)
+                    ThemeText(tr(R.string.app_lock_reset), backgroundForOutline = MaterialTheme.colorScheme.primary)
                 }
             } else {
                 ThemeText(
@@ -170,15 +174,15 @@ fun AppLockSettingsDialog(
     while (answerTexts.size < 3) answerTexts = answerTexts + ""
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.app_lock_title)) },
+        title = { ThemeText(tr(R.string.app_lock_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (phase) {
                     "pattern" -> {
-                        ThemeText(tr(if (pendingDots == null) R.string.app_lock_draw_new else R.string.app_lock_draw_again), color = CangxiaMuted)
+                        ThemeText(tr(if (pendingDots == null) R.string.app_lock_draw_new else R.string.app_lock_draw_again), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         if (patternError) {
                             Spacer(Modifier.height(6.dp))
-                            ThemeText(tr(R.string.app_lock_pattern_too_short), color = CangxiaInk)
+                            ThemeText(tr(R.string.app_lock_pattern_too_short), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                         Spacer(Modifier.height(10.dp))
                         PatternPad(error = patternError, onDone = { dots ->
@@ -196,53 +200,59 @@ fun AppLockSettingsDialog(
                         })
                     }
                     "questions" -> {
-                        ThemeText(tr(R.string.app_lock_no_questions_warning), color = CangxiaMuted)
+                        ThemeText(tr(R.string.app_lock_no_questions_warning), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         for (i in 0 until 3) {
                             Spacer(Modifier.height(10.dp))
-                            ThemeText(tr(R.string.app_lock_question_label, i + 1), color = CangxiaInk)
-                            OutlinedTextField(
+                            ThemeText(tr(R.string.app_lock_question_label, i + 1), color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor)
+                            ThemeOutlinedTextField(
                                 value = questionTexts[i],
                                 onValueChange = { v -> questionTexts = questionTexts.toMutableList().also { it[i] = v } },
-                                singleLine = true, modifier = Modifier.fillMaxWidth(),
+                                ink = CangxiaInk,
+                                background = MaterialTheme.colorScheme.surface,
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                                modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
+                            ThemeOutlinedTextField(
                                 value = answerTexts[i],
                                 onValueChange = { v -> answerTexts = answerTexts.toMutableList().also { it[i] = v } },
-                                label = { ThemeText(tr(R.string.app_lock_answer_hint)) },
-                                singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                ink = CangxiaInk,
+                                background = MaterialTheme.colorScheme.surface,
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                                label = { ThemeText(tr(R.string.app_lock_answer_hint), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                             )
                         }
                         if (savedHint) {
                             Spacer(Modifier.height(8.dp))
-                            ThemeText(tr(R.string.app_lock_questions_saved), color = CangxiaMuted)
+                            ThemeText(tr(R.string.app_lock_questions_saved), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                     }
                     else -> {
                         if (!enabled) {
                             Button(onClick = { phase = "pattern" }, modifier = Modifier.fillMaxWidth()) {
-                                ThemeText(tr(R.string.app_lock_enable), backgroundForOutline = androidx.compose.ui.graphics.Color.Transparent)
+                                ThemeText(tr(R.string.app_lock_enable), backgroundForOutline = MaterialTheme.colorScheme.primary)
                             }
                         } else {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(onClick = { phase = "pattern" }, modifier = Modifier.weight(1f)) {
-                                    ThemeText(tr(R.string.app_lock_reset), backgroundForOutline = androidx.compose.ui.graphics.Color.Transparent)
+                                    ThemeText(tr(R.string.app_lock_reset), backgroundForOutline = MaterialTheme.colorScheme.primary)
                                 }
                                 Button(onClick = { phase = "questions"; savedHint = false }, modifier = Modifier.weight(1f)) {
-                                    ThemeText(tr(R.string.app_lock_questions_title), backgroundForOutline = androidx.compose.ui.graphics.Color.Transparent)
+                                    ThemeText(tr(R.string.app_lock_questions_title), backgroundForOutline = MaterialTheme.colorScheme.primary)
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
                             TextButton(onClick = { confirmRemove = true }, modifier = Modifier.fillMaxWidth()) {
-                                ThemeText(tr(R.string.app_lock_remove))
+                                ThemeText(tr(R.string.app_lock_remove), backgroundForOutline = MaterialTheme.colorScheme.surface)
                             }
                         }
                         if (questions.isEmpty()) {
                             Spacer(Modifier.height(8.dp))
-                            ThemeText(tr(R.string.app_lock_no_questions_warning), color = CangxiaMuted)
+                            ThemeText(tr(R.string.app_lock_no_questions_warning), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                         if (savedHint) {
                             Spacer(Modifier.height(8.dp))
-                            ThemeText(tr(R.string.app_lock_questions_saved), color = CangxiaMuted)
+                            ThemeText(tr(R.string.app_lock_questions_saved), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                     }
                 }
@@ -255,21 +265,21 @@ fun AppLockSettingsDialog(
                         .filter { it.first.isNotBlank() && it.second.isNotBlank() }
                     onSaveQuestions(pairs)
                     savedHint = true; phase = "menu"
-                }) { ThemeText(tr(R.string.app_lock_save_questions)) }
+                }) { ThemeText(tr(R.string.app_lock_save_questions), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.close)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.close), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { ThemeText(tr(R.string.app_lock_remove)) },
-            text = { ThemeText(tr(R.string.app_lock_title), color = CangxiaMuted) },
+            title = { ThemeText(tr(R.string.app_lock_remove), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(tr(R.string.app_lock_title), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
-                TextButton(onClick = { onClear(); confirmRemove = false; phase = "menu" }) { ThemeText(tr(R.string.remove)) }
+                TextButton(onClick = { onClear(); confirmRemove = false; phase = "menu" }) { ThemeText(tr(R.string.remove), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmRemove = false }) { ThemeText(tr(R.string.cancel)) }
+                TextButton(onClick = { confirmRemove = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
         )
     }

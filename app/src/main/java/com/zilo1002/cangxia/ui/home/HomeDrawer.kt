@@ -96,7 +96,20 @@ internal fun HomeDrawerContent(
             },
         )
         if (diaryExpanded) {
-            NavigationDrawerItem(label = { ThemeText(tr(R.string.drawer_all), backgroundForOutline = MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = selectedWarehouseId == 0L, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp))
+            // 2.5.1.8: 「全部记录」不要选中药丸/阴影块——它与父级「日记✉️」共用同一条 selected 条件时会
+            // 叠出两层 secondaryContainer 药丸; 这里只去子级这层 (selected=false, 平底), 字色仍按
+            // 是否选中该仓: 选中用墨色、未选中用 muted。父级保留它自己的展开/选中指示。
+            NavigationDrawerItem(
+                label = {
+                    ThemeText(
+                        tr(R.string.drawer_all),
+                        color = if (selectedWarehouseId == 0L) CangxiaInk else CangxiaMuted,
+                        backgroundForOutline = CangxiaBackground,
+                        chosenOutline = CangxiaPalettes.current.outlineColor,
+                    )
+                },
+                selected = false, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp),
+            )
             NavigationDrawerItem(
                 label = { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 selected = false, onClick = { onNewWarehouse(0L) }, modifier = Modifier.padding(horizontal = 12.dp),
