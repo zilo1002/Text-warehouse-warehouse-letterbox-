@@ -228,6 +228,18 @@ fun HomeScreen(
     val momentsCoverPreference = remember(preferences) { MomentsCoverPreference(preferences) }
     var momentsCoverPath by remember { mutableStateOf(momentsCoverPreference.path()) }
     var momentsCoverKind by remember { mutableStateOf(momentsCoverPreference.kind()) }
+    var momentsCoverFramePath by remember { mutableStateOf(momentsCoverPreference.framePath()) }
+    // Older saved video covers predate the persistent representative-frame cache; create it once on upgrade.
+    LaunchedEffect(momentsCoverPath, momentsCoverKind, momentsCoverFramePath) {
+        val video = momentsCoverPath
+        if (momentsCoverKind == "video" && !video.isNullOrBlank() && momentsCoverFramePath.isNullOrBlank()) {
+            val frame = withContext(Dispatchers.IO) { MomentsCoverFrame.extractAndStore(context, video) }
+            if (!frame.isNullOrBlank() && momentsCoverPath == video) {
+                momentsCoverFramePath = frame
+                momentsCoverPreference.set(video, "video", frame)
+            }
+        }
+    }
     var viewMode by rememberSaveable(stateSaver = HomeViewModeSaver) { mutableStateOf(layoutPreference.get()) }
     fun chooseViewMode(mode: String) {
         viewMode = mode
@@ -434,11 +446,15 @@ fun HomeScreen(
             val kind = if (context.contentResolver.getType(uri).orEmpty().startsWith("video/")) "video" else "photo"
             val copied = withContext(Dispatchers.IO) { com.zilo1002.cangxia.data.MediaFiles.copyUri(context, uri) }
             if (copied != null) {
+                val frame = if (kind == "video") withContext(Dispatchers.IO) { MomentsCoverFrame.extractAndStore(context, copied) } else null
                 val old = momentsCoverPath
+                val oldFrame = momentsCoverFramePath
                 momentsCoverPath = copied
                 momentsCoverKind = kind
-                momentsCoverPreference.set(copied, kind)
+                momentsCoverFramePath = frame
+                momentsCoverPreference.set(copied, kind, frame)
                 if (!old.isNullOrBlank() && old != copied) com.zilo1002.cangxia.data.MediaFiles.delete(context, old)
+                if (!oldFrame.isNullOrBlank() && oldFrame != frame) com.zilo1002.cangxia.data.MediaFiles.delete(context, oldFrame)
             } else Toast.makeText(context, tr(R.string.profile_media_failed), Toast.LENGTH_LONG).show()
         }
     }
@@ -1132,7 +1148,9 @@ fun HomeScreen(
                 avatarFileName = profileAvatarFile,
                 coverPath = momentsCoverPath,
                 coverKind = momentsCoverKind,
+                coverFramePath = momentsCoverFramePath,
                 onChangeCover = { momentsCoverLauncher.launch(arrayOf("image/*", "video/*")) },
+                onBack = { chooseViewMode(HomeViewMode.CARDS) },
                 selectedIds = selectedNoteIds,
                 onClick = ::handleNoteClick,
                 onLongClick = { startSelection(it.id) },

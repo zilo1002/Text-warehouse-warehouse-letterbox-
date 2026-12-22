@@ -339,7 +339,14 @@ internal fun SettingsDialog(
                         onValueChange = onSignatureChange,
                         singleLine = true,
                         label = { ThemeText(tr(R.string.signature_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-                        placeholder = { ThemeText(tr(R.string.feed_default_author), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                        placeholder = { ThemeText(tr(R.string.feed_default_author), color = Color(0xFF6B6761)) },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color(0xFF1F1E1D), unfocusedTextColor = Color(0xFF1F1E1D),
+                            cursorColor = Color(0xFF1F1E1D), focusedContainerColor = Color(0xFFFBFAF6),
+                            unfocusedContainerColor = Color(0xFFFBFAF6), focusedLabelColor = Color(0xFF1F1E1D),
+                            unfocusedLabelColor = Color(0xFF1F1E1D), focusedBorderColor = Color(0xFF6B6761),
+                            unfocusedBorderColor = Color(0xFF8A867F),
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(10.dp))

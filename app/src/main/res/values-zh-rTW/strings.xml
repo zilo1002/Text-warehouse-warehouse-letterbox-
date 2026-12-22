@@ -1489,4 +1489,9 @@
     <string name="profile_avatar_choose">選擇頭像照片</string>
     <string name="profile_media_failed">所選媒體儲存失敗，請重新選擇。</string>
     <string name="moments_change_cover">更換封面</string>
+    <string name="user_theme_menu_surface">選單表面</string>
+    <string name="user_theme_toolbar_surface">工具列表面</string>
+    <string name="moments_play_audio">播放聲音</string>
+    <string name="moments_mute_audio">靜音</string>
+    <string name="moments_no_audio">此影片沒有音軌</string>
 </resources>

@@ -101,15 +101,18 @@ class ProfileAvatarPreference(private val prefs: SharedPreferences) {
 class MomentsCoverPreference(private val prefs: SharedPreferences) {
     fun path(): String? = prefs.getString(PATH_KEY, null)?.takeIf { it.isNotBlank() }
     fun kind(): String = prefs.getString(KIND_KEY, "photo")?.takeIf { it == "photo" || it == "video" } ?: "photo"
-    fun set(path: String, kind: String) {
+    fun framePath(): String? = prefs.getString(FRAME_KEY, null)?.takeIf { it.isNotBlank() }
+    fun set(path: String, kind: String, framePath: String? = null) {
         require(path.isNotBlank())
         require(kind == "photo" || kind == "video")
-        prefs.edit().putString(PATH_KEY, path).putString(KIND_KEY, kind).apply()
+        prefs.edit().putString(PATH_KEY, path).putString(KIND_KEY, kind)
+            .putString(FRAME_KEY, framePath?.takeIf { kind == "video" && it.isNotBlank() }).apply()
     }
-    fun clear() { prefs.edit().remove(PATH_KEY).remove(KIND_KEY).apply() }
+    fun clear() { prefs.edit().remove(PATH_KEY).remove(KIND_KEY).remove(FRAME_KEY).apply() }
     companion object {
         const val PATH_KEY = "moments_profile_cover_path"
         const val KIND_KEY = "moments_profile_cover_kind"
+        const val FRAME_KEY = "moments_profile_cover_frame_path"
     }
 }
 

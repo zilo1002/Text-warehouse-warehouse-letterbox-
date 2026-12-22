@@ -55,6 +55,10 @@ data class CangxiaPaletteOption(
      *  null = the base paper. Consumed only through [themeCardSurfaceColor], so home cards,
      *  Moments, table rows and the editor preview all share the one field. */
     val cardColor: Color? = null,
+    /** Optional custom-theme menu styling; null values inherit the legacy card surface. */
+    val menuSurface: ThemeSurfaceOverride? = null,
+    /** Optional custom-theme toolbar styling; null values inherit the legacy card surface. */
+    val toolbarSurface: ThemeSurfaceOverride? = null,
 )
 
 /**
@@ -358,7 +362,14 @@ fun glassBlurRadiusDp(enabled: Boolean, intensity: Float): Float =
  *  frosted look itself on API < 31, a soft veil over the real blur on API 31+. */
 fun glassWashAlpha(intensity: Float): Float = .10f + .35f * intensity.coerceIn(0f, 1f)
 
-/** Shared global surface resolution for cards, menus and the editor's bottom toolbar. */
+/** Independent per-surface overrides; null fields preserve legacy base-theme rendering. */
+data class ThemeSurfaceOverride(
+    val material: ThemeCardMaterial? = null,
+    val color: Color? = null,
+    val intensity: Float? = null,
+)
+
+/** Resolved surface styling, with card styling retained as the compatibility fallback. */
 data class SharedThemeSurfaceStyle(
     val color: Color,
     val material: ThemeCardMaterial,
@@ -367,22 +378,22 @@ data class SharedThemeSurfaceStyle(
     val glassLayerBelowContent: Boolean = true,
 )
 
-fun sharedThemeSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle {
-    val material = palette.card.effectiveMaterial
-    val face = palette.cardColor ?: palette.paper
+fun sharedThemeSurfaceStyle(palette: CangxiaPaletteOption, override: ThemeSurfaceOverride? = null): SharedThemeSurfaceStyle {
+    val material = override?.material ?: palette.card.effectiveMaterial
+    val face = override?.color ?: palette.cardColor ?: palette.paper
+    val intensity = (override?.intensity ?: palette.glassIntensity).coerceIn(0f, 1f)
     val color = when (material) {
-        ThemeCardMaterial.GLASS -> face.copy(alpha = glassFillAlpha(palette.glassIntensity))
+        ThemeCardMaterial.GLASS -> face.copy(alpha = glassFillAlpha(intensity))
         ThemeCardMaterial.TRANSPARENT -> Color.Transparent
         ThemeCardMaterial.SOLID -> face
     }
-    return SharedThemeSurfaceStyle(color, material, palette.glassIntensity.coerceIn(0f, 1f))
+    return SharedThemeSurfaceStyle(color, material, intensity)
 }
 
-/** These named entry points intentionally resolve through one user-selected field and parser. */
 fun themeCardSurfaceColor(palette: CangxiaPaletteOption): Color = sharedThemeSurfaceStyle(palette).color
-fun themeMenuSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle = sharedThemeSurfaceStyle(palette)
+fun themeMenuSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle = sharedThemeSurfaceStyle(palette, palette.menuSurface)
 fun themeMenuSurfaceColor(palette: CangxiaPaletteOption): Color = themeMenuSurfaceStyle(palette).color
-fun themeEditorToolbarSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle = sharedThemeSurfaceStyle(palette)
+fun themeEditorToolbarSurfaceStyle(palette: CangxiaPaletteOption): SharedThemeSurfaceStyle = sharedThemeSurfaceStyle(palette, palette.toolbarSurface)
 fun themeEditorToolbarSurfaceColor(palette: CangxiaPaletteOption): Color = themeEditorToolbarSurfaceStyle(palette).color
 
 /** [foreground] composited over opaque [background] (both read as opaque colours). */

@@ -73,13 +73,18 @@ class HomeLayoutPreferenceTest {
         val coverName = com.zilo1002.cangxia.data.MediaFiles.saveBytes(context, byteArrayOf(4, 5, 6), "mp4")
         try {
             ProfileAvatarPreference(prefs()).set(avatarName)
-            MomentsCoverPreference(prefs()).set(coverName, "video")
+            val frameName = com.zilo1002.cangxia.data.MediaFiles.saveBytes(context, byteArrayOf(7, 8, 9), "jpg")
+            MomentsCoverPreference(prefs()).set(coverName, "video", frameName)
             val reopenedAvatar = ProfileAvatarPreference(prefs()).get()
             val reopenedCover = MomentsCoverPreference(prefs()).path()
+            val reopenedFrame = MomentsCoverPreference(prefs()).framePath()
             assertEquals(avatarName, reopenedAvatar)
             assertEquals(coverName, reopenedCover)
+            assertEquals(frameName, reopenedFrame)
             assertTrue(com.zilo1002.cangxia.data.MediaFiles.file(context, reopenedAvatar!!).isFile)
             assertTrue(com.zilo1002.cangxia.data.MediaFiles.file(context, reopenedCover!!).isFile)
+            assertTrue(com.zilo1002.cangxia.data.MediaFiles.file(context, reopenedFrame!!).isFile)
+            com.zilo1002.cangxia.data.MediaFiles.delete(context, frameName)
         } finally {
             com.zilo1002.cangxia.data.MediaFiles.delete(context, avatarName)
             com.zilo1002.cangxia.data.MediaFiles.delete(context, coverName)
@@ -98,12 +103,66 @@ class HomeLayoutPreferenceTest {
         val cover = MomentsCoverPreference(prefs())
         assertEquals(null, cover.path())
         assertEquals("photo", cover.kind())
-        cover.set("cover-video-456.mp4", "video")
+        cover.set("cover-video-456.mp4", "video", "cover-frame-456.jpg")
         assertEquals("cover-video-456.mp4", MomentsCoverPreference(prefs()).path())
         assertEquals("video", MomentsCoverPreference(prefs()).kind())
+        assertEquals("cover-frame-456.jpg", MomentsCoverPreference(prefs()).framePath())
         cover.clear()
         assertEquals(null, MomentsCoverPreference(prefs()).path())
         assertEquals("photo", MomentsCoverPreference(prefs()).kind())
+        assertEquals(null, MomentsCoverPreference(prefs()).framePath())
+    }
+
+    @Test
+    fun momentsCoverUsesStaticPreviewWhenCollapsedAndOnlyOnePlayingVideoWhenExpanded() {
+        assertEquals(MomentsCoverDisplayMode.VIDEO_STILL, momentsCoverDisplayMode("video", true, false))
+        assertEquals(MomentsCoverDisplayMode.VIDEO_PLAYING, momentsCoverDisplayMode("video", true, true))
+        assertEquals(MomentsCoverDisplayMode.PHOTO, momentsCoverDisplayMode("photo", true, false))
+        assertEquals(MomentsCoverDisplayMode.EMPTY, momentsCoverDisplayMode("video", false, true))
+        // Sound remains independent from playback: it starts muted, toggles only for a real track,
+        // toggles off immediately, and is reset when the expanded player closes.
+        assertTrue(momentsCoverAudioToggle(false, true, true)) // false -> true
+        assertFalse(momentsCoverAudioToggle(true, true, true)) // true -> false
+        assertFalse(momentsCoverAudioToggle(false, true, false)) // no track cannot unmute
+        assertFalse(momentsCoverAudioToggle(true, false, true)) // collapsed state cannot keep audio on
+        val source = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/MomentsView.kt").readText()
+        val header = source.substringAfter("private fun MomentsProfileHeader(").substringBefore("/** Two looping TextureViews")
+        assertTrue(header.contains("RenderEffect.createBlurEffect"))
+        assertTrue("keyframe backdrop is still, never a second video player", header.contains("coverFramePath?.let { MomentsCoverFrame.read(context, it) }"))
+        assertTrue("tap expands cover", header.contains(".clickable(onClick = onToggleExpand)"))
+        assertTrue("player is only composed for expanded mode", header.contains("displayMode == MomentsCoverDisplayMode.VIDEO_PLAYING ->"))
+        assertTrue("expanded playback is explicitly looping", source.contains("player.isLooping = true"))
+        // The call is intentionally formatted on separate lines; match its actual source shape.
+        val playerCalls = Regex("LoopingCoverVideo\\s*\\(\\s*coverPath!!").findAll(header).count()
+        assertEquals("only one foreground player call", 1, playerCalls)
+        assertTrue("collapsed cover is tappable", header.contains(".clickable(onClick = onToggleExpand)"))
+        assertTrue("collapsed video selects a still, never a player", source.contains("kind == \"video\" && expanded -> MomentsCoverDisplayMode.VIDEO_PLAYING"))
+        assertTrue("unexpanded video remains a static frame", source.contains("kind == \"video\" -> MomentsCoverDisplayMode.VIDEO_STILL"))
+        assertTrue(header.contains("MomentsCoverDisplayMode.VIDEO_PLAYING"))
+        assertTrue(header.contains("onToggleExpand"))
+        assertTrue(header.contains("onToggleAudio"))
+        assertTrue(source.contains("MEDIA_TRACK_TYPE_AUDIO"))
+        assertTrue(source.contains("setVolume(if (audioEnabled) 1f else 0f"))
+        assertTrue(source.contains("available.y > 0f && listState.firstVisibleItemIndex == 0"))
+        assertTrue(source.contains("fun closeCover() { coverExpanded = false; coverAudioEnabled = false"))
+        assertTrue("cover starts muted", source.contains("mutableStateOf(false)"))
+        assertTrue("closing releases the player", source.contains("runCatching { player.stop() }; runCatching { player.release() }"))
+        assertTrue("closing disables audio immediately", source.contains("fun closeCover() { coverExpanded = false; coverAudioEnabled = false"))
+        assertTrue("replacement persists a representative frame", java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText().contains("MomentsCoverFrame.extractAndStore(context, copied)"))
+    }
+
+
+    @Test
+    fun oldAndroidBlurredKeyframeProducesIndependentSameSizeBitmap() {
+        val source = android.graphics.Bitmap.createBitmap(24, 12, android.graphics.Bitmap.Config.ARGB_8888)
+        source.eraseColor(android.graphics.Color.RED)
+        source.setPixel(12, 6, android.graphics.Color.BLUE)
+        val result = MomentsCoverFrame.blurredCopy(source)
+        assertEquals(source.width, result.width)
+        assertEquals(source.height, result.height)
+        assertTrue("result must be a separately owned bitmap", source !== result)
+        result.recycle()
+        source.recycle()
     }
 
     @Test

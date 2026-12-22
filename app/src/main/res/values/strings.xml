@@ -1496,4 +1496,9 @@
     <string name="profile_avatar_choose">Choose profile photo</string>
     <string name="profile_media_failed">Unable to save the selected media. Please choose it again.</string>
     <string name="moments_change_cover">Change cover</string>
+    <string name="user_theme_menu_surface">Menu surface</string>
+    <string name="user_theme_toolbar_surface">Toolbar surface</string>
+    <string name="moments_play_audio">Play sound</string>
+    <string name="moments_mute_audio">Mute</string>
+    <string name="moments_no_audio">No audio track</string>
 </resources>

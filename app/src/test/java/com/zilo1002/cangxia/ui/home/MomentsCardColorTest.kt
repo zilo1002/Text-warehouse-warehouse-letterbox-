@@ -61,6 +61,43 @@ class MomentsCardColorTest {
     }
 
     @Test
+    fun menuAndToolbarSurfaceOverridesAreIndependentFromCardsAndPersist() {
+        val config = UserThemeConfig(
+            base = "warm", cardMaterial = "solid", cardColor = 0xFFEEEEEE.toInt(),
+            menuMaterial = "glass", menuColor = 0xFF24334A.toInt(), menuGlassIntensity = .81f,
+            toolbarMaterial = "transparent", toolbarColor = 0xFF7A3D55.toInt(), toolbarGlassIntensity = .23f,
+        )
+        assertEquals(config, UserThemeConfig.parse(config.encode()))
+        val palette = UserTheme.palette(config)
+        val card = com.zilo1002.cangxia.ui.theme.sharedThemeSurfaceStyle(palette)
+        val menu = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceStyle(palette)
+        val toolbar = com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceStyle(palette)
+        assertEquals(com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.SOLID, card.material)
+        assertEquals(Color(0xFFEEEEEE), card.color)
+        assertEquals(com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.GLASS, menu.material)
+        assertEquals(.81f, menu.glassIntensity, .001f)
+        assertEquals(Color(0xFF24334A), menu.color.copy(alpha = 1f))
+        assertEquals(com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.TRANSPARENT, toolbar.material)
+        assertEquals(.23f, toolbar.glassIntensity, .001f)
+        assertEquals(Color.Transparent, toolbar.color)
+        assertTrue(menu.glassLayerBelowContent && toolbar.glassLayerBelowContent)
+        assertFalse(menu == card || toolbar == card || menu == toolbar)
+    }
+
+    @Test
+    fun drawerLabelsUseThemeInkAndSignatureFieldIsFixedDarkOnLightGround() {
+        val drawer = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDrawer.kt").readText()
+        assertTrue(drawer.contains("color: androidx.compose.ui.graphics.Color = CangxiaInk"))
+        assertFalse(drawer.contains("color = if (selected) CangxiaInk else CangxiaMuted"))
+        val settings = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDialogs.kt").readText()
+        val field = settings.substringAfter("OutlinedTextField(\n                        value = signature").substringBefore("Spacer(Modifier.height(10.dp))")
+        assertTrue(field.contains("focusedTextColor = Color(0xFF1F1E1D)"))
+        assertTrue(field.contains("unfocusedTextColor = Color(0xFF1F1E1D)"))
+        assertTrue(field.contains("focusedContainerColor = Color(0xFFFBFAF6)"))
+        assertFalse(field.contains("CangxiaInk") || field.contains("palette.ink"))
+    }
+
+    @Test
     fun screenshotCaseContentInkMirrorsReadingNeverWhiteOnNearWhite() {
         // 截图设置: 自定义主题选了白字 (themeTextColor 白)、卡片材质实色, 笔记是默认浅纸 + 未自选字色哨兵。
         val palette = UserTheme.palette(

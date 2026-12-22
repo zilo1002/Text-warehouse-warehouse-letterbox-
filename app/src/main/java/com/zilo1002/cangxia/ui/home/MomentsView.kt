@@ -33,6 +33,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -52,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -130,6 +136,18 @@ internal class CommentSendGuard {
  * 笔记套同一张主题面、且标题正文直接用主题墨色，自定义了白字主题时白字压近白卡面看不见，
  * 同卡日期却走主题 muted 才显得一深一白。
  */
+internal enum class MomentsCoverDisplayMode { EMPTY, PHOTO, VIDEO_STILL, VIDEO_PLAYING }
+
+internal fun momentsCoverDisplayMode(kind: String, hasMedia: Boolean, expanded: Boolean): MomentsCoverDisplayMode = when {
+    !hasMedia -> MomentsCoverDisplayMode.EMPTY
+    kind == "video" && expanded -> MomentsCoverDisplayMode.VIDEO_PLAYING
+    kind == "video" -> MomentsCoverDisplayMode.VIDEO_STILL
+    else -> MomentsCoverDisplayMode.PHOTO
+}
+
+internal fun momentsCoverAudioToggle(enabled: Boolean, expanded: Boolean, hasAudioTrack: Boolean): Boolean =
+    if (expanded && hasAudioTrack) !enabled else false
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MomentsView(
@@ -141,7 +159,9 @@ internal fun MomentsView(
     avatarFileName: String? = null,
     coverPath: String? = null,
     coverKind: String = "photo",
+    coverFramePath: String? = null,
     onChangeCover: () -> Unit = {},
+    onBack: () -> Unit = {},
     selectedIds: Set<Long>,
     onClick: (Note) -> Unit,
     onLongClick: (Note) -> Unit,
@@ -155,17 +175,23 @@ internal fun MomentsView(
     val initial = remember(author) { avatarInitial(author) }
     var detailNoteId by remember { mutableStateOf<Long?>(null) }
     var coverExpanded by remember { mutableStateOf(false) }
+    var coverAudioEnabled by remember(coverPath) { mutableStateOf(false) }
+    var coverAudioTrackAvailable by remember(coverPath) { mutableStateOf<Boolean?>(null) }
     var coverDragPx by remember { mutableIntStateOf(0) }
+    fun closeCover() { coverExpanded = false; coverAudioEnabled = false; coverDragPx = 0 }
+    fun toggleCover() {
+        if (coverExpanded) closeCover() else { coverExpanded = true; coverAudioEnabled = false }
+    }
     val listState = rememberLazyListState()
     val coverPullConnection = remember(listState) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source == NestedScrollSource.UserInput && available.y > 0f && listState.firstVisibleItemIndex == 0) {
                     coverDragPx += available.y.toInt()
-                    if (coverDragPx > 28) { coverExpanded = true; coverDragPx = 0 }
+                    if (coverDragPx > 28) { coverExpanded = true; coverAudioEnabled = false; coverDragPx = 0 }
                 } else if (available.y < 0f) {
                     coverDragPx = 0
-                    if (listState.firstVisibleItemIndex == 0) coverExpanded = false
+                    if (listState.firstVisibleItemIndex == 0) closeCover()
                 }
                 return Offset.Zero // never consume; the list keeps its normal scroll/refresh gesture.
             }
@@ -173,7 +199,17 @@ internal fun MomentsView(
     }
     LazyColumn(state = listState, modifier = modifier.fillMaxSize().nestedScroll(coverPullConnection).readableWidth()) {
         item(key = "moments-profile-cover") {
-            MomentsProfileHeader(author, avatarFileName, coverPath, coverKind, onChangeCover, coverExpanded)
+            MomentsProfileHeader(
+                author, avatarFileName, coverPath, coverKind, coverFramePath, onChangeCover, onBack,
+                expanded = coverExpanded, audioEnabled = coverAudioEnabled,
+                hasAudioTrack = coverAudioTrackAvailable,
+                onToggleExpand = ::toggleCover,
+                onToggleAudio = { coverAudioEnabled = momentsCoverAudioToggle(coverAudioEnabled, coverExpanded, coverAudioTrackAvailable == true) },
+                onAudioTrackAvailabilityChange = { available ->
+                    coverAudioTrackAvailable = available
+                    if (!available) coverAudioEnabled = false
+                },
+            )
         }
         item(key = "moments-grid-selector") {
             MomentsGridSelector(selectedSlots = gridSlots, onSelect = onGridSlotsChange)
@@ -396,57 +432,120 @@ private fun MomentsProfileHeader(
     avatarFileName: String?,
     coverPath: String?,
     coverKind: String,
+    coverFramePath: String?,
     onChangeCover: () -> Unit,
+    onBack: () -> Unit,
     expanded: Boolean,
+    audioEnabled: Boolean,
+    hasAudioTrack: Boolean?,
+    onToggleExpand: () -> Unit,
+    onToggleAudio: () -> Unit,
+    onAudioTrackAvailabilityChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val coverBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind) {
-        value = if (coverPath.isNullOrBlank() || coverKind == "video") null else withContext(Dispatchers.IO) {
+    val coverBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind, coverFramePath) {
+        value = withContext(Dispatchers.IO) {
             runCatching {
-                val file = MediaFiles.file(context, coverPath)
-                if (!file.isFile) null else {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.absolutePath, bounds)
-                    var sample = 1
-                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-                    BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                when {
+                    coverPath.isNullOrBlank() -> null
+                    coverKind == "video" -> {
+                        val cached = coverFramePath?.let { MomentsCoverFrame.read(context, it) }
+                        (cached ?: MomentsCoverFrame.extractBitmap(context, coverPath))?.asImageBitmap()
+                    }
+                    else -> {
+                        val file = MediaFiles.file(context, coverPath)
+                        if (!file.isFile) null else {
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(file.absolutePath, bounds)
+                            var sample = 1
+                            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+                            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+                        }
+                    }
                 }
             }.getOrNull()
         }
     }
-    val height = if (expanded) 340.dp else 230.dp
-    Box(Modifier.fillMaxWidth().height(height)) {
-        when {
-            coverKind == "video" && !coverPath.isNullOrBlank() -> {
-                LoopingCoverVideo(coverPath, Modifier.fillMaxSize().graphicsLayer(scaleX = 1.45f, scaleY = 1.45f), blurred = true)
-                LoopingCoverVideo(coverPath, Modifier.fillMaxWidth().height(190.dp).align(Alignment.Center), blurred = false)
+    val blurredLegacyFrame by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, coverPath, coverKind, coverFramePath, expanded) {
+        value = if (Build.VERSION.SDK_INT < 31 && expanded && coverKind == "video" && !coverPath.isNullOrBlank()) {
+            withContext(Dispatchers.IO) {
+                MomentsCoverFrame.readBlurred(context, coverPath, coverFramePath)?.asImageBitmap()
             }
-            coverBitmap != null -> Image(coverBitmap!!, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else -> Box(Modifier.fillMaxSize().background(CangxiaPalettes.current.background))
+        } else null
+    }
+    val displayMode = momentsCoverDisplayMode(coverKind, !coverPath.isNullOrBlank(), expanded)
+    val mediaHeight = if (expanded) 310.dp else 230.dp
+    val totalHeight = if (expanded) 340.dp else 260.dp
+    Box(Modifier.fillMaxWidth().height(totalHeight).background(MaterialTheme.colorScheme.surface)) {
+        Box(Modifier.fillMaxWidth().height(mediaHeight).clickable(onClick = onToggleExpand)) {
+        when {
+            displayMode == MomentsCoverDisplayMode.VIDEO_PLAYING -> {
+                // A2020785: one static representative frame is the blurred backdrop; only the centered foreground video plays.
+                val backdrop = if (Build.VERSION.SDK_INT < 31) blurredLegacyFrame ?: coverBitmap else coverBitmap
+                if (backdrop != null) {
+                    Image(backdrop, contentDescription = null, modifier = Modifier.fillMaxWidth().height(mediaHeight)
+                        .graphicsLayer {
+                            scaleX = 1.45f; scaleY = 1.45f
+                            if (Build.VERSION.SDK_INT >= 31) renderEffect = android.graphics.RenderEffect.createBlurEffect(24f, 24f, android.graphics.Shader.TileMode.CLAMP).asComposeRenderEffect()
+                        }, contentScale = ContentScale.Crop)
+                }
+                LoopingCoverVideo(
+                    coverPath!!,
+                    Modifier.fillMaxWidth().height(190.dp).align(Alignment.TopCenter).padding(top = 60.dp),
+                    blurred = false, audioEnabled = audioEnabled,
+                    onAudioTrackAvailabilityChange = onAudioTrackAvailabilityChange,
+                )
+            }
+            coverBitmap != null -> Image(coverBitmap!!, contentDescription = null, modifier = Modifier.fillMaxWidth().height(mediaHeight), contentScale = ContentScale.Crop)
+            else -> Box(Modifier.fillMaxWidth().height(mediaHeight).background(CangxiaPalettes.current.background))
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .16f)))
-        Row(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, end = 150.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ProfileAvatar(author, avatarFileName, size = 58.dp)
-            Spacer(Modifier.size(12.dp))
-            ThemeText(author, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, backgroundForOutline = Color.Black.copy(alpha = .4f), chosenOutline = Color.Black)
         }
-        TextButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
-            Icon(Icons.Default.Image, contentDescription = null, tint = Color.White)
-            Spacer(Modifier.size(4.dp))
-            Text(tr(R.string.moments_change_cover), color = Color.White)
+        // The compact A2025670 state has a small white content overlap below the cover.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(30.dp).background(MaterialTheme.colorScheme.surface))
+        Box(Modifier.fillMaxWidth().height(mediaHeight).background(Color.Black.copy(alpha = .12f)))
+        IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(6.dp)) {
+            Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = Color.White)
+        }
+        IconButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+            Icon(Icons.Default.CameraAlt, contentDescription = tr(R.string.moments_change_cover), tint = Color.White)
+        }
+        ThemeText(author, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 42.dp),
+            backgroundForOutline = Color.Black.copy(alpha = .4f), chosenOutline = Color.Black)
+        ProfileAvatar(author, avatarFileName, size = 58.dp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 1.dp).offset(y = 14.dp))
+        if (expanded && coverKind == "video") {
+            if (hasAudioTrack == true) {
+                TextButton(onClick = onToggleAudio, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 2.dp)) {
+                    Icon(if (audioEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff, contentDescription = null, tint = Color.White)
+                    Spacer(Modifier.size(4.dp))
+                    Text(tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio), color = Color.White)
+                }
+            } else if (hasAudioTrack == false) {
+                Text(tr(R.string.moments_no_audio), color = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = 14.dp))
+            }
+            TextButton(onClick = onChangeCover, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 2.dp)) {
+                Icon(Icons.Default.Image, contentDescription = null, tint = Color.White)
+                Spacer(Modifier.size(4.dp))
+                Text(tr(R.string.moments_change_cover), color = Color.White)
+            }
         }
     }
 }
 
 /** Two looping TextureViews use the same app-owned video: blurred enlarged backdrop + centered fit foreground. */
 @Composable
-private fun LoopingCoverVideo(path: String, modifier: Modifier, blurred: Boolean) {
+private fun LoopingCoverVideo(
+    path: String, modifier: Modifier, blurred: Boolean, audioEnabled: Boolean,
+    onAudioTrackAvailabilityChange: (Boolean) -> Unit,
+) {
     val player = remember(path, blurred) { MediaPlayer() }
     val surfaceRef = remember(player) { arrayOfNulls<Surface>(1) }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(player, audioEnabled) {
+        runCatching { player.setVolume(if (audioEnabled) 1f else 0f, if (audioEnabled) 1f else 0f) }
+    }
     androidx.compose.runtime.DisposableEffect(player, lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             runCatching {
@@ -483,6 +582,9 @@ private fun LoopingCoverVideo(path: String, modifier: Modifier, blurred: Boolean
                         player.setOnVideoSizeChangedListener { mp, _, _ -> scaleTypeFit(mp, blurred) }
                         player.setOnPreparedListener { mp ->
                             scaleTypeFit(mp, blurred)
+                            val hasAudio = runCatching { mp.trackInfo.any { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO } }.getOrDefault(false)
+                            onAudioTrackAvailabilityChange(hasAudio)
+                            mp.setVolume(if (audioEnabled && hasAudio) 1f else 0f, if (audioEnabled && hasAudio) 1f else 0f)
                             if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) mp.start()
                         }
                         player.prepareAsync()
@@ -504,6 +606,7 @@ private fun LoopingCoverVideo(path: String, modifier: Modifier, blurred: Boolean
         },
         update = { view ->
             view.scaleTypeFit(player, blurred)
+            runCatching { player.setVolume(if (audioEnabled) 1f else 0f, if (audioEnabled) 1f else 0f) }
         },
     )
 }

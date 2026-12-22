@@ -1489,4 +1489,9 @@
     <string name="profile_avatar_choose">プロフィール写真を選択</string>
     <string name="profile_media_failed">選択したメディアを保存できません。もう一度選択してください。</string>
     <string name="moments_change_cover">カバーを変更</string>
+    <string name="user_theme_menu_surface">メニューの背景</string>
+    <string name="user_theme_toolbar_surface">ツールバーの背景</string>
+    <string name="moments_play_audio">音声を再生</string>
+    <string name="moments_mute_audio">ミュート</string>
+    <string name="moments_no_audio">音声トラックなし</string>
 </resources>

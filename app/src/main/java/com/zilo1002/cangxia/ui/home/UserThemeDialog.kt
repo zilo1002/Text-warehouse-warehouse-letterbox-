@@ -267,6 +267,30 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                 if (cfg.cardColor != null) {
                     TextButton(onClick = { cfg = cfg.copy(cardColor = null) }) { ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
                 }
+                Spacer(Modifier.height(16.dp))
+                SurfaceOverrideControls(
+                    title = tr(R.string.user_theme_menu_surface),
+                    material = cfg.menuMaterial.ifBlank { palette.card.effectiveMaterial.name.lowercase() },
+                    color = cfg.menuColor ?: cfg.cardColor,
+                    intensity = cfg.menuGlassIntensity ?: cfg.glassIntensity,
+                    palette = palette,
+                    onMaterial = { cfg = cfg.copy(menuMaterial = it, menuGlassIntensity = cfg.menuGlassIntensity ?: cfg.glassIntensity) },
+                    onColor = { cfg = cfg.copy(menuColor = it) },
+                    onResetColor = { cfg = cfg.copy(menuColor = null) },
+                    onIntensity = { cfg = cfg.copy(menuGlassIntensity = it) },
+                )
+                Spacer(Modifier.height(16.dp))
+                SurfaceOverrideControls(
+                    title = tr(R.string.user_theme_toolbar_surface),
+                    material = cfg.toolbarMaterial.ifBlank { palette.card.effectiveMaterial.name.lowercase() },
+                    color = cfg.toolbarColor ?: cfg.cardColor,
+                    intensity = cfg.toolbarGlassIntensity ?: cfg.glassIntensity,
+                    palette = palette,
+                    onMaterial = { cfg = cfg.copy(toolbarMaterial = it, toolbarGlassIntensity = cfg.toolbarGlassIntensity ?: cfg.glassIntensity) },
+                    onColor = { cfg = cfg.copy(toolbarColor = it) },
+                    onResetColor = { cfg = cfg.copy(toolbarColor = null) },
+                    onIntensity = { cfg = cfg.copy(toolbarGlassIntensity = it) },
+                )
                 Spacer(Modifier.height(12.dp))
                 ThemeText(tr(R.string.user_theme_buttons), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
                 ThemeText(tr(R.string.user_theme_buttons_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
@@ -396,4 +420,48 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
         }
     }
 
+}
+
+
+@Composable
+private fun SurfaceOverrideControls(
+    title: String,
+    material: String,
+    color: Int?,
+    intensity: Float,
+    palette: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption,
+    onMaterial: (String) -> Unit,
+    onColor: (Int) -> Unit,
+    onResetColor: () -> Unit,
+    onIntensity: (Float) -> Unit,
+) {
+    ThemeText(title, style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("solid" to R.string.user_theme_card_solid, "glass" to R.string.user_theme_card_glass, "transparent" to R.string.user_theme_card_transparent).forEach { (key, label) ->
+            val selected = material == key
+            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant)
+                .clickable { onMaterial(key) }.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                ThemeText(tr(label), fontSize = 12.sp, color = if (selected) palette.card.onAccent ?: palette.ink else MaterialTheme.colorScheme.onSurface,
+                    backgroundForOutline = if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant, chosenOutline = palette.outlineColor)
+            }
+        }
+    }
+    ThemeText(tr(R.string.user_theme_card_color), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+    val selectedHex = color?.let { Color(it).toHexRgb() }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FontColors.forEach { (hex, swatch) ->
+            val selected = selectedHex?.equals(hex, ignoreCase = true) == true
+            Box(Modifier.size(30.dp).clip(CircleShape).background(swatch)
+                .border(if (selected) 2.dp else 1.dp, if (selected) palette.accentDark else palette.border, CircleShape)
+                .clickable { onColor(android.graphics.Color.parseColor(hex)) })
+        }
+    }
+    CustomFontColor(currentColorHex = selectedHex ?: "#1F1E1D", onColor = { hex ->
+        runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()?.let(onColor)
+    })
+    if (color != null) TextButton(onClick = onResetColor) {
+        ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+    }
+    ThemeText(tr(R.string.user_theme_glass_intensity, (intensity * 100).toInt()), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+    Slider(value = intensity, onValueChange = onIntensity, valueRange = 0f..1f)
 }

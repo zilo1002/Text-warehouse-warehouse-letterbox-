@@ -56,13 +56,25 @@ data class UserThemeConfig(
     /** 2.5.1.8: 卡片颜色 (ARGB) chosen for this theme; null (absent) = follow the base paper.
      *  Only written when actually picked, so old archives keep rendering exactly as before. */
     val cardColor: Int? = null,
+    /** 2.5.2.1: menu and editor toolbar overrides are independent from cards and each other. */
+    val menuMaterial: String = "",
+    val menuColor: Int? = null,
+    val menuGlassIntensity: Float? = null,
+    val toolbarMaterial: String = "",
+    val toolbarColor: Int? = null,
+    val toolbarGlassIntensity: Float? = null,
 ) {
     fun encode(): String = JSONObject().put("base", base).put("accent", accent).put("image", image).put("transparency", transparency.toDouble())
         .put("fontFamily", fontFamily).put("glassEnabled", glassEnabled).put("glassIntensity", glassIntensity.toDouble()).put("cardMaterial", cardMaterial)
         .apply { if (textColor != null) put("textColor", textColor) }
         .apply { if (outlineColor != null) put("outlineColor", outlineColor) }
         .put("outlineEnabled", outlineEnabled)
-        .apply { if (cardColor != null) put("cardColor", cardColor) }.toString()
+        .apply { if (cardColor != null) put("cardColor", cardColor) }
+        .put("menuMaterial", menuMaterial).put("toolbarMaterial", toolbarMaterial)
+        .apply { if (menuColor != null) put("menuColor", menuColor) }
+        .apply { if (toolbarColor != null) put("toolbarColor", toolbarColor) }
+        .apply { if (menuGlassIntensity != null) put("menuGlassIntensity", menuGlassIntensity.toDouble()) }
+        .apply { if (toolbarGlassIntensity != null) put("toolbarGlassIntensity", toolbarGlassIntensity.toDouble()) }.toString()
 
     companion object {
         /** 2.5.1.5: the only stored card-material strings (fixed words, never enum names). */
@@ -88,6 +100,12 @@ data class UserThemeConfig(
                 outlineColor = if (!o.has("outlineColor") || o.isNull("outlineColor")) null else o.optInt("outlineColor"),
                 outlineEnabled = o.optBoolean("outlineEnabled", true),
                 cardColor = if (!o.has("cardColor") || o.isNull("cardColor")) null else o.optInt("cardColor"),
+                menuMaterial = o.optString("menuMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
+                menuColor = if (!o.has("menuColor") || o.isNull("menuColor")) null else o.optInt("menuColor"),
+                menuGlassIntensity = if (!o.has("menuGlassIntensity") || o.isNull("menuGlassIntensity")) null else o.optDouble("menuGlassIntensity", .5).toFloat().coerceIn(0f, 1f),
+                toolbarMaterial = o.optString("toolbarMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
+                toolbarColor = if (!o.has("toolbarColor") || o.isNull("toolbarColor")) null else o.optInt("toolbarColor"),
+                toolbarGlassIntensity = if (!o.has("toolbarGlassIntensity") || o.isNull("toolbarGlassIntensity")) null else o.optDouble("toolbarGlassIntensity", .5).toFloat().coerceIn(0f, 1f),
             )
         }.getOrNull()
     }
@@ -206,6 +224,14 @@ object UserTheme {
             outlineColor = cfg.outlineColor?.let { Color(it) },
             outlineEnabled = cfg.outlineEnabled,
             cardColor = cfg.cardColor?.let { Color(it) },
+            menuSurface = ThemeSurfaceOverride(
+                material = cfg.menuMaterial.takeIf { it.isNotBlank() }?.let { ThemeCardMaterial.valueOf(it.uppercase()) },
+                color = cfg.menuColor?.let { Color(it) }, intensity = cfg.menuGlassIntensity,
+            ),
+            toolbarSurface = ThemeSurfaceOverride(
+                material = cfg.toolbarMaterial.takeIf { it.isNotBlank() }?.let { ThemeCardMaterial.valueOf(it.uppercase()) },
+                color = cfg.toolbarColor?.let { Color(it) }, intensity = cfg.toolbarGlassIntensity,
+            ),
             accent = set.accent, accentDark = set.accentDark, accentSoft = set.accentSoft,
             pattern = if (hasImage) ThemePattern.NONE else base.pattern,
             card = base.card.copy(
