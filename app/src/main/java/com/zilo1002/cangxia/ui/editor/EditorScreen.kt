@@ -248,6 +248,8 @@ fun EditorScreen(
     var showDraftPreview by remember { mutableStateOf(false) }
     // Once saving starts, auto-save stops, so a late draft write can never outlive the saved letter.
     var saving by remember { mutableStateOf(false) }
+    // 2.5.2.8 上班猫奶油粉: 保存喷发只在保存瞬间播一次（爱心/星星/爪印），播完自动关。
+    var deskSaveBurst by remember { mutableStateOf(false) }
 
     var mood by remember { mutableStateOf("") }
     // 2.5.1.1 照片定位/天气: the note's one place (first filled wins) and its cached weather word.
@@ -272,7 +274,8 @@ fun EditorScreen(
     // 2.2.0 模板市集: the template this letter is laid out with ("" = plain letter).
     var templateId by remember { mutableStateOf("") }
     var fold by remember { mutableStateOf("none") }
-    var foldPaperSize by remember { mutableStateOf("a4") }
+    // 2.5.2.8: new letters default to A3; a letter being edited keeps its own size (loaded below).
+    var foldPaperSize by remember { mutableStateOf("a3") }
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
     // 1.6.7: which inserted picture / video shows the floating toolbar, and where each one is on screen.
     var selectedMedia by remember { mutableStateOf<String?>(null) }
@@ -792,6 +795,11 @@ fun EditorScreen(
                 val gone = (discardedFiles + sessionFiles).filter { it.isNotBlank() && it !in kept }.distinct()
                 if (gone.isNotEmpty()) withContext(Dispatchers.IO) { gone.forEach { MediaFiles.delete(context, it) } }
                 viewModel.deleteDraft(key)
+                // 2.5.2.8 上班猫奶油粉: 保存迸发一拍爱心/星星/爪印再离开（其它主题即时离开不变）。
+                if (com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == "desk_cream_pink") {
+                    deskSaveBurst = true
+                    kotlinx.coroutines.delay(650)
+                }
                 onSaved(id)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 saving = false
@@ -1142,13 +1150,15 @@ fun EditorScreen(
     val (plainBackgroundColor, plainPaperTextColor) = backgroundColors(backgroundKey)
     // 2.4.9.6 sheets replication: default paper follows the cat theme panel + ink.
     val catPaperColors = com.zilo1002.cangxia.ui.editor.features.catThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
+    // 2.5.2.8: 四套全局主题默认纸跟随主题 paper+ink，优先于纸笺极简/小猫（主题互斥，不会同时命中）。
+    val globalPaperColors = com.zilo1002.cangxia.ui.editor.features.globalThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
     // 2.4.9.7: 纸笺极简跟随色优先于小猫跟随色（两者主题互斥，实际不会同时命中）。
-    val followPaperColors = paperMinimalPaperColorsEarly ?: catPaperColors
+    val followPaperColors = globalPaperColors ?: paperMinimalPaperColorsEarly ?: catPaperColors
     val backgroundColor = followPaperColors?.first ?: plainBackgroundColor
     val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole screen behind the editor; text colour follows the picture.
     val hasPhoto = hasPhotoBackground(backgroundKey, envelopeBackgroundPath)
-    val catFollow = followPaperColors != null && !hasPhoto
+    val catFollow = followPaperColors != null && globalPaperColors == null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(envelopeBackgroundPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
@@ -1339,6 +1349,7 @@ fun EditorScreen(
                     onUndo = ::undo,
                     onRedo = ::redo,
                     onChangeTemplate = onChangeTemplate,
+                    tagsActive = showTags,
                 )
             }
             }
@@ -1794,6 +1805,11 @@ fun EditorScreen(
             }
             // Room under the last line, so the cursor handle can be dragged to the very end.
             Spacer(modifier = Modifier.height(120.dp))
+            // 2.5.2.8 上班猫奶油粉: 纸面左下角一杯冒着热气的搪瓷小杯（雾蓝），只在该主题、纸面底部出现。
+            if (com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == "desk_cream_pink") {
+                com.zilo1002.cangxia.ui.theme.DeskMug(Modifier.padding(start = 20.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+            }
         }
         // 2.2.7 字数: live, small and muted at the bottom left of the page, above the toolbar / keyboard.
         val wordCount by remember { androidx.compose.runtime.derivedStateOf { com.zilo1002.cangxia.data.WordCount.ofBody(bodyState.text) } }
@@ -1813,6 +1829,10 @@ fun EditorScreen(
     }
     // 1.8.9: the emoji / sticker being dragged out of its panel, above everything.
     StickerDragGhost(stickerDrag) { layoutRefs[0] }
+    // 2.5.2.8 上班猫奶油粉保存喷发覆盖层（纯装饰、不拦截点击）。
+    if (deskSaveBurst) {
+        com.zilo1002.cangxia.ui.theme.DeskSaveBurst(Modifier.fillMaxSize()) { deskSaveBurst = false }
+    }
     }
     }
 

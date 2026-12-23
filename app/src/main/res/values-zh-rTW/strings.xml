@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">已備份到資料夾</string>
     <string name="backup_auto">自動備份到資料夾</string>
     <string name="backup_auto_hint">每週一次，開啟倉匣時自動備份到你選的資料夾，只保留最近 5 份自動備份。</string>
-    <string name="backup_contents_hint">備份包含全部記錄、附件和歷史版本，儲存為一個 zip 檔案。</string>
+    <string name="backup_contents_hint">備份包含全部記錄、附件、歷史版本和已下載的全局主題，儲存為一個 zip 檔案。</string>
     <string name="backup_err_attachment">備份中的附件資訊無效</string>
     <string name="backup_err_attachment_kind">備份中含不支援的附件型別</string>
     <string name="backup_err_duplicate_entry">備份中有重複檔案條目</string>
@@ -36,6 +36,7 @@
     <string name="backup_err_media_path">備份中的媒體路徑無效</string>
     <string name="backup_err_multiple_manifests">備份中有多個索引檔案</string>
     <string name="backup_err_no_manifest">備份中缺少 manifest.json</string>
+    <string name="backup_err_theme_pack">備份中的已下載全局主題包已損壞</string>
     <string name="backup_err_no_notes">備份索引缺少記錄列表</string>
     <string name="backup_err_note_fields">備份記錄缺少正文或建立時間</string>
     <string name="backup_err_note_format">備份中的記錄格式無效</string>
@@ -1011,6 +1012,11 @@
     <string name="tag_bar_collapse">收合標籤</string>
     <string name="table_col_tags">標籤</string>
     <string name="sort_title">排序</string>
+    <string name="section_dual_column">雙欄</string>
+    <string name="section_views">檢視</string>
+    <string name="section_organize">整理</string>
+    <string name="importance_hint_set">已標為重要 %1$d</string>
+    <string name="importance_hint_cleared">已清除重要程度</string>
     <string name="sort_section_general">一般</string>
     <string name="sort_section_time">時間</string>
     <string name="sort_tag">標籤</string>
@@ -1370,7 +1376,14 @@
     <string name="note_info_yes">是</string>
     <string name="note_info_no">否</string>
     <string name="palette_paper_minimal">紙箋極簡</string>
+    <string name="palette_christmas_b">夜雪松金</string>
+    <string name="palette_desk_cream_pink">上班貓·奶油粉</string>
+    <string name="palette_plush_star_blue">毛絨·星際藍</string>
+    <string name="palette_neo_brutalism">新粗野主義</string>
     <string name="palette_group_global">全局主題</string>
+    <string name="palette_download">下載</string>
+    <string name="palette_downloaded">已下載</string>
+    <string name="palette_download_ended">下載已結束</string>
     <string name="palette_group_custom">自訂</string>
     <string name="palette_group_solid">純色</string>
     <string name="palette_group_series">系列主題</string>
@@ -1513,6 +1526,9 @@
     <string name="note_reminder_set">設定提醒</string>
     <string name="note_reminder_title">筆記提醒</string>
     <string name="import_note">匯入筆記</string>
+    <string name="import_hint">除倉匣備份 zip 外，也可匯入 EPUB、Word（.docx）、TXT、Markdown 檔案。</string>
+    <string name="import_err_unsupported">這個檔案類型不支援匯入。</string>
+    <string name="import_err_parse">無法讀取這個檔案，它可能已損壞或格式與預期不同。</string>
     <string name="set_importance">設定重要程度</string>
     <string name="existing_tags">已有標籤</string>
 </resources>

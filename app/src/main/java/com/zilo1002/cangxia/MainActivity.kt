@@ -147,6 +147,9 @@ class MainActivity : ComponentActivity() {
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasArgb))
             }
         }
+        // 2.5.2.8 可下载全局主题: load the downloaded set first, so a downloaded theme (incl. the
+        // limited Christmas one) is selectable again and never falls back after its deadline.
+        com.zilo1002.cangxia.ui.theme.GlobalThemeStore.init(applicationContext)
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
         // Secure the window before the first frame so a locked diary never shows in recents.
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
@@ -338,8 +341,17 @@ class MainActivity : ComponentActivity() {
                                         onTrashClick = { navController.navigate("trash") },
                                         onUpdateBannerOpen = { navController.navigate("about?update=true") },
                                         onPaletteChange = { key ->
-                                            preferences.edit().putString("interface_palette", key).apply()
-                                            CangxiaPalettes.select(key)
+                                            // 2.5.2.8: a downloadable global theme may only become the
+                                            // saved palette once it is downloaded (deadline permitting);
+                                            // an already-downloaded copy always passes.
+                                            val palette = CangxiaPalettes.options.firstOrNull { it.key == key }
+                                            val allowed = palette == null || !palette.requiresDownload ||
+                                                key in CangxiaPalettes.downloadedGlobalThemes ||
+                                                com.zilo1002.cangxia.ui.theme.GlobalThemeStore.download(this@MainActivity, key)
+                                            if (allowed) {
+                                                preferences.edit().putString("interface_palette", key).apply()
+                                                CangxiaPalettes.select(key)
+                                            }
                                         },
                                         diaryLockEnabled = diaryLockEnabled,
                                         onDiaryLockChange = { enabled ->

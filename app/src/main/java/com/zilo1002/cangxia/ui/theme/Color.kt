@@ -59,7 +59,27 @@ data class CangxiaPaletteOption(
     val menuSurface: ThemeSurfaceOverride? = null,
     /** Optional custom-theme toolbar styling; null values inherit the legacy card surface. */
     val toolbarSurface: ThemeSurfaceOverride? = null,
-)
+    /**
+     * 2.5.2.8 可下载全局主题: text drawn directly on [background] when it differs from the
+     * paper/card ink. The Christmas theme is two-tone (dark ink on cream cards, light ink on
+     * the pine backdrop); null keeps the old single-ink behaviour for every other palette.
+     */
+    val backdropInk: Color? = null,
+    /** 2.5.2.8: downloadable global themes must be downloaded once before they can be selected. */
+    val requiresDownload: Boolean = false,
+    /** 2.5.2.8: after this instant (epoch ms) the theme can no longer be newly downloaded.
+     *  Already-downloaded copies stay usable forever; the deadline never clears them. */
+    val downloadDeadlineEpochMs: Long? = null,
+) {
+    /** The ink for text/icons sitting on the theme backdrop; [ink] when the theme is single-tone. */
+    val effectiveBackdropInk: Color get() = backdropInk ?: ink
+
+    /** True while a fresh download is still allowed. Non-deadline themes never expire. */
+    fun canDownloadAt(nowMs: Long): Boolean = downloadDeadlineEpochMs == null || nowMs < downloadDeadlineEpochMs
+
+    /** True when this palette may be shown for a user with the given downloaded theme keys. */
+    fun isUsable(downloadedKeys: Set<String>): Boolean = !requiresDownload || key in downloadedKeys
+}
 
 /**
  * 2.0.5 主题: a theme's card style (interface only; a letter's own paper colour and picture never change).
@@ -92,6 +112,13 @@ val PaperMinimalDate = Color(0xFFA79F92)
 
 /** True only for the 纸笺极简 palette; every layout change for scheme A is gated on this so other themes stay untouched. */
 val CangxiaPaletteOption.isPaperMinimal: Boolean get() = key == "paper_minimal"
+
+/**
+ * 2.5.2.8 圣诞「夜雪松金」下载截止: 2027-01-05 00:00 (Asia/Shanghai).
+ * From this instant the theme can no longer be newly downloaded; copies downloaded before
+ * it stay installed, selectable and backed up (the user's "1月5号下架" rule).
+ */
+const val CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS = 1799078400000L
 
 /** Appearance is a local preference; all record data remains unchanged. */
 object CangxiaPalettes {
@@ -233,6 +260,41 @@ object CangxiaPalettes {
             accentSoft = Color(0xFFEBDDC8), border = Color(0xFFE6DFD2), pattern = ThemePattern.LINES,
             card = ThemeCardStyle(16, warmShadow = true, onAccent = Color(0xFFFBF8F1)),
         ),
+        // 2.5.2.8 可下载全局主题: downloaded once, then kept offline forever (also through backups).
+        // The Christmas deadline only stops NEW downloads; it never removes a downloaded copy.
+        CangxiaPaletteOption(
+            key = "christmas_b", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_christmas_b,
+            background = Color(0xFF14342A), paper = Color(0xFFFFF6E0), ink = Color(0xFF33241A),
+            muted = Color(0xFF8F7D58), accent = Color(0xFFD9A83C), accentDark = Color(0xFF7A5510),
+            accentSoft = Color(0xFFEFE0B8), border = Color(0xFFD9CBA6), isDark = true, pattern = ThemePattern.CHRISTMAS,
+            backdropInk = Color(0xFFF3E7C8), requiresDownload = true,
+            downloadDeadlineEpochMs = CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS,
+            card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55D9A83C), stripe = listOf(Color(0xFFD9A83C)), onAccent = Color(0xFF2E2110)),
+        ),
+        CangxiaPaletteOption(
+            key = "desk_cream_pink", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_desk_cream_pink,
+            background = Color(0xFFFDF8EE), paper = Color(0xFFFFFDF7), ink = Color(0xFF2B3A4D),
+            muted = Color(0xFF5B6B7E), accent = Color(0xFFD87884), accentDark = Color(0xFFA63C4E),
+            accentSoft = Color(0xFFF3D3D8), border = Color(0xFFEFDCC8), pattern = ThemePattern.PETALS,
+            requiresDownload = true,
+            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x55E8AEB4), stripe = listOf(Color(0xFFD87884), Color(0xFFF8ECC3)), onAccent = Color(0xFF1F2D42)),
+        ),
+        CangxiaPaletteOption(
+            key = "plush_star_blue", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_plush_star_blue,
+            background = Color(0xFF9CC9F5), paper = Color(0xFFE3F1FD), ink = Color(0xFF14224A),
+            muted = Color(0xFF3E5484), accent = Color(0xFF3070D8), accentDark = Color(0xFF1E3478),
+            accentSoft = Color(0xFFF8CFDF), border = Color(0xFFAFD2F0), pattern = ThemePattern.FIBER,
+            requiresDownload = true,
+            card = ThemeCardStyle(cornerDp = 24, edge = Color(0x55F598B8), stripe = listOf(Color(0xFFF598B8)), onAccent = Color.White),
+        ),
+        CangxiaPaletteOption(
+            key = "neo_brutalism", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_neo_brutalism,
+            background = Color(0xFFF2F0EA), paper = Color(0xFFFFFFFF), ink = Color(0xFF141414),
+            muted = Color(0xFF57534A), accent = Color(0xFFFFD23F), accentDark = Color(0xFFC23A1D),
+            accentSoft = Color(0xFFF6E7B2), border = Color(0xFFC9C2B0), pattern = ThemePattern.GRID,
+            requiresDownload = true,
+            card = ThemeCardStyle(cornerDp = 2, edge = Color(0xFF141414), stripe = listOf(Color(0xFFFFD23F)), onAccent = Color(0xFF141414)),
+        ),
         // 2.4.0 护眼色主题: amber anti-blue-light themes, grouped separately in the appearance settings.
         CangxiaPaletteOption(
             key = "eye_amber", category = PaletteCategory.EYE, nameRes = R.string.palette_eye_amber,
@@ -254,8 +316,31 @@ object CangxiaPalettes {
     /** 2.2.9 自定义主题 ("user"), or null while none was made. */
     var userPalette by mutableStateOf<CangxiaPaletteOption?>(null)
 
+    /**
+     * 2.5.2.8: keys of downloadable global themes already on this device. Loaded from the
+     * global-theme store before the saved palette is selected; a deadline passing never
+     * removes a key from this set, so downloaded themes never expire or fall back.
+     */
+    var downloadedGlobalThemes by mutableStateOf<Set<String>>(emptySet())
+
+    /** Mark downloadable global themes as downloaded (known keys only). */
+    fun markGlobalThemesDownloaded(keys: Collection<String>) {
+        val known = keys.filter { key -> options.any { it.key == key && it.requiresDownload } }.toSet()
+        if (known.isNotEmpty()) downloadedGlobalThemes = downloadedGlobalThemes + known
+    }
+
     fun select(key: String) {
-        val target = if (key == UserTheme.KEY) userPalette ?: options.first() else options.firstOrNull { it.key == key } ?: options.first()
+        val found = options.firstOrNull { it.key == key }
+        val target = if (key == UserTheme.KEY) {
+            userPalette ?: options.first()
+        } else if (found == null || !found.isUsable(downloadedGlobalThemes)) {
+            // Unknown key, or a downloadable theme that has not been downloaded on this
+            // device yet: fall back to the first (built-in) palette. A downloaded theme
+            // stays selectable after its download deadline — no expiry fallback here.
+            options.first()
+        } else {
+            found
+        }
         // 2.4.9.5: ignore a redundant switch to the palette already showing, so a tap cannot
         // recompose the whole app twice and flash. A rebuilt user palette is a new object and still applies.
         if (target !== selected) selected = target
@@ -286,7 +371,7 @@ val CangxiaNoteInk get() = readableInk(CangxiaPalettes.current.ink, CangxiaPalet
  * exactly like [CangxiaInk] (2.4.9.9's backdrop judgement now applies only inside notes, via
  * [UserTheme.backdropInk] / [themeBackdropInk] where note content itself is concerned).
  */
-val CangxiaInkOnThemeBackdrop get() = CangxiaPalettes.current.ink
+val CangxiaInkOnThemeBackdrop get() = CangxiaPalettes.current.effectiveBackdropInk
 val CangxiaMuted get() = CangxiaPalettes.current.muted
 val CangxiaAccent get() = CangxiaPalettes.current.accent
 val CangxiaAccentDark get() = CangxiaPalettes.current.accentDark

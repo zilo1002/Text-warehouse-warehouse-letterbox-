@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">フォルダにバックアップしました</string>
     <string name="backup_auto">フォルダへ自動バックアップ</string>
     <string name="backup_auto_hint">週に 1 回、Cangxia を開いたときに選んだフォルダへ自動でバックアップします。自動バックアップは最新の 5 件だけを残します。</string>
-    <string name="backup_contents_hint">バックアップにはすべての記録・添付ファイル・履歴が含まれ、1 つの zip ファイルとして保存されます。</string>
+    <string name="backup_contents_hint">バックアップにはすべての記録・添付ファイル・履歴とダウンロード済みの全体テーマが含まれ、1 つの zip ファイルとして保存されます。</string>
     <string name="backup_err_attachment">バックアップ内の添付ファイル情報が正しくありません</string>
     <string name="backup_err_attachment_kind">バックアップに対応していない種類の添付ファイルがあります</string>
     <string name="backup_err_duplicate_entry">バックアップに重複したファイルがあります</string>
@@ -36,6 +36,7 @@
     <string name="backup_err_media_path">バックアップ内のメディアのパスが無効です</string>
     <string name="backup_err_multiple_manifests">バックアップに索引ファイルが複数あります</string>
     <string name="backup_err_no_manifest">バックアップに manifest.json がありません</string>
+    <string name="backup_err_theme_pack">バックアップ内のダウンロード済み全体テーマのパックが破損しています</string>
     <string name="backup_err_no_notes">バックアップの索引に記録の一覧がありません</string>
     <string name="backup_err_note_fields">バックアップ内の記録に本文か作成日時がありません</string>
     <string name="backup_err_note_format">バックアップ内の記録の形式が正しくありません</string>
@@ -1011,6 +1012,11 @@
     <string name="tag_bar_collapse">タグを隠す</string>
     <string name="table_col_tags">タグ</string>
     <string name="sort_title">並べ替え</string>
+    <string name="section_dual_column">2カラム</string>
+    <string name="section_views">表示</string>
+    <string name="section_organize">整理</string>
+    <string name="importance_hint_set">重要度を %1$d に設定</string>
+    <string name="importance_hint_cleared">重要度を解除</string>
     <string name="sort_section_general">一般</string>
     <string name="sort_section_time">日時</string>
     <string name="sort_tag">タグ</string>
@@ -1370,7 +1376,14 @@
     <string name="note_info_yes">はい</string>
     <string name="note_info_no">いいえ</string>
     <string name="palette_paper_minimal">紙箋ミニマル</string>
+    <string name="palette_christmas_b">夜の雪松ゴールド</string>
+    <string name="palette_desk_cream_pink">仕事猫・クリームピンク</string>
+    <string name="palette_plush_star_blue">ぬいぐるみ・星間ブルー</string>
+    <string name="palette_neo_brutalism">ニュー・ブルータリズム</string>
     <string name="palette_group_global">全体テーマ</string>
+    <string name="palette_download">ダウンロード</string>
+    <string name="palette_downloaded">ダウンロード済み</string>
+    <string name="palette_download_ended">ダウンロードは終了しました</string>
     <string name="palette_group_custom">カスタム</string>
     <string name="palette_group_solid">単色</string>
     <string name="palette_group_series">シリーズテーマ</string>
@@ -1513,6 +1526,9 @@
     <string name="note_reminder_set">リマインダーを設定</string>
     <string name="note_reminder_title">記録のリマインダー</string>
     <string name="import_note">ノートをインポート</string>
+    <string name="import_hint">倉匣のバックアップ zip のほか、EPUB、Word (.docx)、TXT、Markdown ファイルもインポートできます。</string>
+    <string name="import_err_unsupported">このファイル形式はインポートに対応していません。</string>
+    <string name="import_err_parse">このファイルを読み取れませんでした。破損しているか、形式が想定と異なる可能性があります。</string>
     <string name="set_importance">重要度を設定</string>
     <string name="existing_tags">既存のタグ</string>
 </resources>

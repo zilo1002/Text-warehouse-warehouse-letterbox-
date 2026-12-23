@@ -1,7 +1,13 @@
 package com.zilo1002.cangxia.ui.editor
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -16,8 +22,14 @@ import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Videocam
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -30,6 +42,16 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.zilo1002.cangxia.ui.theme.DeskRose
+import com.zilo1002.cangxia.ui.theme.NeoEmphasis
+import com.zilo1002.cangxia.ui.theme.NeoKeyYellow
+import com.zilo1002.cangxia.ui.theme.NeoOutline
+import com.zilo1002.cangxia.ui.theme.PlushEarPink
+import com.zilo1002.cangxia.ui.theme.PlushMilky
+import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
+import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
+import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
@@ -87,6 +109,8 @@ internal fun EditorToolButton(
     enabled: Boolean = true,
     /** 2.4.9.8: the ground the glyph and label sit on (toolbar scrim / paper); null = no outline or flip. */
     background: Color? = null,
+    /** 2.5.2.8: selected-tool state for the tagged tools (标签) under the four global themes. */
+    active: Boolean = false,
 ) {
     // 1.8.9: a tool that can't be used right now (上一步 / 下一步 with nothing to undo or redo) is greyed out.
     val shown = if (enabled) tint else tint.copy(alpha = tint.alpha * .32f)
@@ -96,15 +120,81 @@ internal fun EditorToolButton(
     val labelColor = shown
     val palette = CangxiaPalettes.current
     val outline = editorToolbarOutlineColor(palette.outlineEnabled, background, palette.outlineColor)
+    // 2.5.2.8 四套全局主题：键帽/毛绒球/硬阴影键的按压与选中态。其它主题整段不进分支。
+    val gated = palette.isDeskCreamPink || palette.isPlushStarBlue || palette.isNeoBrutalism || palette.isChristmasB
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val isPressed = pressed && enabled
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .widthIn(min = 56.dp)
             .semantics { contentDescription = label }
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = if (gated) null else androidx.compose.foundation.LocalIndication.current, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        EditorToolGlyphIcon(glyph, shown, shownDetail, Modifier.size(24.dp), outline = outline)
+        // 键面 Box：只在三套门控主题里成形；其它主题 glyph+label 原样（indication=null 只去掉按压水纹，布局不变）。
+        val keycapModifier: Modifier = when {
+            !gated || !enabled && palette.isNeoBrutalism -> Modifier
+            palette.isDeskCreamPink -> Modifier
+                .drawBehind {
+                    // 厚底边：静止 3dp、按下 1dp（键帽往下陷）。
+                    val dy = if (isPressed) 1.dp.toPx() else 3.dp.toPx()
+                    drawRoundRect(
+                        color = if (active) DeskRose.copy(alpha = .55f) else Color(0xFFE3CFC0),
+                        topLeft = Offset(0f, dy),
+                        size = Size(size.width, size.height),
+                        cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                    )
+                }
+                .graphicsLayer { translationY = if (isPressed) 2.dp.toPx() else 0f }
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (active) DeskRose else Color(0xFFFFFDF7))
+                .border(1.dp, if (active) DeskRose else Color(0xFFE8AEB4), RoundedCornerShape(12.dp))
+            palette.isPlushStarBlue -> Modifier
+                .graphicsLayer {
+                    val s = if (isPressed) .92f else 1f
+                    scaleX = s; scaleY = s
+                    translationY = if (active && !isPressed) (-4).dp.toPx() else 0f
+                }
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (active) Color.White else PlushMilky)
+                .border(if (active) 3.dp else 1.dp, if (active) PlushEarPink else PlushEarPink.copy(alpha = .6f), RoundedCornerShape(16.dp))
+            palette.isNeoBrutalism -> Modifier
+                .drawBehind {
+                    val off = if (isPressed) 1.dp.toPx() else if (active) 8.dp.toPx() else 5.dp.toPx()
+                    drawRoundRect(
+                        color = NeoOutline,
+                        topLeft = Offset(off, off),
+                        size = Size(size.width, size.height),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                    )
+                }
+                .graphicsLayer {
+                    if (isPressed) { translationX = 3.dp.toPx(); translationY = 3.dp.toPx() }
+                    else if (active) { translationX = (-3).dp.toPx(); translationY = (-3).dp.toPx() }
+                }
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (active) NeoKeyYellow else Color.White)
+                .border(2.5.dp, NeoOutline, RoundedCornerShape(2.dp))
+                .alpha(if (enabled) 1f else .4f)
+            palette.isChristmasB -> Modifier
+                // 2.5.2.8 圣诞夜雪松金: 效果图是深松绿托盘上的金色细图标——常态无底，选中垫奶油金浅底，
+                // 按下沉 2dp + 金描边（不做键帽块，避免盖住托盘的金线图标）。
+                .graphicsLayer { translationY = if (isPressed) 2.dp.toPx() else 0f }
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (active) palette.accentSoft else Color.Transparent)
+                .border(if (active || isPressed) 1.dp else 0.dp, palette.accent, RoundedCornerShape(14.dp))
+            else -> Modifier
+        }
+        Box(modifier = keycapModifier.padding(horizontal = if (gated) 6.dp else 0.dp, vertical = if (gated) 4.dp else 0.dp), contentAlignment = Alignment.Center) {
+            val glyphInk = when {
+                palette.isDeskCreamPink && active -> Color(0xFFFFFDF7)
+                palette.isPlushStarBlue && active && !isPressed -> shown
+                else -> shown
+            }
+            EditorToolGlyphIcon(glyph, glyphInk, if (palette.isDeskCreamPink && active) Color(0xFFFFFDF7) else shownDetail, Modifier.size(24.dp), outline = outline)
+        }
         Spacer(modifier = Modifier.height(2.dp))
         // 2.5.1.6: the label is outside-note theme text on the toolbar ground the caller already
         // passes for the glyph (toolbar paper/scrim) — outline only when unreadable there (this is
@@ -112,7 +202,7 @@ internal fun EditorToolButton(
         ThemeText(
             text = label,
             fontSize = 11.sp,
-            color = labelColor,
+            color = if (palette.isDeskCreamPink && active) DeskRose else labelColor,
             maxLines = 1,
             backgroundForOutline = background,
         )

@@ -4,6 +4,19 @@ import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.util.tr
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Box
@@ -169,6 +182,61 @@ internal fun CreatedDatePickerDialog(
 }
 
 /** Type the letter's time of day as HH:mm (24-hour). */
+/** HH:mm 24-hour parse shared by the wheel sync and the manual box. Null when not a full valid value. */
+private fun parseClockInput(value: String): Pair<Int, Int>? {
+    val match = Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$").matchEntire(value.trim()) ?: return null
+    val parts = match.value.split(":")
+    return parts[0].toInt() to parts[1].toInt()
+}
+
+/** One snap wheel (hour 0-23 or minute 0-59): centred item is the selected value, tap jumps to it. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun TimeWheel(
+    values: IntRange,
+    selected: Int,
+    onSelected: (Int) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val valueList = remember(values) { values.toList() }
+    // Manual box -> wheel: whenever the selected value changes and the centred item differs, jump there.
+    LaunchedEffect(selected) {
+        if (listState.firstVisibleItemIndex != selected) listState.scrollToItem(selected)
+    }
+    // Wheel -> manual box: once scrolling settles, report the centred item.
+    LaunchedEffect(listState, valueList) {
+        snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }.collect { (scrolling, index) ->
+            if (!scrolling) {
+                val value = valueList.getOrNull(index) ?: return@collect
+                if (value != selected) onSelected(value)
+            }
+        }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.width(72.dp).height(108.dp),
+        flingBehavior = rememberSnapFlingBehavior(listState, snapPosition = SnapPosition.Center),
+        contentPadding = PaddingValues(vertical = 36.dp),
+    ) {
+        items(valueList) { value ->
+            val isSelected = value == selected
+            Box(
+                Modifier.fillMaxWidth().height(36.dp).clickable { onSelected(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                ThemeText(
+                    text = "%02d".format(value),
+                    fontSize = if (isSelected) 18.sp else 15.sp,
+                    color = if (isSelected) CangxiaInk else CangxiaMuted,
+                    backgroundForOutline = MaterialTheme.colorScheme.surface,
+                )
+            }
+        }
+    }
+}
+
+/** Pick the letter's time of day: a snap wheel pair plus a manual HH:mm box, kept in sync both ways. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun CreatedTimeDialog(
     timeInput: String,
@@ -177,12 +245,27 @@ internal fun CreatedTimeDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val initial = parseClockInput(timeInput)
+    var wheelHour by remember { mutableIntStateOf(initial?.first ?: 0) }
+    var wheelMinute by remember { mutableIntStateOf(initial?.second ?: 0) }
+    fun pushWheel() { onTimeInputChange("%02d:%02d".format(wheelHour, wheelMinute)) }
+    // Manual typing (valid value) moves the wheels; incomplete/invalid typing leaves them at the last valid time.
+    LaunchedEffect(timeInput) {
+        parseClockInput(timeInput)?.let { (h, m) -> wheelHour = h; wheelMinute = m }
+    }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { ThemeText(tr(R.string.record_time), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
-            Column {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 ThemeText(tr(R.string.record_time_hint), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TimeWheel(values = 0..23, selected = wheelHour, onSelected = { wheelHour = it; pushWheel() })
+                    ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    TimeWheel(values = 0..59, selected = wheelMinute, onSelected = { wheelMinute = it; pushWheel() })
+                }
+                Spacer(Modifier.height(8.dp))
                 TextField(
                     value = timeInput,
                     onValueChange = { onTimeInputChange(it.take(5)) },

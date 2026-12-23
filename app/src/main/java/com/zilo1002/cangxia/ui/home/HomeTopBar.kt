@@ -14,9 +14,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -40,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,6 +56,25 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
+import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
+import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
+import com.zilo1002.cangxia.ui.theme.hasGlobalThemeChrome
+import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
+import com.zilo1002.cangxia.ui.theme.DeskHandPink
+import com.zilo1002.cangxia.ui.theme.DeskRoseDeep
+import com.zilo1002.cangxia.ui.theme.DeskStickyYellow
+import com.zilo1002.cangxia.ui.theme.DeskHeart
+import com.zilo1002.cangxia.ui.theme.DeskMistBlue
+import com.zilo1002.cangxia.ui.theme.PlushDeepSea
+import com.zilo1002.cangxia.ui.theme.PlushEarPink
+import com.zilo1002.cangxia.ui.theme.PlushMilky
+import com.zilo1002.cangxia.ui.theme.PlushStarBlueDesign
+import com.zilo1002.cangxia.ui.theme.NeoEmphasis
+import com.zilo1002.cangxia.ui.theme.NeoKeyYellow
+import com.zilo1002.cangxia.ui.theme.NeoOutline
+import com.zilo1002.cangxia.ui.theme.globalThemeCardShadow
+import com.zilo1002.cangxia.ui.theme.plushStitchEdge
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import androidx.compose.ui.unit.sp
@@ -76,6 +100,8 @@ internal fun HomeTopBar(
     onQueryChange: (String) -> Unit,
     onCalendarClick: () -> Unit,
     momentsViewActive: Boolean = false,
+    /** 2.5.2.8: current view so the 四套全局主题菜单能标出当前项（红点/白点/小爱心）。 */
+    currentViewMode: String = "",
     mindMapGrouping: String,
     /** 2.2.4 排序: the current order and a new choice from the 排序 popup. */
     homeSort: HomeSort,
@@ -134,6 +160,8 @@ internal fun HomeTopBar(
             }
             // 2.4.9.7 方案 A: 纸笺极简 brings the 32sp serif title + month/count line; other themes keep the 28sp title alone.
             val paperMinimal = CangxiaPalettes.current.isPaperMinimal
+            // 2.5.2.8 四套全局主题在菜单/多选条/提示条上的专用面只认这一个当前 palette。
+            val topPalette = CangxiaPalettes.current
             Column(modifier = Modifier.padding(start = 8.dp)) {
                 ThemeText(
                     text = stringResource(R.string.home_title),
@@ -179,17 +207,37 @@ internal fun HomeTopBar(
                             tint = CangxiaInkOnThemeBackdrop,
                         )
                     }
+                    // 2.5.2.8 上班猫奶油粉: 更多菜单遮罩按设计稿由黑半透明改为雾蓝淡遮罩。
+                    // DropdownMenu 没有现成 scrim 挂点，故在菜单 Popup 之前先放一层全屏雾蓝 Popup（点它即关菜单）；
+                    // 菜单 Popup 后创建、在其上层，菜单项点击不受影响。只在该主题出现。
+                    if (menuExpanded && topPalette.isDeskCreamPink) {
+                        androidx.compose.ui.window.Popup(
+                            onDismissRequest = { menuExpanded = false },
+                            properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                        ) {
+                            Box(
+                                Modifier.fillMaxSize().background(DeskMistBlue.copy(alpha = .38f)).clickable { menuExpanded = false },
+                            )
+                        }
+                    }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
                                 containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
                                 tonalElevation = 0.dp,
                     ) {
                     // 2.4.2: the menu grew long (view modes + sort + grouping); cap its height and let it scroll.
+                    // 2.5.2.8 上班猫奶油粉: 菜单一叠便利贴——底下垫两张微斜的（奶油黄 + 手绘粉）。
+                    Box {
+                    if (topPalette.isDeskCreamPink) {
+                        Box(Modifier.matchParentSize().offset(x = 6.dp, y = (-6).dp).graphicsLayer { rotationZ = 1.6f }.background(DeskStickyYellow, RoundedCornerShape(12.dp)))
+                        Box(Modifier.matchParentSize().offset(x = (-5).dp, y = 5.dp).graphicsLayer { rotationZ = -1.2f }.background(DeskHandPink.copy(alpha = .45f), RoundedCornerShape(12.dp)))
+                    }
                     Column(
                         modifier = Modifier
                             .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
                         if (twoPaneToggleVisible) {
+                            if (topPalette.hasGlobalThemeChrome) GlobalMenuSectionHeader(tr(R.string.section_dual_column))
                             // Wide windows only (tablet, unfolded phone): list + reader side by side, or the list alone.
                             DropdownMenuItem(
                                 text = { ThemeText(tr(R.string.two_pane), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
@@ -204,21 +252,37 @@ internal fun HomeTopBar(
                             )
                             HorizontalDivider()
                         }
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_list), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("list"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_grid), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_waterfall), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_cards), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_table), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_feed), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(R.string.view_timeline), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("timeline"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange("mindmap"); menuExpanded = false })
+                        if (topPalette.hasGlobalThemeChrome) GlobalMenuSectionHeader(tr(R.string.section_views))
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.LIST), text = { ThemeText(tr(R.string.view_list), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.LIST), onClick = { onViewModeChange("list"); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.GRID), text = { ThemeText(tr(R.string.view_grid), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.GRID), onClick = { onViewModeChange(HomeViewMode.GRID); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.WATERFALL), text = { ThemeText(tr(R.string.view_waterfall), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.WATERFALL), onClick = { onViewModeChange(HomeViewMode.WATERFALL); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.CARDS), text = { ThemeText(tr(R.string.view_cards), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.CARDS), onClick = { onViewModeChange(HomeViewMode.CARDS); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.TABLE), text = { ThemeText(tr(R.string.view_table), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.TABLE), onClick = { onViewModeChange(HomeViewMode.TABLE); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.FEED), text = { ThemeText(tr(R.string.view_feed), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.FEED), onClick = { onViewModeChange(HomeViewMode.FEED); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.MOMENTS), text = { ThemeText(tr(R.string.view_moments), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.MOMENTS), onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == "timeline"), text = { ThemeText(tr(R.string.view_timeline), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == "timeline"), onClick = { onViewModeChange("timeline"); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == "mindmap"), text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.view_mindmap_tag) else tr(R.string.view_mindmap_time), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == "mindmap"), onClick = { onViewModeChange("mindmap"); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
                         DropdownMenuItem(text = { ThemeText(if (mindMapGrouping == "tag") tr(R.string.mindmap_branch_tag) else tr(R.string.mindmap_branch_time), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onToggleMindMapGrouping(); onViewModeChange("mindmap"); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.DRAW)), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
-                        DropdownMenuItem(text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.PILE)), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.DRAW), text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.DRAW)), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.DRAW), onClick = { onViewModeChange(HomeViewMode.DRAW); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.PILE), text = { ThemeText(tr(letterStackModeLabel(LetterStackMode.PILE)), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, modifier = Modifier.neoMenuCurrent(topPalette, currentViewMode == HomeViewMode.PILE), onClick = { onViewModeChange(HomeViewMode.PILE); menuExpanded = false })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
+                        if (topPalette.hasGlobalThemeChrome) GlobalMenuSectionHeader(tr(R.string.section_organize))
                         // 2.2.4 sort / 2.4.1 grouping: the last items open their small popups.
                         DropdownMenuItem(text = { ThemeText(tr(R.string.sort_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; sortOpen = true })
+                        if (topPalette.isNeoBrutalism) HorizontalDivider(color = NeoOutline, thickness = 2.dp)
                         DropdownMenuItem(text = { ThemeText(tr(R.string.group_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, onClick = { menuExpanded = false; groupOpen = true })
+                    }
                     }
                 }
                 HomeSortMenu(expanded = sortOpen, current = homeSort, onDismiss = { sortOpen = false }, onPick = { onSortChange(it); sortOpen = false })
@@ -239,19 +303,39 @@ internal fun HomeTopBar(
             )
         }
         if (selectionMode) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // 2.5.2.8 多选专用面：毛绒=深海蓝条+白字（删除耳粉），粗野主义=黑条黄字（删除红键）；其它主题原样。
+            val selPalette = CangxiaPalettes.current
+            val selPlush = selPalette.isPlushStarBlue
+            val selNeo = selPalette.isNeoBrutalism
+            val selBarTint = when {
+                selNeo -> NeoKeyYellow
+                selPlush -> androidx.compose.ui.graphics.Color.White
+                else -> CangxiaInkOnThemeBackdrop
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                    .then(
+                        when {
+                            selPlush -> Modifier.clip(RoundedCornerShape(24.dp)).background(PlushDeepSea)
+                            selNeo -> Modifier.clip(RoundedCornerShape(2.dp)).background(NeoOutline)
+                            else -> Modifier
+                        },
+                    )
+                    .padding(horizontal = if (selPlush || selNeo) 8.dp else 0.dp, vertical = if (selPlush || selNeo) 4.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 IconButton(onClick = onExitSelection) {
-                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = CangxiaInkOnThemeBackdrop)
+                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = selBarTint)
                 }
-                ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = CangxiaInkOnThemeBackdrop, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
-                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { ThemeText(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) }
-                IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = CangxiaInkOnThemeBackdrop) }
-                IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = CangxiaInkOnThemeBackdrop) }
+                ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = selBarTint, backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
+                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { ThemeText(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), color = if (selPlush || selNeo) selBarTint else androidx.compose.ui.graphics.Color.Unspecified, backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) }
+                IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = selBarTint) }
+                IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = selBarTint) }
                 IconButton(onClick = onMoveSelected) {
-                    Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = CangxiaInkOnThemeBackdrop)
+                    Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = selBarTint)
                 }
-                IconButton(onClick = onDeleteSelected) {
-                    Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error)
+                IconButton(onClick = onDeleteSelected, modifier = if (selNeo) Modifier.clip(CircleShape).background(NeoEmphasis) else Modifier) {
+                    Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = if (selNeo) androidx.compose.ui.graphics.Color.White else if (selPlush) PlushEarPink else MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -318,16 +402,39 @@ internal fun HomeGroupMenu(expanded: Boolean, current: HomeGroup, onDismiss: () 
 /** 「发现新安装包」: a newer package is waiting in the 安装更新包 folder. Non-blocking, dismissible. */
 @Composable
 internal fun UpdateFoundBanner(versionName: String, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    // 2.5.2.8 提示条专用面：奶油粉奶油黄便签微斜、毛绒奶蓝粉边圆角、粗野主义黄键黑框硬影；其它主题原样。
+    val bannerPalette = CangxiaPalettes.current
+    val bannerColor = when {
+        bannerPalette.isDeskCreamPink -> DeskStickyYellow
+        bannerPalette.isPlushStarBlue -> PlushMilky
+        bannerPalette.isNeoBrutalism -> NeoKeyYellow
+        else -> CangxiaPaper
+    }
+    val bannerShape = when {
+        bannerPalette.isPlushStarBlue -> RoundedCornerShape(24.dp)
+        bannerPalette.isNeoBrutalism -> RoundedCornerShape(2.dp)
+        bannerPalette.isDeskCreamPink -> RoundedCornerShape(6.dp)
+        else -> RoundedCornerShape(12.dp)
+    }
+    val bannerBorder = when {
+        bannerPalette.isNeoBrutalism -> 2.5.dp to NeoOutline
+        bannerPalette.isPlushStarBlue -> 1.5.dp to PlushEarPink
+        bannerPalette.isDeskCreamPink -> 1.dp to DeskHandPink
+        else -> 1.dp to CangxiaBorder
+    }
     Surface(
-        color = CangxiaPaper,
-        shape = RoundedCornerShape(12.dp),
+        color = bannerColor,
+        shape = bannerShape,
         modifier = Modifier
             .readableWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
+            .then(if (bannerPalette.isDeskCreamPink) Modifier.graphicsLayer { rotationZ = -1.2f } else Modifier)
+            .globalThemeCardShadow(bannerPalette)
+            .border(bannerBorder.first, bannerBorder.second, bannerShape)
+            .plushStitchEdge(bannerPalette, 24f),
     ) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ThemeText(tr(R.string.update_banner, versionName), style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaPaper, chosenOutline = CangxiaPalettes.current.outlineColor)
+            ThemeText(tr(R.string.update_banner, versionName), style = MaterialTheme.typography.bodySmall, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = bannerColor, chosenOutline = CangxiaPalettes.current.outlineColor)
             androidx.compose.material3.TextButton(onClick = onOpen) { ThemeText(tr(R.string.update_banner_install), backgroundForOutline = CangxiaPaper, chosenOutline = CangxiaPalettes.current.outlineColor) }
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.dismiss_hint), tint = CangxiaMuted)
@@ -339,13 +446,36 @@ internal fun UpdateFoundBanner(versionName: String, onOpen: () -> Unit, onDismis
 /** Gentle, dismissible nudge when letters have gone 30+ days without any backup. */
 @Composable
 internal fun BackupReminderBanner(onBackup: () -> Unit, onDismiss: () -> Unit) {
+    // 2.5.2.8: 备份提醒同提示条面（设计稿粗野主义是黄底黑框块、奶油粉是钉住的奶油黄便签）。
+    val bannerPalette = CangxiaPalettes.current
+    val bannerColor = when {
+        bannerPalette.isDeskCreamPink -> DeskStickyYellow
+        bannerPalette.isPlushStarBlue -> PlushMilky
+        bannerPalette.isNeoBrutalism -> NeoKeyYellow
+        else -> CangxiaPaper
+    }
+    val bannerShape = when {
+        bannerPalette.isPlushStarBlue -> RoundedCornerShape(24.dp)
+        bannerPalette.isNeoBrutalism -> RoundedCornerShape(2.dp)
+        bannerPalette.isDeskCreamPink -> RoundedCornerShape(6.dp)
+        else -> RoundedCornerShape(12.dp)
+    }
+    val bannerBorder = when {
+        bannerPalette.isNeoBrutalism -> 2.5.dp to NeoOutline
+        bannerPalette.isPlushStarBlue -> 1.5.dp to PlushEarPink
+        bannerPalette.isDeskCreamPink -> 1.dp to DeskHandPink
+        else -> 1.dp to CangxiaBorder
+    }
     Surface(
-        color = CangxiaPaper,
-        shape = RoundedCornerShape(12.dp),
+        color = bannerColor,
+        shape = bannerShape,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp)),
+            .then(if (bannerPalette.isDeskCreamPink) Modifier.graphicsLayer { rotationZ = -1.2f } else Modifier)
+            .globalThemeCardShadow(bannerPalette)
+            .border(bannerBorder.first, bannerBorder.second, bannerShape)
+            .plushStitchEdge(bannerPalette, 24f),
     ) {
         Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ThemeText(
@@ -353,13 +483,62 @@ internal fun BackupReminderBanner(onBackup: () -> Unit, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = CangxiaInk,
                 modifier = Modifier.weight(1f),
-                backgroundForOutline = CangxiaPaper,
+                backgroundForOutline = bannerColor,
                 chosenOutline = CangxiaPalettes.current.outlineColor,
             )
-            androidx.compose.material3.TextButton(onClick = onBackup) { ThemeText(tr(R.string.backup_reminder_action), backgroundForOutline = CangxiaPaper, chosenOutline = CangxiaPalettes.current.outlineColor) }
+            androidx.compose.material3.TextButton(onClick = onBackup) { ThemeText(tr(R.string.backup_reminder_action), color = if (bannerPalette.isNeoBrutalism) NeoOutline else androidx.compose.ui.graphics.Color.Unspecified, backgroundForOutline = bannerColor, chosenOutline = CangxiaPalettes.current.outlineColor) }
             IconButton(onClick = onDismiss) {
                 Icon(Icons.Default.Close, contentDescription = tr(R.string.backup_reminder_later), tint = CangxiaMuted)
             }
+        }
+    }
+}
+
+/**
+ * 2.5.2.8 四套全局主题「更多」菜单的小节头：粗野主义黑底黄字条、毛绒星蓝条白字、
+ * 奶油粉玫瑰小字拉开字距；圣诞与其它主题不显示（菜单保持原样）。
+ */
+@Composable
+private fun GlobalMenuSectionHeader(text: String) {
+    val palette = CangxiaPalettes.current
+    val menuBg = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(palette)
+    when {
+        palette.isNeoBrutalism -> Box(
+            Modifier.fillMaxWidth().background(NeoOutline).padding(horizontal = 16.dp, vertical = 6.dp),
+        ) {
+            ThemeText(text, style = MaterialTheme.typography.labelMedium, color = NeoKeyYellow, backgroundForOutline = NeoOutline, chosenOutline = palette.outlineColor)
+        }
+        palette.isPlushStarBlue -> Box(
+            Modifier.fillMaxWidth().background(PlushStarBlueDesign).padding(horizontal = 16.dp, vertical = 6.dp),
+        ) {
+            ThemeText(text, style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color.White, backgroundForOutline = PlushStarBlueDesign, chosenOutline = palette.outlineColor)
+        }
+        palette.isDeskCreamPink -> ThemeText(
+            text,
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
+            color = DeskRoseDeep,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+            backgroundForOutline = menuBg,
+            chosenOutline = palette.outlineColor,
+        )
+        else -> Unit
+    }
+}
+
+/** 2.5.2.8 粗野主义菜单当前项底面：黄底 + 2dp 黑框（设计稿「选中文字：黄底 + 2px 黑框」）；非当前项/其它主题原样。 */
+private fun Modifier.neoMenuCurrent(palette: CangxiaPaletteOption, current: Boolean): Modifier =
+    if (palette.isNeoBrutalism && current) background(NeoKeyYellow).border(2.dp, NeoOutline, RoundedCornerShape(2.dp)) else this
+
+/** 2.5.2.8: 当前视图标记——粗野主义红点、毛绒白点、奶油粉小爱心、圣诞金点；非当前项不加。 */
+@Composable
+private fun globalMenuCurrentTrail(palette: CangxiaPaletteOption, current: Boolean): (@Composable () -> Unit)? {
+    if (!current || !palette.hasGlobalThemeChrome) return null
+    return {
+        when {
+            palette.isNeoBrutalism -> Box(Modifier.size(10.dp).background(NeoEmphasis, CircleShape))
+            palette.isPlushStarBlue -> Box(Modifier.size(10.dp).background(androidx.compose.ui.graphics.Color.White, CircleShape))
+            palette.isDeskCreamPink -> DeskHeart(Modifier.size(14.dp))
+            else -> Box(Modifier.size(10.dp).background(palette.accent, CircleShape))
         }
     }
 }

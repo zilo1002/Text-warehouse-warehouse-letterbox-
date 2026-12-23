@@ -71,7 +71,7 @@ data class FoldPaperSizeOption(val key: String, private val fixedLabel: String, 
     }
 }
 
-/** Standard portrait sheet sizes; existing notes default to A4. */
+/** Standard portrait sheet sizes; 2.5.2.8: new letters default to A3, existing notes keep their own size. */
 val FoldPaperSizes = listOf(
     FoldPaperSizeOption("a3", "A3", "297 × 420 mm"),
     FoldPaperSizeOption("a4", "A4", "210 × 297 mm"),

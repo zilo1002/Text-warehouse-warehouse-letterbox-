@@ -14,12 +14,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import com.zilo1002.cangxia.ui.theme.CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.GlobalThemeStore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 @RunWith(RobolectricTestRunner::class)
@@ -209,6 +213,44 @@ class BackupManagerRoundTripTest {
         assertEquals("gif", attachments[0].kind)
         createdMedia += attachments[0].path
         assertArrayEquals(gifBytes, MediaFiles.file(context, attachments[0].path).readBytes())
+    }
+
+    @Test
+    fun downloadedGlobalThemePackSurvivesBackupRoundTripAfterDeadline() = runBlocking {
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        try {
+            GlobalThemeStore.dir(context).deleteRecursively()
+            prefs.edit().remove("global_theme_downloaded").commit()
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            assertTrue(GlobalThemeStore.download(context, "christmas_b", CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS - 1000))
+            sourceDb.noteDao().insert(Note(id = 88, title = "主题备份", body = "备份已下载主题", createdAt = 1000L, updatedAt = 1001L))
+
+            val archive = File(workDir, "theme-backup.cangxia")
+            BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+            ZipFile(archive).use { zip ->
+                val manifest = JSONObject(zip.getInputStream(zip.getEntry("manifest.json")).readBytes().toString(Charsets.UTF_8))
+                val globalThemes = manifest.getJSONArray("globalThemes")
+                assertEquals(1, globalThemes.length())
+                assertEquals("christmas_b", globalThemes.getJSONObject(0).getString("key"))
+                assertEquals("global_themes/christmas_b.json", globalThemes.getJSONObject(0).getString("fileEntry"))
+                assertNotNull(zip.getEntry("global_themes/christmas_b.json"))
+            }
+
+            // Simulate a fresh device after the download window closed: no pack, no recorded state.
+            GlobalThemeStore.dir(context).deleteRecursively()
+            prefs.edit().remove("global_theme_downloaded").commit()
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            assertEquals(1, BackupManager.restore(context, restoredDb, Uri.fromFile(archive)).imported)
+            assertTrue("christmas_b" in GlobalThemeStore.downloadedKeys(context))
+            assertTrue(GlobalThemeStore.packFile(context, "christmas_b").isFile)
+            assertTrue(!GlobalThemeStore.canDownload("christmas_b", CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS + 1000))
+            assertTrue(CangxiaPalettes.options.first { it.key == "christmas_b" }.isUsable(GlobalThemeStore.downloadedKeys(context)))
+        } finally {
+            GlobalThemeStore.dir(context).deleteRecursively()
+            prefs.edit().remove("global_theme_downloaded").commit()
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            CangxiaPalettes.select("warm")
+        }
     }
 
     @Test

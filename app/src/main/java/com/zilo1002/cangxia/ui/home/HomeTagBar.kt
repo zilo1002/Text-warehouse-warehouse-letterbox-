@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +46,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
 import com.zilo1002.cangxia.ui.theme.themeTextOutlineColorMulti
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
+import com.zilo1002.cangxia.ui.theme.DeskHandPink
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.util.tr
 
@@ -155,6 +159,7 @@ internal fun HomeTagFilterBar(
         ) {
             item(key = "all") {
                 FilterChip(
+                    modifier = if (palette.isDeskCreamPink) Modifier.graphicsLayer { rotationZ = -1.5f } else Modifier,
                     selected = selected == null,
                     onClick = { onSelect(null) },
                     label = {
@@ -170,8 +175,10 @@ internal fun HomeTagFilterBar(
                     shape = RoundedCornerShape(50),
                 )
             }
-            items(tags, key = { "tag-$it" }) { tag ->
+            itemsIndexed(tags, key = { _, it -> "tag-$it" }) { index, tag ->
                 FilterChip(
+                    // 2.5.2.8 上班猫奶油粉: 每枚标签是微倾的奶油粉便利贴（逐张倾斜，非整行同一角度；选中变玫瑰见 chipColors）。
+                    modifier = if (palette.isDeskCreamPink) Modifier.graphicsLayer { rotationZ = when (index % 3) { 0 -> -2f; 1 -> 1.5f; else -> -1f } } else Modifier,
                     selected = selected == tag,
                     onClick = { onSelect(if (selected == tag) null else tag) },
                     label = {

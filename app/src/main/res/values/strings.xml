@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">Backed up to the folder</string>
     <string name="backup_auto">Auto-backup to a folder</string>
     <string name="backup_auto_hint">Once a week, when you open Cangxia, a backup is written to the folder you chose. Only the latest 5 automatic backups are kept.</string>
-    <string name="backup_contents_hint">A backup holds all letters, attachments and version history in one zip file.</string>
+    <string name="backup_contents_hint">A backup holds all letters, attachments, version history and downloaded global themes in one zip file.</string>
     <string name="backup_err_attachment">Invalid attachment information in the backup</string>
     <string name="backup_err_attachment_kind">The backup contains an unsupported attachment type</string>
     <string name="backup_err_duplicate_entry">The backup has duplicate file entries</string>
@@ -36,6 +36,7 @@
     <string name="backup_err_media_path">Invalid media path in the backup</string>
     <string name="backup_err_multiple_manifests">The backup has more than one index file</string>
     <string name="backup_err_no_manifest">The backup is missing manifest.json</string>
+    <string name="backup_err_theme_pack">A downloaded global theme pack in the backup is damaged</string>
     <string name="backup_err_no_notes">The backup index has no letter list</string>
     <string name="backup_err_note_fields">A letter in the backup is missing its text or creation time</string>
     <string name="backup_err_note_format">A letter in the backup has an invalid format</string>
@@ -1019,6 +1020,11 @@
     <string name="tag_bar_collapse">Hide tags</string>
     <string name="table_col_tags">Tags</string>
     <string name="sort_title">Sort</string>
+    <string name="section_dual_column">Dual column</string>
+    <string name="section_views">Views</string>
+    <string name="section_organize">Organize</string>
+    <string name="importance_hint_set">Marked importance %1$d</string>
+    <string name="importance_hint_cleared">Importance cleared</string>
     <string name="sort_section_general">General</string>
     <string name="sort_section_time">Time</string>
     <string name="sort_tag">Tag</string>
@@ -1378,7 +1384,14 @@
     <string name="note_info_yes">Yes</string>
     <string name="note_info_no">No</string>
     <string name="palette_paper_minimal">Paper minimal</string>
+    <string name="palette_christmas_b">Night pine and gold</string>
+    <string name="palette_desk_cream_pink">Work cat cream pink</string>
+    <string name="palette_plush_star_blue">Plush interstellar blue</string>
+    <string name="palette_neo_brutalism">Neo brutalism</string>
     <string name="palette_group_global">Global themes</string>
+    <string name="palette_download">Download</string>
+    <string name="palette_downloaded">Downloaded</string>
+    <string name="palette_download_ended">Download ended</string>
     <string name="palette_group_custom">Custom</string>
     <string name="palette_group_solid">Solid colors</string>
     <string name="palette_group_series">Series themes</string>
@@ -1520,6 +1533,9 @@
     <string name="note_reminder_notifications_off">Notifications are disabled for this app; no reminder was saved.</string>
     <string name="note_reminder_exact_required">Exact-alarm access was not granted; no alarm reminder was saved. Enable it in system settings and try again.</string>
     <string name="import_note">Import note</string>
+    <string name="import_hint">Besides a Cangxia backup zip, you can also import EPUB, Word (.docx), TXT and Markdown files.</string>
+    <string name="import_err_unsupported">This file type is not supported for import.</string>
+    <string name="import_err_parse">Could not read this file. It may be damaged or in an unexpected format.</string>
     <string name="set_importance">Set importance</string>
     <string name="existing_tags">Existing tags</string>
 </resources>

@@ -94,6 +94,13 @@ import com.zilo1002.cangxia.ui.adaptive.readableWidth
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.editor.features.moodEmoji
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
+import com.zilo1002.cangxia.ui.theme.globalThemeCardShadow
+import com.zilo1002.cangxia.ui.theme.globalThemeCardOverlay
+import com.zilo1002.cangxia.ui.theme.plushSelectedEar
+import com.zilo1002.cangxia.ui.theme.hasGlobalThemeChrome
+import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
+import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
+import com.zilo1002.cangxia.ui.theme.PlushEarPink
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
@@ -470,17 +477,20 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
     val ink = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperText, paper)
     val muted = photo?.palette?.muted ?: if (themedPlain || explicitSurface) palette.muted else paperText.copy(alpha = .7f)
     val metaGrounds = if (themedPlain || explicitSurface) UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(cardSurface, it) } else emptyList()
-    val shape = RoundedCornerShape(20.dp)
+    val shape = if (palette.hasGlobalThemeChrome) RoundedCornerShape(palette.card.cornerDp.dp) else RoundedCornerShape(20.dp)
     val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     Column(
         Modifier
             .widthIn(max = CardsMaxWidth)
             .fillMaxWidth()
-            .shadow(if (isSelected) 1.dp else 4.dp, shape, clip = false)
+            .globalThemeCardShadow(palette, isSelected)
+            .then(if (palette.isNeoBrutalism) Modifier else Modifier.shadow(if (isSelected) 1.dp else 4.dp, shape, clip = false))
+            .plushSelectedEar(palette, isSelected)
             .clip(shape)
             .background(cardSurface)
             .cardPhoto(photo)
-            .border(if (isSelected) 2.dp else 0.5.dp, if (isSelected) CangxiaAccent else CangxiaBorder.copy(alpha = .7f), shape)
+            .globalThemeCardOverlay(palette, note.importance, note.pinnedAt > 0)
+            .border(if (isSelected && palette.isPlushStarBlue) 3.dp else if (isSelected) 2.dp else 0.5.dp, if (isSelected && palette.isPlushStarBlue) PlushEarPink else if (isSelected) CangxiaAccent else CangxiaBorder.copy(alpha = .7f), shape)
             .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
             .padding(horizontal = 24.dp, vertical = 22.dp),

@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -49,6 +51,11 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -66,7 +73,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -110,6 +116,20 @@ import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.userThemePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.isChristmasB
+import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
+import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
+import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
+import com.zilo1002.cangxia.ui.theme.hasGlobalThemeChrome
+import com.zilo1002.cangxia.ui.theme.globalThemeCardShadow
+import com.zilo1002.cangxia.ui.theme.plushStitchEdge
+import com.zilo1002.cangxia.ui.theme.DeskRoseDeep
+import com.zilo1002.cangxia.ui.theme.DeskStickyYellow
+import com.zilo1002.cangxia.ui.theme.NeoEmphasis
+import com.zilo1002.cangxia.ui.theme.NeoKeyYellow
+import com.zilo1002.cangxia.ui.theme.NeoOutline
+import com.zilo1002.cangxia.ui.theme.PlushDeepSea
+import com.zilo1002.cangxia.ui.theme.PlushEarPink
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.PaperMinimalEnvelopeBackground
@@ -183,7 +203,31 @@ fun HomeScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // 2.5.2.7: one shared importance saver for every home view (all note types and templates).
-    val setNoteImportance: (Long, Int) -> Unit = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } }
+    // 2.5.2.8: 四套全局主题设计稿里的底部提示条（已标为重要 N · 撤销）——系统 Toast 不能换色，
+    // 用 Scaffold 的 SnackbarHost 落专用面并带撤销；其它主题用默认 Snackbar，行为一致只是外观默认。
+    val importanceSnackbarHostState = remember { SnackbarHostState() }
+    val setNoteImportance: (Long, Int) -> Unit = { id, level ->
+        val previous = notesRaw.firstOrNull { it.id == id }?.importance ?: 0
+        scope.launch {
+            viewModel.setNoteImportance(id, level)
+            if (level != previous) {
+                val message = if (level == 0) {
+                    context.getString(R.string.importance_hint_cleared)
+                } else {
+                    context.getString(R.string.importance_hint_set, level)
+                }
+                val result = importanceSnackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = context.getString(R.string.m2_draw_undo),
+                    duration = SnackbarDuration.Short,
+                    withDismissAction = true,
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.setNoteImportance(id, previous)
+                }
+            }
+        }
+    }
     var backupDialogOpen by remember { mutableStateOf(false) }
     var newWarehouseParent by remember { mutableStateOf<Long?>(null) }
     var renameWarehouseTarget by remember { mutableStateOf<Warehouse?>(null) }
@@ -956,6 +1000,51 @@ fun HomeScreen(
         // 1.9.0 主题: the theme's colour and backdrop pattern behind the letters (drawn by the
         // background-only Box above since 2.5.1.6); the Scaffold itself stays transparent.
         containerColor = Color.Transparent,
+        snackbarHost = {
+            // 2.5.2.8 提示条专用面：毛绒深海蓝药丸（粉字撤销）、粗野主义黄倾斜条黑框硬影、
+            // 奶油粉奶油黄便签微斜、圣诞奶油信纸面；其它主题保持 Material 默认。
+            val hintPalette = CangxiaPalettes.current
+            SnackbarHost(hostState = importanceSnackbarHostState) { data ->
+                when {
+                    hintPalette.isPlushStarBlue -> Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(50.dp),
+                        containerColor = PlushDeepSea,
+                        contentColor = Color.White,
+                        actionContentColor = PlushEarPink,
+                        dismissActionContentColor = Color.White,
+                        modifier = Modifier.plushStitchEdge(hintPalette, 50f),
+                    )
+                    hintPalette.isNeoBrutalism -> Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(2.dp),
+                        containerColor = NeoKeyYellow,
+                        contentColor = NeoOutline,
+                        actionContentColor = NeoEmphasis,
+                        dismissActionContentColor = NeoOutline,
+                        modifier = Modifier.graphicsLayer { rotationZ = 2f }.globalThemeCardShadow(hintPalette),
+                    )
+                    hintPalette.isDeskCreamPink -> Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(6.dp),
+                        containerColor = DeskStickyYellow,
+                        contentColor = CangxiaInk,
+                        actionContentColor = DeskRoseDeep,
+                        dismissActionContentColor = CangxiaInk,
+                        modifier = Modifier.graphicsLayer { rotationZ = -1.2f },
+                    )
+                    hintPalette.isChristmasB -> Snackbar(
+                        snackbarData = data,
+                        shape = RoundedCornerShape(12.dp),
+                        containerColor = hintPalette.paper,
+                        contentColor = hintPalette.ink,
+                        actionContentColor = hintPalette.accent,
+                        dismissActionContentColor = hintPalette.ink,
+                    )
+                    else -> Snackbar(snackbarData = data)
+                }
+            }
+        },
         topBar = {
             // 2.4.9.7 方案 A: month/count subtitle, only under 纸笺极简 (HomeTopBar double-checks the gate).
             val paperSubtitle = if (CangxiaPalettes.current.isPaperMinimal) {
@@ -972,6 +1061,7 @@ fun HomeScreen(
                 homeSort = homeSort,
                 homeGroup = homeGroup,
                 onViewModeChange = { chooseViewMode(it) },
+                currentViewMode = viewMode,
                 onToggleMindMapGrouping = { mindMapGrouping = if (mindMapGrouping == "tag") "time" else "tag" },
                 onSortChange = { homeSort = it; sortPreference.set(it) },
                 onGroupChange = { homeGroup = it; groupPreference.set(it) },
@@ -1005,21 +1095,51 @@ fun HomeScreen(
             // 2.0.1: tap = new note; long-press opens 普通笔记 / 模板市集 (2.2.0; 清单 is now template 01).
             var createMenu by remember { mutableStateOf(false) }
             val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-            Box {
+            // 2.5.2.8 四套全局主题 FAB：奶油粉玫红键帽、星际蓝小怪贴纸、粗野主义黄键硬阴影、圣诞金键。
+            val fabPalette = CangxiaPalettes.current
+            val fabNeo = fabPalette.isNeoBrutalism
+            val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val fabPressed by fabInteraction.collectIsPressedAsState()
+            Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
                 androidx.compose.material3.Surface(
-                    shape = if (CangxiaPalettes.current.isPaperMinimal) androidx.compose.foundation.shape.CircleShape else androidx.compose.material3.FloatingActionButtonDefaults.shape,
+                    shape = when {
+                        fabPalette.isPaperMinimal || fabPalette.isPlushStarBlue || fabPalette.isChristmasB -> androidx.compose.foundation.shape.CircleShape
+                        fabPalette.isDeskCreamPink -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                        fabNeo -> androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
+                        else -> androidx.compose.material3.FloatingActionButtonDefaults.shape
+                    },
                     // 2.0.5 主题: new themes set their own on-accent colour; 毛玻璃 gets a frosted violet button.
-                    color = CangxiaPalettes.current.card.let { if (it.glass) CangxiaAccent.copy(alpha = .62f) else CangxiaAccent },
-                    // Ink "+" on terracotta: 5.33:1, AA. White on terracotta
-                    // would only be 3.12:1, so the icon is ink, not white.
-                    contentColor = CangxiaPalettes.current.card.onAccent ?: CangxiaInk,
-                    border = if (CangxiaPalettes.current.card.glass) androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .6f)) else null,
-                    shadowElevation = 6.dp,
+                    color = when {
+                        fabPalette.isPlushStarBlue -> Color.Transparent
+                        fabPalette.isDeskCreamPink -> com.zilo1002.cangxia.ui.theme.DeskRose
+                        fabNeo -> com.zilo1002.cangxia.ui.theme.NeoKeyYellow
+                        else -> CangxiaPalettes.current.card.let { if (it.glass) CangxiaAccent.copy(alpha = .62f) else CangxiaAccent }
+                    },
+                    contentColor = when {
+                        fabPalette.isDeskCreamPink -> Color.White
+                        fabNeo -> com.zilo1002.cangxia.ui.theme.NeoOutline
+                        else -> CangxiaPalettes.current.card.onAccent ?: CangxiaInk
+                    },
+                    border = when {
+                        fabNeo -> androidx.compose.foundation.BorderStroke(2.5.dp, com.zilo1002.cangxia.ui.theme.NeoOutline)
+                        CangxiaPalettes.current.card.glass -> androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .6f))
+                        else -> null
+                    },
+                    shadowElevation = if (fabNeo || fabPalette.isPlushStarBlue) 0.dp else 6.dp,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(56.dp)
+                            .graphicsLayer {
+                                when {
+                                    fabPalette.isDeskCreamPink && fabPressed -> translationY = 3.dp.toPx()
+                                    fabNeo && fabPressed -> { translationX = 3.dp.toPx(); translationY = 3.dp.toPx() }
+                                    fabPalette.isPlushStarBlue && fabPressed -> { scaleX = .92f; scaleY = .92f }
+                                }
+                            }
                             .combinedClickable(
+                                interactionSource = fabInteraction,
+                                indication = if (fabPalette.hasGlobalThemeChrome) null else androidx.compose.foundation.LocalIndication.current,
                                 onClickLabel = stringResource(R.string.create_note),
                                 onClick = onCreateClick,
                                 onLongClick = {
@@ -1029,7 +1149,11 @@ fun HomeScreen(
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.create_note))
+                        if (fabPalette.isPlushStarBlue) {
+                            com.zilo1002.cangxia.ui.theme.PlushMonsterFabIcon()
+                        } else {
+                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.create_note))
+                        }
                     }
                 }
                 androidx.compose.material3.DropdownMenu(expanded = createMenu, onDismissRequest = { createMenu = false },
@@ -1463,7 +1587,7 @@ fun HomeScreen(
                             item(key = "tag-$tag") {
                                 ThemeText(tr(R.string.my_letters_tag, tag), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                             }
-                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
+                            items(taggedNotes, key = { "${tag}-${it.id}" }) { note -> NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = setNoteImportance)
                                 Spacer(modifier = Modifier.height(12.dp)) }
                         }
                     }
@@ -1495,7 +1619,7 @@ fun HomeScreen(
                             items(branchNotes, key = { "branch-$branch-${it.id}" }) { note ->
                                 Row(modifier = Modifier.padding(start = 24.dp)) {
                                     ThemeText("✉", color = CangxiaAccent, modifier = Modifier.padding(end = 8.dp, top = 12.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
-                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } }) }
+                                    Box(Modifier.weight(1f)) { NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = setNoteImportance) }
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -1504,7 +1628,7 @@ fun HomeScreen(
                     else -> {
                         if (homeGroup == HomeGroup.NONE) {
                             items(visibleNotes, key = { it.id }) { note ->
-                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
+                                NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = setNoteImportance)
                                 Spacer(modifier = Modifier.height(12.dp))
                             }
                         } else {
@@ -1513,7 +1637,7 @@ fun HomeScreen(
                             val (pinnedNotes, groupedNotes) = visibleNotes.partition { it.pinnedAt > 0 }
                             if (pinnedNotes.isNotEmpty()) {
                                 items(pinnedNotes, key = { it.id }) { note ->
-                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
+                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = setNoteImportance)
                                     Spacer(modifier = Modifier.height(12.dp))
                                 }
                             }
@@ -1522,7 +1646,7 @@ fun HomeScreen(
                                     ThemeText(trPlural(R.plurals.group_count, group.notes.size, group.label, group.notes.size), style = MaterialTheme.typography.titleSmall, color = CangxiaInkOnThemeBackdrop, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp), backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                                 }
                                 items(group.notes, key = { "home-group-${homeGroup.key}-${group.key}-${it.id}" }) { note ->
-                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = { id, level -> scope.launch { viewModel.setNoteImportance(id, level) } })
+                                    NoteCard(note = note, attachments = attachmentsByNote[note.id].orEmpty(), onClick = { handleNoteClick(note) }, onLongClick = { startSelection(note.id) }, isSelected = note.id in selectedNoteIds, searchTerms = activeSearchTerms, onSetImportance = setNoteImportance)
                                     Spacer(modifier = Modifier.height(12.dp))
                                 }
                             }

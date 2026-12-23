@@ -79,61 +79,153 @@ object EpubCodec {
             }
         }
         val container = entries["META-INF/container.xml"]?.toString(Charsets.UTF_8) ?: error("bad epub container")
-        val opfPath = Regex("""full-path="([^"]+)"""").find(container)?.groupValues[1] ?: error("bad epub opf path")
+        val opfPathRaw = Regex("""<(?:[A-Za-z0-9_-]+:)?rootfile\b[^>]*>""", RegexOption.IGNORE_CASE)
+            .find(container)?.let { tagAttr(it.value, "full-path") } ?: error("bad epub opf path")
+        val opfPath = percentDecodePath(opfPathRaw).substringBefore('#').removePrefix("/")
         val opfDir = opfPath.substringBeforeLast('/', "")
         val opf = entries[opfPath]?.toString(Charsets.UTF_8) ?: error("missing opf")
-        val manifest = Regex("""<item[^>]*\bid="([^"]+)"[^>]*\bhref="([^"]+)"[^>]*\bmedia-type="([^"]+)"|<item[^>]*\bhref="([^"]+)"[^>]*\bid="([^"]+)"[^>]*\bmedia-type="([^"]+)\"""")
+        // 2.5.2.8: other apps order OPF attributes differently and may use single quotes, so
+        // read each <item>/<itemref> tag on its own and pull attributes out by name.
+        val manifest = Regex("""<(?:[A-Za-z0-9_-]+:)?item\b[^>]*/?>""", RegexOption.IGNORE_CASE)
             .findAll(opf).mapNotNull { m ->
-                val href = m.groupValues.getOrNull(2)?.ifBlank { m.groupValues[4] }.orEmpty()
-                val id = m.groupValues.getOrNull(1)?.ifBlank { m.groupValues[5] }.orEmpty()
-                if (href.isBlank() || id.isBlank()) null else id to href
+                val id = tagAttr(m.value, "id")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val href = tagAttr(m.value, "href")?.let { percentDecodePath(it).substringBefore('#') } ?: return@mapNotNull null
+                if (href.isBlank()) null else id to href
             }.toMap()
-        val spineIds = Regex("""<itemref[^>]*\bidref="([^"]+)"""").findAll(opf).map { it.groupValues[1] }.toList()
+        val spineIds = Regex("""<(?:[A-Za-z0-9_-]+:)?itemref\b[^>]*/?>""", RegexOption.IGNORE_CASE)
+            .findAll(opf).mapNotNull { tagAttr(it.value, "idref")?.takeIf { id -> id.isNotBlank() } }.toList()
+        val chapterIds = spineIds.ifEmpty {
+            manifest.entries.filter { (_, href) ->
+                val clean = href.lowercase()
+                (clean.endsWith(".xhtml") || clean.endsWith(".html")) && !clean.substringAfterLast('/').startsWith("nav")
+            }.map { it.key }
+        }
         val base = if (opfDir.isBlank()) "" else "$opfDir/"
-        return spineIds.mapNotNull { id ->
+        return chapterIds.mapNotNull { id ->
             val href = manifest[id] ?: return@mapNotNull null
-            val xhtml = entries[base + href]?.toString(Charsets.UTF_8) ?: return@mapNotNull null
+            val chapterPath = normalizeZipPath(base + href)
+            val xhtml = entries[chapterPath]?.toString(Charsets.UTF_8) ?: return@mapNotNull null
+            val chapterDir = chapterPath.substringBeforeLast('/', "")
             parseChapter(xhtml) { src ->
-                val clean = src.substringAfterLast('/')
-                entries[base + "images/$clean"] ?: entries.values.firstOrNull { it === entries[base + href] }?.let { null }
-                    ?: entries.entries.firstOrNull { it.key.endsWith("/images/$clean") || it.key == "images/$clean" }?.value
-                    ?: entries[base + src] ?: entries[src]
+                resolveEpubImage(entries, base, chapterDir, src)
             }
         }
     }
 
+    private fun resolveEpubImage(entries: Map<String, ByteArray>, base: String, chapterDir: String, src: String): ByteArray? {
+        val decoded = percentDecodePath(src.substringBefore('#')).removePrefix("/")
+        if (decoded.isBlank()) return null
+        val clean = decoded.substringAfterLast('/')
+        val candidates = listOf(
+            joinZipPath(chapterDir, decoded),
+            joinZipPath(base, decoded),
+            decoded,
+            joinZipPath(chapterDir, "images/$clean"),
+            joinZipPath(base, "images/$clean"),
+            "images/$clean",
+        )
+        for (candidate in candidates) entries[candidate]?.let { return it }
+        return entries.entries.firstOrNull { entry ->
+            entry.key == clean || entry.key.endsWith("/images/$clean") || entry.key.endsWith("/$clean")
+        }?.value
+    }
+
+    private fun joinZipPath(dir: String, path: String): String =
+        normalizeZipPath(if (dir.isBlank()) path else "$dir/$path")
+
+    private fun normalizeZipPath(path: String): String {
+        val parts = mutableListOf<String>()
+        for (part in path.removePrefix("/").split('/')) {
+            when (part) {
+                "", "." -> Unit
+                ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.lastIndex)
+                else -> parts += part
+            }
+        }
+        return parts.joinToString("/")
+    }
+
+    private fun percentDecodePath(value: String): String {
+        val out = ByteArrayOutputStream()
+        var i = 0
+        while (i < value.length) {
+            val c = value[i]
+            val hex = if (c == '%' && i + 2 < value.length) value.substring(i + 1, i + 3).toIntOrNull(16) else null
+            if (hex != null) {
+                out.write(hex); i += 3
+            } else {
+                out.write(c.toString().toByteArray(Charsets.UTF_8)); i++
+            }
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
+    private fun tagAttr(tag: String, name: String): String? =
+        Regex("""\b""" + Regex.escape(name) + """\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
+            .find(tag)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
+
     private fun parseChapter(xhtml: String, imageBytes: (String) -> ByteArray?): RestoredNote {
-        fun meta(name: String): String =
-            Regex("""<meta[^>]*name="$name"[^>]*content="([^"]*)"|<meta[^>]*content="([^"]*)"[^>]*name="$name\"""").find(xhtml)
-                ?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }.orEmpty()
-        val title = Regex("""<h1[^>]*>(.*?)</h1>""", RegexOption.DOT_MATCHES_ALL).find(xhtml)?.let { unesc(stripTags(it.groupValues[1])).trim() }.orEmpty()
+        // 2.5.2.8: own-export metadata may arrive in either attribute order or quote style.
+        val metaValues = mutableMapOf<String, String>()
+        Regex("""<(?:[A-Za-z0-9_-]+:)?meta\b[^>]*/?>""", RegexOption.IGNORE_CASE).findAll(xhtml).forEach { m ->
+            val name = tagAttr(m.value, "name") ?: return@forEach
+            val content = tagAttr(m.value, "content").orEmpty()
+            metaValues[name] = unesc(content)
+        }
+        fun headingText(tag: String): String =
+            Regex("""<$tag\b[^>]*>(.*?)</$tag\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+                .find(xhtml)?.let { unesc(stripTags(it.groupValues[1])).trim() }.orEmpty()
+        val h1 = headingText("h1")
+        val h2 = headingText("h2")
+        val docTitle = Regex("""<title\b[^>]*>(.*?)</title\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+            .find(xhtml)?.let { unesc(stripTags(it.groupValues[1])).trim() }.orEmpty()
+        val title = h1.ifBlank { h2 }.ifBlank { docTitle }
+        val skipHeadingText = if (h1.isBlank()) h2 else ""
         val paragraphs = mutableListOf<String>()
         val images = mutableListOf<Pair<String, ByteArray>>()
-        Regex("""<p[^>]*>(.*?)</p>|<img[^>]*\bsrc="([^"]+)"[^>]*/?>""", RegexOption.DOT_MATCHES_ALL).findAll(xhtml).forEach { m ->
-            val img = m.groupValues.getOrNull(2).orEmpty()
-            if (img.isNotBlank()) {
-                imageBytes(img)?.let { images += img.substringAfterLast('/') to it }
-                paragraphs += "\u0001IMG:${img.substringAfterLast('/')}"
-            } else {
-                val inner = m.groupValues[1]
-                // <p><img/></p> is consumed as one <p> match, so images nested in a
-                // paragraph must be lifted out here or they (and their slot) are lost.
-                Regex("""<img[^>]*\bsrc="([^"]+)"""").findAll(inner).forEach { im ->
-                    val src = im.groupValues[1]
-                    imageBytes(src)?.let { images += src.substringAfterLast('/') to it }
-                    paragraphs += "\u0001IMG:${src.substringAfterLast('/')}"
-                }
-                val text = unesc(stripTags(inner)).trim()
-                if (text.isNotEmpty()) paragraphs += text
+        fun addImage(src: String) {
+            val clean = percentDecodePath(src.substringBefore('#')).substringAfterLast('/')
+            if (clean.isBlank()) return
+            imageBytes(src)?.let { images += clean to it }
+            paragraphs += "\u0001IMG:$clean"
+        }
+        fun appendText(fragment: String) {
+            val text = unesc(stripTags(fragment)).trim()
+            if (text.isNotEmpty()) paragraphs += text
+        }
+        var skippedHeading = false
+        val imgTag = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
+        // 2.5.2.8: chapters from other apps carry real text in li/blockquote/headings too,
+        // not only <p>. Images nested inside a block keep their position among its text.
+        val blockRegex = Regex(
+            """<(p|h2|h3|h4|h5|h6|li|blockquote)\b[^>]*>(.*?)</\1\s*>|<img\b[^>]*>""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+        )
+        blockRegex.findAll(xhtml).forEach { m ->
+            val tagName = m.groupValues.getOrNull(1).orEmpty().lowercase()
+            if (tagName.isBlank()) {
+                tagAttr(m.value, "src")?.let { addImage(it) }
+                return@forEach
             }
+            val inner = m.groupValues[2]
+            val isSkippedHeading = tagName == "h2" && !skippedHeading && skipHeadingText.isNotEmpty() &&
+                unesc(stripTags(inner)).trim() == skipHeadingText
+            if (isSkippedHeading) skippedHeading = true
+            var last = 0
+            imgTag.findAll(inner).forEach { im ->
+                if (!isSkippedHeading) appendText(inner.substring(last, im.range.first))
+                tagAttr(im.value, "src")?.let { addImage(it) }
+                last = im.range.last + 1
+            }
+            if (!isSkippedHeading) appendText(inner.substring(last))
         }
         return RestoredNote(
             title = title,
             paragraphs = paragraphs,
             images = images,
-            createdAt = meta("cangxia:createdAt").toLongOrNull() ?: 0L,
-            tags = meta("cangxia:tags"),
-            warehousePath = meta("cangxia:warehouse"),
+            createdAt = metaValues["cangxia:createdAt"].orEmpty().toLongOrNull() ?: 0L,
+            tags = metaValues["cangxia:tags"].orEmpty(),
+            warehousePath = metaValues["cangxia:warehouse"].orEmpty(),
         )
     }
 
@@ -186,8 +278,22 @@ object EpubCodec {
 
     private fun esc(s: String): String = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     private fun escAttr(s: String): String = esc(s).replace("\"", "&quot;")
-    private fun stripTags(s: String): String = s.replace(Regex("<[^>]+>"), "")
-    private fun unesc(s: String): String = s
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
-        .replace("&amp;", "&")
+    private fun stripTags(s: String): String =
+        s.replace(Regex("""<br\b[^>]*>""", RegexOption.IGNORE_CASE), "\n").replace(Regex("<[^>]+>"), "")
+    private fun unesc(s: String): String {
+        var result = Regex("""&#x([0-9a-fA-F]+);""").replace(s) { m ->
+            m.groupValues[1].toIntOrNull(16)?.let { code ->
+                runCatching { String(Character.toChars(code)) }.getOrDefault(m.value)
+            } ?: m.value
+        }
+        result = Regex("""&#(\d+);""").replace(result) { m ->
+            m.groupValues[1].toIntOrNull()?.let { code ->
+                runCatching { String(Character.toChars(code)) }.getOrDefault(m.value)
+            } ?: m.value
+        }
+        return result
+            .replace("&nbsp;", " ")
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
+            .replace("&amp;", "&")
+    }
 }

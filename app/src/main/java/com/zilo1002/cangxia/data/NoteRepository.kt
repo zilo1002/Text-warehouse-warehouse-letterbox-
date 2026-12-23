@@ -81,7 +81,7 @@ class NoteRepository(private val db: AppDatabase) {
         fontColorHex: String,
         textAlign: String,
         fold: String,
-        foldPaperSize: String = "a4",
+        foldPaperSize: String = "a3", // 2.5.2.8: A3 is the default for new letters
         envelopeColorHex: String,
         envelopeBackgroundPath: String,
         envelopeCropX: Float,

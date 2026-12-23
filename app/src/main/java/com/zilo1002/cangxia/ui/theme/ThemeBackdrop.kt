@@ -24,7 +24,9 @@ import kotlin.random.Random
 enum class ThemePattern { NONE, LINES, GRID, DOTS, CROSS, GINGHAM, WAVES, PETALS, STARS, GALAXY,
     /** 2.0.5 */ AIRMAIL, FIBER, NEWSPRINT, SCANLINES, GLASS_BLOBS, RIPPLE,
     /** 2.4.9.6 小猫主题: rough scribbles, sparse paw prints and (on a full screen) a cat peeking over the bottom edge. */
-    CATS }
+    CATS,
+    /** 2.5.2.8 圣诞「夜雪松金」: gold twinkles over the pine backdrop plus small pine silhouettes along the top. */
+    CHRISTMAS }
 
 /**
  * Paints the theme's background colour and its pattern. The pattern's path is built once per size (drawWithCache),
@@ -369,6 +371,39 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 else fill.addOval(Rect(Offset(cx, cy), (.7f + random.nextFloat() * 1.1f) * unit))
             }
             fillColor = (if (dense) palette.accent else palette.ink).copy(alpha = if (dense) .42f else .30f)
+        }
+        ThemePattern.CHRISTMAS -> {
+            // Gold four-point twinkles and specks scattered over the deep pine ground.
+            val count = ((w * h) / (58f * unit).let { it * it }).toInt().coerceIn(12, 260)
+            repeat(count) {
+                val cx = random.nextFloat() * w
+                val cy = random.nextFloat() * h
+                if (random.nextFloat() < .28f) star(cx, cy, (3f + random.nextFloat() * 3.5f) * unit)
+                else fill.addOval(Rect(Offset(cx, cy), (.7f + random.nextFloat() * 1.3f) * unit))
+            }
+            fillColor = palette.accent.copy(alpha = .55f)
+            // Small pine silhouettes tucked along the top edge, drawn in the paper tone so
+            // they read as a quiet border motif behind the top bar, never over content.
+            val trees = Path()
+            val baseY = minOf(h * .16f, 92f * unit)
+            var tx = 18f * unit
+            while (tx < w) {
+                val treeH = (28f + random.nextFloat() * 18f) * unit
+                val treeW = treeH * .72f
+                val topY = baseY - treeH
+                trees.moveTo(tx, topY)
+                trees.lineTo(tx - treeW * .32f, topY + treeH * .42f)
+                trees.lineTo(tx + treeW * .32f, topY + treeH * .42f)
+                trees.close()
+                trees.moveTo(tx, topY + treeH * .30f)
+                trees.lineTo(tx - treeW / 2, baseY - 4f * unit)
+                trees.lineTo(tx + treeW / 2, baseY - 4f * unit)
+                trees.close()
+                trees.addRect(Rect(Offset(tx - 2f * unit, baseY - 4f * unit), Size(4f * unit, 7f * unit)))
+                tx += 64f * unit * (0.85f + random.nextFloat() * .4f)
+            }
+            val treeColor = palette.paper.copy(alpha = .16f)
+            extras += { drawPath(trees, treeColor) }
         }
     }
     val background = palette.background

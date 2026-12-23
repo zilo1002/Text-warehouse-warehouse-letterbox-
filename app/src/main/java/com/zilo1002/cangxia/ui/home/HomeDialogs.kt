@@ -51,6 +51,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
+import com.zilo1002.cangxia.ui.theme.GlobalThemeStore
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.material3.OutlinedButton
@@ -393,21 +395,54 @@ private fun PaletteChoiceGroup(
     onPaletteChange: (String) -> Unit,
 ) {
     if (palettes.isEmpty()) return
+    // 2.5.2.8 可下载全局主题: the downloaded set is snapshot state, so finishing a download
+    // recomposes this group and flips its row from 下载 to 已下载 right away.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val downloadedKeys = CangxiaPalettes.downloadedGlobalThemes
     ThemeText(tr(titleRes), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
     Spacer(Modifier.height(4.dp))
     palettes.chunked(2).forEach { pair ->
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pair.forEach { palette ->
                 val selected = selectedPalette == palette.key
+                // 2.5.2.8: downloadable global themes download first, then apply; after the
+                // deadline a not-yet-downloaded theme shows 下载已结束 and does nothing, while
+                // a downloaded copy stays selectable forever (已下载).
+                val paletteDownloaded = palette.key in downloadedKeys
+                val paletteCanDownload = GlobalThemeStore.canDownload(palette.key)
                 Row(
                     modifier = Modifier.weight(1f)
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { if (!selected) onPaletteChange(palette.key) })
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = {
+                            if (!selected) {
+                                when {
+                                    !palette.requiresDownload -> onPaletteChange(palette.key)
+                                    paletteDownloaded -> onPaletteChange(palette.key)
+                                    paletteCanDownload && GlobalThemeStore.download(context, palette.key) -> onPaletteChange(palette.key)
+                                    else -> Unit
+                                }
+                            }
+                        })
                         .padding(vertical = 6.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     RadioButton(selected = selected, onClick = null, modifier = Modifier.size(24.dp))
                     PaletteSwatch(palette, compact = true)
-                    ThemeText(tr(palette.nameRes), modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    Column(Modifier.padding(start = 6.dp).weight(1f, fill = false)) {
+                        ThemeText(tr(palette.nameRes), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        if (palette.requiresDownload) {
+                            val labelRes = when {
+                                paletteDownloaded -> R.string.palette_downloaded
+                                paletteCanDownload -> R.string.palette_download
+                                else -> R.string.palette_download_ended
+                            }
+                            ThemeText(
+                                tr(labelRes),
+                                color = if (!paletteDownloaded && paletteCanDownload) CangxiaAccentDark else CangxiaMuted,
+                                style = MaterialTheme.typography.labelSmall,
+                                backgroundForOutline = MaterialTheme.colorScheme.surface,
+                            )
+                        }
+                    }
                 }
             }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -440,6 +475,8 @@ internal fun BackupDialog(
                  backgroundForOutline = MaterialTheme.colorScheme.surface,)
                 Spacer(Modifier.height(4.dp))
                 ThemeText(tr(R.string.backup_contents_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                // 2.5.2.8: the same entry also imports single files from other apps.
+                ThemeText(tr(R.string.import_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onExport, enabled = !busy, modifier = Modifier.weight(1f)) { ThemeText(tr(R.string.backup_export), backgroundForOutline = MaterialTheme.colorScheme.surface) }

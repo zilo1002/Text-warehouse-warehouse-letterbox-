@@ -163,7 +163,7 @@ class HomeLayoutPreferenceTest {
             .substringBefore("HomeSortMenu(")
         assertTrue(
             "the global menu still routes the moments choice through the view-mode callback",
-            globalViewMenu.contains("DropdownMenuItem(text = { ThemeText(tr(R.string.view_moments)") &&
+            globalViewMenu.contains("DropdownMenuItem(trailingIcon = globalMenuCurrentTrail(topPalette, currentViewMode == HomeViewMode.MOMENTS), text = { ThemeText(tr(R.string.view_moments)") &&
                 globalViewMenu.contains("onClick = { onViewModeChange(HomeViewMode.MOMENTS); menuExpanded = false }")
         )
 

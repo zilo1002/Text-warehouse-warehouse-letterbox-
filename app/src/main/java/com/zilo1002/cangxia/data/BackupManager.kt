@@ -3,6 +3,7 @@ package com.zilo1002.cangxia.data
 import com.zilo1002.cangxia.util.tr
 
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.GlobalThemeStore
 
 import android.content.Context
 import android.net.Uri
@@ -149,6 +150,21 @@ object BackupManager {
                 val warehouseArray = JSONArray()
                 db.warehouseDao().getAllOnce().forEach { w -> warehouseArray.put(JSONObject().put("id", w.id).put("name", w.name).put("parentId", w.parentId).put("createdAt", w.createdAt)) }
                 manifest.put("warehouses", warehouseArray)
+                // 2.5.2.8: downloaded global-theme packs travel with the backup, with the
+                // downloaded state in the manifest. A limited theme (the Christmas one) may
+                // no longer be downloadable when the backup is restored, but the copy the
+                // writer already downloaded must come back and stay usable offline.
+                // Older versions simply ignore the extra entries and key.
+                val themeArray = JSONArray()
+                for (key in GlobalThemeStore.downloadedKeys(context).sorted()) {
+                    val entryName = GlobalThemeStore.backupEntryName(key) ?: continue
+                    val packBytes = GlobalThemeStore.packBytesForKey(context, key) ?: continue
+                    zip.putNextEntry(ZipEntry(entryName))
+                    zip.write(packBytes)
+                    zip.closeEntry()
+                    themeArray.put(JSONObject().put("key", key).put("fileEntry", entryName))
+                }
+                manifest.put("globalThemes", themeArray)
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -182,6 +198,7 @@ object BackupManager {
         val tempDir = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
         val mediaFiles = mutableMapOf<String, File>()
         val fontFiles = mutableMapOf<String, File>()
+        val themeFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
         val installedPaths = mutableMapOf<String, String>()
         fun installMediaOrNull(entryName: String, originalName: String): String? {
@@ -214,6 +231,10 @@ object BackupManager {
                             val out = File(tempDir, UUID.randomUUID().toString())
                             out.outputStream().use { zip.copyTo(it) }
                             fontFiles[name] = out
+                        } else if (!entry.isDirectory && name.matches(GLOBAL_THEME_ENTRY)) {
+                            val out = File(tempDir, UUID.randomUUID().toString())
+                            out.outputStream().use { zip.copyTo(it) }
+                            themeFiles[name] = out
                         }
                         zip.closeEntry()
                         entry = zip.nextEntry
@@ -343,6 +364,18 @@ object BackupManager {
             runCatching { com.zilo1002.cangxia.data.templates.UserFolderStore.mergeFromBackup(context, manifest.optJSONArray("templateFolders")) }
             // 2.2.7: table fields merge (local copies win), then the restored letters' values (best effort).
             runCatching { TableFieldStore.mergeFromBackup(context, manifest.optJSONArray("tableFields"), restoredTableRows) }
+            // 2.5.2.8: downloaded global themes come back with the backup (best effort, like
+            // fonts). Install deliberately ignores any download deadline: the pack is a copy
+            // the writer already owned, so it must survive the theme being taken down.
+            // Backups from older versions have no such key and simply restore as before.
+            runCatching {
+                val globalThemes = manifest.optJSONArray("globalThemes") ?: JSONArray()
+                for (i in 0 until globalThemes.length()) {
+                    val theme = globalThemes.optJSONObject(i) ?: continue
+                    val temp = themeFiles[theme.optString("fileEntry")] ?: continue
+                    runCatching { GlobalThemeStore.installFromBackup(context, theme.optString("key"), temp.readBytes()) }
+                }
+            }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.
@@ -456,6 +489,18 @@ object BackupManager {
             require(entry.matches(USER_FONT_ENTRY)) { tr(R.string.backup_err_font_path) }
             require(entry in entries) { tr(R.string.backup_err_font_missing) }
         }
+        // 2.5.2.8: an older backup has no globalThemes key and validates exactly as before;
+        // when the key is present every entry must name a known downloadable theme pack
+        // that is actually in the archive.
+        val globalThemes = manifest.optJSONArray("globalThemes") ?: JSONArray()
+        val themeKeys = mutableSetOf<String>()
+        for (i in 0 until globalThemes.length()) {
+            val theme = globalThemes.optJSONObject(i) ?: error(tr(R.string.backup_err_theme_pack))
+            val key = theme.optString("key")
+            require(GlobalThemeStore.isDownloadableThemeKey(key) && themeKeys.add(key)) { tr(R.string.backup_err_theme_pack) }
+            val entry = theme.optString("fileEntry")
+            require(entry == GlobalThemeStore.backupEntryName(key) && entry in entries) { tr(R.string.backup_err_theme_pack) }
+        }
         return manifest
     }
 
@@ -486,6 +531,7 @@ object BackupManager {
     internal const val MAX_ENTRY_BYTES = 4L * 1024 * 1024 * 1024
     internal const val MAX_TOTAL_BYTES = 32L * 1024 * 1024 * 1024
     private val USER_FONT_ENTRY = Regex("fonts/[A-Za-z0-9_.-]{1,180}")
+    private val GLOBAL_THEME_ENTRY = Regex("global_themes/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "gif", "sticker")
 

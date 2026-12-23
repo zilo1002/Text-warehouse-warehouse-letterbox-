@@ -10,12 +10,13 @@ class CangxiaPalettesTest {
         val keys = CangxiaPalettes.options.map { it.key }
         // Stored in preferences: the first three ids never change.
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
-        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night", "paper_minimal", "eye_amber", "eye_amber_dark"), keys)
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night", "paper_minimal", "christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism", "eye_amber", "eye_amber_dark"), keys)
         // 2.4.9.5 主题分类: 纯色 warm..matcha, 系列主题 kraft..hark_echo plus the two cat themes;
         // 全局主题 and 护眼主题 keep their own groups below, and no stored key changes.
         assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha"), CangxiaPalettes.options.filter { it.category == PaletteCategory.SOLID }.map { it.key })
         assertEquals(listOf("kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night"), CangxiaPalettes.options.filter { it.category == PaletteCategory.SERIES }.map { it.key })
-        assertEquals(listOf("paper_minimal"), CangxiaPalettes.options.filter { it.category == PaletteCategory.GLOBAL }.map { it.key })
+        assertEquals(listOf("paper_minimal", "christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism"), CangxiaPalettes.options.filter { it.category == PaletteCategory.GLOBAL }.map { it.key })
+        assertEquals(listOf("christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism"), CangxiaPalettes.options.filter { it.requiresDownload }.map { it.key })
         assertEquals(listOf("eye_amber", "eye_amber_dark"), CangxiaPalettes.options.filter { it.category == PaletteCategory.EYE }.map { it.key })
         assertTrue(CangxiaPalettes.options.first { it.key == "eye_amber_dark" }.isDark)
         // 1.9.0 主题: every theme has its own backdrop pattern.
@@ -49,9 +50,12 @@ class CangxiaPalettesTest {
     fun twoPointOhFiveThemesHaveCardStylesAndReadableText() {
         val fresh = CangxiaPalettes.options.filter { it.card.onAccent != null }
         // 2.4.9.5: the two cat themes carry their own on-accent ink, so the count grows 7 -> 9 on purpose.
-        assertEquals(9, fresh.size)
+        // 2.5.2.8: the four downloadable global themes carry their own on-accent ink too (9 -> 13).
+        assertEquals(13, fresh.size)
         fresh.forEach { p ->
-            assertTrue(p.key, contrastRatio(p.ink, p.background) >= 7.0)
+            // 2.5.2.8: a two-tone theme (backdropInk set) draws backdrop text in that ink, not the card ink.
+            val backdropInk = p.backdropInk ?: p.ink
+            assertTrue(p.key, contrastRatio(backdropInk, p.background) >= 7.0)
             assertTrue(p.key, contrastRatio(p.ink, p.paper) >= 7.0)
             assertTrue(p.key, contrastRatio(p.muted, p.background) >= 2.5)
         }
@@ -87,6 +91,41 @@ class CangxiaPalettesTest {
             CangxiaPalettes.select("missing")
             assertEquals("warm", CangxiaPalettes.current.key)
         } finally {
+            CangxiaPalettes.select("warm")
+        }
+    }
+
+    @Test
+    fun downloadableGlobalThemesStayReadableAndDownloadStatesGateSelection() {
+        val downloadable = CangxiaPalettes.options.filter { it.requiresDownload }
+        assertEquals(listOf("christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism"), downloadable.map { it.key })
+        downloadable.forEach { p ->
+            val backdropInk = p.backdropInk ?: p.ink
+            assertTrue("${p.key} backdrop/background", contrastRatio(backdropInk, p.background) >= 7.0)
+            assertTrue("${p.key} ink/paper", contrastRatio(p.ink, p.paper) >= 7.0)
+            assertTrue("${p.key} accentDark/paper", contrastRatio(p.accentDark, p.paper) >= 4.5)
+            assertTrue("${p.key} onAccent/accent", contrastRatio(p.card.onAccent!!, p.accent) >= 4.5)
+        }
+        assertEquals(ThemePattern.CHRISTMAS, CangxiaPalettes.options.first { it.key == "christmas_b" }.pattern)
+        try {
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            // Not downloaded yet: selection falls back to the first built-in palette.
+            CangxiaPalettes.select("christmas_b")
+            assertEquals("warm", CangxiaPalettes.current.key)
+            CangxiaPalettes.markGlobalThemesDownloaded(listOf("christmas_b", "paper_minimal", "missing"))
+            assertEquals(setOf("christmas_b"), CangxiaPalettes.downloadedGlobalThemes)
+            CangxiaPalettes.select("christmas_b")
+            assertEquals("christmas_b", CangxiaPalettes.current.key)
+            val christmas = CangxiaPalettes.options.first { it.key == "christmas_b" }
+            assertTrue(christmas.canDownloadAt(CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS - 1))
+            assertTrue(!christmas.canDownloadAt(CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS))
+            // The deadline stops new downloads only; a downloaded copy never becomes unusable.
+            assertTrue(christmas.isUsable(CangxiaPalettes.downloadedGlobalThemes))
+            CangxiaPalettes.select("christmas_b")
+            assertEquals("christmas_b", CangxiaPalettes.current.key)
+            assertTrue(CangxiaPalettes.options.first { it.key == "desk_cream_pink" }.canDownloadAt(Long.MAX_VALUE))
+        } finally {
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
             CangxiaPalettes.select("warm")
         }
     }

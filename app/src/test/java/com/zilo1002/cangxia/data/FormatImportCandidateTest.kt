@@ -39,6 +39,73 @@ class FormatImportCandidateTest {
         assertTrue(imported.paragraphs.any { it.contains("EPUB内容") })
     }
 
+    @Test fun classifyOnlyRealBackupsGoToBackupPath() {
+        val backup = zipBytes(mapOf("manifest.json" to "{\"formatVersion\":2,\"notes\":[]}"))
+        assertEquals(FormatRestore.ImportKind.BACKUP_ZIP, FormatRestore.classify(backup, "backup.zip"))
+        assertNull(FormatRestore.parseAny(backup, "backup.zip"))
+
+        val damagedBackupLookalike = zipBytes(mapOf("media/photo.png" to byteArrayOf(1, 2, 3)))
+        assertEquals(FormatRestore.ImportKind.BACKUP_LIKE, FormatRestore.classify(damagedBackupLookalike, "backup.zip"))
+
+        val unknownZip = zipBytes(mapOf("random/data.bin" to byteArrayOf(4, 5, 6)))
+        assertEquals(FormatRestore.ImportKind.UNKNOWN, FormatRestore.classify(unknownZip, "other.zip"))
+        assertNull(FormatRestore.parseAny(unknownZip, "other.zip"))
+    }
+
+    @Test fun importsDocxEmbeddedPicturesWithTheirParagraphs() {
+        val document = """<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>前图</w:t></w:r></w:p><w:p><w:r><w:drawing><a:blip r:embed="rId5"/></w:drawing></w:r></w:p><w:p><w:r><w:t>后图</w:t></w:r></w:p></w:body></w:document>"""
+        val rels = """<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/pic%20one.png"/></Relationships>"""
+        val imageBytes = byteArrayOf(9, 8, 7, 6)
+        val bytes = zipBytes(mapOf(
+            "word/document.xml" to document,
+            "word/_rels/document.xml.rels" to rels,
+            "word/media/pic one.png" to imageBytes,
+        ))
+        val imported = FormatRestore.parseAny(bytes, "report.docx")!!.single()
+        assertEquals(listOf("前图", EpubCodec.IMG_PREFIX + "pic one.png", "后图"), imported.paragraphs)
+        assertEquals(1, imported.images.size)
+        assertEquals("pic one.png", imported.images.single().first)
+        assertTrue(imported.images.single().second.contentEquals(imageBytes))
+    }
+
+    @Test fun importsOtherAppEpubStructure() {
+        val container = """<container><rootfiles><rootfile media-type='application/oebps-package+xml' full-path='OEBPS/content.opf'/></rootfiles></container>"""
+        val opf = """<package><manifest><item media-type='application/xhtml+xml' href='Text/chapter%201.xhtml' id='c1'/></manifest><spine><itemref idref='c1'/></spine></package>"""
+        val chapter = """<html><head><title>外部标题</title></head><body><ul><li>列表一行</li></ul><p>前 <img src='../Images/pic%20one.png'/> 后</p><blockquote>引用一行</blockquote><p>&#x4E2D;&#25991;</p><p>甲&nbsp;乙</p></body></html>"""
+        val imageBytes = byteArrayOf(3, 2, 1)
+        val bytes = zipBytes(mapOf(
+            "META-INF/container.xml" to container,
+            "OEBPS/content.opf" to opf,
+            "OEBPS/Text/chapter 1.xhtml" to chapter,
+            "OEBPS/Images/pic one.png" to imageBytes,
+        ))
+        val imported = FormatRestore.parseAny(bytes, "other.epub")!!.single()
+        assertEquals("外部标题", imported.title)
+        assertTrue("列表一行" in imported.paragraphs)
+        assertTrue("引用一行" in imported.paragraphs)
+        assertTrue("中文" in imported.paragraphs)
+        assertTrue("甲 乙" in imported.paragraphs)
+        assertTrue(imported.paragraphs.any { it.contains("前") })
+        assertTrue(imported.paragraphs.any { it.contains("后") })
+        assertTrue(imported.paragraphs.contains(EpubCodec.IMG_PREFIX + "pic one.png"))
+        assertEquals(1, imported.images.size)
+        assertTrue(imported.images.single().second.contentEquals(imageBytes))
+    }
+
+    private fun zipBytes(entries: Map<String, Any>): ByteArray = ByteArrayOutputStream().also { output ->
+        ZipOutputStream(output).use { zip ->
+            for ((name, value) in entries) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(when (value) {
+                    is ByteArray -> value
+                    is String -> value.toByteArray(Charsets.UTF_8)
+                    else -> error("unsupported test entry")
+                })
+                zip.closeEntry()
+            }
+        }
+    }.toByteArray()
+
     @Test fun rejectsInvalidUtf8OrBinaryRatherThanCreatingGibberish() {
         assertNull(FormatRestore.parseAny(byteArrayOf(0, 1, 0, 2), "broken.txt"))
         assertNull(FormatRestore.parseAny(byteArrayOf(0xC3.toByte(), 0x28), "broken.txt"))

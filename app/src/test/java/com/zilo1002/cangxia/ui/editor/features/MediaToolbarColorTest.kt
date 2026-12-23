@@ -9,10 +9,16 @@ import org.junit.Test
 
 /** 1.6.7: the floating media toolbar takes its colour from the interface palette and stays readable in every one. */
 class MediaToolbarColorTest {
-    @After fun reset() = CangxiaPalettes.select(CangxiaPalettes.options.first().key)
+    @After fun reset() {
+        CangxiaPalettes.select(CangxiaPalettes.options.first().key)
+        CangxiaPalettes.downloadedGlobalThemes = emptySet()
+    }
 
     @Test
     fun toolbarFollowsEveryPaletteWithReadableIcons() {
+        // 2.5.2.8: downloadable global themes fall back to the first palette until downloaded,
+        // so mark them downloaded first or they would all read as the first palette's colour.
+        CangxiaPalettes.markGlobalThemesDownloaded(CangxiaPalettes.options.filter { it.requiresDownload }.map { it.key })
         val bars = CangxiaPalettes.options.map { palette ->
             CangxiaPalettes.select(palette.key)
             val ratio = contrastRatio(MediaToolbarOnColor, MediaToolbarColor)

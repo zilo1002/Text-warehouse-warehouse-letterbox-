@@ -65,6 +65,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
@@ -390,17 +395,32 @@ fun VoiceRecorderSheet(
             if (isRecording) {
                 // Blinking red dot + "Recording" so it is obvious the microphone is live.
                 val blink = (elapsedMs / 500) % 2 == 0L
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // 2.5.2.8 上班猫奶油粉: 藏青小标签 + 玫红呼吸点（设计稿 ②记录中提示），只在该主题换装。
+                val deskRecording = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == "desk_cream_pink"
+                val breathe = rememberInfiniteTransition(label = "deskRecordDot")
+                val breatheAlpha by breathe.animateFloat(
+                    initialValue = .35f, targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "deskRecordDotAlpha",
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = if (deskRecording) Modifier.clip(RoundedCornerShape(8.dp))
+                        .background(androidx.compose.ui.graphics.Color(0xFF2B3A4D))
+                        .padding(horizontal = 10.dp, vertical = 5.dp) else Modifier,
+                ) {
                     Box(
                         Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (blink) androidx.compose.ui.graphics.Color(0xFFE5484D) else androidx.compose.ui.graphics.Color(0x55E5484D)),
+                            .background(
+                                if (deskRecording) com.zilo1002.cangxia.ui.theme.DeskRose.copy(alpha = breatheAlpha)
+                                else if (blink) androidx.compose.ui.graphics.Color(0xFFE5484D) else androidx.compose.ui.graphics.Color(0x55E5484D),
+                            ),
                     )
                     Spacer(Modifier.width(6.dp))
                     ThemeText(
                         text = stringResource(R.string.m2_voice_recording),
                         fontSize = 14.sp,
-                        color = CangxiaAccentDark,
-                    backgroundForOutline = CangxiaAccent,)
+                        color = if (deskRecording) androidx.compose.ui.graphics.Color.White else CangxiaAccentDark,
+                    backgroundForOutline = if (deskRecording) androidx.compose.ui.graphics.Color(0xFF2B3A4D) else CangxiaAccent,)
                 }
             } else if (isReadyToSave && recordedDurationMs > 0) {
                 ThemeText(tr(R.string.voice_recorded_length, formatMmSs(voiceDurationSec(recordedDurationMs, elapsedMs))), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)

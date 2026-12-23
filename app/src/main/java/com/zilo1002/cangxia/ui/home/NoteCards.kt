@@ -80,6 +80,11 @@ import com.zilo1002.cangxia.util.formatDateTime
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.ui.theme.PaperMinimalDate
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.globalThemeCardShadow
+import com.zilo1002.cangxia.ui.theme.globalThemeCardOverlay
+import com.zilo1002.cangxia.ui.theme.plushSelectedEar
+import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
+import com.zilo1002.cangxia.ui.theme.PlushEarPink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.AnnotatedString
@@ -246,12 +251,15 @@ internal fun NoteCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .globalThemeCardShadow(palette, isSelected)
             .then(if (style.warmShadow && !paperMinimalRow) Modifier.shadow(6.dp, shape, ambientColor = Color(0x66D98A3D), spotColor = Color(0x66D98A3D)) else Modifier)
+            .plushSelectedEar(palette, isSelected)
             .clip(shape)
             .background(surface)
             .cardPhoto(photo)
             .themeCardStripe(style.stripe)
-            .then(if (paperMinimalRow && !isSelected) Modifier else Modifier.border(if (isSelected) 2.dp else 1.dp, if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape))
+            .globalThemeCardOverlay(palette, note.importance, note.pinnedAt > 0)
+            .then(if (paperMinimalRow && !isSelected) Modifier else Modifier.border(if (isSelected && palette.isPlushStarBlue) 3.dp else if (isSelected) 2.dp else 1.dp, if (isSelected && palette.isPlushStarBlue) PlushEarPink else if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape))
             .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {

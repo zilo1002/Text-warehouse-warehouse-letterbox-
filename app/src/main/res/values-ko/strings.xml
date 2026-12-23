@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">폴더에 백업했습니다</string>
     <string name="backup_auto">폴더에 자동 백업</string>
     <string name="backup_auto_hint">일주일에 한 번 Cangxia를 열 때 선택한 폴더에 자동 백업합니다. 자동 백업은 최근 5개만 보관합니다.</string>
-    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전이 하나의 zip 파일로 들어 있습니다.</string>
+    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전과 다운로드한 전체 테마가 하나의 zip 파일로 들어 있습니다.</string>
     <string name="backup_err_attachment">백업의 첨부 파일 정보가 올바르지 않습니다</string>
     <string name="backup_err_attachment_kind">백업에 지원하지 않는 첨부 파일 형식이 있습니다</string>
     <string name="backup_err_duplicate_entry">백업에 중복된 파일 항목이 있습니다</string>
@@ -36,6 +36,7 @@
     <string name="backup_err_media_path">백업의 미디어 경로가 올바르지 않습니다</string>
     <string name="backup_err_multiple_manifests">백업에 색인 파일이 여러 개 있습니다</string>
     <string name="backup_err_no_manifest">백업에 manifest.json이 없습니다</string>
+    <string name="backup_err_theme_pack">백업의 다운로드한 전체 테마 팩이 손상되었습니다</string>
     <string name="backup_err_no_notes">백업 색인에 기록 목록이 없습니다</string>
     <string name="backup_err_note_fields">백업의 기록에 본문이나 작성 시각이 없습니다</string>
     <string name="backup_err_note_format">백업의 기록 형식이 올바르지 않습니다</string>
@@ -1011,6 +1012,11 @@
     <string name="tag_bar_collapse">태그 접기</string>
     <string name="table_col_tags">태그</string>
     <string name="sort_title">정렬</string>
+    <string name="section_dual_column">2열</string>
+    <string name="section_views">보기</string>
+    <string name="section_organize">정리</string>
+    <string name="importance_hint_set">중요도 %1$d로 설정</string>
+    <string name="importance_hint_cleared">중요도 해제</string>
     <string name="sort_section_general">일반</string>
     <string name="sort_section_time">시간</string>
     <string name="sort_tag">태그</string>
@@ -1370,7 +1376,14 @@
     <string name="note_info_yes">예</string>
     <string name="note_info_no">아니요</string>
     <string name="palette_paper_minimal">종이 편지 미니멀</string>
+    <string name="palette_christmas_b">밤 눈 소나무 골드</string>
+    <string name="palette_desk_cream_pink">일하는 고양이 크림 핑크</string>
+    <string name="palette_plush_star_blue">플러시 스타 블루</string>
+    <string name="palette_neo_brutalism">뉴 브루탈리즘</string>
     <string name="palette_group_global">전체 테마</string>
+    <string name="palette_download">다운로드</string>
+    <string name="palette_downloaded">다운로드됨</string>
+    <string name="palette_download_ended">다운로드 종료</string>
     <string name="palette_group_custom">사용자 지정</string>
     <string name="palette_group_solid">단색</string>
     <string name="palette_group_series">시리즈 테마</string>
@@ -1513,6 +1526,9 @@
     <string name="note_reminder_set">알림 설정</string>
     <string name="note_reminder_title">노트 알림</string>
     <string name="import_note">노트 가져오기</string>
+    <string name="import_hint">Cangxia 백업 zip 외에도 EPUB, Word(.docx), TXT, Markdown 파일을 가져올 수 있습니다.</string>
+    <string name="import_err_unsupported">이 파일 형식은 가져오기를 지원하지 않습니다.</string>
+    <string name="import_err_parse">이 파일을 읽을 수 없습니다. 손상되었거나 예상과 다른 형식일 수 있습니다.</string>
     <string name="set_importance">중요도 설정</string>
     <string name="existing_tags">기존 태그</string>
 </resources>

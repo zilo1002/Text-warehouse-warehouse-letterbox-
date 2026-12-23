@@ -598,13 +598,15 @@ fun PreviewScreen(
     val paperMinimalPaperColors = if (current?.templateId.isNullOrEmpty()) {
         com.zilo1002.cangxia.ui.editor.features.paperMinimalPaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
     } else null
-    val followPaperColors = paperMinimalPaperColors ?: catPaperColors
+    // 2.5.2.8: 四套全局主题默认纸阅读面同样落 paper 色（圣诞是奶油信纸面）。
+    val globalPaperColors = com.zilo1002.cangxia.ui.editor.features.globalThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
+    val followPaperColors = globalPaperColors ?: paperMinimalPaperColors ?: catPaperColors
     val backgroundColor = followPaperColors?.first ?: plainBackgroundColor
     val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole reader (the whole pane in 双栏阅读), fixed behind the scrolling text.
     val photoPath = current?.envelopeBackgroundPath.orEmpty()
     val hasPhoto = hasPhotoBackground(backgroundKey, photoPath)
-    val catFollow = followPaperColors != null && !hasPhoto
+    val catFollow = followPaperColors != null && globalPaperColors == null && !hasPhoto
     val paperMinimalFollow = paperMinimalPaperColors != null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(photoPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
@@ -1482,6 +1484,8 @@ fun PreviewScreen(
                     if (targetPage != null && targetVisible) {
                         readerSlice(targetPage, false, targetX, targetY, pageHeightPxNow)
                     }
+                    // 2.5.2.8 圣诞: 设计稿里金色页码在深绿底上；这里的页码牌落在奶油纸面上半透明白底上，
+                    // 金色(#D9A83C)在奶油上对比不足，故圣诞也走墨色（可读性优先于金色复刻），取舍在此写明。
                     // Ordinary paged reading: keep the page count in the left-side gutter shown
                     // in the user's reference, with the current page above the total. The old
                     // bottom-center badge covered the last line of reading text.
@@ -1495,6 +1499,12 @@ fun PreviewScreen(
                         // Keep the separator opaque and in the same ink color; it must not fade away against the paper.
                         ThemeText(text = "/", color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
                         ThemeText(text = pageCountNow.toString(), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
+                    }
+                    // 2.5.2.8 圣诞夜雪松金: 阅读页右上角一枚蔓越莓红小蝴蝶结（效果图落点），只在该主题出现。
+                    if (com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == "christmas_b") {
+                        com.zilo1002.cangxia.ui.theme.ChristmasBow(
+                            Modifier.align(Alignment.TopEnd).padding(14.dp).size(34.dp)
+                        )
                     }
                 }
             } else {

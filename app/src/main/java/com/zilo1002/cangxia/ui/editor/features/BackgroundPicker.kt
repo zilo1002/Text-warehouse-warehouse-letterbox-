@@ -6,6 +6,7 @@ import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.ThemePattern
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.hasGlobalThemeChrome
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -184,6 +185,15 @@ fun catThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Boole
 
 // 2.4.9.7 方案 A: 纸笺极简 + 默认纸 -> 纸白底 + 墨色字（编辑页用纸色、阅读页用底色，纸笺极简两者同为 #FBF8F1）。
 // 用户自选纸色、照片与模板背景不走这里，保持原样。
+// 2.5.2.8 四套全局可下载主题 + 默认纸: 编辑与阅读都落主题 paper 色面 + ink 字（圣诞阅读页是奶油信纸面，
+// 不是深松绿底；ink 在深绿上不可读）。自选纸/照片/模板背景不走这里。
+fun globalThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Boolean): Pair<Color, Color>? =
+    if (palette.hasGlobalThemeChrome &&
+        com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
+    ) {
+        palette.paper to palette.ink
+    } else null
+
 fun paperMinimalPaperColors(key: String, palette: CangxiaPaletteOption, panel: Boolean): Pair<Color, Color>? =
     if (palette.isPaperMinimal &&
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
@@ -200,7 +210,7 @@ fun paperMinimalPaperColors(key: String, palette: CangxiaPaletteOption, panel: B
 @Composable
 fun BackgroundPickerSheet(
     selectedKey: String,
-    selectedPaperSize: String = "a4",
+    selectedPaperSize: String = "a3", // 2.5.2.8: A3 is the default for new letters
     onSelected: (key: String) -> Unit,
     onPaperSizeSelected: (String) -> Unit = {},
     onDismiss: () -> Unit,

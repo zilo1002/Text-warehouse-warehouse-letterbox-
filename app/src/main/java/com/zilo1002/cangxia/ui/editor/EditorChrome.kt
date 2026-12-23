@@ -196,6 +196,8 @@ internal fun EditorToolbar(
     onRedo: () -> Unit = {},
     /** 2.2.0 换模板 (null hides the button). */
     onChangeTemplate: (() -> Unit)? = null,
+    /** 2.5.2.8: 标签工具的选中态（四套全局主题键帽用）。 */
+    tagsActive: Boolean = false,
 ) {
     // 1.6.5: over an uploaded picture the bar is a translucent scrim (not an opaque slab) and its tint is
     // painted under the gesture / navigation bar too, so the picture still reads as full screen.
@@ -322,6 +324,7 @@ internal fun EditorToolbar(
                 glyph = EditorToolGlyph.TAG,
                 label = stringResource(R.string.m2_tool_tag),
                 onClick = onToggleTags,
+                active = tagsActive,
                 tint = tint,
                 detailTint = detailTint,
                 background = toolbarBackground,
