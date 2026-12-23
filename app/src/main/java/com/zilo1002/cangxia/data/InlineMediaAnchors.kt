@@ -104,6 +104,71 @@ object InlineMediaAnchors {
         return result
     }
 
+    /**
+     * 2.5.4 editor variant of [parse]: every text segment longer than [maxChars] is cut into a
+     * contiguous partition of bounded sub-segments (no character consumed or added, so joining the
+     * sub-segment texts reproduces the segment exactly), so the editor never hands one giant text
+     * layout to a single text field. An ~83k imported note cropped on open in the reader (2.5.3) and
+     * again on entering the editor (2.5.4): with no media tokens the whole body was one segment, so
+     * one field laid out the entire body at once. Prefer a cut just after a newline near the cap,
+     * then just after sentence punctuation / space, then a hard cut that never splits a surrogate
+     * pair. Media and divider segments pass through unchanged with their original offsets.
+     */
+    fun parseForEditor(body: String, maxChars: Int = ReaderTextSplit.MAX_CHARS): List<InlineMediaSegment> {
+        require(maxChars >= 2) { "maxChars must be >= 2" }
+        val base = parse(body)
+        val out = ArrayList<InlineMediaSegment>(base.size)
+        val breakAfter = setOf(' ', '\t', '\u3000', '\n', '\u3002', '\uFF01', '\uFF1F', '\uFF1B', '\uFF1A', '\u3001', '\uFF0C', '.', '!', '?', ';', ':', ',')
+        for (segment in base) {
+            val text = segment.text
+            if (text == null || segment.isBlock || text.length <= maxChars) {
+                out += segment
+                continue
+            }
+            var relStart = 0
+            val len = text.length
+            while (relStart < len) {
+                val remaining = len - relStart
+                if (remaining <= maxChars) {
+                    out += InlineMediaSegment(text = text.substring(relStart), start = segment.start + relStart, endExclusive = segment.start + len)
+                    break
+                }
+                val ideal = relStart + maxChars // exclusive end candidate
+                val windowStart = relStart + maxChars / 2
+                var end = -1
+                // Prefer cutting just after a newline in [windowStart, ideal): the newline stays
+                // at the end of this chunk, so concatenation is exact and line order is kept.
+                var q = ideal - 1
+                while (q >= windowStart && q > relStart) {
+                    if (text[q] == '\n') { end = q + 1; break }
+                    q--
+                }
+                // Otherwise cut just after the last breakable character in the trailing window.
+                if (end < 0) {
+                    var i = ideal
+                    while (i > windowStart && i > relStart) {
+                        if (text[i - 1] in breakAfter) { end = i; break }
+                        i--
+                    }
+                }
+                // Hard cut, never splitting a surrogate pair.
+                if (end < 0) {
+                    var e = ideal
+                    if (e > relStart + 1 && text[e - 1].isHighSurrogate()) e--
+                    end = e
+                }
+                if (end <= relStart) end = relStart + 1
+                out += InlineMediaSegment(
+                    text = text.substring(relStart, end),
+                    start = segment.start + relStart,
+                    endExclusive = segment.start + end,
+                )
+                relStart = end
+            }
+        }
+        return out
+    }
+
     /** 1.6.7: the body without media tokens (for a title taken from the first line). */
     fun withoutTokens(body: String): String = DividerToken.strip(tokenPattern.replace(body, ""))
 

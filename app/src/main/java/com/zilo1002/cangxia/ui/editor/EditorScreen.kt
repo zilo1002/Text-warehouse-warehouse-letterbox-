@@ -1099,7 +1099,9 @@ fun EditorScreen(
         unfocusedIndicatorColor = Color.Transparent,
         cursorColor = paperMinimalCursor ?: MaterialTheme.colorScheme.primary,
     )
-    val bodySegments = remember(bodyState.text) { InlineMediaAnchors.parse(bodyState.text) }
+    // 2.5.4: bound every editor text field. A long imported note (83k words, no media tokens) was a
+    // single segment handed to one field, which laid out the whole body at once and crashed on open.
+    val bodySegments = remember(bodyState.text) { InlineMediaAnchors.parseForEditor(bodyState.text) }
     // 1.8.1: each text segment's first line and field key, worked out once per text change in one pass
     // (same values as before: the nearest media anchor before / after the segment, and its index).
     val segmentLines = remember(bodySegments, bodyState.text) {
@@ -1142,6 +1144,9 @@ fun EditorScreen(
     } else null
     val paperMinimalFollow = paperMinimalPaperColorsEarly != null
     val needsBlockLayout = paperMinimalFollow || hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text) ||
+        // 2.5.4: a long body always edits in blocks (bounded fields from parseForEditor above), never
+        // as one whole-body text field; blockLayoutSticky then keeps it there for the session.
+        bodyState.text.length > com.zilo1002.cangxia.data.ReaderTextSplit.MAX_CHARS ||
         (com.zilo1002.cangxia.data.PaperWriting.of(backgroundKey).ruled && !hasPhotoBackground(backgroundKey, envelopeBackgroundPath))
     if (needsBlockLayout && !blockLayoutSticky) SideEffect { blockLayoutSticky = true }
     val useBlockLayout = needsBlockLayout || blockLayoutSticky

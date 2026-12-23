@@ -120,6 +120,9 @@ object FormatRestore {
                     title = r.title.ifBlank { fallbackTitle },
                     body = body.toString().trim('\n'),
                     envelopeStyle = "plain",
+                    // 2.5.4: imported files take the same default paper as new letters / diaries (A3).
+                    // Only this new-note default changes; saved notes and old backups keep their paper.
+                    foldPaperSize = "a3",
                     createdAt = createdAt,
                     updatedAt = now,
                     tags = r.tags,

@@ -985,6 +985,11 @@ fun PreviewScreen(
                         val paraSegment: @Composable (com.zilo1002.cangxia.data.InlineMediaSegment, List<IntRange>, Int) -> Unit = { seg, segMatches, segBase ->
                             val text = seg.text.orEmpty()
                             if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer {
+                                // 2.5.4: SelectionContainer lays its direct children out at the same origin
+                                // (it uses SimpleLayout), so the 2.5.3 chunks printed on top of each other
+                                // as thick black bars on device. A Column inside the container stacks them
+                                // for real while selection still spans the whole segment.
+                                Column {
                                 // 2.5.3: a long imported note must never become one giant text layout
                                 // (an 83k-word Word import flash-crashed on open). Split the segment
                                 // into bounded chunks inside the same selection container; each chunk
@@ -1037,6 +1042,7 @@ fun PreviewScreen(
                                             }
                                         },
                                     )
+                                }
                                 }
                             }
                         }

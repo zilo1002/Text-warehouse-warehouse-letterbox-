@@ -123,14 +123,18 @@ internal fun EditorDraftPreviewDialog(
                         if (divider != null) {
                             com.zilo1002.cangxia.ui.editor.features.DividerLine(divider)
                         } else if (!text.isNullOrEmpty()) {
-                            com.zilo1002.cangxia.ui.editor.features.ParaText(
-                                rawText = text,
-                                firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(body, segment.start),
-                                segmentStart = segment.start,
-                                align = lineAlign,
-                                para = paraStyle,
-                                style = bodyStyle,
-                            )
+                            // 2.5.4: bound each preview layout the same way as the reader, so an
+                            // imported long note cannot become one giant text layout here either.
+                            for ((chunkStart, chunkEnd) in com.zilo1002.cangxia.data.ReaderTextSplit.chunks(text)) {
+                                com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                    rawText = text.substring(chunkStart, chunkEnd),
+                                    firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(body, segment.start + chunkStart),
+                                    segmentStart = segment.start + chunkStart,
+                                    align = lineAlign,
+                                    para = paraStyle,
+                                    style = bodyStyle,
+                                )
+                            }
                         }
                     }
                     }

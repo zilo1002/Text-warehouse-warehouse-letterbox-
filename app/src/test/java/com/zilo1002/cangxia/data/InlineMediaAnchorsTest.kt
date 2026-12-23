@@ -64,6 +64,57 @@ class InlineMediaAnchorsTest {
     }
 
     @Test
+    fun editorParseBoundsLongTextSegmentsAsExactContiguousPartition() {
+        val para = "第，这是导入长文的段落。正文反复出现直到超过上限。"
+        val body = (0 until 800).joinToString("\n\n") { "第${it}段：" + para }
+        assertEquals(true, body.length > ReaderTextSplit.MAX_CHARS * 10)
+        val parts = InlineMediaAnchors.parseForEditor(body)
+        org.junit.Assert.assertTrue(parts.size > 10)
+        // Exact reconstruction: contiguous offsets, texts join back to the body.
+        var cursor = 0
+        for (part in parts) {
+            assertEquals(cursor, part.start)
+            assertEquals(part.start + (part.text?.length ?: 0), part.endExclusive)
+            cursor = part.endExclusive
+            org.junit.Assert.assertTrue((part.text?.length ?: 0) <= ReaderTextSplit.MAX_CHARS)
+        }
+        assertEquals(body.length, cursor)
+        assertEquals(body, parts.joinToString("") { it.text.orEmpty() })
+    }
+
+    @Test
+    fun editorParseKeepsMediaOffsetsAndBoundsTextOnBothSides() {
+        val photo = InlineMediaAnchors.token("photo", "abc123def456")
+        val before = "前文".repeat(1500)
+        val after = "后文".repeat(1500)
+        val body = before + photo + after
+        val parts = InlineMediaAnchors.parseForEditor(body)
+        // Joining every part (token text included) reproduces the body exactly.
+        assertEquals(body, parts.joinToString("") { it.text ?: it.token.orEmpty() })
+        val media = parts.single { it.anchorId == "abc123def456" }
+        assertEquals(before.length, media.start)
+        assertEquals(before.length + photo.length, media.endExclusive)
+        org.junit.Assert.assertTrue(parts.filter { it.text != null }.all { (it.text?.length ?: 0) <= ReaderTextSplit.MAX_CHARS })
+        // Offsets stay contiguous across the whole body.
+        var cursor = 0
+        for (part in parts) { assertEquals(cursor, part.start); cursor = part.endExclusive }
+        assertEquals(body.length, cursor)
+    }
+
+    @Test
+    fun editorParseNeverSplitsSurrogatePairs() {
+        val body = "\uD83D\uDE00".repeat(3000) // emoji, no breakable characters
+        val parts = InlineMediaAnchors.parseForEditor(body, maxChars = 999)
+        assertEquals(body, parts.joinToString("") { it.text.orEmpty() })
+        for (part in parts) {
+            val text = part.text.orEmpty()
+            org.junit.Assert.assertTrue(text.length <= 999)
+            org.junit.Assert.assertTrue(text.isEmpty() || !text.last().isHighSurrogate())
+            org.junit.Assert.assertTrue(text.isEmpty() || !text.first().isLowSurrogate())
+        }
+    }
+
+    @Test
     fun dividerTokensAreStrippedFromPlainText() {
         val divider = DividerToken("solid", "6B675E").token()
         val photo = InlineMediaAnchors.token("photo", "abc123def456")
