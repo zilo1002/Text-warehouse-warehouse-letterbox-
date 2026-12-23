@@ -107,6 +107,7 @@ import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.rememberFontFamily
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.cardContentInkOnGround
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.themeGlassBlur
 import com.zilo1002.cangxia.ui.theme.themeGlassWash
@@ -1883,7 +1884,10 @@ private fun TimelineNoteRow(
     // 纠正口径: 时间轴行内的正文预览同样镜像阅读字体/有效色; 时间与标签是 meta 不变。
     val (rowPaper, rowPaperText) = backgroundColors(note.backgroundKey)
     val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
-    val rowContentInk = readingCardTextColor(note.fontColorHex, rowPaperText, rowPaper)
+    // 2.5.5.2: 时间轴行实际底（显式材质填充或透明垫在主题底上）先算好，正文预览按该实际底判定内容色。
+    val palette = CangxiaPalettes.current
+    val rowFill = if (palette.card.material != null && note.backgroundKey != "photo") themeCardSurfaceColor(palette) else Color.Transparent
+    val rowContentInk = cardContentInkOnGround(note.fontColorHex, rowPaperText, opaqueOver(rowFill, palette.background), palette.ink)
     val previewText = if (searchTerms.isEmpty() || preview.isEmpty()) {
         androidx.compose.ui.text.AnnotatedString(preview)
     } else {
@@ -1899,8 +1903,6 @@ private fun TimelineNoteRow(
     // 2.5.1.6: an explicitly picked card material fills this row too (photo backs never do);
     // the row's interface meta (time/tags/own weather line) is judged against the fill composited
     // over each backdrop ground. The preview text below stays reading-mode content (excluded).
-    val palette = CangxiaPalettes.current
-    val rowFill = if (palette.card.material != null && note.backgroundKey != "photo") themeCardSurfaceColor(palette) else Color.Transparent
     val metaGrounds = if (rowFill == Color.Transparent) UserTheme.currentBackdropOutlineGrounds() else UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(rowFill, it) }
     Row(
         modifier = Modifier

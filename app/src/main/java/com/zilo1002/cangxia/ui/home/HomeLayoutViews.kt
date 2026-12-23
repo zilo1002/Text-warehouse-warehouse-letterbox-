@@ -108,6 +108,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.cardContentInkOnGround
+import com.zilo1002.cangxia.ui.theme.sceneCardTape
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
@@ -191,7 +193,8 @@ private fun EnvelopeGridCard(note: Note, attachments: List<Attachment>, isSelect
     val (family, weight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
     // 纠正口径: 内容字镜像阅读字体/有效色; ink/muted 仍供日期等 meta 与边框。
     val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
-    val contentInk = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
+    // 2.5.5.2: 无照片时卡面就是主题卡面，内容色按实际卡面判定（深卡面回退到与卡片时间同色的主题墨）。
+    val contentInk = photo?.palette?.text ?: cardContentInkOnGround(note.fontColorHex, contentPaperText, opaqueOver(cardSurface, palette.background), palette.ink)
     // 2.5.1.6: the date line is interface meta on the theme card fill over the backdrop — judged
     // against every composited ground (photo cards keep their palette text with no theme ground).
     val metaGrounds = if (photo == null) UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(cardSurface, it) } else emptyList()
@@ -330,8 +333,13 @@ private fun WaterfallCard(
     // keeps its picture-derived colours and gets no theme outline ground (null below).
     val palette = CangxiaPalettes.current
     val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
-    val contentInk = readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
     val fallbackSurface = themeCardSurfaceColor(palette)
+    // 2.5.5.2: 无图片晕染时卡体是主题卡面，内容色按实际卡面判定；有晕染时保持图片色不变。
+    val contentInk = if (colors == null) {
+        cardContentInkOnGround(note.fontColorHex, contentPaperText, opaqueOver(fallbackSurface, palette.background), palette.ink)
+    } else {
+        readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
+    }
     val background by animateColorAsState(colors?.let { Color(it.background) } ?: fallbackSurface, tween(220), label = "waterfallTint")
     val titleColor by animateColorAsState(colors?.let { Color(it.text) } ?: contentInk, tween(220), label = "waterfallTitle")
     val bodyColor by animateColorAsState(colors?.let { Color(it.body) } ?: contentInk.copy(alpha = .86f), tween(220), label = "waterfallBody")
@@ -474,7 +482,12 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
     val explicitSurface = photo == null && palette.card.material != null
     val cardSurface = if (themedPlain || explicitSurface) themeCardSurfaceColor(palette) else paper
     // 纠正口径: 大卡片没有照片时内容字同样镜像阅读有效色,不再取主题墨色; muted(meta) 保持原口径。
-    val ink = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, paperText, paper)
+    // 2.5.5.2: 主题卡面（普通纸/显式材质）按实际卡面判定内容色；自有纸面保持阅读色不变。
+    val ink = photo?.palette?.text ?: if (themedPlain || explicitSurface) {
+        cardContentInkOnGround(note.fontColorHex, paperText, opaqueOver(cardSurface, palette.background), palette.ink)
+    } else {
+        readingCardTextColor(note.fontColorHex, paperText, paper)
+    }
     val muted = photo?.palette?.muted ?: if (themedPlain || explicitSurface) palette.muted else paperText.copy(alpha = .7f)
     val metaGrounds = if (themedPlain || explicitSurface) UserTheme.currentBackdropOutlineGrounds().map { opaqueOver(cardSurface, it) } else emptyList()
     val shape = if (palette.hasGlobalThemeChrome) RoundedCornerShape(palette.card.cornerDp.dp) else RoundedCornerShape(20.dp)
@@ -490,6 +503,7 @@ private fun BigLetterCard(note: Note, attachments: List<Attachment>, isSelected:
             .background(cardSurface)
             .cardPhoto(photo)
             .globalThemeCardOverlay(palette, note.importance, note.pinnedAt > 0)
+            .sceneCardTape(palette)
             .border(if (isSelected && palette.isPlushStarBlue) 3.dp else if (isSelected) 2.dp else 0.5.dp, if (isSelected && palette.isPlushStarBlue) PlushEarPink else if (isSelected) CangxiaAccent else CangxiaBorder.copy(alpha = .7f), shape)
             .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, role = Role.Button)
@@ -595,7 +609,8 @@ private fun FeedItem(
     } else emptyList()
     // 纠正口径: 动态条的标题/正文是内容预览,镜像阅读字体与有效色; 作者行/日期仍是界面 meta,保持 ink/muted。
     val (contentPaper, contentPaperText) = backgroundColors(note.backgroundKey)
-    val contentInk = photo?.palette?.text ?: readingCardTextColor(note.fontColorHex, contentPaperText, contentPaper)
+    // 2.5.5.2: 动态条实际底是主题填充（或透明垫在主题底上）时，内容色按该实际底判定。
+    val contentInk = photo?.palette?.text ?: cardContentInkOnGround(note.fontColorHex, contentPaperText, opaqueOver(feedFill, palette.background), palette.ink)
     Row(
         Modifier
             .fillMaxWidth()

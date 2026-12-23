@@ -785,6 +785,8 @@
     <string name="palette_hark_echo">에코</string>
     <string name="palette_cat_day">낮 고양이 편지</string>
     <string name="palette_cat_night">밤 고양이 편지</string>
+    <string name="palette_lighthouse_letter">심해 등대 편지</string>
+    <string name="palette_sunset_postbox">노을 우체통</string>
     <string name="pdf_options_title">PDF 내보내기</string>
     <string name="pdf_columns">단 나누기</string>
     <string name="pdf_columns_1">1단</string>

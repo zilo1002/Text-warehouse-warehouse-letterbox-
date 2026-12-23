@@ -36,6 +36,10 @@ val CangxiaPaletteOption.isChristmasB: Boolean get() = key == "christmas_b"
 val CangxiaPaletteOption.isDeskCreamPink: Boolean get() = key == "desk_cream_pink"
 val CangxiaPaletteOption.isPlushStarBlue: Boolean get() = key == "plush_star_blue"
 val CangxiaPaletteOption.isNeoBrutalism: Boolean get() = key == "neo_brutalism"
+/** 2.5.5.2 落日邮筒: 内置系列主题，卡片顶部带胶带条（见 [sceneCardTape]），无下载门槛。 */
+val CangxiaPaletteOption.isSunsetPostbox: Boolean get() = key == "sunset_postbox"
+/** 2.5.5.2 深海灯塔信: 内置系列主题，卡片左侧条纹走 card.stripe，本标记供纸面/背景门控共用。 */
+val CangxiaPaletteOption.isLighthouseLetter: Boolean get() = key == "lighthouse_letter"
 
 /** True for the four 2.5.2.8 downloadable global themes that carry a dedicated chrome layer. */
 val CangxiaPaletteOption.hasGlobalThemeChrome: Boolean
@@ -117,6 +121,36 @@ fun Modifier.plushStitchEdge(palette: CangxiaPaletteOption, cornerDp: Float): Mo
             cornerRadius = CornerRadius(r, r),
             style = Stroke(width = 1.4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 6f), 0f)),
         )
+    }
+}
+
+/**
+ * 2.5.5.2 落日邮筒卡片胶带条：在卡片顶边中央压一条微倾的半透明沙色胶带，画在内容之上、
+ * 只落在卡片内边距区，不遮正文。其它主题原样返回。
+ */
+fun Modifier.sceneCardTape(palette: CangxiaPaletteOption): Modifier {
+    if (!palette.isSunsetPostbox) return this
+    return drawWithContent {
+        drawContent()
+        val tapeW = minOf(size.width * .42f, 76.dp.toPx())
+        val tapeH = 15.dp.toPx()
+        val x = (size.width - tapeW) / 2
+        val y = 1.dp.toPx()
+        withTransform({ rotate(-3f, Offset(x + tapeW / 2, y + tapeH / 2)) }) {
+            drawRoundRect(
+                color = Color(0xFFEFD3A1).copy(alpha = .78f),
+                topLeft = Offset(x, y),
+                size = Size(tapeW, tapeH),
+                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+            )
+            drawRoundRect(
+                color = Color(0xFFC99A63).copy(alpha = .45f),
+                topLeft = Offset(x, y),
+                size = Size(tapeW, tapeH),
+                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+        }
     }
 }
 

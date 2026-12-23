@@ -793,6 +793,8 @@
     <string name="palette_hark_echo">Echo</string>
     <string name="palette_cat_day">Day cat letter</string>
     <string name="palette_cat_night">Night cat letter</string>
+    <string name="palette_lighthouse_letter">Lighthouse letter</string>
+    <string name="palette_sunset_postbox">Sunset postbox</string>
     <string name="pdf_options_title">Export PDF</string>
     <string name="pdf_columns">Columns</string>
     <string name="pdf_columns_1">One</string>

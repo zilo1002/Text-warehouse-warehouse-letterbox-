@@ -1157,13 +1157,15 @@ fun EditorScreen(
     val catPaperColors = com.zilo1002.cangxia.ui.editor.features.catThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
     // 2.5.2.8: 四套全局主题默认纸跟随主题 paper+ink，优先于纸笺极简/小猫（主题互斥，不会同时命中）。
     val globalPaperColors = com.zilo1002.cangxia.ui.editor.features.globalThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
+    // 2.5.5.2: 场景系列主题默认纸跟随（pattern 互斥，不会与全局/纸笺极简/小猫同时命中）。
+    val scenePaperColors = com.zilo1002.cangxia.ui.editor.features.sceneThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
     // 2.4.9.7: 纸笺极简跟随色优先于小猫跟随色（两者主题互斥，实际不会同时命中）。
-    val followPaperColors = globalPaperColors ?: paperMinimalPaperColorsEarly ?: catPaperColors
+    val followPaperColors = globalPaperColors ?: scenePaperColors ?: paperMinimalPaperColorsEarly ?: catPaperColors
     val backgroundColor = followPaperColors?.first ?: plainBackgroundColor
     val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole screen behind the editor; text colour follows the picture.
     val hasPhoto = hasPhotoBackground(backgroundKey, envelopeBackgroundPath)
-    val catFollow = followPaperColors != null && globalPaperColors == null && !hasPhoto
+    val catFollow = followPaperColors != null && globalPaperColors == null && scenePaperColors == null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(envelopeBackgroundPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }

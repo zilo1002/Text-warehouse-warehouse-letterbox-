@@ -785,6 +785,8 @@
     <string name="palette_hark_echo">回響</string>
     <string name="palette_cat_day">白日咪信</string>
     <string name="palette_cat_night">夜裡咪信</string>
+    <string name="palette_lighthouse_letter">深海燈塔信</string>
+    <string name="palette_sunset_postbox">落日郵筒</string>
     <string name="pdf_options_title">匯出 PDF</string>
     <string name="pdf_columns">分欄</string>
     <string name="pdf_columns_1">一欄</string>

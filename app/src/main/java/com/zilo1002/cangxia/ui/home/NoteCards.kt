@@ -73,6 +73,7 @@ import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
+import com.zilo1002.cangxia.ui.theme.sceneCardTape
 import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
@@ -259,6 +260,7 @@ internal fun NoteCard(
             .cardPhoto(photo)
             .themeCardStripe(style.stripe)
             .globalThemeCardOverlay(palette, note.importance, note.pinnedAt > 0)
+            .sceneCardTape(palette)
             .then(if (paperMinimalRow && !isSelected) Modifier else Modifier.border(if (isSelected && palette.isPlushStarBlue) 3.dp else if (isSelected) 2.dp else 1.dp, if (isSelected && palette.isPlushStarBlue) PlushEarPink else if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape))
             .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),

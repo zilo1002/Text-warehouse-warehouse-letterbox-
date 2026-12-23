@@ -10,11 +10,11 @@ class CangxiaPalettesTest {
         val keys = CangxiaPalettes.options.map { it.key }
         // Stored in preferences: the first three ids never change.
         assertEquals(listOf("warm", "silver", "night"), keys.take(3))
-        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night", "paper_minimal", "christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism", "eye_amber", "eye_amber_dark"), keys)
+        assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha", "kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night", "lighthouse_letter", "sunset_postbox", "paper_minimal", "christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism", "eye_amber", "eye_amber_dark"), keys)
         // 2.4.9.5 主题分类: 纯色 warm..matcha, 系列主题 kraft..hark_echo plus the two cat themes;
         // 全局主题 and 护眼主题 keep their own groups below, and no stored key changes.
         assertEquals(listOf("warm", "silver", "night", "sakura", "haze", "matcha"), CangxiaPalettes.options.filter { it.category == PaletteCategory.SOLID }.map { it.key })
-        assertEquals(listOf("kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night"), CangxiaPalettes.options.filter { it.category == PaletteCategory.SERIES }.map { it.key })
+        assertEquals(listOf("kraft", "moye", "galaxy", "lemon", "mint", "airmail", "cinnabar", "newsprint", "terminal", "frosted", "hark_echo", "cat_day", "cat_night", "lighthouse_letter", "sunset_postbox"), CangxiaPalettes.options.filter { it.category == PaletteCategory.SERIES }.map { it.key })
         assertEquals(listOf("paper_minimal", "christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism"), CangxiaPalettes.options.filter { it.category == PaletteCategory.GLOBAL }.map { it.key })
         assertEquals(listOf("christmas_b", "desk_cream_pink", "plush_star_blue", "neo_brutalism"), CangxiaPalettes.options.filter { it.requiresDownload }.map { it.key })
         assertEquals(listOf("eye_amber", "eye_amber_dark"), CangxiaPalettes.options.filter { it.category == PaletteCategory.EYE }.map { it.key })
@@ -50,8 +50,8 @@ class CangxiaPalettesTest {
     fun twoPointOhFiveThemesHaveCardStylesAndReadableText() {
         val fresh = CangxiaPalettes.options.filter { it.card.onAccent != null }
         // 2.4.9.5: the two cat themes carry their own on-accent ink, so the count grows 7 -> 9 on purpose.
-        // 2.5.2.8: the four downloadable global themes carry their own on-accent ink too (9 -> 13).
-        assertEquals(13, fresh.size)
+        // 2.5.2.8: the four downloadable global themes carry their own on-accent ink too (9 -> 13 -> 15).
+        assertEquals(15, fresh.size)
         fresh.forEach { p ->
             // 2.5.2.8: a two-tone theme (backdropInk set) draws backdrop text in that ink, not the card ink.
             val backdropInk = p.backdropInk ?: p.ink

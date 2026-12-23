@@ -1,0 +1,128 @@
+package com.zilo1002.cangxia.ui.theme
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.zilo1002.cangxia.ui.editor.features.backgroundColors
+import com.zilo1002.cangxia.ui.editor.features.sceneThemePaperColors
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 2.5.5.2 回归:
+ * - 深海灯塔信 / 落日邮筒 注册为内置系列主题（无下载门槛），默认纸跟随只对默认纸生效。
+ * - 夜里咪信 / 终端绿等深色主题: 卡面实际是主题深卡面时, 内容字回退到卡片时间同色的主题墨,
+ *   不再深字压深底; 浅卡面保留原黑色, 笔记自选且能看清的字色保留, 非主题化路径不变。
+ */
+class SceneAndDarkCardInkTest {
+    private fun palette(key: String) = CangxiaPalettes.options.first { it.key == key }
+
+    @Test
+    fun sceneThemesRegisteredAsBuiltInSeriesWithoutDownload() {
+        val lighthouse = palette("lighthouse_letter")
+        val sunset = palette("sunset_postbox")
+        assertEquals(PaletteCategory.SERIES, lighthouse.category)
+        assertEquals(PaletteCategory.SERIES, sunset.category)
+        assertFalse(lighthouse.requiresDownload)
+        assertFalse(sunset.requiresDownload)
+        assertEquals(ThemePattern.LIGHTHOUSE, lighthouse.pattern)
+        assertEquals(ThemePattern.SUNSET, sunset.pattern)
+        assertTrue(lighthouse.isDark)
+        assertFalse(sunset.isDark)
+        assertTrue(lighthouse.card.onAccent != null)
+        assertTrue(sunset.card.onAccent != null)
+        assertTrue(contrastRatio(lighthouse.ink, lighthouse.background) >= 7.0)
+        assertTrue(contrastRatio(lighthouse.ink, lighthouse.paper) >= 7.0)
+        assertTrue(contrastRatio(sunset.ink, sunset.background) >= 7.0)
+        assertTrue(contrastRatio(sunset.ink, sunset.paper) >= 7.0)
+        assertTrue(contrastRatio(sunset.muted, sunset.background) >= 2.5)
+        assertTrue(lighthouse.isLighthouseLetter)
+        assertTrue(sunset.isSunsetPostbox)
+        assertFalse(palette("cat_night").isSunsetPostbox)
+    }
+
+    @Test
+    fun scenePaperFollowsOnlyTheDefaultPaper() {
+        val lighthouse = palette("lighthouse_letter")
+        val sunset = palette("sunset_postbox")
+        assertEquals(lighthouse.background to lighthouse.ink, sceneThemePaperColors("paper", lighthouse, panel = false))
+        assertEquals(lighthouse.background to lighthouse.ink, sceneThemePaperColors("paper", lighthouse, panel = true))
+        assertEquals(sunset.paper to sunset.ink, sceneThemePaperColors("paper", sunset, panel = false))
+        assertEquals(sunset.paper to sunset.ink, sceneThemePaperColors("", sunset, panel = true))
+        assertNull(sceneThemePaperColors("lined", sunset, panel = false))
+        assertNull(sceneThemePaperColors("kraft", lighthouse, panel = true))
+        assertNull(sceneThemePaperColors("custom:112233", sunset, panel = false))
+        assertNull(sceneThemePaperColors("photo", lighthouse, panel = false))
+        assertNull(sceneThemePaperColors("paper", palette("warm"), panel = false))
+        assertNull(sceneThemePaperColors("paper", palette("cat_night"), panel = true))
+    }
+
+    @Test
+    fun darkThemesContentInkFallsBackToTheTimeColourOnTheirDarkCardFace() {
+        val (lightSurface, paperText) = backgroundColors("paper")
+        for (key in listOf("cat_night", "terminal")) {
+            val palette = palette(key)
+            val colors = homeCardColors(palette, "paper", lightSurface, paperText, "#1F1E1D", photoText = null)
+            // 内容字与 meta（时间）同色同源，实际卡面上达标可读。
+            assertEquals(palette.ink, colors.metaInk)
+            assertEquals(palette.ink, colors.contentInk)
+            assertTrue("$key content on card", contrastRatio(colors.contentInk, opaqueOver(colors.surface, palette.background)) >= 4.5)
+
+            val direct = cardContentInkOnGround(
+                "#1F1E1D", paperText,
+                opaqueOver(themeCardSurfaceColor(palette), palette.background),
+                palette.ink,
+            )
+            assertEquals(palette.ink, direct)
+        }
+        // 同根因审计: night / moye / galaxy / eye_amber_dark 在实际用主题深卡面的路径上同样受益。
+        for (key in listOf("night", "moye", "galaxy", "eye_amber_dark")) {
+            val palette = palette(key)
+            val ink = cardContentInkOnGround(
+                "#1F1E1D", paperText,
+                opaqueOver(themeCardSurfaceColor(palette), palette.background),
+                palette.ink,
+            )
+            assertEquals(key, palette.ink, ink)
+            assertTrue(key, contrastRatio(ink, themeCardSurfaceColor(palette).copy(alpha = 1f)) >= 3.0)
+        }
+    }
+
+    @Test
+    fun lightFaceAndChosenReadableColoursStayUntouched() {
+        val (lightSurface, paperText) = backgroundColors("paper")
+        // 浅色主题（白日咪信）卡面是浅纸: 原来的深色阅读字保留，不翻成主题绿/奶油。
+        val day = palette("cat_day")
+        val dayColors = homeCardColors(day, "paper", lightSurface, paperText, "#1F1E1D", photoText = null)
+        assertEquals(Color(0xFF1F1E1D), dayColors.contentInk)
+        assertEquals(Color(0xFF1F1E1D), cardContentInkOnGround("#1F1E1D", paperText, lightSurface, palette("terminal").ink))
+
+        // 笔记自选白色在深卡面上看得清: 保留白色，不强制改成主题墨。
+        val night = palette("cat_night")
+        val ground = opaqueOver(themeCardSurfaceColor(night), night.background)
+        assertEquals(Color.White, cardContentInkOnGround("#FFFFFF", paperText, ground, night.ink))
+
+        // 非主题化路径: 内置 warm 的自有深纸篇仍用自己的纸色与阅读色。
+        val warm = palette("warm")
+        val (darkSurface, darkText) = backgroundColors("dark")
+        val ownDark = homeCardColors(warm, "dark", darkSurface, darkText, "#1F1E1D", photoText = null)
+        assertEquals(darkSurface, ownDark.surface)
+        assertEquals(darkText, ownDark.contentInk)
+
+        // readingCardTextColor 原行为不变（阅读页镜像判定仍按笔记自己的纸面）。
+        assertEquals(paperText, readingCardTextColor("#1F1E1D", paperText, lightSurface))
+        assertEquals(Color(0xFF1F1E1D), readingCardTextColor("#FFFFFF", paperText, lightSurface))
+    }
+
+    @Test
+    fun sunsetTapeAppliesOnlyToSunsetPostbox() {
+        val base = Modifier
+        assertSame(base, base.sceneCardTape(palette("warm")))
+        assertSame(base, base.sceneCardTape(palette("lighthouse_letter")))
+        assertNotSame(base, base.sceneCardTape(palette("sunset_postbox")))
+    }
+}

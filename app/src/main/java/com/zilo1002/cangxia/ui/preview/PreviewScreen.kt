@@ -608,13 +608,15 @@ fun PreviewScreen(
     } else null
     // 2.5.2.8: 四套全局主题默认纸阅读面同样落 paper 色（圣诞是奶油信纸面）。
     val globalPaperColors = com.zilo1002.cangxia.ui.editor.features.globalThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
-    val followPaperColors = globalPaperColors ?: paperMinimalPaperColors ?: catPaperColors
+    // 2.5.5.2: 场景系列主题（深海灯塔信/落日邮筒）默认纸跟随同样优先于纸笺极简/小猫（pattern 互斥）。
+    val scenePaperColors = com.zilo1002.cangxia.ui.editor.features.sceneThemePaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = false)
+    val followPaperColors = globalPaperColors ?: scenePaperColors ?: paperMinimalPaperColors ?: catPaperColors
     val backgroundColor = followPaperColors?.first ?: plainBackgroundColor
     val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole reader (the whole pane in 双栏阅读), fixed behind the scrolling text.
     val photoPath = current?.envelopeBackgroundPath.orEmpty()
     val hasPhoto = hasPhotoBackground(backgroundKey, photoPath)
-    val catFollow = followPaperColors != null && globalPaperColors == null && !hasPhoto
+    val catFollow = followPaperColors != null && globalPaperColors == null && scenePaperColors == null && !hasPhoto
     val paperMinimalFollow = paperMinimalPaperColors != null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(photoPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()

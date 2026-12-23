@@ -251,6 +251,22 @@ object CangxiaPalettes {
             accentSoft = Color(0xFF3C3C28), border = Color(0xFF48443E), isDark = true, pattern = ThemePattern.CATS,
             card = ThemeCardStyle(cornerDp = 16, edge = Color(0x33F5EDDC), stripe = listOf(Color(0xFFDCE33A)), onAccent = Color(0xFF211C12), pawMark = true),
         ),
+        // 2.5.5.2 系列主题 · 深海灯塔信 / 落日邮筒: 按效果图采样色值建成内置系列主题（无下载门槛）。
+        // B 是深靛夜底、板岩蓝卡面、珊瑚强调与奶油字；D 是桃奶油纸底、沙粉/暖沙卡面、焦橙强调与深酒红棕字。
+        CangxiaPaletteOption(
+            key = "lighthouse_letter", category = PaletteCategory.SERIES, nameRes = R.string.palette_lighthouse_letter,
+            background = Color(0xFF0E1A37), paper = Color(0xFF29385C), ink = Color(0xFFF5E9CB),
+            muted = Color(0xFFA9BBDD), accent = Color(0xFFE77E72), accentDark = Color(0xFFF09284),
+            accentSoft = Color(0xFF3A4A6E), border = Color(0xFF3D5178), isDark = true, pattern = ThemePattern.LIGHTHOUSE,
+            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x55E77E72), stripe = listOf(Color(0xFFF5E9CB), Color(0xFFE77E72)), onAccent = Color(0xFFF5E9CB)),
+        ),
+        CangxiaPaletteOption(
+            key = "sunset_postbox", category = PaletteCategory.SERIES, nameRes = R.string.palette_sunset_postbox,
+            background = Color(0xFFF7C489), paper = Color(0xFFFCE8C4), ink = Color(0xFF521E2E),
+            muted = Color(0xFF96603A), accent = Color(0xFFC04F20), accentDark = Color(0xFF8F3A17),
+            accentSoft = Color(0xFFF5CF9E), border = Color(0xFFE0AA72), pattern = ThemePattern.SUNSET,
+            card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55C04F20), warmShadow = true, onAccent = Color(0xFFFFF6E3)),
+        ),
         // 2.4.9.4 全局主题 · 纸笺极简 (UI scheme A): warm paper white, ink, one caramel accent,
         // soft shadows instead of outlines, larger corners, faint letter lines.
         CangxiaPaletteOption(
@@ -568,8 +584,8 @@ fun readingCardFontKey(noteFontKey: String): String = noteFontKey.ifBlank { "def
  * (readableInk 对该篇阅读底色判定),保证在该篇纸面上可读。不读主题字体颜色字面值,
  * 不按卡片材质/首页底色翻色——透明卡上是否可读由用户选的材质与该篇阅读色决定,见回报冲突点。
  */
-fun readingCardTextColor(fontColorHex: String, paperTextColor: Color, readingGround: Color): Color {
-    val selected = if (fontColorHex.equals("#1F1E1D", ignoreCase = true)) {
+fun selectedReadingInk(fontColorHex: String, paperTextColor: Color): Color =
+    if (fontColorHex.equals("#1F1E1D", ignoreCase = true)) {
         paperTextColor
     } else {
         try {
@@ -577,14 +593,30 @@ fun readingCardTextColor(fontColorHex: String, paperTextColor: Color, readingGro
             val argb = when (clean.length) {
                 6 -> "FF$clean"
                 8 -> clean
-                else -> return readableInk(paperTextColor, readingGround)
+                else -> null
             }
-            Color(argb.toLong(16))
+            if (argb == null) paperTextColor else Color(argb.toLong(16))
         } catch (_: Exception) {
             paperTextColor
         }
     }
-    return readableInk(selected, readingGround)
+
+fun readingCardTextColor(fontColorHex: String, paperTextColor: Color, readingGround: Color): Color =
+    readableInk(selectedReadingInk(fontColorHex, paperTextColor), readingGround)
+
+/**
+ * 2.5.5.2: card content ink resolved against the card face actually shown (not the note's own
+ * paper). The note's selected reading colour is kept whenever it reads on that face (a shallow
+ * face keeps the original dark ink; a colour the writer picked stays). Only when it cannot be
+ * read does it fall back to [themeInk] — the palette ink, i.e. the colour of the card's time/meta
+ * line — and only if that also fails does readableInk choose a readable side.
+ */
+fun cardContentInkOnGround(fontColorHex: String, paperTextColor: Color, displayedGround: Color, themeInk: Color): Color {
+    val ground = displayedGround.copy(alpha = 1f)
+    val selected = selectedReadingInk(fontColorHex, paperTextColor)
+    if (contrastRatio(selected.copy(alpha = 1f), ground) >= READABLE_CONTRAST_MIN) return selected
+    if (contrastRatio(themeInk.copy(alpha = 1f), ground) >= READABLE_CONTRAST_MIN) return themeInk
+    return readableInk(selected, ground)
 }
 
 /**
@@ -617,9 +649,14 @@ fun homeCardColors(
     val plainThemed = palette.card.onAccent != null && !hasPhoto && backgroundKey == "paper"
     val explicitSurface = palette.card.material != null && !hasPhoto
     val themed = plainThemed || explicitSurface
+    val surface = if (themed) themeCardSurfaceColor(palette) else noteSurface
     return HomeCardColors(
-        surface = if (themed) themeCardSurfaceColor(palette) else noteSurface,
-        contentInk = photoText ?: readingCardTextColor(fontColorHex, paperText, noteSurface),
+        surface = surface,
+        contentInk = photoText ?: if (themed) {
+            cardContentInkOnGround(fontColorHex, paperText, opaqueOver(surface, palette.background), palette.ink)
+        } else {
+            readingCardTextColor(fontColorHex, paperText, noteSurface)
+        },
         metaInk = photoText ?: if (themed) palette.ink else paperText,
         themedSurface = themed,
         plainThemed = plainThemed,

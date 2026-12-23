@@ -194,6 +194,15 @@ fun globalThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Bo
         palette.paper to palette.ink
     } else null
 
+// 2.5.5.2 场景系列主题 + 默认纸: 深海灯塔信的编辑/阅读都落深靛底 + 奶油字（对应效果图深底纸面），
+// 落日邮筒两面都落桃奶油纸 + 深酒红棕字。只对默认纸生效，自选纸/照片/模板背景不变。
+fun sceneThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Boolean): Pair<Color, Color>? =
+    if (palette.pattern in setOf(ThemePattern.LIGHTHOUSE, ThemePattern.SUNSET) &&
+        com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
+    ) {
+        (if (palette.pattern == ThemePattern.LIGHTHOUSE) palette.background else palette.paper) to palette.ink
+    } else null
+
 fun paperMinimalPaperColors(key: String, palette: CangxiaPaletteOption, panel: Boolean): Pair<Color, Color>? =
     if (palette.isPaperMinimal &&
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")

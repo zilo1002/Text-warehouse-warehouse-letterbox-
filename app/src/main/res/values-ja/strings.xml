@@ -785,6 +785,8 @@
     <string name="palette_hark_echo">エコー</string>
     <string name="palette_cat_day">白日の猫信</string>
     <string name="palette_cat_night">夜の猫信</string>
+    <string name="palette_lighthouse_letter">深海灯台の手紙</string>
+    <string name="palette_sunset_postbox">落日のポスト</string>
     <string name="pdf_options_title">PDFを書き出す</string>
     <string name="pdf_columns">段組み</string>
     <string name="pdf_columns_1">1段</string>

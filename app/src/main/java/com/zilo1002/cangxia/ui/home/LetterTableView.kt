@@ -95,6 +95,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
+import com.zilo1002.cangxia.ui.theme.cardContentInkOnGround
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
@@ -316,7 +317,8 @@ internal fun LetterTable(
                     ) {
                         val (titlePaper, titlePaperText) = backgroundColors(note.backgroundKey)
                         val (readingFamily, readingWeight) = rememberFontFamily(readingCardFontKey(note.fontFamily))
-                        val titleInk = readingCardTextColor(note.fontColorHex, titlePaperText, titlePaper)
+                        // 2.5.5.2: 表格行底就是主题卡面，标题色按实际行底判定（深底回退到与时间同色的主题墨）。
+                        val titleInk = cardContentInkOnGround(note.fontColorHex, titlePaperText, opaqueOver(rowFill, tablePalette.background), tablePalette.ink)
                         val thumb = if (hasPhotoBackground(note.backgroundKey, note.envelopeBackgroundPath)) rememberPhotoBackdrop(note.envelopeBackgroundPath, TABLE_THUMB_PX) else null
                         if (thumb != null) {
                             // 表格 keeps its dense rows: the uploaded background is only a small square before the title.

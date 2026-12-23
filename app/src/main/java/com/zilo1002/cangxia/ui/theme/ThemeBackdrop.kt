@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,7 +27,11 @@ enum class ThemePattern { NONE, LINES, GRID, DOTS, CROSS, GINGHAM, WAVES, PETALS
     /** 2.4.9.6 小猫主题: rough scribbles, sparse paw prints and (on a full screen) a cat peeking over the bottom edge. */
     CATS,
     /** 2.5.2.8 圣诞「夜雪松金」: gold twinkles over the pine backdrop plus small pine silhouettes along the top. */
-    CHRISTMAS }
+    CHRISTMAS,
+    /** 2.5.5.2 深海灯塔信: stars, a lighthouse with its beam over a small cabin, coast and ripples. */
+    LIGHTHOUSE,
+    /** 2.5.5.2 落日邮筒: low sun, layered hills, a red postbox, cypress/cabin silhouettes and an olive branch. */
+    SUNSET }
 
 /**
  * Paints the theme's background colour and its pattern. The pattern's path is built once per size (drawWithCache),
@@ -404,6 +409,203 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
             }
             val treeColor = palette.paper.copy(alpha = .16f)
             extras += { drawPath(trees, treeColor) }
+        }
+        ThemePattern.LIGHTHOUSE -> {
+            // Cream stars over the deep indigo night; the lighthouse scene itself is drawn in extras.
+            val count = ((w * h) / (72f * unit).let { it * it }).toInt().coerceIn(10, 240)
+            repeat(count) {
+                val cx = random.nextFloat() * w
+                val cy = random.nextFloat() * h
+                if (random.nextFloat() < .25f) star(cx, cy, (2.6f + random.nextFloat() * 3f) * unit)
+                else fill.addOval(Rect(Offset(cx, cy), (.7f + random.nextFloat() * 1.2f) * unit))
+            }
+            fillColor = palette.ink.copy(alpha = .55f)
+            val towerX = w * .13f
+            val towerTop = h * .06f
+            val towerH = minOf(h * .24f, 155f * unit)
+            val towerBase = towerTop + towerH
+            val topHalf = 13f * unit
+            val baseHalf = 22f * unit
+            fun halfAt(frac: Float): Float = topHalf + (baseHalf - topHalf) * frac
+            val tower = Path().apply {
+                moveTo(towerX - topHalf, towerTop); lineTo(towerX + topHalf, towerTop)
+                lineTo(towerX + baseHalf, towerBase); lineTo(towerX - baseHalf, towerBase); close()
+            }
+            fun band(f1: Float, f2: Float): Path {
+                val y1 = towerTop + towerH * f1; val y2 = towerTop + towerH * f2
+                return Path().apply {
+                    moveTo(towerX - halfAt(f1), y1); lineTo(towerX + halfAt(f1), y1)
+                    lineTo(towerX + halfAt(f2), y2); lineTo(towerX - halfAt(f2), y2); close()
+                }
+            }
+            val bandLow = band(.34f, .50f)
+            val bandHigh = band(.68f, .84f)
+            val lampW = 34f * unit; val lampH = 17f * unit
+            val lampLeft = towerX - lampW / 2; val lampTop = towerTop - lampH
+            val lamp = Rect(Offset(lampLeft, lampTop), Size(lampW, lampH))
+            val roof = Path().apply {
+                moveTo(lampLeft - 5f * unit, lampTop); lineTo(towerX, lampTop - 13f * unit)
+                lineTo(lampLeft + lampW + 5f * unit, lampTop); close()
+            }
+            val cabinBase = towerBase
+            val cabinX = towerX + baseHalf + 26f * unit; val cabinY = cabinBase - 24f * unit
+            val cabinW = 54f * unit; val cabinH = 24f * unit
+            val cabinRoof = Path().apply {
+                moveTo(cabinX - 5f * unit, cabinY); lineTo(cabinX + cabinW / 2, cabinY - 14f * unit)
+                lineTo(cabinX + cabinW + 5f * unit, cabinY); close()
+            }
+            val windows = Path().apply {
+                addRect(Rect(Offset(cabinX + 9f * unit, cabinY + 9f * unit), Size(9f * unit, 9f * unit)))
+                addRect(Rect(Offset(cabinX + cabinW - 19f * unit, cabinY + 9f * unit), Size(9f * unit, 9f * unit)))
+            }
+            val coastY = h * .90f
+            val coast = Path().apply {
+                moveTo(0f, h); lineTo(0f, coastY)
+                var x = 0f
+                while (x < w) {
+                    val nx = minOf(w, x + w * .18f)
+                    quadraticTo(x + w * .09f, coastY - 8f * unit, nx, coastY + (random.nextFloat() - .5f) * 5f * unit)
+                    x = nx
+                }
+                lineTo(w, h); close()
+            }
+            val reflections = Path().apply {
+                var ry = coastY + 16f * unit
+                while (ry < h - 8f * unit) {
+                    val rx = towerX + (random.nextFloat() - .5f) * 40f * unit
+                    moveTo(rx - 16f * unit, ry); lineTo(rx + 16f * unit, ry)
+                    ry += 13f * unit
+                }
+            }
+            val ripples = Path().apply {
+                val rx = w * .72f; val ry0 = h * .34f
+                for (i in 0..2) {
+                    val ry = ry0 + i * 20f * unit; val rw = (34f + i * 10f) * unit
+                    moveTo(rx - rw, ry)
+                    quadraticTo(rx, ry - 8f * unit, rx + rw, ry)
+                }
+            }
+            val beam = Path().apply {
+                val lx = towerX; val ly = lampTop + lampH / 2
+                moveTo(lx, ly); lineTo(w * .64f, ly + towerH * .55f); lineTo(w * .64f, ly - 12f * unit); close()
+            }
+            val cream = palette.ink
+            val dark = Color(0xFF0A1428)
+            val warm = Color(0xFFF3D488)
+            val rippleStroke = Stroke(2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val reflectionStroke = Stroke(2.2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val beamBrush = Brush.horizontalGradient(
+                colors = listOf(warm.copy(alpha = .40f), warm.copy(alpha = 0f)),
+                startX = towerX, endX = w * .64f,
+            )
+            extras += {
+                drawPath(beam, beamBrush)
+                drawPath(coast, dark.copy(alpha = .92f))
+                drawPath(reflections, cream.copy(alpha = .30f), style = reflectionStroke)
+                drawPath(tower, cream)
+                drawPath(bandLow, palette.accent)
+                drawPath(bandHigh, palette.accent)
+                drawRect(dark, lamp.topLeft, lamp.size)
+                drawRect(warm, Offset(lampLeft + lampW * .32f, lampTop + lampH * .25f), Size(lampW * .36f, lampH * .5f))
+                drawPath(roof, dark)
+                drawRect(dark, Offset(cabinX, cabinY), Size(cabinW, cabinH))
+                drawPath(cabinRoof, dark)
+                drawPath(windows, warm)
+                drawPath(ripples, cream.copy(alpha = .45f), style = rippleStroke)
+            }
+        }
+        ThemePattern.SUNSET -> {
+            // Pale sun disc (into the fill path), then layered hills and the postbox scene in extras.
+            val sunR = minOf(w, h) * .085f
+            val sunC = Offset(w * .66f, h * .115f)
+            fill.addOval(Rect(Offset(sunC.x - sunR, sunC.y - sunR), Size(sunR * 2, sunR * 2)))
+            fillColor = Color(0xFFFDEBC0).copy(alpha = .95f)
+            fun hill(topY: Float, amp: Float, phase: Float): Path {
+                val path = Path()
+                path.moveTo(0f, h); path.lineTo(0f, topY + sin(phase) * amp)
+                var x = 0f; var i = 0
+                while (x < w) {
+                    val nx = minOf(w, x + w * .16f)
+                    path.quadraticTo(
+                        x + w * .08f,
+                        topY + sin(phase + (i + 1) * 1.7f) * amp,
+                        nx,
+                        topY + sin(phase + (i + 2) * 1.7f) * amp * .6f,
+                    )
+                    x = nx; i++
+                }
+                path.lineTo(w, h); path.close()
+                return path
+            }
+            val farHill = hill(h * .64f, 14f * unit, .4f)
+            val midHill = hill(h * .74f, 16f * unit, 2.1f)
+            val nearHill = hill(h * .84f, 12f * unit, 4.0f)
+            val postX = w * .74f; val postW = 56f * unit; val postBase = h * .775f; val postH = 104f * unit
+            val postTop = postBase - postH; val postShoulder = postTop + postW * .62f
+            val postbox = Path().apply {
+                moveTo(postX, postBase); lineTo(postX, postShoulder)
+                quadraticTo(postX, postTop, postX + postW / 2, postTop)
+                quadraticTo(postX + postW, postTop, postX + postW, postShoulder)
+                lineTo(postX + postW, postBase); close()
+            }
+            val slot = Rect(Offset(postX + postW * .18f, postTop + postH * .30f), Size(postW * .64f, postH * .10f))
+            val door = Path().apply {
+                moveTo(postX + postW * .16f, postTop + postH * .52f); lineTo(postX + postW * .84f, postTop + postH * .52f)
+                moveTo(postX + postW * .16f, postTop + postH * .52f); lineTo(postX + postW * .16f, postBase - 8f * unit)
+                moveTo(postX + postW * .84f, postTop + postH * .52f); lineTo(postX + postW * .84f, postBase - 8f * unit)
+                moveTo(postX + postW * .16f, postBase - 8f * unit); lineTo(postX + postW * .84f, postBase - 8f * unit)
+            }
+            val cypresses = Path().apply {
+                fun tree(cx: Float, base: Float, th: Float, tw: Float) {
+                    moveTo(cx, base - th)
+                    quadraticTo(cx - tw / 2, base - th * .45f, cx - tw * .18f, base)
+                    lineTo(cx + tw * .18f, base)
+                    quadraticTo(cx + tw / 2, base - th * .45f, cx, base - th); close()
+                }
+                tree(w * .16f, h * .80f, 84f * unit, 20f * unit)
+                tree(w * .30f, h * .835f, 62f * unit, 16f * unit)
+                tree(w * .90f, h * .82f, 72f * unit, 18f * unit)
+            }
+            val hutX = w * .38f; val hutY = h * .795f; val hutW = 52f * unit; val hutH = 26f * unit
+            val hutRoof = Path().apply {
+                moveTo(hutX - 5f * unit, hutY); lineTo(hutX + hutW / 2, hutY - 15f * unit)
+                lineTo(hutX + hutW + 5f * unit, hutY); close()
+            }
+            val branch = Path().apply {
+                moveTo(w * .015f, h * .035f)
+                quadraticTo(w * .12f, h * .10f, w * .24f, h * .175f)
+            }
+            val farC = Color(0xFFE79A5F); val midC = Color(0xFFD67F45); val nearC = Color(0xFFB45A30)
+            val postC = Color(0xFFC05332); val creamC = Color(0xFFFFF3D6)
+            val oliveC = Color(0xFF77743A); val darkC = Color(0xFF5A2E1E)
+            val branchStroke = Stroke(2.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val doorStroke = Stroke(1.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            extras += {
+                drawPath(farHill, farC.copy(alpha = .85f))
+                drawPath(midHill, midC.copy(alpha = .95f))
+                drawPath(postbox, postC)
+                drawRect(creamC, slot.topLeft, slot.size)
+                drawPath(door, darkC.copy(alpha = .55f), style = doorStroke)
+                drawPath(cypresses, oliveC.copy(alpha = .85f))
+                drawRect(darkC.copy(alpha = .8f), Offset(hutX, hutY), Size(hutW, hutH))
+                drawPath(hutRoof, darkC.copy(alpha = .8f))
+                drawPath(nearHill, nearC.copy(alpha = .97f))
+                drawPath(branch, oliveC, style = branchStroke)
+                for (i in 0..6) {
+                    val f = i / 6f
+                    val lx = w * .015f + (w * .225f) * f
+                    val ly = h * .035f + (h * .14f) * f * f + 10f * unit * f
+                    val leafW = 26f * unit; val leafH = 9f * unit
+                    val side = if (i % 2 == 0) -1f else 1f
+                    withTransform({ rotate(side * 38f, Offset(lx, ly)) }) {
+                        drawOval(
+                            oliveC.copy(alpha = .85f),
+                            Offset(lx + side * 4f * unit - leafW / 2, ly - leafH / 2),
+                            Size(leafW, leafH),
+                        )
+                    }
+                }
+            }
         }
     }
     val background = palette.background
