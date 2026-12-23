@@ -984,40 +984,61 @@ fun PreviewScreen(
                         // bases keep accumulating per segment exactly as the plain loop did.
                         val paraSegment: @Composable (com.zilo1002.cangxia.data.InlineMediaSegment, List<IntRange>, Int) -> Unit = { seg, segMatches, segBase ->
                             val text = seg.text.orEmpty()
-                            if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { com.zilo1002.cangxia.ui.editor.features.ParaText(
-                                rawText = text,
-                                firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, seg.start),
-                                segmentStart = seg.start,
-                                align = lineAlign,
-                                para = paraSpec,
-                                style = bodyStyle,
-                                ruling = readerRuling,
-                                onToggleChoice = { at ->
-                                    val id = c.id
-                                    val snapshot = !tickedSinceOpen
-                                    tickedSinceOpen = true
-                                    scope.launch {
-                                        viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
+                            if (text.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer {
+                                // 2.5.3: a long imported note must never become one giant text layout
+                                // (an 83k-word Word import flash-crashed on open). Split the segment
+                                // into bounded chunks inside the same selection container; each chunk
+                                // keeps its own body offset, first line, and chunk-local search matches.
+                                for ((chunkStart, chunkEnd) in com.zilo1002.cangxia.data.ReaderTextSplit.chunks(text)) {
+                                    val chunkMatches = segMatches.mapNotNull { range ->
+                                        val lo = maxOf(range.first, chunkStart)
+                                        val hi = minOf(range.last + 1, chunkEnd)
+                                        if (lo < hi) (lo - chunkStart) until (hi - chunkStart) else null
                                     }
-                                },
-                                matches = segMatches,
-                                currentMatch = if (searchIndex - segBase in segMatches.indices) searchIndex - segBase else -1,
-                                onCurrentMatchTop = if (segMatches.isEmpty() || !primary) null else matchTop@{ top ->
-                                    val key = searchQuery to searchIndex
-                                    if (jumpedMatch == key) return@matchTop
-                                    jumpedMatch = key
-                                    if (readingMode != ReaderFlipMode.SCROLL) {
-                                        val off = (top - primarySliceTopY).toInt()
-                                        val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
-                                        val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
-                                        readerAnchorOffset = null
-                                        if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
-                                    } else {
-                                        val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
-                                        scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
+                                    val chunkCurrent = run {
+                                        val gi = searchIndex - segBase
+                                        if (gi !in segMatches.indices) -1 else {
+                                            val r = segMatches[gi]
+                                            if (r.first < chunkStart || r.first >= chunkEnd) -1
+                                            else chunkMatches.indexOfFirst { it.first == r.first - chunkStart }
+                                        }
                                     }
-                                },
-                            ) }
+                                    com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                        rawText = text.substring(chunkStart, chunkEnd),
+                                        firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, seg.start + chunkStart),
+                                        segmentStart = seg.start + chunkStart,
+                                        align = lineAlign,
+                                        para = paraSpec,
+                                        style = bodyStyle,
+                                        ruling = readerRuling,
+                                        onToggleChoice = { at ->
+                                            val id = c.id
+                                            val snapshot = !tickedSinceOpen
+                                            tickedSinceOpen = true
+                                            scope.launch {
+                                                viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
+                                            }
+                                        },
+                                        matches = chunkMatches,
+                                        currentMatch = chunkCurrent,
+                                        onCurrentMatchTop = if (chunkMatches.isEmpty() || !primary) null else matchTop@{ top ->
+                                            val key = searchQuery to searchIndex
+                                            if (jumpedMatch == key) return@matchTop
+                                            jumpedMatch = key
+                                            if (readingMode != ReaderFlipMode.SCROLL) {
+                                                val off = (top - primarySliceTopY).toInt()
+                                                val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                                                val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
+                                                readerAnchorOffset = null
+                                                if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
+                                            } else {
+                                                val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
+                                                scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
                         }
                         var matchBase = 0
                         var segIndex = 0
