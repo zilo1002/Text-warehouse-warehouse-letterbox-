@@ -1536,6 +1536,8 @@
     <string name="import_hint">Besides a Cangxia backup zip, you can also import EPUB, Word (.docx), TXT and Markdown files.</string>
     <string name="import_err_unsupported">This file type is not supported for import.</string>
     <string name="import_err_parse">Could not read this file. It may be damaged or in an unexpected format.</string>
+    <string name="import_err_read">Could not open this file. Please choose it again.</string>
+    <string name="import_err_save">This file was read, but saving it as a note failed. Please try again.</string>
     <string name="set_importance">Set importance</string>
     <string name="existing_tags">Existing tags</string>
 </resources>

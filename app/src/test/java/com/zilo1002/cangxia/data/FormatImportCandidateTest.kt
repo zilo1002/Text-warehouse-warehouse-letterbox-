@@ -1,6 +1,7 @@
 package com.zilo1002.cangxia.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,6 +91,108 @@ class FormatImportCandidateTest {
         assertTrue(imported.paragraphs.contains(EpubCodec.IMG_PREFIX + "pic one.png"))
         assertEquals(1, imported.images.size)
         assertTrue(imported.images.single().second.contentEquals(imageBytes))
+    }
+
+    // 2.5.2.9 real-device regression batch: EPUB/Word/Markdown from other apps all failed
+    // through the shared import path, so these cover the common entry point by content type.
+
+    @Test fun importsUtf8BomUtf16AndGbkText() {
+        val mdText = "# 编码测试\n\n正文内容在这里。"
+
+        val withBom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + mdText.toByteArray(Charsets.UTF_8)
+        val bomNote = FormatRestore.parseAny(withBom, "bom.md")!!.single()
+        assertEquals("编码测试", bomNote.title)
+        assertTrue(bomNote.paragraphs.joinToString("\n").contains("正文内容在这里"))
+
+        val utf16Bom = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + mdText.toByteArray(Charsets.UTF_16LE)
+        val utf16Note = FormatRestore.parseAny(utf16Bom, "utf16.md")!!.single()
+        assertEquals("编码测试", utf16Note.title)
+        assertTrue(utf16Note.paragraphs.joinToString("\n").contains("正文内容在这里"))
+
+        val gbk = mdText.toByteArray(charset("GBK"))
+        val gbkNote = FormatRestore.parseAny(gbk, "gbk.md")!!.single()
+        assertEquals("编码测试", gbkNote.title)
+        assertTrue(gbkNote.paragraphs.joinToString("\n").contains("正文内容在这里"))
+    }
+
+    @Test fun importsEpubChapterWhoseTextLivesInDivs() {
+        val container = """<container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
+        val opf = """<package><manifest><item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>"""
+        val chapter = """<html><head><title>Div 章节</title></head><body><div>第一段藏在 div 里</div><div>第二段也在 div 里</div></body></html>"""
+        val bytes = zipBytes(mapOf(
+            "META-INF/container.xml" to container,
+            "OEBPS/content.opf" to opf,
+            "OEBPS/chapter1.xhtml" to chapter,
+        ))
+        val imported = FormatRestore.parseAny(bytes, "divs.epub")!!.single()
+        assertTrue(imported.paragraphs.any { it.contains("第一段藏在 div 里") })
+        assertTrue(imported.paragraphs.any { it.contains("第二段也在 div 里") })
+    }
+
+    @Test fun importsEpubWhenSpineMappingMissesManifest() {
+        val container = """<container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
+        // spine points at a manifest href that does not exist in the package (stale export),
+        // while the real chapter file sits under a different name.
+        val opf = """<package><manifest><item id="c1" href="Text/missing.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>"""
+        val chapter = """<html><head><title>真章节</title></head><body><p>回落扫描到的正文</p></body></html>"""
+        val bytes = zipBytes(mapOf(
+            "META-INF/container.xml" to container,
+            "OEBPS/content.opf" to opf,
+            "OEBPS/Text/actual.xhtml" to chapter,
+        ))
+        val imported = FormatRestore.parseAny(bytes, "stale-spine.epub")!!.single()
+        assertTrue(imported.paragraphs.any { it.contains("回落扫描到的正文") })
+    }
+
+    @Test fun importsDocxWhenSaxRefusesUndefinedEntity() {
+        // An undefined entity makes the platform SAX parser fail the document on device;
+        // the regex extraction of w:t must still recover the text.
+        val xml = """<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>甲&undefined;乙</w:t></w:r></w:p><w:p><w:r><w:t>第二段</w:t></w:r></w:p></w:body></w:document>"""
+        val bytes = zipBytes(mapOf("./word/document.xml" to xml))
+        val imported = FormatRestore.parseAny(bytes, "entity.docx")!!.single()
+        assertTrue(imported.paragraphs.any { it.contains("甲") && it.contains("乙") })
+        assertTrue(imported.paragraphs.any { it.contains("第二段") })
+    }
+
+    @Test fun extensionFallbackClassifiesWhenZipSniffingIsEmpty() {
+        // A file whose bytes are not walkable as a zip still classifies by extension, so the
+        // typed parser (not the backup path) reports the failure.
+        assertEquals(FormatRestore.ImportKind.EPUB, FormatRestore.classify(byteArrayOf(1, 2, 3, 4), "mystery.epub"))
+        assertEquals(FormatRestore.ImportKind.DOCX, FormatRestore.classify(byteArrayOf(1, 2, 3, 4), "mystery.docx"))
+        val parseError = importFailure { FormatRestore.parseTyped(byteArrayOf(1, 2, 3, 4), "mystery.epub") }
+        assertEquals(FormatRestore.ImportErrorKind.PARSE, parseError.kind)
+    }
+
+    @Test fun parseTypedSeparatesUnsupportedAndParseFailures() {
+        val legacy = importFailure { FormatRestore.parseTyped("not really a doc".toByteArray(Charsets.UTF_8), "old.doc") }
+        assertEquals(FormatRestore.ImportErrorKind.UNSUPPORTED, legacy.kind)
+
+        val containerOnly = zipBytes(mapOf(
+            "META-INF/container.xml" to """<container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""",
+        ))
+        val broken = importFailure { FormatRestore.parseTyped(containerOnly, "broken.epub") }
+        assertEquals(FormatRestore.ImportErrorKind.PARSE, broken.kind)
+    }
+
+    @Test fun pickerMimeTypesCoverOtherAppVariants() {
+        val types = FormatRestore.IMPORT_MIME_TYPES.toList()
+        assertTrue(types.contains("application/epub+zip"))
+        assertTrue(types.contains("application/x-epub+zip"))
+        assertTrue(types.contains("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+        assertTrue(types.contains("application/msword"))
+        assertTrue(types.contains("text/plain"))
+        assertTrue(types.contains("text/markdown"))
+        assertTrue(types.contains("*/*"))
+        assertFalse(types.isEmpty())
+    }
+
+    private fun importFailure(block: () -> Unit): FormatRestore.ImportException {
+        try {
+            block()
+        } catch (e: FormatRestore.ImportException) {
+            return e
+        }
+        error("expected ImportException")
     }
 
     private fun zipBytes(entries: Map<String, Any>): ByteArray = ByteArrayOutputStream().also { output ->

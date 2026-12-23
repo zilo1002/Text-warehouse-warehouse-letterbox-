@@ -1529,6 +1529,8 @@
     <string name="import_hint">Cangxia 백업 zip 외에도 EPUB, Word(.docx), TXT, Markdown 파일을 가져올 수 있습니다.</string>
     <string name="import_err_unsupported">이 파일 형식은 가져오기를 지원하지 않습니다.</string>
     <string name="import_err_parse">이 파일을 읽을 수 없습니다. 손상되었거나 예상과 다른 형식일 수 있습니다.</string>
+    <string name="import_err_read">이 파일을 열 수 없습니다. 다시 선택해 주세요.</string>
+    <string name="import_err_save">파일은 읽었지만 노트로 저장하지 못했습니다. 다시 시도해 주세요.</string>
     <string name="set_importance">중요도 설정</string>
     <string name="existing_tags">기존 태그</string>
 </resources>

@@ -1529,6 +1529,8 @@
     <string name="import_hint">除倉匣備份 zip 外，也可匯入 EPUB、Word（.docx）、TXT、Markdown 文件。</string>
     <string name="import_err_unsupported">這個文件類型不支持匯入。</string>
     <string name="import_err_parse">無法讀取這個文件，它可能已損壞或格式與預期不同。</string>
+    <string name="import_err_read">無法開啟這個文件，請重新選擇一次。</string>
+    <string name="import_err_save">文件已經讀到，但儲存為筆記失敗，請再試一次。</string>
     <string name="set_importance">設定重要程度</string>
     <string name="existing_tags">已有標籤</string>
 </resources>

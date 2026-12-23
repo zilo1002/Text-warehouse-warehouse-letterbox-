@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.BackupManager
+import com.zilo1002.cangxia.data.FormatRestore
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.data.CommentGroups
 import com.zilo1002.cangxia.data.Warehouse
@@ -530,7 +531,13 @@ fun HomeScreen(
         if (uri != null) scope.launch {
             runCatching { viewModel.inspectBackup(uri) }
                 .onSuccess { summary -> restoreUri = uri; restoreSummary = summary }
-                .onFailure { Toast.makeText(context, tr(R.string.backup_unreadable, it.message ?: tr(R.string.error_invalid_format)), Toast.LENGTH_LONG).show() }
+                // 2.5.2.9: a categorized single-file import error speaks for itself; only a real
+                // backup failure keeps the backup wording.
+                .onFailure { error ->
+                    val message = (error as? FormatRestore.ImportException)?.message
+                        ?: tr(R.string.backup_unreadable, error.message ?: tr(R.string.error_invalid_format))
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
         }
     }
     val profileAvatarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -774,7 +781,7 @@ fun HomeScreen(
             status = backupStatus,
             busy = backupBusy,
             onExport = { exportDialogOpen = true },
-            onRestore = { importLauncher.launch(arrayOf("application/zip", "application/pdf", "application/epub+zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown", "application/octet-stream")) },
+            onRestore = { importLauncher.launch(FormatRestore.IMPORT_MIME_TYPES) },
             onAutoBackupChange = { enabled ->
                 if (enabled) backupFolderLauncher.launch(null)
                 else {
@@ -904,7 +911,11 @@ fun HomeScreen(
                             else tr(R.string.restore_result_skip, result.imported, result.skipped)
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
-                    .onFailure { Toast.makeText(context, tr(R.string.restore_failed, it.message ?: tr(R.string.error_invalid_backup)), Toast.LENGTH_LONG).show() }
+                    .onFailure { error ->
+                        val message = (error as? FormatRestore.ImportException)?.message
+                            ?: tr(R.string.restore_failed, error.message ?: tr(R.string.error_invalid_backup))
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    }
             }
         }
         RestoreSummaryDialog(

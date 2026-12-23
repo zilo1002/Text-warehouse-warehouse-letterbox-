@@ -1529,6 +1529,8 @@
     <string name="import_hint">倉匣のバックアップ zip のほか、EPUB、Word (.docx)、TXT、Markdown ファイルもインポートできます。</string>
     <string name="import_err_unsupported">このファイル形式はインポートに対応していません。</string>
     <string name="import_err_parse">このファイルを読み取れませんでした。破損しているか、形式が想定と異なる可能性があります。</string>
+    <string name="import_err_read">このファイルを開けませんでした。もう一度選んでください。</string>
+    <string name="import_err_save">ファイルは読み取れましたが、ノートとして保存できませんでした。もう一度お試しください。</string>
     <string name="set_importance">重要度を設定</string>
     <string name="existing_tags">既存のタグ</string>
 </resources>

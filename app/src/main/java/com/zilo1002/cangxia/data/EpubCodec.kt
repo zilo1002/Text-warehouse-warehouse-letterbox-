@@ -2,7 +2,6 @@ package com.zilo1002.cangxia.data
 
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** A note reconstructed from an EPUB/PDF restore. */
@@ -70,20 +69,23 @@ object EpubCodec {
     }
 
     fun parseEpub(bytes: ByteArray): List<RestoredNote> {
-        val entries = LinkedHashMap<String, ByteArray>()
-        ZipInputStream(bytes.inputStream()).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
-                zip.closeEntry(); entry = zip.nextEntry
-            }
+        // 2.5.2.9: share FormatRestore's zip reader (normalized entry names, central-directory
+        // fallback). Other-app EPUBs that the streaming reader walks badly on device, or whose
+        // entry names carry a "./" prefix, still open here.
+        val entries = readZipEntries(bytes)
+        val container = findEntryText(entries, "META-INF/container.xml")?.second
+        val opfPathRaw = container?.let { text ->
+            Regex("""<(?:[A-Za-z0-9_-]+:)?rootfile\b[^>]*>""", RegexOption.IGNORE_CASE)
+                .find(text)?.let { tagAttr(it.value, "full-path") }
         }
-        val container = entries["META-INF/container.xml"]?.toString(Charsets.UTF_8) ?: error("bad epub container")
-        val opfPathRaw = Regex("""<(?:[A-Za-z0-9_-]+:)?rootfile\b[^>]*>""", RegexOption.IGNORE_CASE)
-            .find(container)?.let { tagAttr(it.value, "full-path") } ?: error("bad epub opf path")
-        val opfPath = percentDecodePath(opfPathRaw).substringBefore('#').removePrefix("/")
+        // Fall back to whichever .opf is present when the container pointer is absent or stale.
+        val opfEntry = opfPathRaw?.let { findEntryText(entries, percentDecodePath(it).substringBefore('#')) }
+            ?: entries.entries.firstOrNull { it.key.lowercase().endsWith(".opf") }
+                ?.let { it.key to it.value.toString(Charsets.UTF_8) }
+            ?: error("bad epub container")
+        val opfPath = opfEntry.first
         val opfDir = opfPath.substringBeforeLast('/', "")
-        val opf = entries[opfPath]?.toString(Charsets.UTF_8) ?: error("missing opf")
+        val opf = opfEntry.second
         // 2.5.2.8: other apps order OPF attributes differently and may use single quotes, so
         // read each <item>/<itemref> tag on its own and pull attributes out by name.
         val manifest = Regex("""<(?:[A-Za-z0-9_-]+:)?item\b[^>]*/?>""", RegexOption.IGNORE_CASE)
@@ -101,15 +103,44 @@ object EpubCodec {
             }.map { it.key }
         }
         val base = if (opfDir.isBlank()) "" else "$opfDir/"
-        return chapterIds.mapNotNull { id ->
-            val href = manifest[id] ?: return@mapNotNull null
-            val chapterPath = normalizeZipPath(base + href)
-            val xhtml = entries[chapterPath]?.toString(Charsets.UTF_8) ?: return@mapNotNull null
-            val chapterDir = chapterPath.substringBeforeLast('/', "")
-            parseChapter(xhtml) { src ->
-                resolveEpubImage(entries, base, chapterDir, src)
-            }
+        fun chapterNote(actualPath: String, xhtml: String): RestoredNote {
+            val chapterDir = actualPath.substringBeforeLast('/', "")
+            return parseChapter(xhtml) { src -> resolveEpubImage(entries, base, chapterDir, src) }
         }
+        val mapped = chapterIds.mapNotNull { id ->
+            val href = manifest[id] ?: return@mapNotNull null
+            // 2.5.2.9: real exports disagree on href shape (absolute, OPF-relative, or with a
+            // case-mismatched path). Try every plausible spelling before giving up on the chapter.
+            val candidates = linkedSetOf(
+                normalizeZipPath(base + href),
+                normalizeZipPath(href),
+                normalizeZipPath("$opfDir/$href"),
+            )
+            val found = candidates.firstNotNullOfOrNull { candidate -> findEntryText(entries, candidate) }
+                ?: return@mapNotNull null
+            chapterNote(found.first, found.second)
+        }
+        fun hasBodyText(notes: List<RestoredNote>): Boolean =
+            notes.any { note -> note.paragraphs.any { it.isNotBlank() && !it.startsWith(IMG_PREFIX) } }
+        if (hasBodyText(mapped)) return mapped
+        // 2.5.2.9: when the spine/manifest mapping yields no text (stale hrefs, wrong-case paths,
+        // chapters outside the spine), scan the package's own chapter files in archive order.
+        val scanned = entries.entries.mapNotNull { (key, data) ->
+            val lower = key.lowercase()
+            val fileName = lower.substringAfterLast('/')
+            val isChapter = lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")
+            if (!isChapter || fileName.startsWith("nav") || fileName.contains("container")) return@mapNotNull null
+            chapterNote(key, data.toString(Charsets.UTF_8))
+        }
+        return scanned.ifEmpty { mapped }
+    }
+
+    /** Entry lookup by normalized path, falling back to a case-insensitive key match. */
+    private fun findEntryText(entries: Map<String, ByteArray>, path: String): Pair<String, String>? {
+        val normalized = normalizeZipPath(path)
+        entries[normalized]?.let { return normalized to it.toString(Charsets.UTF_8) }
+        val hit = entries.entries.firstOrNull { it.key.equals(normalized, ignoreCase = true) } ?: return null
+        return hit.key to hit.value.toString(Charsets.UTF_8)
     }
 
     private fun resolveEpubImage(entries: Map<String, ByteArray>, base: String, chapterDir: String, src: String): ByteArray? {
@@ -197,8 +228,10 @@ object EpubCodec {
         val imgTag = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
         // 2.5.2.8: chapters from other apps carry real text in li/blockquote/headings too,
         // not only <p>. Images nested inside a block keep their position among its text.
+        // 2.5.2.9: also read div/section/article/pre blocks (some exporters put the whole
+        // chapter text in a bare <div> with no <p> at all).
         val blockRegex = Regex(
-            """<(p|h2|h3|h4|h5|h6|li|blockquote)\b[^>]*>(.*?)</\1\s*>|<img\b[^>]*>""",
+            """<(p|h2|h3|h4|h5|h6|li|blockquote|div|section|article|pre)\b[^>]*>(.*?)</\1\s*>|<img\b[^>]*>""",
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
         )
         blockRegex.findAll(xhtml).forEach { m ->
@@ -218,6 +251,20 @@ object EpubCodec {
                 last = im.range.last + 1
             }
             if (!isSkippedHeading) appendText(inner.substring(last))
+        }
+        // 2.5.2.9: a chapter whose text sits in bare body text (no block tags at all) still
+        // imports: strip scripts/styles and tag markup, keep the lines.
+        if (paragraphs.none { it.isNotBlank() && !it.startsWith(IMG_PREFIX) }) {
+            val bodyHtml = Regex("""<body\b[^>]*>(.*?)</body\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+                .find(xhtml)?.groupValues?.getOrNull(1) ?: xhtml
+            val noScript = bodyHtml
+                .replace(Regex("""<script\b[^>]*>.*?</script\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "\n")
+                .replace(Regex("""<style\b[^>]*>.*?</style\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)), "\n")
+                .replace(Regex("""</(p|div|li|h[1-6]|blockquote|section|article|pre|tr)\s*>""", RegexOption.IGNORE_CASE), "\n")
+            unesc(stripTags(noScript)).lines().forEach { line ->
+                val trimmed = line.trim()
+                if (trimmed.isNotEmpty() && trimmed != title) paragraphs += trimmed
+            }
         }
         return RestoredNote(
             title = title,

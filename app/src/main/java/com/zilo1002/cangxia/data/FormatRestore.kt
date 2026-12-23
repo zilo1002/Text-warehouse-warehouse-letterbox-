@@ -11,6 +11,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
+import kotlinx.coroutines.CancellationException
 
 /**
  * 2.5.1.7: restore dispatch for zip / epub / pdf backups.
@@ -20,6 +21,33 @@ import java.nio.ByteBuffer
  * metadata our own exports embed, falling back to All Records.
  */
 object FormatRestore {
+
+    // 2.5.2.9: single-file import failures carry their own category so the UI can tell
+    // "could not open the file" / "unsupported type" / "could not parse" / "could not save"
+    // apart instead of wrapping every import problem as a damaged backup.
+    internal enum class ImportErrorKind { READ, UNSUPPORTED, PARSE, SAVE }
+
+    internal class ImportException(val kind: ImportErrorKind, message: String) : IllegalStateException(message)
+
+    private const val MAX_PLAIN_TEXT_BYTES = 32 * 1024 * 1024
+
+    // 2.5.2.9: the document picker is only a first filter. Real-world exports arrive with
+    // variant MIME types (or a generic/octet-stream type), so the wildcard stays and
+    // classify() by content + extension decides what the file actually is.
+    internal val IMPORT_MIME_TYPES = arrayOf(
+        "application/zip",
+        "application/x-zip-compressed",
+        "application/pdf",
+        "application/epub+zip",
+        "application/x-epub+zip",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/msword",
+        "text/plain",
+        "text/markdown",
+        "text/x-markdown",
+        "application/octet-stream",
+        "*/*",
+    )
 
     suspend fun inspectAny(context: Context, db: AppDatabase, source: Uri): BackupManager.Summary {
         val bytes = readBytes(context, source)
@@ -56,6 +84,7 @@ object FormatRestore {
         }
         val restored = parseTyped(bytes, name, fallbackTitle)
         var imported = 0
+        try {
         db.withTransaction {
             val warehouses = db.warehouseDao().getAllOnce()
             for (r in restored) {
@@ -103,6 +132,13 @@ object FormatRestore {
                 imported++
             }
         }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: ImportException) {
+            throw e
+        } catch (e: Exception) {
+            throw ImportException(ImportErrorKind.SAVE, importSaveError())
+        }
         return BackupManager.RestoreResult(imported = imported, skipped = 0, replaced = 0)
     }
 
@@ -134,6 +170,12 @@ object FormatRestore {
         if ("word/document.xml" in entries) return ImportKind.DOCX
         if ("manifest.json" in entries) return ImportKind.BACKUP_ZIP
         if (entries.any { it.startsWith("media/") }) return ImportKind.BACKUP_LIKE
+        // 2.5.2.9: extension fallbacks when zip sniffing comes up empty on a real-world archive
+        // (odd entry naming or a streaming-reader quirk on device): let the typed parser try and
+        // report a parse failure instead of misreporting the file kind.
+        if (ext == "epub") return ImportKind.EPUB
+        if (ext == "docx") return ImportKind.DOCX
+        if (ext == "pdf") return ImportKind.PDF
         if (ext in setOf("txt", "md", "markdown", "text")) return ImportKind.PLAIN_TEXT
         if (looksLikePlainText(bytes)) return ImportKind.PLAIN_TEXT
         return ImportKind.UNKNOWN
@@ -141,22 +183,39 @@ object FormatRestore {
 
     private fun zipEntryNames(bytes: ByteArray): Set<String> {
         if (bytes.size < 4 || bytes[0] != 0x50.toByte() || bytes[1] != 0x4B.toByte()) return emptySet()
-        return runCatching {
+        val streamed = runCatching {
+            val names = mutableSetOf<String>()
             ZipInputStream(bytes.inputStream()).use { zip ->
-                val names = mutableSetOf<String>()
                 var e = zip.nextEntry
                 while (e != null) {
-                    names += e.name
+                    names += normalizeZipEntryName(e.name)
                     zip.closeEntry(); e = zip.nextEntry
                 }
                 names
             }
-        }.getOrDefault(emptySet())
+        }.getOrNull()
+        if (!streamed.isNullOrEmpty()) return streamed
+        // 2.5.2.9: fall back to the central-directory reader for archives the streaming
+        // reader cannot walk on device (some other-app exporters write those).
+        return runCatching {
+            val tmp = java.io.File.createTempFile("cangxia-import-names-", ".zip")
+            try {
+                tmp.writeBytes(bytes)
+                java.util.zip.ZipFile(tmp).use { zip ->
+                    val names = mutableSetOf<String>()
+                    val en = zip.entries()
+                    while (en.hasMoreElements()) names += normalizeZipEntryName(en.nextElement().name)
+                    names
+                }
+            } finally {
+                tmp.delete()
+            }
+        }.getOrDefault(streamed ?: emptySet())
     }
 
     private fun looksLikePlainText(bytes: ByteArray): Boolean {
-        if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) return false
-        val text = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }.getOrNull() ?: return false
+        if (bytes.isEmpty() || bytes.size > MAX_PLAIN_TEXT_BYTES) return false
+        val text = decodePlainTextBytes(bytes) ?: return false
         return text.isNotBlank() && text.none { it == '\u0000' }
     }
 
@@ -166,6 +225,12 @@ object FormatRestore {
     private fun importUnsupportedError(): String =
         runCatching { tr(R.string.import_err_unsupported) }.getOrDefault("This file type is not supported for import.")
 
+    private fun importReadError(): String =
+        runCatching { tr(R.string.import_err_read) }.getOrDefault("Could not open this file. Please choose it again.")
+
+    private fun importSaveError(): String =
+        runCatching { tr(R.string.import_err_save) }.getOrDefault("This file was read, but saving it as a note failed. Please try again.")
+
     /**
      * Parse a single (non-backup) imported file by its classified type. Recognised files
      * that fail to parse throw a parse error; unrecognised files throw an unsupported-file
@@ -174,16 +239,20 @@ object FormatRestore {
     internal fun parseTyped(bytes: ByteArray, name: String, fallbackTitle: String = "Imported note"): List<RestoredNote> =
         when (classify(bytes, name)) {
             ImportKind.PDF -> runCatching { PdfTextCodec.parsePdf(bytes) }.getOrNull()?.takeIf { it.isNotEmpty() }
-                ?: error(importParseError())
-            ImportKind.EPUB -> runCatching { EpubCodec.parseEpub(bytes) }.getOrNull()?.takeIf { it.isNotEmpty() }
-                ?: error(importParseError())
+                ?: throw ImportException(ImportErrorKind.PARSE, importParseError())
+            ImportKind.EPUB -> runCatching { EpubCodec.parseEpub(bytes) }.getOrNull()
+                ?.takeIf { list -> list.any { note -> note.paragraphs.any { it.isNotBlank() } } }
+                ?: throw ImportException(ImportErrorKind.PARSE, importParseError())
             ImportKind.DOCX -> runCatching { parseDocx(bytes, name, fallbackTitle) }.getOrNull()
                 ?.takeIf { note -> note.paragraphs.any { it.isNotBlank() } }
                 ?.let { listOf(it) }
-                ?: error(importParseError())
-            ImportKind.PLAIN_TEXT -> parsePlainText(bytes, name, fallbackTitle) ?: error(importParseError())
-            ImportKind.LEGACY_DOC, ImportKind.UNKNOWN -> error(importUnsupportedError())
-            ImportKind.BACKUP_ZIP, ImportKind.BACKUP_LIKE -> error(importParseError())
+                ?: throw ImportException(ImportErrorKind.PARSE, importParseError())
+            ImportKind.PLAIN_TEXT -> parsePlainText(bytes, name, fallbackTitle)
+                ?: throw ImportException(ImportErrorKind.PARSE, importParseError())
+            ImportKind.LEGACY_DOC, ImportKind.UNKNOWN ->
+                throw ImportException(ImportErrorKind.UNSUPPORTED, importUnsupportedError())
+            ImportKind.BACKUP_ZIP, ImportKind.BACKUP_LIKE ->
+                throw ImportException(ImportErrorKind.PARSE, importParseError())
         }
 
     internal fun parseAny(bytes: ByteArray, name: String, fallbackTitle: String = "Imported note"): List<RestoredNote>? {
@@ -202,9 +271,44 @@ object FormatRestore {
         return name
     }
 
+    /**
+     * 2.5.2.9: other apps export .txt/.md in more than strict UTF-8: UTF-8/UTF-16 BOMs,
+     * UTF-16LE without BOM (NULs on the odd bytes), and GBK from some Chinese exporters.
+     * Try strict decoders in that order; a replacement-char fallback is accepted only
+     * when the text is mostly readable, so binary files still fail instead of gibberish.
+     */
+    internal fun decodePlainTextBytes(bytes: ByteArray): String? {
+        if (bytes.isEmpty()) return null
+        fun strict(charset: java.nio.charset.Charset, offset: Int = 0): String? =
+            runCatching { charset.newDecoder().decode(ByteBuffer.wrap(bytes, offset, bytes.size - offset)).toString() }.getOrNull()
+        val b0 = bytes.getOrElse(0) { 0 }.toInt() and 0xFF
+        val b1 = bytes.getOrElse(1) { 0 }.toInt() and 0xFF
+        val b2 = bytes.getOrElse(2) { 0 }.toInt() and 0xFF
+        val decoded = when {
+            bytes.size >= 3 && b0 == 0xEF && b1 == 0xBB && b2 == 0xBF ->
+                strict(Charsets.UTF_8, 3) ?: String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+            bytes.size >= 2 && b0 == 0xFF && b1 == 0xFE ->
+                strict(java.nio.charset.Charset.forName("UTF-16LE"), 2)
+            bytes.size >= 2 && b0 == 0xFE && b1 == 0xFF ->
+                strict(java.nio.charset.Charset.forName("UTF-16BE"), 2)
+            bytes.size >= 4 && b1 == 0 && (bytes.getOrElse(3) { 0 }.toInt() and 0xFF) == 0 && b0 != 0 ->
+                strict(java.nio.charset.Charset.forName("UTF-16LE"))
+            else -> strict(Charsets.UTF_8)
+                ?: strict(java.nio.charset.Charset.forName("GBK"))
+                ?: run {
+                    val replaced = String(bytes, Charsets.UTF_8)
+                    val bad = replaced.count { it == '\uFFFD' }
+                    // Only near-valid UTF-8 with rare stray bytes earns the fallback; tiny or
+                    // heavily damaged inputs stay rejected instead of becoming gibberish notes.
+                    if (replaced.length >= 20 && bad <= maxOf(2, replaced.length / 100)) replaced else null
+                }
+        } ?: return null
+        return decoded.removePrefix("\uFEFF")
+    }
+
     private fun parsePlainText(bytes: ByteArray, name: String, fallbackTitle: String): List<RestoredNote>? {
-        if (bytes.isEmpty() || bytes.size > 12 * 1024 * 1024) return null
-        val text = runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }.getOrNull() ?: return null
+        if (bytes.isEmpty() || bytes.size > MAX_PLAIN_TEXT_BYTES) return null
+        val text = decodePlainTextBytes(bytes) ?: return null
         if (text.isBlank() || text.any { it == '\u0000' }) return null
         val filename = name.substringBeforeLast('.', name).ifBlank { fallbackTitle }
         val lines = text.replace("\r\n", "\n").replace('\r', '\n').lines()
@@ -243,15 +347,10 @@ object FormatRestore {
         // 2.5.2.8: read the whole package once so embedded pictures can travel with the
         // text (Word documents from other apps carry images in word/media/, reached
         // through word/_rels/document.xml.rels). Text-only documents behave as before.
-        val entries = LinkedHashMap<String, ByteArray>()
-        ZipInputStream(bytes.inputStream()).use { zip ->
-            var entry = zip.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) entries[entry.name] = zip.readBytes()
-                zip.closeEntry(); entry = zip.nextEntry
-            }
-        }
-        val xml = entries["word/document.xml"] ?: error("Word document has no text")
+        val entries = readZipEntries(bytes)
+        val xml = entries["word/document.xml"]
+            ?: entries.entries.firstOrNull { it.key.equals("word/document.xml", ignoreCase = true) }?.value
+            ?: error("Word document has no text")
         val rels = mutableMapOf<String, String>()
         entries["word/_rels/document.xml.rels"]?.toString(Charsets.UTF_8)?.let { relsXml ->
             Regex("<Relationship[^>]*>").findAll(relsXml).forEach { tagMatch ->
@@ -269,50 +368,172 @@ object FormatRestore {
             if (current.isNotEmpty()) paragraphs += current.toString()
             current.setLength(0)
         }
-        val factory = javax.xml.parsers.SAXParserFactory.newInstance().apply {
-            isNamespaceAware = true
-            setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true)
-        }
-        factory.newSAXParser().parse(ByteArrayInputStream(xml), object : org.xml.sax.helpers.DefaultHandler() {
-            private fun local(qName: String, localName: String) = localName.ifBlank { qName.substringAfter(':') }
-            override fun startElement(uri: String?, localName: String?, qName: String?, attributes: org.xml.sax.Attributes?) {
-                when (local(qName.orEmpty(), localName.orEmpty())) {
-                    "t" -> inText = true
-                    "tab" -> current.append('\t')
-                    "br" -> current.append('\n')
-                    "blip" -> {
-                        val embed = attributes?.let { attrs ->
-                            (0 until attrs.length).firstOrNull { index ->
-                                local(attrs.getQName(index), attrs.getLocalName(index)) == "embed"
-                            }?.let { attrs.getValue(it) }
-                        }
-                        val entryName = embed?.let { rels[it] }
-                        val imageBytes = entryName?.let { entries[it] }
-                        if (entryName != null && imageBytes != null) {
-                            flushParagraph()
-                            val imageName = entryName.substringAfterLast('/')
-                            if (images.none { it.first == imageName }) images += imageName to imageBytes
-                            paragraphs += EpubCodec.IMG_PREFIX + imageName
+        // 2.5.2.9: the SAX stack differs on device (some builds reject FEATURE_SECURE_PROCESSING
+        // or a document's DTD). Parsing is best-effort; on any refusal a regex extraction of the
+        // same w:t runs below keeps the import working instead of failing the whole file.
+        val saxOk = runCatching {
+            val factory = javax.xml.parsers.SAXParserFactory.newInstance().apply {
+                isNamespaceAware = true
+                runCatching { setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+            }
+            factory.newSAXParser().parse(ByteArrayInputStream(xml), object : org.xml.sax.helpers.DefaultHandler() {
+                private fun local(qName: String, localName: String) = localName.ifBlank { qName.substringAfter(':') }
+                override fun startElement(uri: String?, localName: String?, qName: String?, attributes: org.xml.sax.Attributes?) {
+                    when (local(qName.orEmpty(), localName.orEmpty())) {
+                        "t" -> inText = true
+                        "tab" -> current.append('\t')
+                        "br" -> current.append('\n')
+                        "blip" -> {
+                            val embed = attributes?.let { attrs ->
+                                (0 until attrs.length).firstOrNull { index ->
+                                    local(attrs.getQName(index), attrs.getLocalName(index)) == "embed"
+                                }?.let { attrs.getValue(it) }
+                            }
+                            val entryName = embed?.let { rels[it] }
+                            val imageBytes = entryName?.let { entries[it] }
+                            if (entryName != null && imageBytes != null) {
+                                flushParagraph()
+                                val imageName = entryName.substringAfterLast('/')
+                                if (images.none { it.first == imageName }) images += imageName to imageBytes
+                                paragraphs += EpubCodec.IMG_PREFIX + imageName
+                            }
                         }
                     }
                 }
-            }
-            override fun characters(ch: CharArray, start: Int, length: Int) {
-                if (inText) current.append(ch, start, length)
-            }
-            override fun endElement(uri: String?, localName: String?, qName: String?) {
-                when (local(qName.orEmpty(), localName.orEmpty())) {
-                    "t" -> inText = false
-                    "p" -> flushParagraph()
+                override fun characters(ch: CharArray, start: Int, length: Int) {
+                    if (inText) current.append(ch, start, length)
                 }
-            }
-        })
+                override fun endElement(uri: String?, localName: String?, qName: String?) {
+                    when (local(qName.orEmpty(), localName.orEmpty())) {
+                        "t" -> inText = false
+                        "p" -> flushParagraph()
+                    }
+                }
+            })
+            true
+        }.getOrDefault(false)
+        flushParagraph()
+        if (!saxOk || paragraphs.none { it.isNotBlank() && !it.startsWith(EpubCodec.IMG_PREFIX) }) {
+            paragraphs.clear(); images.clear(); current.setLength(0)
+            parseDocxByRegex(String(xml, Charsets.UTF_8), rels, entries, paragraphs, images)
+            flushParagraph()
+        }
         flushParagraph()
         val title = name.substringBeforeLast('.', name).ifBlank { fallbackTitle }
         return RestoredNote(title = title, paragraphs = paragraphs, images = images)
     }
 
 
+    /** Regex fallback for DOCX text when the on-device SAX stack refuses the document. */
+    private fun parseDocxByRegex(
+        xmlText: String,
+        rels: Map<String, String>,
+        entries: Map<String, ByteArray>,
+        paragraphs: MutableList<String>,
+        images: MutableList<Pair<String, ByteArray>>,
+    ) {
+        fun unescape(value: String): String =
+            value.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
+                .replace(Regex("&#x([0-9a-fA-F]+);")) { m ->
+                    m.groupValues[1].toIntOrNull(16)?.takeIf { it in 0..0x10FFFF }
+                        ?.let { String(Character.toChars(it)) } ?: m.value
+                }
+                .replace(Regex("&#(\\d+);")) { m ->
+                    m.groupValues[1].toIntOrNull()?.takeIf { it in 0..0x10FFFF }
+                        ?.let { String(Character.toChars(it)) } ?: m.value
+                }
+                .replace("&amp;", "&")
+        val token = Regex(
+            """<w:t\b[^>]*>(.*?)</w:t>|<w:tab\b[^>]*/>|<w:br\b[^>]*/>|<a:blip\b[^>]*>""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+        )
+        val chunks = xmlText.split(Regex("</w:p\\s*>", RegexOption.IGNORE_CASE))
+        val current = StringBuilder()
+        fun flush() {
+            if (current.isNotEmpty()) paragraphs += current.toString()
+            current.setLength(0)
+        }
+        for (chunk in chunks) {
+            token.findAll(chunk).forEach { m ->
+                val whole = m.value
+                when {
+                    whole.startsWith("<a:blip", ignoreCase = true) -> {
+                        val embed = Regex("""\br:embed\s*=\s*(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
+                            .find(whole)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
+                            ?: Regex("""\bembed\s*=\s*(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
+                                .find(whole)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
+                        val entryName = embed?.let { rels[it] }
+                        val imageBytes = entryName?.let { entries[it] }
+                        if (entryName != null && imageBytes != null) {
+                            flush()
+                            val imageName = entryName.substringAfterLast('/')
+                            if (images.none { it.first == imageName }) images += imageName to imageBytes
+                            paragraphs += EpubCodec.IMG_PREFIX + imageName
+                        }
+                    }
+                    whole.startsWith("<w:tab", ignoreCase = true) -> current.append('\t')
+                    whole.startsWith("<w:br", ignoreCase = true) -> current.append('\n')
+                    else -> current.append(unescape(m.groupValues[1]))
+                }
+            }
+            flush()
+        }
+    }
+
     private fun readBytes(context: Context, source: Uri): ByteArray =
-        context.contentResolver.openInputStream(source)?.readBytes() ?: error("cannot read source")
+        try {
+            context.contentResolver.openInputStream(source)?.use { it.readBytes() }
+                ?: throw ImportException(ImportErrorKind.READ, importReadError())
+        } catch (e: ImportException) {
+            throw e
+        } catch (e: Exception) {
+            throw ImportException(ImportErrorKind.READ, importReadError())
+        }
+}
+
+/** 2.5.2.9: zip entry names from other-app exporters may carry a leading "./" or "/". */
+internal fun normalizeZipEntryName(name: String): String {
+    var n = name.replace('\\', '/')
+    while (n.startsWith("./")) n = n.drop(2)
+    return n.removePrefix("/")
+}
+
+/**
+ * 2.5.2.9: read a zip package fully, normalizing entry names. The streaming reader is tried
+ * first; archives it cannot walk on device fall back to the central-directory reader.
+ */
+internal fun readZipEntries(bytes: ByteArray): LinkedHashMap<String, ByteArray> {
+    val fromStream = runCatching {
+        val map = LinkedHashMap<String, ByteArray>()
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) map[normalizeZipEntryName(entry.name)] = zip.readBytes()
+                zip.closeEntry(); entry = zip.nextEntry
+            }
+        }
+        map
+    }.getOrNull()
+    val looksZip = bytes.size >= 4 && bytes[0] == 0x50.toByte() && bytes[1] == 0x4B.toByte()
+    if (fromStream != null && fromStream.isNotEmpty()) return fromStream
+    if (!looksZip) return fromStream ?: LinkedHashMap()
+    return runCatching {
+        val tmp = java.io.File.createTempFile("cangxia-import-", ".zip")
+        try {
+            tmp.writeBytes(bytes)
+            val map = LinkedHashMap<String, ByteArray>()
+            java.util.zip.ZipFile(tmp).use { zip ->
+                val en = zip.entries()
+                while (en.hasMoreElements()) {
+                    val e = en.nextElement()
+                    if (!e.isDirectory) {
+                        map[normalizeZipEntryName(e.name)] = zip.getInputStream(e).use { it.readBytes() }
+                    }
+                }
+            }
+            map
+        } finally {
+            tmp.delete()
+        }
+    }.getOrDefault(fromStream ?: LinkedHashMap())
 }
