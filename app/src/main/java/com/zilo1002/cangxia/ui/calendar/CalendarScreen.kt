@@ -143,6 +143,8 @@ fun CalendarScreen(
                     style = MaterialTheme.typography.titleLarge,
                     color = CangxiaInk,
                     modifier = Modifier.weight(1f),
+                    maxLines = if (selectionMode) 1 else Int.MAX_VALUE,
+                    softWrap = !selectionMode,
                 backgroundForOutline = CangxiaBackground,)
                 if (selectionMode) {
                     androidx.compose.material3.TextButton(onClick = {

@@ -537,6 +537,21 @@ internal fun RestoreSummaryDialog(
     )
 }
 
+/** 2.5.5.1: final counts and per-file failures after a multi-file import selection. */
+@Composable
+internal fun MultiImportSummaryDialog(body: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(tr(R.string.import_batch_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = {
+            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                ThemeText(body, backgroundForOutline = MaterialTheme.colorScheme.surface)
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.done), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+    )
+}
+
 /** Small preview of a palette: its background, a sheet of its paper with an ink line, and its accent. */
 @Composable
 internal fun PaletteSwatch(palette: CangxiaPaletteOption, compact: Boolean = false) {

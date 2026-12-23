@@ -1531,6 +1531,10 @@
     <string name="import_err_parse">無法讀取這個文件，它可能已損壞或格式與預期不同。</string>
     <string name="import_err_read">無法開啟這個文件，請重新選擇一次。</string>
     <string name="import_err_save">文件已經讀到，但儲存為筆記失敗，請再試一次。</string>
+    <string name="import_batch_title">匯入完成</string>
+    <string name="import_batch_summary">已匯入 %1$d 個文件（新建 %2$d 篇筆記）。失敗文件：%3$d。</string>
+    <string name="import_batch_backup_skipped">%1$d 個備份包未恢復。一次只能恢復一個備份包。</string>
+    <string name="import_batch_backup_cancelled">備份未恢復。</string>
     <string name="set_importance">設定重要程度</string>
     <string name="existing_tags">已有標籤</string>
 </resources>

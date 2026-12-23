@@ -312,7 +312,7 @@ internal fun HomeTopBar(
                 selPlush -> androidx.compose.ui.graphics.Color.White
                 else -> CangxiaInkOnThemeBackdrop
             }
-            Row(
+            Column(
                 Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
                     .then(
                         when {
@@ -322,20 +322,45 @@ internal fun HomeTopBar(
                         },
                     )
                     .padding(horizontal = if (selPlush || selNeo) 8.dp else 0.dp, vertical = if (selPlush || selNeo) 4.dp else 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onExitSelection) {
-                    Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = selBarTint)
-                }
-                ThemeText(trPlural(R.plurals.selected_count, selectedCount), modifier = Modifier.weight(1f), color = selBarTint, backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
-                androidx.compose.material3.TextButton(onClick = onToggleSelectAll) { ThemeText(if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), color = if (selPlush || selNeo) selBarTint else androidx.compose.ui.graphics.Color.Unspecified, backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor) }
-                IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = selBarTint) }
-                IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = selBarTint) }
-                IconButton(onClick = onMoveSelected) {
-                    Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = selBarTint)
-                }
-                IconButton(onClick = onDeleteSelected, modifier = if (selNeo) Modifier.clip(CircleShape).background(NeoEmphasis) else Modifier) {
-                    Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = if (selNeo) androidx.compose.ui.graphics.Color.White else if (selPlush) PlushEarPink else MaterialTheme.colorScheme.error)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onExitSelection) {
+                        Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = selBarTint)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    // 2.5.5.1: the count sits horizontally under Select all instead of taking a weighted
+                    // share of this crowded row, where it used to wrap into a tall vertical column.
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.material3.TextButton(onClick = onToggleSelectAll) {
+                            ThemeText(
+                                if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all),
+                                color = if (selPlush || selNeo) selBarTint else androidx.compose.ui.graphics.Color.Unspecified,
+                                backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(),
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                            )
+                        }
+                        ThemeText(
+                            trPlural(R.plurals.selected_count, selectedCount),
+                            modifier = Modifier.padding(bottom = 2.dp),
+                            color = selBarTint,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false,
+                            backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(),
+                            chosenOutline = CangxiaPalettes.current.outlineColor,
+                        )
+                    }
+                    IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = selBarTint) }
+                    IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = selBarTint) }
+                    IconButton(onClick = onMoveSelected) {
+                        Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = selBarTint)
+                    }
+                    IconButton(onClick = onDeleteSelected, modifier = if (selNeo) Modifier.clip(CircleShape).background(NeoEmphasis) else Modifier) {
+                        Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = if (selNeo) androidx.compose.ui.graphics.Color.White else if (selPlush) PlushEarPink else MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }

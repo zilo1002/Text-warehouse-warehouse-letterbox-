@@ -25,7 +25,7 @@ object FormatRestore {
     // 2.5.2.9: single-file import failures carry their own category so the UI can tell
     // "could not open the file" / "unsupported type" / "could not parse" / "could not save"
     // apart instead of wrapping every import problem as a damaged backup.
-    internal enum class ImportErrorKind { READ, UNSUPPORTED, PARSE, SAVE }
+    enum class ImportErrorKind { READ, UNSUPPORTED, PARSE, SAVE }
 
     internal class ImportException(val kind: ImportErrorKind, message: String) : IllegalStateException(message)
 
@@ -145,6 +145,88 @@ object FormatRestore {
         return BackupManager.RestoreResult(imported = imported, skipped = 0, replaced = 0)
     }
 
+    // 2.5.5.1: one picker selection can carry several files. planBatch separates backup zips
+    // (which keep the single-backup manifest/conflict semantics) from single-file imports;
+    // restoreSinglesBatch then imports each single file on its own so one bad file never
+    // stops the rest, and every failure keeps its file name and categorized reason.
+    data class BatchImportItem(val source: Uri, val name: String, val kind: ImportKind)
+
+    data class ImportFailure(val name: String, val kind: ImportErrorKind, val message: String, val source: Uri? = null)
+
+    data class BatchPlan(
+        val singles: List<BatchImportItem>,
+        val backups: List<BatchImportItem>,
+        val failures: List<ImportFailure>,
+    )
+
+    data class BatchSinglesOutcome(
+        val importedFiles: Int,
+        val importedNotes: Int,
+        val failures: List<ImportFailure>,
+    )
+
+    enum class BatchBackupAction { NONE, RESTORE_ONE, SKIP_MULTIPLE }
+
+    internal fun batchBackupAction(backupCount: Int): BatchBackupAction = when {
+        backupCount <= 0 -> BatchBackupAction.NONE
+        backupCount == 1 -> BatchBackupAction.RESTORE_ONE
+        else -> BatchBackupAction.SKIP_MULTIPLE
+    }
+
+    suspend fun planBatch(context: Context, sources: List<Uri>): BatchPlan {
+        val singles = mutableListOf<BatchImportItem>()
+        val backups = mutableListOf<BatchImportItem>()
+        val failures = mutableListOf<ImportFailure>()
+        for (source in sources.distinct()) {
+            val rawName = displayName(context, source)
+            val name = rawName.ifBlank { context.getString(R.string.import_note) }
+            try {
+                val bytes = readBytes(context, source)
+                val item = BatchImportItem(source = source, name = name, kind = classify(bytes, name))
+                when (item.kind) {
+                    ImportKind.BACKUP_ZIP, ImportKind.BACKUP_LIKE -> backups += item
+                    else -> singles += item
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ImportException) {
+                failures += ImportFailure(name = name, kind = e.kind, message = e.message ?: importParseError(), source = source)
+            } catch (e: Exception) {
+                failures += ImportFailure(name = name, kind = ImportErrorKind.READ, message = importReadError(), source = source)
+            }
+        }
+        return BatchPlan(singles = singles, backups = backups, failures = failures)
+    }
+
+    suspend fun restoreSinglesBatch(
+        context: Context,
+        db: AppDatabase,
+        items: List<BatchImportItem>,
+    ): BatchSinglesOutcome {
+        var importedFiles = 0
+        var importedNotes = 0
+        val failures = mutableListOf<ImportFailure>()
+        for (item in items) {
+            if (item.kind == ImportKind.BACKUP_ZIP || item.kind == ImportKind.BACKUP_LIKE) {
+                failures += ImportFailure(name = item.name, kind = ImportErrorKind.PARSE, message = importParseError(), source = item.source)
+                continue
+            }
+            try {
+                val result = restoreAny(context, db, item.source)
+                importedFiles++
+                importedNotes += result.imported
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ImportException) {
+                failures += ImportFailure(name = item.name, kind = e.kind, message = e.message ?: importParseError(), source = item.source)
+            } catch (e: Exception) {
+                val message = e.message?.takeIf { it.isNotBlank() } ?: importParseError()
+                failures += ImportFailure(name = item.name, kind = ImportErrorKind.PARSE, message = message, source = item.source)
+            }
+        }
+        return BatchSinglesOutcome(importedFiles = importedFiles, importedNotes = importedNotes, failures = failures)
+    }
+
     /** Warehouse path "Root" or "Root/Child" -> id, or 0 (All Records) when not found. */
     fun resolveWarehouseId(warehouses: List<Warehouse>, path: String): Long {
         val parts = path.split('/').map { it.trim() }.filter { it.isNotEmpty() }
@@ -162,7 +244,7 @@ object FormatRestore {
      * manifest.json: it still goes to BackupManager so a genuinely damaged backup reports
      * as a backup problem, while unrelated single files never reach the manifest check.
      */
-    internal enum class ImportKind { BACKUP_ZIP, BACKUP_LIKE, PDF, EPUB, DOCX, PLAIN_TEXT, LEGACY_DOC, UNKNOWN }
+    enum class ImportKind { BACKUP_ZIP, BACKUP_LIKE, PDF, EPUB, DOCX, PLAIN_TEXT, LEGACY_DOC, UNKNOWN }
 
     internal fun classify(bytes: ByteArray, name: String): ImportKind {
         val ext = name.substringAfterLast('.', "").lowercase()

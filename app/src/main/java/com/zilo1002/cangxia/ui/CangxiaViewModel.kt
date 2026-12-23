@@ -497,6 +497,15 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         refreshBackupStatus()
         return result
     }
+
+    suspend fun planImportBatch(sources: List<Uri>): FormatRestore.BatchPlan =
+        FormatRestore.planBatch(getApplication(), sources)
+
+    suspend fun restoreImportSingles(items: List<FormatRestore.BatchImportItem>): FormatRestore.BatchSinglesOutcome {
+        val outcome = FormatRestore.restoreSinglesBatch(getApplication(), AppDatabase.get(getApplication()), items)
+        if (outcome.importedNotes > 0) refreshDays()
+        return outcome
+    }
 }
 
 /**

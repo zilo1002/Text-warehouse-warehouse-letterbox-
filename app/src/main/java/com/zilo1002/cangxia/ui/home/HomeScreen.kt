@@ -498,6 +498,44 @@ fun HomeScreen(
     }
     var restoreSummary by remember { mutableStateOf<BackupManager.Summary?>(null) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    // 2.5.5.1: a multi-file selection plans first; backups keep the one-backup conflict dialog,
+    // single files import one-by-one afterwards, and the final counts/failures land in one summary.
+    var pendingImportPlan by remember { mutableStateOf<FormatRestore.BatchPlan?>(null) }
+    var multiImportSummary by remember { mutableStateOf<String?>(null) }
+
+    fun releaseImportPermissions(uris: List<Uri>) {
+        uris.forEach { uri ->
+            runCatching { context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+    }
+
+    suspend fun finishMultiImport(
+        plan: FormatRestore.BatchPlan,
+        backupResult: BackupManager.RestoreResult?,
+        backupFailures: List<FormatRestore.ImportFailure>,
+        backupsSkipped: Int,
+        backupCancelled: Boolean,
+        replaceConflicts: Boolean,
+    ) {
+        try {
+            val singles = viewModel.restoreImportSingles(plan.singles)
+            val failures = plan.failures + backupFailures + singles.failures
+            val lines = mutableListOf(tr(R.string.import_batch_summary, singles.importedFiles, singles.importedNotes, failures.size))
+            if (backupResult != null) {
+                lines += if (replaceConflicts) tr(R.string.restore_result_replace, backupResult.imported, backupResult.replaced, backupResult.skipped)
+                    else tr(R.string.restore_result_skip, backupResult.imported, backupResult.skipped)
+            }
+            if (backupsSkipped > 0) lines += tr(R.string.import_batch_backup_skipped, backupsSkipped)
+            if (backupCancelled) lines += tr(R.string.import_batch_backup_cancelled)
+            failures.forEach { lines += "${it.name}: ${it.message}" }
+            multiImportSummary = lines.joinToString("\n")
+        } finally {
+            releaseImportPermissions(
+                plan.singles.map { it.source } + plan.backups.map { it.source } +
+                    plan.failures.mapNotNull { it.source }
+            )
+        }
+    }
     // 2.5.1.7 二层导出: Zip(全保真) / pdf / epub 三个保存启动器, 目标由 pendingExport* 在回调时读当前状态
     val zipExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
@@ -527,17 +565,57 @@ fun HomeScreen(
                 .onFailure { Toast.makeText(context, tr(R.string.export_failed, it.message ?: tr(R.string.error_file_not_writable)), Toast.LENGTH_LONG).show() }
         }
     }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { viewModel.inspectBackup(uri) }
-                .onSuccess { summary -> restoreUri = uri; restoreSummary = summary }
-                // 2.5.2.9: a categorized single-file import error speaks for itself; only a real
-                // backup failure keeps the backup wording.
-                .onFailure { error ->
-                    val message = (error as? FormatRestore.ImportException)?.message
-                        ?: tr(R.string.backup_unreadable, error.message ?: tr(R.string.error_invalid_format))
-                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+    // 2.5.5.1: one selection may carry several files. A single pick keeps the existing
+    // inspect -> summary dialog -> restore path exactly; several picks go through the batch plan.
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val picked = uris.distinct()
+        if (picked.isEmpty()) return@rememberLauncherForActivityResult
+        if (picked.size == 1) {
+            val uri = picked.single()
+            scope.launch {
+                runCatching { viewModel.inspectBackup(uri) }
+                    .onSuccess { summary -> restoreUri = uri; restoreSummary = summary }
+                    // 2.5.2.9: a categorized single-file import error speaks for itself; only a real
+                    // backup failure keeps the backup wording.
+                    .onFailure { error ->
+                        val message = (error as? FormatRestore.ImportException)?.message
+                            ?: tr(R.string.backup_unreadable, error.message ?: tr(R.string.error_invalid_format))
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    }
+            }
+        } else {
+            picked.forEach { uri ->
+                runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+            scope.launch {
+                val plan = viewModel.planImportBatch(picked)
+                var backupFailures = emptyList<FormatRestore.ImportFailure>()
+                var backupsSkipped = 0
+                when (FormatRestore.batchBackupAction(plan.backups.size)) {
+                    FormatRestore.BatchBackupAction.RESTORE_ONE -> {
+                        val item = plan.backups.single()
+                        var summary: BackupManager.Summary? = null
+                        try {
+                            summary = viewModel.inspectBackup(item.source)
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            val message = (e as? FormatRestore.ImportException)?.message
+                                ?: tr(R.string.backup_unreadable, e.message ?: tr(R.string.error_invalid_format))
+                            backupFailures = listOf(FormatRestore.ImportFailure(item.name, FormatRestore.ImportErrorKind.PARSE, message, source = item.source))
+                        }
+                        if (summary != null) {
+                            pendingImportPlan = plan
+                            restoreUri = item.source
+                            restoreSummary = summary
+                            return@launch
+                        }
+                    }
+                    FormatRestore.BatchBackupAction.SKIP_MULTIPLE -> backupsSkipped = plan.backups.size
+                    FormatRestore.BatchBackupAction.NONE -> {}
                 }
+                finishMultiImport(plan, null, backupFailures, backupsSkipped, false, false)
+            }
         }
     }
     val profileAvatarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -900,7 +978,36 @@ fun HomeScreen(
         )
     }
     restoreSummary?.let { summary ->
+        fun restoreBatchBackup(replaceConflicts: Boolean) {
+            val plan = pendingImportPlan ?: return
+            val uri = restoreUri ?: return
+            val item = plan.backups.singleOrNull()
+            scope.launch {
+                var result: BackupManager.RestoreResult? = null
+                var failures = emptyList<FormatRestore.ImportFailure>()
+                try {
+                    result = viewModel.restoreBackup(uri, replaceConflicts)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    pendingImportPlan = null; restoreSummary = null; restoreUri = null
+                    releaseImportPermissions(plan.singles.map { it.source } + plan.backups.map { it.source })
+                    throw e
+                } catch (e: Exception) {
+                    val message = (e as? FormatRestore.ImportException)?.message
+                        ?: tr(R.string.restore_failed, e.message ?: tr(R.string.error_invalid_backup))
+                    failures = listOf(
+                        FormatRestore.ImportFailure(
+                            item?.name ?: uri.lastPathSegment.orEmpty(),
+                            FormatRestore.ImportErrorKind.PARSE,
+                            message,
+                        )
+                    )
+                }
+                pendingImportPlan = null; restoreSummary = null; restoreUri = null
+                finishMultiImport(plan, result, failures, 0, false, replaceConflicts)
+            }
+        }
         fun restore(replaceConflicts: Boolean) {
+            if (pendingImportPlan != null) { restoreBatchBackup(replaceConflicts); return }
             val uri = restoreUri
             restoreSummary = null
             restoreUri = null
@@ -922,8 +1029,19 @@ fun HomeScreen(
             summary = summary,
             onSkipDuplicates = { restore(false) },
             onReplaceConflicts = { restore(true) },
-            onDismiss = { restoreSummary = null; restoreUri = null },
+            onDismiss = {
+                val plan = pendingImportPlan
+                if (plan != null) {
+                    pendingImportPlan = null; restoreSummary = null; restoreUri = null
+                    scope.launch { finishMultiImport(plan, null, emptyList(), 0, true, false) }
+                } else {
+                    restoreSummary = null; restoreUri = null
+                }
+            },
         )
+    }
+    multiImportSummary?.let { body ->
+        MultiImportSummaryDialog(body = body, onDismiss = { multiImportSummary = null })
     }
 
     ModalNavigationDrawer(

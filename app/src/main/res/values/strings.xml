@@ -1538,6 +1538,10 @@
     <string name="import_err_parse">Could not read this file. It may be damaged or in an unexpected format.</string>
     <string name="import_err_read">Could not open this file. Please choose it again.</string>
     <string name="import_err_save">This file was read, but saving it as a note failed. Please try again.</string>
+    <string name="import_batch_title">Import finished</string>
+    <string name="import_batch_summary">Batch import finished. Files imported: %1$d. Notes created: %2$d. Failed files: %3$d.</string>
+    <string name="import_batch_backup_skipped">Backup packages not restored: %1$d. Restore one backup at a time.</string>
+    <string name="import_batch_backup_cancelled">The backup was not restored.</string>
     <string name="set_importance">Set importance</string>
     <string name="existing_tags">Existing tags</string>
 </resources>

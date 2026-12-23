@@ -1531,6 +1531,10 @@
     <string name="import_err_parse">이 파일을 읽을 수 없습니다. 손상되었거나 예상과 다른 형식일 수 있습니다.</string>
     <string name="import_err_read">이 파일을 열 수 없습니다. 다시 선택해 주세요.</string>
     <string name="import_err_save">파일은 읽었지만 노트로 저장하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="import_batch_title">가져오기가 완료되었습니다</string>
+    <string name="import_batch_summary">파일 %1$d개를 가져왔습니다(노트 %2$d개 새로 만듦). 실패한 파일: %3$d개</string>
+    <string name="import_batch_backup_skipped">백업 패키지 %1$d개가 복원되지 않았습니다. 백업은 한 번에 하나씩 복원하세요.</string>
+    <string name="import_batch_backup_cancelled">백업이 복원되지 않았습니다.</string>
     <string name="set_importance">중요도 설정</string>
     <string name="existing_tags">기존 태그</string>
 </resources>
