@@ -52,6 +52,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.ScrollState
@@ -86,6 +88,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
@@ -434,6 +437,11 @@ fun PreviewScreen(
     // carried offset (scrollSessionInitial, or the saved place on first open), so re-entering SCROLL
     // draws the right passage on the first frame.
     var readerScroll by remember { mutableStateOf(ScrollState(0)) }
+    // 2.5.5: windowed lazy state for very long plain notes (see LongReaderItems). The sliced /
+    // whole-column readers measured one layout tens of thousands of px tall and crashed on device.
+    val longLazyState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var longRestored by remember(noteId) { mutableStateOf(false) }
+    var longDisplayPage by remember(noteId) { mutableIntStateOf(0) }
     var scrollSession by remember { mutableStateOf(0) }
     var scrollSessionInitial by remember { mutableStateOf(0) }
     var viewportTop by remember { mutableStateOf(0f) }
@@ -767,6 +775,10 @@ fun PreviewScreen(
         }
     }
     val searchMatchCount = segmentMatches.sumOf { it.size }
+    val isLongPlainReader = com.zilo1002.cangxia.data.LongReaderItems.isLong(current?.body?.length ?: 0)
+    val longReaderItems = remember(searchSegments, segmentMatches, isLongPlainReader) {
+        if (isLongPlainReader) com.zilo1002.cangxia.data.LongReaderItems.build(searchSegments, segmentMatches) else emptyList()
+    }
     val scrollScope = rememberCoroutineScope()
     BackHandler(enabled = searchOpen) { searchOpen = false; searchQuery = ""; searchIndex = 0 }
     // 2.2.9 笔记密码: a locked letter opens only with its own pattern. 2.3.0: it stays open only while a screen of this
@@ -879,68 +891,104 @@ fun PreviewScreen(
     }
     // 2.4.0: a plain letter's header, paper and unanchored media as one reusable column — drawn once in
     // scroll mode, and as clipped slices (only the committed page reports search matches) in paged modes.
+    // 2.5.5: the plain reader's header, shared by the column reader and the windowed long reader.
+    @Composable
+    fun readerHeader() {
+        val c = current ?: return
+        // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
+        val untitled = c.title.isBlank()
+        // 2.2.7 字数 after the creation time.
+        val readerWordCount = remember(c.body) { com.zilo1002.cangxia.data.WordCount.of(c) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
+            if (untitled) Column(Modifier.weight(1f)) {
+                ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
+                ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
+            } else Text(
+                text = c.title,
+                // 2.4.9.7 方案 A: 纸笺极简下标题约 22sp；没选过字体时用系统衬线回退（思源宋体未随包内置）。
+                style = MaterialTheme.typography.titleLarge.copy(
+                    color = effectiveTextColor,
+                    fontFamily = if (paperMinimalFollow && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
+                    fontWeight = textFontWeight,
+                    fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
+                    textAlign = textAlignment,
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            val moodIcon = moodEmoji(c.mood)
+            if (moodIcon.isNotEmpty()) {
+                Text(
+                    text = moodIcon,
+                    fontSize = 28.sp,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        if (!untitled) {
+            Spacer(modifier = Modifier.height(4.dp))
+            ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
+            ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
+        }
+        val tags = tagsOf(c)
+        if (tags.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                for (tag in tags) {
+                    Box(
+                        modifier = Modifier
+                            .border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = "#$tag",
+                            fontSize = 14.sp,
+                            color = effectiveTextColor,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // 2.5.5: the plain reader's body style, shared by both readers above.
+    @Composable
+    fun readerBodyStyle(): androidx.compose.ui.text.TextStyle {
+        val baseStyle = MaterialTheme.typography.bodyLarge
+        return remember(
+            baseStyle, effectiveTextColor, textFontFamily, textFontWeight, fontSizeSp, textAlignment,
+            readerRuling, paperWriting, paperLineEm, paraSpec, readerPaper,
+        ) {
+        baseStyle.copy(
+            color = effectiveTextColor,
+            fontFamily = textFontFamily,
+            fontWeight = textFontWeight,
+            fontSize = fontSizeSp.sp,
+            textAlign = textAlignment,
+        ).let { st ->
+            var out = st
+            if (readerRuling != null) out = out.copy(
+                lineHeight = with(readerDensity) { (readerRuling.lineHPx - .01f).toSp() },
+                lineHeightStyle = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.LINE_STYLE,
+            ) else if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
+            if (paraSpec.letterSpacingAll == null) {
+                val ls = com.zilo1002.cangxia.data.PaperWriting.letterSpacingEm(readerPaper, null, paraSpec.lineHeightAll)
+                if (ls != 0f) out = out.copy(letterSpacing = ls.em)
+            }
+            out
+        }
+        }
+    }
+
     @Composable
     fun plainContent(primary: Boolean) {
         val c = current ?: return
         Column {
-                // 1.9.4: without a title, the created / modified lines take the title's place, beside the mood emoji.
-                val untitled = c.title.isBlank()
-                // 2.2.7 字数 after the creation time.
-                val readerWordCount = remember(c.body) { com.zilo1002.cangxia.data.WordCount.of(c) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
-                    if (untitled) Column(Modifier.weight(1f)) {
-                        ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
-                        ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
-                    } else Text(
-                        text = c.title,
-                        // 2.4.9.7 方案 A: 纸笺极简下标题约 22sp；没选过字体时用系统衬线回退（思源宋体未随包内置）。
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = effectiveTextColor,
-                            fontFamily = if (paperMinimalFollow && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
-                            fontWeight = textFontWeight,
-                            fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
-                            textAlign = textAlignment,
-                        ),
-                        modifier = Modifier.weight(1f),
-                    )
-                    val moodIcon = moodEmoji(c.mood)
-                    if (moodIcon.isNotEmpty()) {
-                        Text(
-                            text = moodIcon,
-                            fontSize = 28.sp,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-                if (!untitled) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
-                    ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
-                }
-                val tags = tagsOf(c)
-                if (tags.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (tag in tags) {
-                            Box(
-                                modifier = Modifier
-                                    .border(1.dp, CangxiaBorder, RoundedCornerShape(16.dp))
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "#$tag",
-                                    fontSize = 14.sp,
-                                    color = effectiveTextColor,
-                                )
-                            }
-                        }
-                    }
-                }
+                readerHeader()
                 Spacer(modifier = Modifier.height(16.dp))
                 val inlineSegments = searchSegments
                 val inlineAttachments = attachments.mapNotNull { attachment ->
@@ -961,24 +1009,7 @@ fun PreviewScreen(
                     var readerRulesBelow by remember { mutableStateOf(0f) }
                     if (readerRuling != null) com.zilo1002.cangxia.ui.paper.PaperRowsBelow(readerRuling, readerRulesBelow, Modifier.matchParentSize())
                     Column(modifier = Modifier.onSizeChanged { readerRulesBelow = it.height.toFloat() }.padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp).padding(horizontal = paperWriting.sidePaddingDp.dp)) {
-                        val bodyStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = effectiveTextColor,
-                            fontFamily = textFontFamily,
-                            fontWeight = textFontWeight,
-                            fontSize = fontSizeSp.sp,
-                            textAlign = textAlignment,
-                        ).let { st ->
-                            var out = st
-                            if (readerRuling != null) out = out.copy(
-                                lineHeight = with(readerDensity) { (readerRuling.lineHPx - .01f).toSp() },
-                                lineHeightStyle = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.LINE_STYLE,
-                            ) else if (paperWriting.lineHeightEm != null || paperWriting.ruled) out = out.copy(lineHeight = (fontSizeSp * paperLineEm).sp)
-                            if (paraSpec.letterSpacingAll == null) {
-                                val ls = com.zilo1002.cangxia.data.PaperWriting.letterSpacingEm(readerPaper, null, paraSpec.lineHeightAll)
-                                if (ls != 0f) out = out.copy(letterSpacing = ls.em)
-                            }
-                            out
-                        }
+                        val bodyStyle = readerBodyStyle()
                         // 2.5.1.1 环绕: a picture/GIF may sit behind or beside the following text paragraph;
                         // the paragraph it wraps is consumed here so it is not drawn twice. Search-match
                         // bases keep accumulating per segment exactly as the plain loop did.
@@ -1164,6 +1195,291 @@ fun PreviewScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
+        }
+    }
+
+    // 2.5.5: windowed reader for very long plain notes. A LazyColumn composes only the chunks near
+    // the viewport, so opening an ~83k imported note never measures or draws one giant layout
+    // (2.5.2.9 / 2.5.4 both flash-crashed on device exactly there; local Robolectric cannot see it).
+    // Paged modes turn by scrolling one page height at a time over the same list, with page numbers
+    // from a TextMeasurer height estimate per chunk; the slice/flip animations degrade to that
+    // scroll for long notes only, and inline media is stacked instead of beside/behind-wrapped.
+    @Composable
+    fun longReaderContent(paged: Boolean, modifier: Modifier = Modifier) {
+        val c = current ?: return
+        val items = longReaderItems
+        val bodyStyle = readerBodyStyle()
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val inlineAttachments = remember(attachments) {
+            attachments.mapNotNull { attachment ->
+                InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it to attachment }
+            }.toMap()
+        }
+        val referencedAnchorIds = remember(searchSegments) { searchSegments.mapNotNull { it.anchorId }.toSet() }
+        val unanchoredAttachments = attachments.filter { attachment ->
+            InlineMediaAnchors.anchorIdFromExtra(attachment.extra)?.let { it !in referencedAnchorIds } ?: true
+        }
+        val itemTops = remember(noteId) { mutableMapOf<Int, Float>() }
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val pageWidthPx = with(readerDensity) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+            val pageHeightPx = with(readerDensity) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
+            val paperWidthPx = (pageWidthPx * foldPaperWidthFraction(c.foldPaperSize)).toInt().coerceAtLeast(1)
+            val sidePadDp = (if (backgroundKey == "plantBorder") 26.dp else 0.dp) + paperWriting.sidePaddingDp.dp
+            val textWidthPx = (paperWidthPx - with(readerDensity) { sidePadDp.toPx() }.toInt() * 2).coerceAtLeast(1)
+            val soft = com.zilo1002.cangxia.ui.editor.features.isSoftPaper(effectiveTextColor)
+            // Estimated item heights (lazy index 0 is the header item): chunk text is measured once
+            // per width/style with the same transformed text ParaText draws; media/divider heights
+            // are rough by necessity (their real heights depend on the media itself).
+            val estHeights = remember(items, textWidthPx, bodyStyle, soft, c.body, searchSegments) {
+                val hs = IntArray(items.size + 1)
+                hs[0] = with(readerDensity) { 170.dp.toPx().toInt() }
+                items.forEachIndexed { i, item ->
+                    hs[i + 1] = when (item) {
+                        is com.zilo1002.cangxia.data.LongReaderItems.TextChunk -> {
+                            val seg = searchSegments[item.segmentIndex]
+                            val segText = seg.text.orEmpty()
+                            val txt = segText.substring(
+                                item.chunkStart.coerceIn(0, segText.length),
+                                item.chunkEnd.coerceIn(0, segText.length),
+                            )
+                            val formatted = com.zilo1002.cangxia.ui.editor.features.formattedTransformed(
+                                txt,
+                                com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, seg.start + item.chunkStart),
+                                seg.start + item.chunkStart, lineAlign, paraSpec, soft,
+                            )
+                            measurer.measure(
+                                formatted.text, style = bodyStyle,
+                                constraints = androidx.compose.ui.unit.Constraints(maxWidth = textWidthPx),
+                            ).size.height
+                        }
+                        is com.zilo1002.cangxia.data.LongReaderItems.DividerItem ->
+                            with(readerDensity) { 24.dp.toPx().toInt() }
+                        is com.zilo1002.cangxia.data.LongReaderItems.MediaItem ->
+                            with(readerDensity) { (320.dp + 8.dp).toPx().toInt() }
+                    }.coerceAtLeast(1)
+                }
+                hs
+            }
+            val estStarts = remember(estHeights) {
+                IntArray(estHeights.size).also { starts ->
+                    var acc = 0
+                    for (idx in estHeights.indices) { starts[idx] = acc; acc += estHeights[idx] }
+                }
+            }
+            val estTotalPx = remember(estHeights) { estHeights.sum() }
+            // Publish the estimated total so page counting, clamping, volume keys and the saved
+            // place (all keyed on readerTotalHeightPx) keep working for long notes.
+            LaunchedEffect(estTotalPx) { if (estTotalPx > 0) readerTotalHeightPx = estTotalPx }
+            fun scrollToPixelOffset(offsetPx: Int) {
+                val li = com.zilo1002.cangxia.data.LongReaderItems.indexForPixelOffset(estStarts, estHeights, offsetPx)
+                if (li >= 0) {
+                    val within = (offsetPx - estStarts[li]).coerceAtLeast(0)
+                    scope.launch { longLazyState.scrollToItem(li, within) }
+                }
+            }
+            // Opening place / mode-switch carry-over in scroll mode (the plain ScrollState seed
+            // does not apply to the lazy list).
+            LaunchedEffect(paged, readingMode, estHeights) {
+                if (!paged && readingMode == ReaderFlipMode.SCROLL && !longRestored) {
+                    val anchor = readerAnchorOffset
+                        ?: if (scrollSession == 0 && rememberPosition) readerPrefs.getInt(readerPosKey(), 0)
+                        else scrollSessionInitial
+                    if (anchor > 0) scrollToPixelOffset(anchor)
+                    longRestored = true
+                    if (readerAnchorOffset != null) readerAnchorOffset = null
+                }
+            }
+            // Paged turns (volume keys, drag, settings landing) all land by setting readerPage.
+            LaunchedEffect(readerPage, paged, estHeights, pageHeightPx) {
+                if (paged) scrollToPixelOffset(readerPage * pageHeightPx)
+            }
+            // Search: jump straight to the chunk holding the current match; ParaText then refines
+            // the offset to the match's own line once that chunk composes.
+            LaunchedEffect(searchIndex, activeQuery, items) {
+                if (activeQuery.isNotEmpty()) {
+                    val itemIdx = com.zilo1002.cangxia.data.LongReaderItems.indexForGlobalMatch(
+                        searchSegments, segmentMatches, items, searchIndex,
+                    )
+                    if (itemIdx >= 0) scope.launch { longLazyState.scrollToItem(itemIdx + 1, 0) }
+                }
+            }
+            LaunchedEffect(longLazyState.isScrollInProgress, paged, rememberPosition, estStarts) {
+                if (!paged && !longLazyState.isScrollInProgress && rememberPosition && longRestored) {
+                    val idx = longLazyState.firstVisibleItemIndex
+                    val px = estStarts.getOrElse(idx) { 0 } + longLazyState.firstVisibleItemScrollOffset
+                    readerPrefs.edit().putInt(readerPosKey(), px).apply()
+                }
+            }
+            LaunchedEffect(longLazyState, estStarts, pageHeightPx, estTotalPx) {
+                if (paged) {
+                    androidx.compose.runtime.snapshotFlow {
+                        longLazyState.firstVisibleItemIndex to longLazyState.firstVisibleItemScrollOffset
+                    }.collect { (idx, off) ->
+                        val px = estStarts.getOrElse(idx) { 0 } + off
+                        longDisplayPage = com.zilo1002.cangxia.data.ReadingPaging.pageOf(
+                            px, pageHeightPx, com.zilo1002.cangxia.data.ReadingPaging.pageCount(estTotalPx, pageHeightPx),
+                        )
+                    }
+                }
+            }
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(
+                    Modifier
+                        .fillMaxHeight().width(with(readerDensity) { paperWidthPx.toDp() })
+                        .then(if (catFollow) Modifier.themeBackdrop(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, drawBackground = false, catLedgeInsetDp = 22f, catAlpha = .96f) else Modifier),
+                ) {
+                    if (!hasPhoto && !catFollow) Box(Modifier.matchParentSize().background(backgroundColor))
+                    PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = true)
+                    LazyColumn(
+                        state = longLazyState,
+                        modifier = Modifier.fillMaxSize().padding(horizontal = sidePadDp),
+                    ) {
+                        item(key = "header") {
+                            Column {
+                                readerHeader()
+                                Spacer(modifier = Modifier.height(16.dp))
+                            }
+                        }
+                        itemsIndexed(items, key = { _, item -> item.key }) { lazyPos, item ->
+                            val lazyIndex = lazyPos + 1
+                            when (item) {
+                                is com.zilo1002.cangxia.data.LongReaderItems.TextChunk -> {
+                                    val seg = searchSegments[item.segmentIndex]
+                                    val segText = seg.text.orEmpty()
+                                    val chunkText = segText.substring(
+                                        item.chunkStart.coerceIn(0, segText.length),
+                                        item.chunkEnd.coerceIn(0, segText.length),
+                                    )
+                                    val segMatches = segmentMatches.getOrElse(item.segmentIndex) { emptyList() }
+                                    val chunkMatches = segMatches.mapNotNull { range ->
+                                        val lo = maxOf(range.first, item.chunkStart)
+                                        val hi = minOf(range.last + 1, item.chunkEnd)
+                                        if (lo < hi) (lo - item.chunkStart) until (hi - item.chunkStart) else null
+                                    }
+                                    val gi = searchIndex - item.matchBase
+                                    val chunkCurrent = if (gi in segMatches.indices) {
+                                        val r = segMatches[gi]
+                                        if (r.first >= item.chunkStart && r.first < item.chunkEnd) {
+                                            chunkMatches.indexOfFirst { it.first == r.first - item.chunkStart }
+                                        } else -1
+                                    } else -1
+                                    androidx.compose.foundation.text.selection.SelectionContainer {
+                                        com.zilo1002.cangxia.ui.editor.features.ParaText(
+                                            rawText = chunkText,
+                                            firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, seg.start + item.chunkStart),
+                                            segmentStart = seg.start + item.chunkStart,
+                                            align = lineAlign,
+                                            para = paraSpec,
+                                            style = bodyStyle,
+                                            ruling = readerRuling,
+                                            onToggleChoice = { at ->
+                                                val id = c.id
+                                                val snapshot = !tickedSinceOpen
+                                                tickedSinceOpen = true
+                                                scope.launch {
+                                                    viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
+                                                }
+                                            },
+                                            matches = chunkMatches,
+                                            currentMatch = chunkCurrent,
+                                            onCurrentMatchTop = if (chunkMatches.isEmpty()) null else matchTop@{ top ->
+                                                val key = searchQuery to searchIndex
+                                                if (jumpedMatch == key) return@matchTop
+                                                jumpedMatch = key
+                                                val within = (top - (itemTops[lazyIndex] ?: top)).toInt().coerceAtLeast(0)
+                                                scope.launch { longLazyState.scrollToItem(lazyIndex, within) }
+                                            },
+                                            modifier = Modifier.onGloballyPositioned { coords ->
+                                                itemTops[lazyIndex] = coords.positionInRoot().y
+                                            },
+                                        )
+                                    }
+                                }
+                                is com.zilo1002.cangxia.data.LongReaderItems.DividerItem -> {
+                                    val divider = searchSegments[item.segmentIndex].divider
+                                    if (divider != null) {
+                                        com.zilo1002.cangxia.ui.editor.features.DividerLine(divider, Modifier.paperRowsBlock(readerRuling))
+                                    }
+                                }
+                                is com.zilo1002.cangxia.data.LongReaderItems.MediaItem -> {
+                                    val seg = searchSegments[item.segmentIndex]
+                                    val attachment = inlineAttachments[seg.anchorId]
+                                    if (attachment == null) {
+                                        Text(seg.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                    } else {
+                                        Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
+                                            val effKind = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path)
+                                            val mediaLayout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra)
+                                            when (effKind) {
+                                                "voice" -> VoicePlayer(
+                                                    fileName = attachment.path,
+                                                    durationSec = voiceDurationFromExtra(attachment.extra),
+                                                    onDelete = null,
+                                                )
+                                                "drawing", "photo", "video", "gif" -> ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
+                                                "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
+                                                else -> Text(seg.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
+                                            }
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        items(unanchoredAttachments, key = { attachment -> "u-${attachment.id}" }) { attachment ->
+                            Column {
+                                when (attachment.kind) {
+                                    "voice" -> VoicePlayer(
+                                        fileName = attachment.path,
+                                        durationSec = voiceDurationFromExtra(attachment.extra),
+                                        onDelete = null,
+                                    )
+                                    "drawing", "photo", "video", "gif" -> ReaderMedia(
+                                        kind = attachment.kind, fileName = attachment.path,
+                                        layout = if (attachment.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(attachment.extra),
+                                        captionColor = effectiveTextColor.copy(alpha = .72f),
+                                        rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
+                                    )
+                                    "sticker" -> Text(text = attachment.extra.substringBefore("|"), fontSize = 48.sp)
+                                }
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                        item(key = "end") {
+                            Column {
+                                Spacer(modifier = Modifier.height(24.dp))
+                                Spacer(Modifier.navigationBarsPadding())
+                            }
+                        }
+                    }
+                    if (backgroundKey == "plantBorder") PlantBorderDecoration(Modifier.matchParentSize())
+                    val panels = foldPanels(c.fold)
+                    if (showFold && panels > 1) {
+                        Box(Modifier.matchParentSize().paperCreases(panels, if (hasPhoto) Color(0xFF808080) else backgroundColor))
+                    }
+                    // Placed stickers are positioned against the whole note height in the plain
+                    // reader; over a windowed viewport they would land in the wrong place, so the
+                    // long reader leaves them to the editor instead of misplacing them here.
+                }
+                if (paged) {
+                    val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(estTotalPx, pageHeightPx)
+                    Column(
+                        modifier = Modifier.align(Alignment.CenterStart).offset(x = (-14).dp)
+                            .background(pageBackground.copy(alpha = .92f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        ThemeText(text = (longDisplayPage + 1).toString(), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
+                        ThemeText(text = "/", color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
+                        ThemeText(text = count.toString(), color = effectiveTextColor, fontSize = 12.sp, backgroundForOutline = pageBackground)
+                    }
+                    if (com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == "christmas_b") {
+                        com.zilo1002.cangxia.ui.theme.ChristmasBow(
+                            Modifier.align(Alignment.TopEnd).padding(14.dp).size(34.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -1423,7 +1739,39 @@ fun PreviewScreen(
             }
             val shownTemplate = letterTemplate
             val pagedReading = (shownTemplate == null || com.zilo1002.cangxia.ui.templates.TemplateRenderers.get(shownTemplate.id) == null) && !inPane && readingMode != ReaderFlipMode.SCROLL
-            if (pagedReading) {
+            val useLongReader = isLongPlainReader && (shownTemplate == null || com.zilo1002.cangxia.ui.templates.TemplateRenderers.get(shownTemplate.id) == null)
+            if (useLongReader && pagedReading) {
+                // 2.5.5: paged long notes scroll one page height over the windowed list instead of
+                // slicing one whole-note column (the 2.5.4 crash path). Turn = set readerPage.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(horizontal = 16.dp)
+                        .onGloballyPositioned { viewportTop = it.positionInRoot().y; viewportHeight = it.size.height }
+                        .onSizeChanged { readerPageWidthPx = it.width; readerPageHeightPx = it.height }
+                        .pointerInput(readingMode, readerPage) {
+                            if (readingMode == ReaderFlipMode.FLIP) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { readerAnchorOffset = null; readerDragPx = 0f },
+                                    onDragEnd = {
+                                        val drag = readerDragPx
+                                        if (kotlin.math.abs(drag) > readerPageWidthPx * .18f) {
+                                            turnReaderPage(readerPage - kotlin.math.sign(drag).toInt(), false)
+                                        }
+                                        readerDragPx = 0f
+                                    },
+                                    onDragCancel = { readerDragPx = 0f },
+                                ) { change, amount ->
+                                    change.consume()
+                                    readerDragPx += amount
+                                }
+                            }
+                        },
+                ) {
+                    longReaderContent(paged = true, modifier = Modifier.fillMaxSize())
+                }
+            } else if (pagedReading) {
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1534,6 +1882,9 @@ fun PreviewScreen(
                         )
                     }
                 }
+            } else if (useLongReader) {
+                // 2.5.5: scroll-mode long notes use the same windowed list (never a whole column).
+                longReaderContent(paged = false, modifier = Modifier.fillMaxSize().mediaBleedHost(bleedBounds).padding(padding))
             } else {
             // 2.4.9.1: one ScrollState per SCROLL entry, seeded so the first frame already shows the
             // carried passage (the saved place on first open); publishes itself as readerScroll.
