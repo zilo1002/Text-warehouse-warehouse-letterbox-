@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.ThemePattern
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import com.zilo1002.cangxia.ui.theme.hasGlobalThemeChrome
 
@@ -191,7 +192,8 @@ fun globalThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Bo
     if (palette.hasGlobalThemeChrome &&
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
     ) {
-        palette.paper to palette.ink
+        // 2.5.5.8 夜雪松金：奶油信纸上正文按设计稿用酒红（编辑与阅读同字色）。
+        palette.paper to (if (palette.isChristmasB) com.zilo1002.cangxia.ui.theme.ChristmasWineInk else palette.ink)
     } else null
 
 // 2.5.5.2 场景系列主题 + 默认纸: 深海灯塔信的编辑/阅读都落深靛底 + 奶油字（对应效果图深底纸面），

@@ -1557,4 +1557,9 @@
     <string name="import_batch_backup_cancelled">The backup was not restored.</string>
     <string name="set_importance">Set importance</string>
     <string name="existing_tags">Existing tags</string>
+    <string name="nav_letters">Letters</string>
+    <string name="nav_settings">Settings</string>
+    <string name="tool_decorate">Decorate</string>
+    <string name="reader_prev_screen">Previous screen</string>
+    <string name="reader_next_screen">Next screen</string>
 </resources>

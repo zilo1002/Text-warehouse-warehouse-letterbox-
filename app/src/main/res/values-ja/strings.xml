@@ -1550,4 +1550,9 @@
     <string name="import_batch_backup_cancelled">バックアップは復元されませんでした。</string>
     <string name="set_importance">重要度を設定</string>
     <string name="existing_tags">既存のタグ</string>
+    <string name="nav_letters">便箋</string>
+    <string name="nav_settings">設定</string>
+    <string name="tool_decorate">飾り</string>
+    <string name="reader_prev_screen">前の画面</string>
+    <string name="reader_next_screen">次の画面</string>
 </resources>

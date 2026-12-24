@@ -147,6 +147,11 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Person
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaInkOnThemeBackdrop
@@ -1252,7 +1257,7 @@ fun HomeScreen(
             Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
                 androidx.compose.material3.Surface(
                     shape = when {
-                        fabPalette.isPaperMinimal || fabPalette.isPlushStarBlue || fabPalette.isChristmasB -> androidx.compose.foundation.shape.CircleShape
+                        fabPalette.isPaperMinimal || fabPalette.isPlushStarBlue || fabPalette.isChristmasB || fabPalette.isLighthouseLetter || fabPalette.isSunsetPostbox -> androidx.compose.foundation.shape.CircleShape
                         fabPalette.isDeskCreamPink -> androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
                         fabNeo -> androidx.compose.foundation.shape.RoundedCornerShape(2.dp)
                         else -> androidx.compose.material3.FloatingActionButtonDefaults.shape
@@ -1265,7 +1270,7 @@ fun HomeScreen(
                         else -> CangxiaPalettes.current.card.let { if (it.glass) CangxiaAccent.copy(alpha = .62f) else CangxiaAccent }
                     },
                     contentColor = when {
-                        fabPalette.isDeskCreamPink -> Color.White
+                        fabPalette.isDeskCreamPink || fabPalette.isLighthouseLetter || fabPalette.isSunsetPostbox -> Color.White
                         fabNeo -> com.zilo1002.cangxia.ui.theme.NeoOutline
                         else -> CangxiaPalettes.current.card.onAccent ?: CangxiaInk
                     },
@@ -1300,6 +1305,9 @@ fun HomeScreen(
                     ) {
                         if (fabPalette.isPlushStarBlue) {
                             com.zilo1002.cangxia.ui.theme.PlushMonsterFabIcon()
+                        } else if (fabPalette.isLighthouseLetter) {
+                            // 2.5.5.8 设计稿：珊瑚圆钮配白羽毛笔。
+                            com.zilo1002.cangxia.ui.theme.LighthouseQuillIcon()
                         } else {
                             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.create_note))
                         }
@@ -1358,14 +1366,18 @@ fun HomeScreen(
             } else if (palette.isChristmasB && !selectionMode) {
                 // 2.5.5.5 圣诞最终组合版主页底栏：拐杖糖/双铃铛红蝴蝶结/圣诞球/圣诞帽（效果图四图标），
                 // 深松绿托盘 + 金色顶线；日历走 onCalendarClick 真开日历，标签走现有标签管理，设置开抽屉。
+                // 2.5.5.8 设计稿：纸面下框边一排松枝红果、正中大红蝴蝶结压住纸边，下面才是四图标底栏，
+                // 标签按图写「信笺 / 日历 / 标签 / 设置」。
+                Column(Modifier.fillMaxWidth()) {
+                    com.zilo1002.cangxia.ui.theme.ChristmasPaperEdge(heightDp = 34)
                 Column(Modifier.fillMaxWidth().background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(palette.accent.copy(alpha = .65f)))
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         val christmasItems = listOf(
-                            Triple("cane", R.string.nav_paper_home, "home"),
+                            Triple("cane", R.string.nav_letters, "home"),
                             Triple("bells", R.string.calendar_title, "calendar"),
-                            Triple("bauble", R.string.tags_manage, "tags"),
-                            Triple("hat", R.string.nav_paper_mine, "mine"),
+                            Triple("bauble", R.string.tag_bar_title, "tags"),
+                            Triple("hat", R.string.nav_settings, "mine"),
                         )
                         christmasItems.forEach { (kind, labelRes, dest) ->
                             val selected = dest == "home" && paperMinimalNavDestination(viewMode) == "home"
@@ -1388,16 +1400,19 @@ fun HomeScreen(
                         }
                     }
                 }
+                }
             } else if ((palette.isLighthouseLetter || palette.isSunsetPostbox) && !selectionMode) {
                 // 2.5.5.4: B/D 全局主题底部导航（图里底栏三图标）——B主页/档案盒/设置，D主页/书签/人物，选中图珊瑚/焦橙加下划线。
+                // 2.5.5.8 按设计稿：只有图标不带字（字留给读屏），选中的房子是实心强调色 + 下划线，
+                // 其余为细线图标——B 收纳盒/齿轮奶油线，D 书签/人像酒红棕线。
                 val sceneBarItems = if (palette.isLighthouseLetter) listOf(
-                    Triple("home", androidx.compose.material.icons.Icons.Default.Home, R.string.nav_paper_home),
-                    Triple("media", Icons.Default.Folder, R.string.drawer_media),
-                    Triple("mine", Icons.Default.Settings, R.string.nav_paper_mine),
+                    Triple("home", androidx.compose.material.icons.Icons.Outlined.Home, R.string.nav_paper_home),
+                    Triple("media", androidx.compose.material.icons.Icons.Outlined.Inventory2, R.string.drawer_media),
+                    Triple("mine", androidx.compose.material.icons.Icons.Outlined.Settings, R.string.nav_settings),
                 ) else listOf(
-                    Triple("home", androidx.compose.material.icons.Icons.Default.Home, R.string.nav_paper_home),
-                    Triple("bookmark", Icons.Default.Bookmark, R.string.tags_manage),
-                    Triple("mine", androidx.compose.material.icons.Icons.Default.Person, R.string.nav_paper_mine),
+                    Triple("home", androidx.compose.material.icons.Icons.Outlined.Home, R.string.nav_paper_home),
+                    Triple("bookmark", androidx.compose.material.icons.Icons.Outlined.BookmarkBorder, R.string.tags_manage),
+                    Triple("mine", androidx.compose.material.icons.Icons.Outlined.Person, R.string.nav_paper_mine),
                 )
                 Column(Modifier.fillMaxWidth().background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
@@ -1415,14 +1430,14 @@ fun HomeScreen(
                                     when (dest) {
                                         "mine" -> scope.launch { drawerState.open() }
                                         "media" -> chooseViewMode(HomeViewMode.MEDIA)
-                                        "bookmark" -> chooseViewMode(HomeViewMode.LIST)
+                                        "bookmark" -> tagBrowserOpen = true
                                         else -> chooseViewMode(HomeViewMode.LIST)
                                     }
-                                }.padding(horizontal = 16.dp, vertical = 4.dp),
+                                }.padding(horizontal = 22.dp, vertical = 6.dp),
                             ) {
-                                OutlinedThemeIcon(icon, contentDescription = stringResource(labelRes), tint = tintColor, background = com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette), modifier = Modifier.size(24.dp))
-                                Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = tintColor, maxLines = 1)
-                                Box(Modifier.padding(top = 3.dp).size(width = 18.dp, height = 2.5.dp).background(if (selected) palette.accent else Color.Transparent, RoundedCornerShape(2.dp)))
+                                val shownIcon = if (dest == "home" && selected) androidx.compose.material.icons.Icons.Filled.Home else icon
+                                OutlinedThemeIcon(shownIcon, contentDescription = stringResource(labelRes), tint = tintColor, background = com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette), modifier = Modifier.size(26.dp))
+                                Box(Modifier.padding(top = 5.dp).size(width = 28.dp, height = 2.5.dp).background(if (selected) palette.accent else Color.Transparent, RoundedCornerShape(2.dp)))
                             }
                         }
                     }

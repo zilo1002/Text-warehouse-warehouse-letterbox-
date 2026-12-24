@@ -1550,4 +1550,9 @@
     <string name="import_batch_backup_cancelled">備份未恢復。</string>
     <string name="set_importance">設定重要程度</string>
     <string name="existing_tags">已有標籤</string>
+    <string name="nav_letters">信箋</string>
+    <string name="nav_settings">設定</string>
+    <string name="tool_decorate">裝飾</string>
+    <string name="reader_prev_screen">上一屏</string>
+    <string name="reader_next_screen">下一屏</string>
 </resources>

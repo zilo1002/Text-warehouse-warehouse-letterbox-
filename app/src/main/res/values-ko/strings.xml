@@ -1550,4 +1550,9 @@
     <string name="import_batch_backup_cancelled">백업이 복원되지 않았습니다.</string>
     <string name="set_importance">중요도 설정</string>
     <string name="existing_tags">기존 태그</string>
+    <string name="nav_letters">편지지</string>
+    <string name="nav_settings">설정</string>
+    <string name="tool_decorate">꾸미기</string>
+    <string name="reader_prev_screen">이전 화면</string>
+    <string name="reader_next_screen">다음 화면</string>
 </resources>

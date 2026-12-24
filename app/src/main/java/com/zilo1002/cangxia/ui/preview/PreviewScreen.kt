@@ -68,6 +68,14 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Share
+import com.zilo1002.cangxia.ui.theme.christmasReaderBand
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
@@ -621,6 +629,11 @@ fun PreviewScreen(
     val hasPhoto = hasPhotoBackground(backgroundKey, photoPath)
     val catFollow = followPaperColors != null && globalPaperColors == null && scenePaperColors == null && !hasPhoto
     val paperMinimalFollow = paperMinimalPaperColors != null && !hasPhoto
+    // 2.5.5.8 三套场景主题（非照片）阅读页按设计稿排顶栏：灯塔 返回/薄荷星/⋮，落日 返回/书签/⋮，
+    // 圣诞 深绿框带上 返回/星/分享，标题与日期落在框带中央。星与书签即置顶开关；编辑、护眼、历史收进 ⋮。
+    val readerScenePalette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
+    val readerSceneChrome = !hasPhoto && (readerScenePalette.isLighthouseLetter || readerScenePalette.isSunsetPostbox || readerScenePalette.isChristmasB)
+    val christmasBand = readerSceneChrome && readerScenePalette.isChristmasB && !inPane
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(photoPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
     val photoColors = photoBackdrop?.let { remember(it, scrimPercent) { photoPalette(it.luminance, scrimPercent) } }
@@ -628,7 +641,7 @@ fun PreviewScreen(
     val chromeColor = photoColors?.text ?: CangxiaInk
     // In the reader pane the list sits beside it, so the window stays as it is; full screen goes edge to edge.
     // 1.9.1: full screen always goes edge to edge, like the editor (1.9.0), so both top bars sit at the same height.
-    EdgeToEdgeWhile(enabled = !inPane, lightIcons = photoColors?.lightText ?: com.zilo1002.cangxia.ui.editor.features.isSoftPaper(paperTextColor))
+    EdgeToEdgeWhile(enabled = !inPane, lightIcons = photoColors?.lightText ?: (christmasBand || com.zilo1002.cangxia.ui.editor.features.isSoftPaper(paperTextColor)))
     // Keep the selected paper while applying the warm eye-protection tint to every background.
     // 2.4.9.6: with no letter seeded yet, start from the theme background (not the default paper
     // colour) so the first frame cannot flash a different paper before the letter arrives.
@@ -904,7 +917,9 @@ fun PreviewScreen(
         val untitled = c.title.isBlank()
         // 2.2.7 字数 after the creation time.
         val readerWordCount = remember(c.body) { com.zilo1002.cangxia.data.WordCount.of(c) }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // 2.5.5.8 圣诞框带已显示标题与日期时，纸面不再重复标题行。
+        val bandHeader = christmasBand && !untitled
+        if (!bandHeader) Row(verticalAlignment = Alignment.CenterVertically) {
             // 1.6.8: a letter without a title shows no title line (no 无标题 placeholder).
             if (untitled) Column(Modifier.weight(1f)) {
                 ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
@@ -930,10 +945,15 @@ fun PreviewScreen(
                 )
             }
         }
-        if (!untitled) {
+        if (!untitled && !bandHeader) {
             Spacer(modifier = Modifier.height(4.dp))
             ThemeText(tr(R.string.created_at, formatDateTime(c.createdAt)) + " · " + tr(R.string.word_count, readerWordCount), style = MaterialTheme.typography.labelMedium, color = hintColor, backgroundForOutline = pageBackground)
             ThemeText(tr(R.string.modified_at, formatDateTime(c.updatedAt)), style = MaterialTheme.typography.labelSmall, color = hintColor, backgroundForOutline = pageBackground)
+        }
+        // 2.5.5.8 深海灯塔信：标题与日期下一道小灯塔发光分隔线（设计稿）。
+        if (readerSceneChrome && readerScenePalette.isLighthouseLetter && scenePaperColors != null && c.templateId.isNullOrEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            com.zilo1002.cangxia.ui.theme.LighthouseTitleDivider()
         }
         val tags = tagsOf(c)
         if (tags.isNotEmpty()) {
@@ -1583,6 +1603,7 @@ fun PreviewScreen(
             Column(
                 modifier = Modifier
                     .then(if (photoColors != null) Modifier.background(Brush.verticalGradient(listOf(photoColors.scrim.copy(alpha = (photoColors.scrim.alpha + .25f).coerceAtMost(.7f)), Color.Transparent))) else Modifier)
+                    .then(if (christmasBand) Modifier.christmasReaderBand() else Modifier)
                     .statusBarsPadding()
                     .fillMaxWidth(),
             ) {
@@ -1593,6 +1614,59 @@ fun PreviewScreen(
                     .padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val sceneTint = if (christmasBand) readerScenePalette.effectiveBackdropInk else chromeColor
+                val sceneGround = if (christmasBand) Color(0xFF14342A) else chromeBackground
+                val togglePin: () -> Unit = {
+                    note?.let { saved ->
+                        val wasPinned = saved.pinnedAt > 0L
+                        scope.launch {
+                            if (viewModel.setPinned(saved.id, !wasPinned)) {
+                                note = viewModel.loadNoteWithAttachments(noteId).first ?: saved
+                                Toast.makeText(context, tr(if (wasPinned) R.string.unpinned_toast else R.string.pinned_toast), Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                val shareCard: () -> Unit = {
+                    note?.let { saved ->
+                        val cardAttachments = attachments.toList()
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { renderNoteCardImage(context, saved, cardAttachments) } }
+                                .mapCatching { file -> shareNoteCardImage(context, file) }
+                                .onFailure { Toast.makeText(context, tr(R.string.share_card_failed, it.message ?: tr(R.string.try_again_later)), Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                }
+                if (readerSceneChrome) {
+                    IconButton(onClick = onBack) {
+                        OutlinedThemeIcon(
+                            if (inPane) Icons.Default.Close else Icons.Default.ArrowBack,
+                            contentDescription = if (inPane) tr(R.string.close_reader) else stringResource(R.string.back),
+                            tint = sceneTint,
+                            background = sceneGround,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val pinnedNow = (note?.pinnedAt ?: 0L) > 0L
+                    IconButton(onClick = togglePin) {
+                        OutlinedThemeIcon(
+                            when {
+                                readerScenePalette.isSunsetPostbox -> if (pinnedNow) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                                else -> if (pinnedNow) Icons.Filled.Star else Icons.Outlined.StarBorder
+                            },
+                            contentDescription = tr(if (pinnedNow) R.string.unpin_note else R.string.pin_note),
+                            tint = when {
+                                readerScenePalette.isLighthouseLetter -> com.zilo1002.cangxia.ui.theme.LighthouseMint
+                                readerScenePalette.isChristmasB && christmasBand -> readerScenePalette.accent
+                                else -> sceneTint
+                            },
+                            background = sceneGround,
+                        )
+                    }
+                    if (readerScenePalette.isChristmasB) IconButton(onClick = shareCard) {
+                        OutlinedThemeIcon(Icons.Outlined.Share, contentDescription = tr(R.string.share_card), tint = sceneTint, background = sceneGround)
+                    }
+                } else {
                 IconButton(onClick = onBack) {
                     OutlinedThemeIcon(
                         if (inPane) Icons.Default.Close else Icons.Default.ArrowBack,
@@ -1639,14 +1713,31 @@ fun PreviewScreen(
                 IconButton(onClick = { if (note != null) onEdit() }) {
                     OutlinedThemeIcon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = if (hasPhoto) chromeColor else CangxiaAccentDark, background = chromeBackground)
                 }
+                }
                 Box {
                     IconButton(onClick = { menuExpanded = true }) {
-                        OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = chromeColor, background = chromeBackground)
+                        OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = if (readerSceneChrome) sceneTint else chromeColor, background = if (christmasBand) Color(0xFF14342A) else chromeBackground)
                     }
                     DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
                                 containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
                                 tonalElevation = 0.dp,
                     ) {
+                        if (readerSceneChrome) {
+                            // 2.5.5.8 场景主题顶栏按设计稿精简：编辑 / 护眼 / 历史版本收进这里，入口不丢。
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.edit), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; if (note != null) onEdit() })
+                            DropdownMenuItem(text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
+                                menuExpanded = false
+                                viewModel.toggleEyeProtection()
+                                Toast.makeText(context, context.getString(if (!eyeProtection) R.string.eye_protection_on else R.string.eye_protection_off), Toast.LENGTH_SHORT).show()
+                            })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.history_cd), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
+                                menuExpanded = false
+                                scope.launch {
+                                    revisions = viewModel.noteRevisions(noteId)
+                                    showHistoryDialog = true
+                                }
+                            })
+                        }
                         DropdownMenuItem(text = { ThemeText(tr(R.string.search), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
                             menuExpanded = false
                             searchOpen = true
@@ -1700,6 +1791,24 @@ fun PreviewScreen(
                         })
                         DropdownMenuItem(text = { ThemeText(tr(R.string.delete_this_letter), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
                     }
+                }
+            }
+            // 2.5.5.8 圣诞阅读页：标题与日期落在深绿框带中央（设计稿「致未来的自己 / 12月24日」），纸面上不再重复。
+            if (christmasBand && current != null && current.title.isNotBlank()) {
+                Column(Modifier.fillMaxWidth().padding(start = 64.dp, end = 64.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        current.title,
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = FontFamily.Serif, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                        color = readerScenePalette.accent,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        com.zilo1002.cangxia.util.formatDate(current.createdAt),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = readerScenePalette.effectiveBackdropInk,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
             if (searchOpen) {
@@ -1914,11 +2023,11 @@ fun PreviewScreen(
                 // 2.5.5.4: B/D 全局主题阅读页场景条（D顶部落日横幅、B夜海岸条）——仅默认纸普通阅读、非照片非模板时出现。
                 if (scenePaperColors != null && !hasPhoto && current.templateId.isNullOrEmpty()) {
                     val scenePalette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
-                    when {
-                        scenePalette.isLighthouseLetter -> com.zilo1002.cangxia.ui.theme.LighthouseReadingCoast()
-                        scenePalette.isSunsetPostbox -> com.zilo1002.cangxia.ui.theme.SunsetReadingBanner()
+                    // 2.5.5.8 灯塔海景按设计稿挪到正文之后（见下方收尾），顶部只留落日横幅。
+                    if (scenePalette.isSunsetPostbox) {
+                        com.zilo1002.cangxia.ui.theme.SunsetReadingBanner()
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
                 // 2.5.5.5 圣诞最终组合版阅读页：圣诞树邮票 + 邮戳（效果图阅读页纸面右上）。仅默认纸普通阅读。
                 if (globalPaperColors != null && com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.isChristmasB && !hasPhoto && current.templateId.isNullOrEmpty()) {
@@ -2001,6 +2110,34 @@ fun PreviewScreen(
                     }
                 } else {
                 plainContent(true)
+                }
+                // 2.5.5.8 三套场景主题的阅读收尾（仅默认纸普通阅读、非照片非模板）：
+                // 灯塔——灯塔海景 + 珊瑚左/薄荷右圆钮与「页 / 总页」（按一屏翻动）；落日——细线橄榄枝；圣诞——松枝红果压纸边的大蝴蝶结。
+                if (readerSceneChrome && (scenePaperColors != null || globalPaperColors != null) && current.templateId.isNullOrEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    when {
+                        readerScenePalette.isLighthouseLetter -> {
+                            com.zilo1002.cangxia.ui.theme.LighthouseReadingCoast()
+                            val screen = viewportHeight.coerceAtLeast(1)
+                            val screens = ((scrollState.maxValue + screen - 1) / screen + 1).coerceAtLeast(1)
+                            val screenNow = (if (scrollState.value >= scrollState.maxValue) screens else scrollState.value / screen + 1).coerceIn(1, screens)
+                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFE77E72))
+                                        .clickable { scope.launch { scrollState.animateScrollTo((scrollState.value - screen).coerceAtLeast(0)) } },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Default.KeyboardArrowLeft, contentDescription = tr(R.string.reader_prev_screen), tint = Color.White) }
+                                Text("$screenNow / $screens", color = hintColor, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f))
+                                Box(
+                                    Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(com.zilo1002.cangxia.ui.theme.LighthouseMint)
+                                        .clickable { scope.launch { scrollState.animateScrollTo((scrollState.value + screen).coerceAtMost(scrollState.maxValue)) } },
+                                    contentAlignment = Alignment.Center,
+                                ) { Icon(Icons.Default.KeyboardArrowRight, contentDescription = tr(R.string.reader_next_screen), tint = Color(0xFF0E1A37)) }
+                            }
+                        }
+                        readerScenePalette.isSunsetPostbox -> com.zilo1002.cangxia.ui.theme.SunsetReadingFooter()
+                        readerScenePalette.isChristmasB -> com.zilo1002.cangxia.ui.theme.ChristmasPaperEdge()
+                    }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
                 Spacer(Modifier.navigationBarsPadding())

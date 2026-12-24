@@ -191,17 +191,15 @@ internal fun EditorToolButton(
                 .border(2.5.dp, NeoOutline, RoundedCornerShape(2.dp))
                 .alpha(if (enabled) 1f else .4f)
             palette.isLighthouseLetter -> Modifier
-                // 2.5.5.4 深海灯塔信编辑键帽：板岩蓝面、珊瑚描边，选中珊瑚面配深字（图为深底栏四图标薄荷/奶油，选中以图珊瑚为准）。
+                // 2.5.5.8 按设计稿底栏是托盘上的细线图标，不再垫板岩蓝键帽；选中仍垫珊瑚面配深字。
                 .graphicsLayer { translationY = if (isPressed) 2.dp.toPx() else 0f }
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (active) palette.accent else palette.paper)
-                .border(1.4.dp, if (active) palette.accent else palette.accentDark, RoundedCornerShape(14.dp))
+                .background(if (active) palette.accent else Color.Transparent)
             palette.isSunsetPostbox -> Modifier
-                // 2.5.5.4 落日邮筒编辑键帽：奶油白面、焦橙描边，选中焦橙面白图标（效果图大Save同源）。
+                // 2.5.5.8 按设计稿奶油底栏上是酒红棕细线图标，不再垫键帽；选中垫焦橙面白图标。
                 .graphicsLayer { translationY = if (isPressed) 2.dp.toPx() else 0f }
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (active) palette.accent else Color(0xFFFFFBEF))
-                .border(1.4.dp, if (active) palette.accent else palette.border, RoundedCornerShape(14.dp))
+                .background(if (active) palette.accent else Color.Transparent)
             palette.isChristmasB -> Modifier
                 // 2.5.2.8 圣诞夜雪松金: 效果图是深松绿托盘上的金色细图标——常态无底，选中垫奶油金浅底，
                 // 按下沉 2dp + 金描边（不做键帽块，避免盖住托盘的金线图标）。
@@ -398,6 +396,117 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
                 drawGlyph(outline, outline, dx, dy)
             }
             drawGlyph(ink, detail, 0f, 0f)
+        }
+    }
+}
+
+
+/** 2.5.5.8 三套场景主题编辑底栏「设计稿那几样」的专用细线字形（与 16 个 C+E 工具字形分开）。 */
+internal enum class SceneToolGlyph { AA, IMAGE, SMILE, PALETTE, LIST, BELL, STAR, BAUBLE, HOLLY, GIFT }
+
+/** 2.5.5.8 场景底栏前排工具：等宽格里一个细线字形（夜雪松金下面再带一行小字）。 */
+@Composable
+internal fun SceneLeadToolButton(glyph: SceneToolGlyph, label: String, ink: Color, detail: Color, showLabel: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .semantics { contentDescription = label }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = if (showLabel) 4.dp else 8.dp),
+    ) {
+        Canvas(Modifier.size(if (showLabel) 24.dp else 26.dp)) {
+            val s = minOf(size.width, size.height)
+            fun p(x: Float, y: Float) = Offset(size.width * x, size.height * y)
+            val lw = s * .075f
+            val stroke = Stroke(lw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float, c: Color = ink) = drawLine(c, p(x1, y1), p(x2, y2), lw, cap = StrokeCap.Round)
+            when (glyph) {
+                SceneToolGlyph.AA -> {
+                    // 大 A + 小 a
+                    line(.08f, .82f, .32f, .18f); line(.32f, .18f, .56f, .82f); line(.17f, .58f, .47f, .58f)
+                    drawCircle(ink, s * .13f, p(.76f, .66f), style = stroke)
+                    line(.89f, .50f, .89f, .82f)
+                }
+                SceneToolGlyph.IMAGE -> {
+                    drawRoundRect(ink, p(.12f, .18f), Size(size.width * .76f, size.height * .64f), CornerRadius(s * .08f, s * .08f), style = stroke)
+                    drawCircle(ink, s * .07f, p(.66f, .36f), style = stroke)
+                    val m = Path().apply { moveTo(p(.18f, .76f).x, p(.18f, .76f).y); lineTo(p(.40f, .50f).x, p(.40f, .50f).y); lineTo(p(.56f, .66f).x, p(.56f, .66f).y); lineTo(p(.68f, .54f).x, p(.68f, .54f).y); lineTo(p(.84f, .76f).x, p(.84f, .76f).y) }
+                    drawPath(m, ink, style = stroke)
+                }
+                SceneToolGlyph.SMILE -> {
+                    drawCircle(ink, s * .38f, p(.5f, .5f), style = stroke)
+                    drawCircle(ink, s * .045f, p(.37f, .42f)); drawCircle(ink, s * .045f, p(.63f, .42f))
+                    drawArc(ink, 20f, 140f, false, p(.32f, .40f), Size(size.width * .36f, size.height * .30f), style = stroke)
+                }
+                SceneToolGlyph.PALETTE -> {
+                    val pal = Path().apply {
+                        moveTo(p(.50f, .12f).x, p(.50f, .12f).y)
+                        cubicTo(p(.86f, .12f).x, p(.86f, .12f).y, p(.94f, .46f).x, p(.94f, .46f).y, p(.80f, .60f).x, p(.80f, .60f).y)
+                        cubicTo(p(.70f, .70f).x, p(.70f, .70f).y, p(.56f, .62f).x, p(.56f, .62f).y, p(.56f, .76f).x, p(.56f, .76f).y)
+                        cubicTo(p(.56f, .90f).x, p(.56f, .90f).y, p(.40f, .90f).x, p(.40f, .90f).y, p(.30f, .84f).x, p(.30f, .84f).y)
+                        cubicTo(p(.08f, .72f).x, p(.08f, .72f).y, p(.06f, .12f).x, p(.06f, .12f).y, p(.50f, .12f).x, p(.50f, .12f).y)
+                        close()
+                    }
+                    drawPath(pal, ink)
+                    val hole = Color.Black.copy(alpha = .35f)
+                    drawCircle(hole, s * .065f, p(.32f, .38f)); drawCircle(hole, s * .065f, p(.52f, .28f))
+                    drawCircle(hole, s * .065f, p(.72f, .38f)); drawCircle(hole, s * .065f, p(.30f, .60f))
+                }
+                SceneToolGlyph.LIST -> {
+                    drawCircle(ink, s * .05f, p(.20f, .28f)); line(.36f, .28f, .86f, .28f)
+                    drawCircle(ink, s * .05f, p(.20f, .50f)); line(.36f, .50f, .86f, .50f)
+                    drawCircle(ink, s * .05f, p(.20f, .72f)); line(.36f, .72f, .86f, .72f)
+                }
+                SceneToolGlyph.BELL -> {
+                    val b = Path().apply {
+                        moveTo(p(.22f, .72f).x, p(.22f, .72f).y)
+                        cubicTo(p(.30f, .62f).x, p(.30f, .62f).y, p(.26f, .24f).x, p(.26f, .24f).y, p(.50f, .22f).x, p(.50f, .22f).y)
+                        cubicTo(p(.74f, .24f).x, p(.74f, .24f).y, p(.70f, .62f).x, p(.70f, .62f).y, p(.78f, .72f).x, p(.78f, .72f).y)
+                        close()
+                    }
+                    drawPath(b, detail, style = stroke)
+                    drawCircle(detail, s * .06f, p(.50f, .82f), style = stroke)
+                    line(.50f, .12f, .50f, .22f, detail)
+                }
+                SceneToolGlyph.STAR -> {
+                    val st = Path().apply {
+                        for (i in 0 until 10) {
+                            val ang = -Math.PI / 2 + i * Math.PI / 5
+                            val rad = if (i % 2 == 0) s * .40f else s * .17f
+                            val x = size.width / 2 + Math.cos(ang).toFloat() * rad; val y = size.height * .54f + Math.sin(ang).toFloat() * rad
+                            if (i == 0) moveTo(x, y) else lineTo(x, y)
+                        }
+                        close()
+                    }
+                    drawPath(st, detail, style = stroke)
+                }
+                SceneToolGlyph.BAUBLE -> {
+                    drawCircle(detail, s * .30f, p(.5f, .60f), style = stroke)
+                    drawRect(detail, p(.42f, .22f), Size(size.width * .16f, size.height * .09f), style = stroke)
+                    drawCircle(detail, s * .05f, p(.5f, .14f), style = stroke)
+                    drawArc(detail, 200f, 140f, false, p(.24f, .48f), Size(size.width * .52f, size.height * .22f), style = stroke)
+                }
+                SceneToolGlyph.HOLLY -> {
+                    for ((cx, rot) in listOf(.34f to -35f, .66f to 35f)) {
+                        withTransform({ rotate(rot, p(cx, .48f)) }) {
+                            drawOval(detail, p(cx - .12f, .26f), Size(size.width * .24f, size.height * .44f), style = stroke)
+                            line(cx, .30f, cx, .66f, detail)
+                        }
+                    }
+                    drawCircle(detail, s * .07f, p(.44f, .78f)); drawCircle(detail, s * .07f, p(.58f, .80f)); drawCircle(detail, s * .07f, p(.51f, .68f))
+                }
+                SceneToolGlyph.GIFT -> {
+                    drawRect(detail, p(.16f, .44f), Size(size.width * .68f, size.height * .42f), style = stroke)
+                    drawRect(detail, p(.10f, .30f), Size(size.width * .80f, size.height * .14f), style = stroke)
+                    line(.50f, .30f, .50f, .86f, detail)
+                    drawArc(detail, 180f, 200f, false, p(.30f, .14f), Size(size.width * .22f, size.height * .18f), style = stroke)
+                    drawArc(detail, 160f, 200f, false, p(.48f, .14f), Size(size.width * .22f, size.height * .18f), style = stroke)
+                }
+            }
+        }
+        if (showLabel) {
+            Spacer(Modifier.height(2.dp))
+            ThemeText(text = label, fontSize = 11.sp, color = ink, maxLines = 1)
         }
     }
 }

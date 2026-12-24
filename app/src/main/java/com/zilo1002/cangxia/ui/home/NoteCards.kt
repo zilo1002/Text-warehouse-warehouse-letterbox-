@@ -74,6 +74,10 @@ import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
 import com.zilo1002.cangxia.ui.theme.sceneCardTape
+import com.zilo1002.cangxia.ui.theme.sceneCardArt
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.photo.cardPhoto
 import com.zilo1002.cangxia.ui.photo.rememberCardPhoto
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
@@ -224,7 +228,10 @@ internal fun NoteCard(
     val colors = homeCardColors(palette, note.backgroundKey, noteSurfaceColor, paperTextColor, note.fontColorHex, photo?.palette?.text)
     // 2.4.9.7 方案 A: 纸笺极简 + plain paper -> borderless list row (title + date, one-line summary, thin divider). Own-colour / photo letters keep their card look.
     val paperMinimalRow = palette.isPaperMinimal && colors.plainThemed
-    val surface = colors.surface
+    // 2.5.5.8 三套场景主题：主题卡面（普通纸、无照片）才画专用小图/斜纹，落日邮筒三色轮换卡面。
+    val sceneArt = colors.plainThemed && photo == null &&
+        (palette.isLighthouseLetter || palette.isSunsetPostbox || palette.isChristmasB)
+    val surface = if (sceneArt && palette.isSunsetPostbox) com.zilo1002.cangxia.ui.theme.sunsetCardSurface(note.id) else colors.surface
     // 2.5.1.5 outline ground: what is actually visible behind this card's theme lettering — the
     // card fill composited over the home backdrop (+ user picture at its transparency). Null
     // off the themed path, where the letter's own paper/photo keeps governing its text.
@@ -258,14 +265,16 @@ internal fun NoteCard(
             .clip(shape)
             .background(surface)
             .cardPhoto(photo)
-            .themeCardStripe(style.stripe)
+            .then(if (sceneArt && palette.isLighthouseLetter) Modifier else Modifier.themeCardStripe(style.stripe))
+            .then(if (sceneArt) Modifier.sceneCardArt(palette, note.id) else Modifier)
             .globalThemeCardOverlay(palette, note.importance, note.pinnedAt > 0)
             .sceneCardTape(palette)
             .then(if (paperMinimalRow && !isSelected) Modifier else Modifier.border(if (isSelected && palette.isPlushStarBlue) 3.dp else if (isSelected) 2.dp else 1.dp, if (isSelected && palette.isPlushStarBlue) PlushEarPink else if (isSelected) CangxiaAccent else style.edge ?: CangxiaBorder, shape))
             .importanceSwipe(enabled = !isSelected) { importanceDialog = true }
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = if (paperMinimalRow) 4.dp else 16.dp, vertical = if (paperMinimalRow) 14.dp else 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (paperMinimalRow) 4.dp else 16.dp, vertical = if (paperMinimalRow) 14.dp else 16.dp)
+            .then(if (sceneArt) Modifier.padding(start = com.zilo1002.cangxia.ui.theme.sceneCardArtStartDp(palette).dp, end = com.zilo1002.cangxia.ui.theme.sceneCardArtEndDp(palette).dp) else Modifier)) {
         if (paperMinimalRow) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (titleText.isNotEmpty()) {
@@ -304,6 +313,8 @@ internal fun NoteCard(
                     fontSize = 20.sp,
                 )
             }
+            // 2.5.5.8 深海灯塔信卡片星标：薄荷描边空心，重要时珊瑚实心（只占顶行右侧，不加高）。
+            if (sceneArt && palette.isLighthouseLetter) com.zilo1002.cangxia.ui.theme.LighthouseCardStar(note.importance > 0, Modifier.padding(start = 6.dp))
         }
         if (titleText.isNotEmpty()) Spacer(modifier = Modifier.height(4.dp))
         if (titleText.isNotEmpty()) Text(
@@ -311,7 +322,8 @@ internal fun NoteCard(
             style = MaterialTheme.typography.titleMedium,
             fontFamily = readingFamily,
             fontWeight = if (readingWeight == FontWeight.Normal) FontWeight.SemiBold else readingWeight,
-            color = contentTextColor,
+            // 2.5.5.8 夜雪松金卡片标题酒红（设计稿）；自定字色的信仍按自己的字色。
+            color = if (sceneArt && palette.isChristmasB && note.fontColorHex.equals("#1F1E1D", ignoreCase = true)) com.zilo1002.cangxia.ui.theme.ChristmasWineInk else contentTextColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

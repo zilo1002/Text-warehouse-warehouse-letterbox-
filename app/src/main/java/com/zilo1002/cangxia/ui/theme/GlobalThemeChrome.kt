@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -476,15 +477,16 @@ private fun DrawScope.drawGiftShape(cx: Float, cy: Float, s: Float, gold: Color)
         drawRect(Color.Black.copy(alpha = .2f), Offset(cx - s * .42f, cy - s * .22f), Size(s * .84f, s * .18f))
     }
     val boxBrush = Brush.verticalGradient(
-        listOf(Color(0xFFB53A4D), Color(0xFF8E2434), Color(0xFF7A1E2D)),
+        // 2.5.5.8 设计稿右下礼物是牛皮奶油盒配红丝带（不是红盒金带）。
+        listOf(Color(0xFFF0DDB4), Color(0xFFDDBF86), Color(0xFFC9A46A)),
         startY = cy - s * .08f, endY = cy + s * .48f,
     )
     val lidBrush = Brush.verticalGradient(
-        listOf(Color(0xFFC0455A), Color(0xFFA52B3E)),
+        listOf(Color(0xFFF5E6C4), Color(0xFFE3C892)),
         startY = cy - s * .22f, endY = cy - s * .04f,
     )
     val ribbonBrush = Brush.horizontalGradient(
-        listOf(gold.lightened(.25f), gold, gold.shaded(.8f)),
+        listOf(ChristmasBerry.lightened(.25f), ChristmasBerry, ChristmasBerry.shaded(.8f)),
         startX = cx - s * .42f, endX = cx + s * .42f,
     )
     drawRect(boxBrush, Offset(cx - s * .36f, cy - s * .08f), Size(s * .72f, s * .56f))
@@ -493,7 +495,7 @@ private fun DrawScope.drawGiftShape(cx: Float, cy: Float, s: Float, gold: Color)
     drawRect(ribbonBrush, Offset(cx - s * .42f, cy + s * .10f), Size(s * .84f, s * .08f))
     drawRect(Color.White.copy(alpha = .16f), Offset(cx - s * .36f, cy - s * .08f), Size(s * .18f, s * .56f))
     drawRect(Color.White.copy(alpha = .2f), Offset(cx - s * .42f, cy - s * .22f), Size(s * .84f, s * .04f))
-    drawBowShape(cx, cy - s * .30f, s * .22f, gold)
+    drawBowShape(cx, cy - s * .30f, s * .22f, ChristmasBerry)
 }
 
 private fun DrawScope.drawMiniLighthouse(cx: Float, baseY: Float, h: Float, cream: Color, coral: Color) {
@@ -522,7 +524,8 @@ private fun DrawScope.drawMiniLighthouse(cx: Float, baseY: Float, h: Float, crea
  */
 @Composable
 fun SceneEditorDecoration(palette: CangxiaPaletteOption, modifier: Modifier = Modifier) {
-    if (!palette.isLighthouseLetter && !palette.isSunsetPostbox && !palette.isChristmasB) return
+    // 2.5.5.8 深海灯塔信编辑页按设计稿是素净深底横线纸，不再画星点/海岸/小灯塔。
+    if (!palette.isSunsetPostbox && !palette.isChristmasB) return
     Canvas(modifier) {
         val w = size.width; val h = size.height
         fun pp(x: Float, y: Float) = Offset(w * x, h * y)
@@ -579,80 +582,124 @@ fun SceneEditorDecoration(palette: CangxiaPaletteOption, modifier: Modifier = Mo
             drawCircle(ChristmasBerry, 2.8.dp.toPx(), Offset(w * .12f, h - 13.dp.toPx()))
             // 右下前景：红丝带礼物压住纸面右下角。
             drawGiftShape(w * .905f, h - 26.dp.toPx(), 46.dp.toPx(), gold)
-        } else if (palette.isLighthouseLetter) {
-            val cream = palette.ink; val coral = palette.accent
-            val stars = listOf(.08f to .05f, .22f to .09f, .45f to .04f, .68f to .08f, .88f to .05f, .55f to .12f, .15f to .16f, .80f to .15f)
-            for ((sx, sy) in stars) drawFourPointStar(w * sx, h * sy, 5.dp.toPx(), cream.copy(alpha = .8f))
-            // 底部海岸波纹两道
-            for (row in 0..1) {
-                val baseY = h - (18f + row * 14f).dp.toPx()
-                val path = Path().apply {
-                    moveTo(0f, baseY)
-                    var x = 0f; var up = true
-                    while (x < w) { x += w * .06f; val y = baseY + if (up) -4.dp.toPx() else 4.dp.toPx(); lineTo(minOf(x, w), y); up = !up }
-                    lineTo(w, h); lineTo(0f, h); close()
-                }
-                drawPath(path, palette.paper.copy(alpha = .55f + row * .18f), style = Fill)
+        } else if (palette.isSunsetPostbox) {
+            // 2.5.5.8 按设计稿：编辑纸面只在左下有一枝枝叶配淡粉丘影，不画落日、不铺满三层山丘（不遮正文）。
+            val hill = Path().apply {
+                moveTo(0f, h)
+                lineTo(0f, h - 70.dp.toPx())
+                cubicTo(w * .18f, h - 96.dp.toPx(), w * .38f, h - 52.dp.toPx(), w * .62f, h - 40.dp.toPx())
+                cubicTo(w * .80f, h - 30.dp.toPx(), w * .92f, h - 22.dp.toPx(), w, h - 18.dp.toPx())
+                lineTo(w, h); close()
             }
-            drawMiniLighthouse(w * .10f, h - 24.dp.toPx(), 64.dp.toPx(), cream, coral)
-        } else {
-            // 落日
-            drawCircle(Color(0xFFF3B04E), 26.dp.toPx(), pp(.82f, .10f))
-            drawCircle(Color(0xFFF7C489).copy(alpha = .55f), 40.dp.toPx(), pp(.82f, .10f))
-            // 三层山丘（底部）
-            val hills = listOf(
-                Triple(.30f, 54.dp.toPx(), Color(0xFFF3C98E)),
-                Triple(.55f, 72.dp.toPx(), Color(0xFFE8A567)),
-                Triple(.78f, 90.dp.toPx(), Color(0xFFD98A4E)),
-            )
-            for ((cxF, hh, col) in hills) {
-                val path = Path().apply {
-                    moveTo(0f, h)
-                    cubicTo(w * .18f, h - hh * 1.35f, w * .34f, h - hh * .45f, w * cxF, h - hh)
-                    cubicTo(w * .70f, h - hh * 1.55f, w * .86f, h - hh * .5f, w, h - hh * .8f)
-                    lineTo(w, h); close()
-                }
-                drawPath(path, col.copy(alpha = .85f), style = Fill)
+            drawPath(hill, Brush.verticalGradient(listOf(Color(0xFFF2B9A4).copy(alpha = 0f), Color(0xFFF2B9A4).copy(alpha = .42f)), startY = h - 96.dp.toPx(), endY = h))
+            val hill2 = Path().apply {
+                moveTo(0f, h); lineTo(0f, h - 34.dp.toPx())
+                cubicTo(w * .22f, h - 48.dp.toPx(), w * .40f, h - 20.dp.toPx(), w * .58f, h - 16.dp.toPx())
+                lineTo(w * .58f, h); close()
             }
-            // 左下橄榄枝：弧茎 + 两侧叶
-            val stem = Path().apply {
-                moveTo(w * .05f, h - 26.dp.toPx())
-                quadraticTo(w * .10f, h - 58.dp.toPx(), w * .16f, h - 66.dp.toPx())
-            }
-            drawPath(stem, SunsetOlive, style = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            for (i in 0..3) {
-                val t = i / 3f
-                val bx = w * (.06f + .09f * t); val by = h - (34f + 28f * t).dp.toPx()
-                drawOval(SunsetOlive.copy(alpha = .9f), Offset(bx - 13.dp.toPx(), by - 4.dp.toPx()), Size(20.dp.toPx(), 8.dp.toPx()))
-                drawOval(SunsetOlive.copy(alpha = .9f), Offset(bx + 2.dp.toPx(), by - 10.dp.toPx()), Size(20.dp.toPx(), 8.dp.toPx()))
-            }
+            drawPath(hill2, Color(0xFFE9A58C).copy(alpha = .30f))
+            drawLeafSprig(w * .07f, h - 14.dp.toPx(), 92.dp.toPx(), Color(0xFFC98A5A), -8f)
+            drawLeafSprig(w * .15f, h - 10.dp.toPx(), 60.dp.toPx(), Color(0xFFB77A4C).copy(alpha = .85f), 14f)
         }
     }
 }
 
-/** 2.5.5.4 深海灯塔信阅读页底部海岸条（效果图阅读页下缘夜海+灯塔）。约90dp。 */
+/** 2.5.5.8 枝叶一枝：竖弧茎 + 交替尖叶（落日邮筒编辑页左下、卡片小插图、阅读页收尾共用）。 */
+private fun DrawScope.drawLeafSprig(baseX: Float, baseY: Float, len: Float, color: Color, tiltDeg: Float = 0f) {
+    withTransform({ rotate(tiltDeg, Offset(baseX, baseY)) }) {
+        val tipY = baseY - len
+        val stem = Path().apply { moveTo(baseX, baseY); quadraticTo(baseX + len * .10f, baseY - len * .5f, baseX + len * .02f, tipY) }
+        drawPath(stem, color, style = Stroke(len * .025f + 1f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        for (i in 0 until 6) {
+            val t = .18f + i * .14f
+            val y = baseY - len * t
+            val x = baseX + len * .10f * 4f * t * (1f - t) * .9f
+            val side = if (i % 2 == 0) -1f else 1f
+            val leafL = len * (.30f - i * .025f)
+            val leaf = Path().apply {
+                moveTo(x, y)
+                quadraticTo(x + side * leafL * .55f, y - leafL * .05f, x + side * leafL, y - leafL * .45f)
+                quadraticTo(x + side * leafL * .35f, y - leafL * .45f, x, y)
+                close()
+            }
+            drawPath(leaf, color, style = Fill)
+        }
+        val tip = Path().apply {
+            moveTo(baseX + len * .02f, tipY)
+            quadraticTo(baseX - len * .06f, tipY + len * .10f, baseX + len * .02f, tipY + len * .18f)
+            quadraticTo(baseX + len * .09f, tipY + len * .10f, baseX + len * .02f, tipY)
+            close()
+        }
+        drawPath(tip, color, style = Fill)
+    }
+}
+
+/**
+ * 2.5.5.8 深海灯塔信阅读页底部灯塔海景（设计稿阅读页下缘）：上缘透明接纸面深蓝，海平线微光，
+ * 右侧礁岬上一座亮灯的小灯塔（光晕 + 向左光束 + 海面倒影光斑），左侧零星星点。约 120dp，放在正文之后。
+ */
 @Composable
 fun LighthouseReadingCoast(modifier: Modifier = Modifier) {
-    Canvas(modifier.fillMaxWidth().height(90.dp)) {
+    Canvas(modifier.fillMaxWidth().height(120.dp)) {
         val w = size.width; val h = size.height
-        drawRect(Color(0xFF0E1A37), Offset(0f, 0f), Size(w, h))
-        val sea = Path().apply {
-            moveTo(0f, h * .55f)
-            cubicTo(w * .25f, h * .30f, w * .45f, h * .70f, w * .65f, h * .48f)
-            cubicTo(w * .82f, h * .32f, w * .92f, h * .58f, w, h * .52f)
-            lineTo(w, h); lineTo(0f, h); close()
+        val horizon = h * .58f
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF16264A).copy(alpha = .85f)), startY = 0f, endY = horizon),
+            Offset(0f, 0f), Size(w, horizon),
+        )
+        drawRect(Color(0xFF0B1630), Offset(0f, horizon), Size(w, h - horizon))
+        drawRect(
+            Brush.verticalGradient(listOf(Color(0xFFF3D488).copy(alpha = .22f), Color.Transparent), startY = horizon - 2.dp.toPx(), endY = horizon + 16.dp.toPx()),
+            Offset(0f, horizon - 2.dp.toPx()), Size(w, 18.dp.toPx()),
+        )
+        for ((sx, sy) in listOf(.08f to .14f, .22f to .30f, .40f to .10f, .55f to .26f)) {
+            drawFourPointStar(w * sx, h * sy, 3.dp.toPx(), Color(0xFFF5E9CB).copy(alpha = .7f))
         }
-        drawPath(sea, Color(0xFF1B2C52), style = Fill)
-        for (sx in listOf(.12f, .30f, .55f, .78f, .92f)) drawFourPointStar(w * sx, h * .18f, 4.dp.toPx(), Color(0xFFF5E9CB).copy(alpha = .85f))
-        drawMiniLighthouse(w * .18f, h * .78f, 56.dp.toPx(), Color(0xFFF5E9CB), Color(0xFFE77E72))
-        // 光束
-        val beam = Path().apply {
-            moveTo(w * .18f, h * .20f); lineTo(w * .52f, h * .34f); lineTo(w * .52f, h * .52f); close()
+        // 礁岬
+        val rock = Path().apply {
+            moveTo(w * .62f, horizon + 4.dp.toPx())
+            cubicTo(w * .72f, horizon - 14.dp.toPx(), w * .80f, horizon - 26.dp.toPx(), w * .88f, horizon - 24.dp.toPx())
+            cubicTo(w * .94f, horizon - 22.dp.toPx(), w * .98f, horizon - 10.dp.toPx(), w, horizon - 8.dp.toPx())
+            lineTo(w, horizon + 10.dp.toPx()); lineTo(w * .62f, horizon + 10.dp.toPx()); close()
         }
-        drawPath(beam, Color(0xFFFFE9A8).copy(alpha = .35f), style = Fill)
-        // 右侧小屋暖窗
-        drawRect(Color(0xFFF5E9CB), Offset(w * .82f, h * .58f), Size(30.dp.toPx(), 20.dp.toPx()))
-        drawRect(Color(0xFFFFC978), Offset(w * .82f + 9.dp.toPx(), h * .58f + 7.dp.toPx()), Size(12.dp.toPx(), 10.dp.toPx()))
+        drawPath(rock, Color(0xFF070F22))
+        val lx = w * .86f
+        val baseY = horizon - 22.dp.toPx()
+        val lampY = baseY - 46.dp.toPx()
+        // 光束（向左）与光晕
+        val beam = Path().apply { moveTo(lx, lampY); lineTo(w * .40f, lampY - 18.dp.toPx()); lineTo(w * .40f, lampY + 12.dp.toPx()); close() }
+        drawPath(beam, Brush.horizontalGradient(listOf(Color(0xFFFFE9A8).copy(alpha = 0f), Color(0xFFFFE9A8).copy(alpha = .30f)), startX = w * .40f, endX = lx))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A8).copy(alpha = .55f), Color.Transparent), center = Offset(lx, lampY), radius = 26.dp.toPx()), 26.dp.toPx(), Offset(lx, lampY))
+        drawMiniLighthouse(lx, baseY, 46.dp.toPx(), Color(0xFFF5E9CB), Color(0xFFE77E72))
+        // 海面倒影光斑 + 波光
+        var ry = horizon + 14.dp.toPx(); var i = 0
+        while (ry < h - 4.dp.toPx()) {
+            val half = (14f - i * 2f).coerceAtLeast(4f).dp.toPx()
+            drawLine(Color(0xFFF3D488).copy(alpha = .55f - i * .07f), Offset(lx - half, ry), Offset(lx + half, ry), 2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+            ry += 8.dp.toPx(); i++
+        }
+        for (k in 0..5) {
+            val yy = horizon + (12f + k * 7f).dp.toPx()
+            val xx = w * (.08f + (k * 37 % 50) / 100f)
+            drawLine(Color(0xFFA9BBDD).copy(alpha = .28f), Offset(xx, yy), Offset(xx + 26.dp.toPx(), yy), 1.2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/** 2.5.5.8 深海灯塔信阅读页标题下的小灯塔发光分隔线（设计稿：细线中央一座亮灯小灯塔）。 */
+@Composable
+fun LighthouseTitleDivider(modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(30.dp)) {
+        val w = size.width; val h = size.height
+        val cy = h * .78f
+        val line = Color(0xFFA9BBDD).copy(alpha = .45f)
+        drawLine(line, Offset(0f, cy), Offset(w * .5f - 22.dp.toPx(), cy), 1.dp.toPx())
+        drawLine(line, Offset(w * .5f + 22.dp.toPx(), cy), Offset(w, cy), 1.dp.toPx())
+        val lampY = cy - 15.dp.toPx()
+        drawLine(Color(0xFFFFE9A8).copy(alpha = .35f), Offset(w * .5f - 36.dp.toPx(), lampY + 3.dp.toPx()), Offset(w * .5f, lampY), 1.4.dp.toPx())
+        drawLine(Color(0xFFFFE9A8).copy(alpha = .35f), Offset(w * .5f + 36.dp.toPx(), lampY + 3.dp.toPx()), Offset(w * .5f, lampY), 1.4.dp.toPx())
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE9A8).copy(alpha = .6f), Color.Transparent), center = Offset(w * .5f, lampY), radius = 14.dp.toPx()), 14.dp.toPx(), Offset(w * .5f, lampY))
+        drawMiniLighthouse(w * .5f, cy, 18.dp.toPx(), Color(0xFFF5E9CB), Color(0xFFE77E72))
     }
 }
 
@@ -662,11 +709,14 @@ fun SunsetReadingBanner(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(110.dp)) {
         val w = size.width; val h = size.height
         drawRect(Color(0xFFF9D9A0), Offset(0f, 0f), Size(w, h))
-        drawCircle(Color(0xFFF6B84E), 30.dp.toPx(), Offset(w * .30f, h * .52f))
-        drawCircle(Color(0xFFF9E3B0).copy(alpha = .7f), 46.dp.toPx(), Offset(w * .30f, h * .52f))
+        // 2.5.5.8 设计稿横幅：落日居中、粉色晚霞，小屋与柏树在右。
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFF6C9A8), Color(0xFFF9D9A0)), startY = 0f, endY = h * .6f), Offset(0f, 0f), Size(w, h * .6f))
+        drawCircle(Color(0xFFF9E3B0).copy(alpha = .7f), 46.dp.toPx(), Offset(w * .50f, h * .60f))
+        drawCircle(Color(0xFFFBD679), 30.dp.toPx(), Offset(w * .50f, h * .60f))
         // 云
-        drawOval(Color.White.copy(alpha = .75f), Offset(w * .62f, h * .18f), Size(70.dp.toPx(), 16.dp.toPx()))
-        drawOval(Color.White.copy(alpha = .6f), Offset(w * .10f, h * .24f), Size(54.dp.toPx(), 13.dp.toPx()))
+        drawOval(Color(0xFFEFA9A0).copy(alpha = .75f), Offset(w * .64f, h * .16f), Size(76.dp.toPx(), 16.dp.toPx()))
+        drawOval(Color(0xFFEFA9A0).copy(alpha = .6f), Offset(w * .08f, h * .22f), Size(60.dp.toPx(), 13.dp.toPx()))
+        drawOval(Color(0xFFF4BFB2).copy(alpha = .6f), Offset(w * .30f, h * .10f), Size(44.dp.toPx(), 10.dp.toPx()))
         val hills = listOf(Color(0xFFF3C98E), Color(0xFFE8A567), Color(0xFFC97A3D))
         for ((i, col) in hills.withIndex()) {
             val baseY = h - (26f + i * 18f).dp.toPx()
@@ -709,66 +759,112 @@ fun ChristmasNavIcon(kind: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 2.5.5.5 圣诞阅读页邮票：圣诞树邮票 + 右侧邮戳圆环与波浪线（效果图阅读页纸面右上）。 */
+/**
+ * 2.5.5.8 圣诞阅读页邮票（设计稿纸面右上）：左边三道波浪邮戳线 + 压在邮票角上的圆形邮戳，
+ * 右边一枚微斜的圣诞树邮票叠在纸角（齿孔边、奶油底、金框、金星树）。
+ */
 @Composable
 fun ChristmasStamp(modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width = 70.dp, height = 56.dp)) {
+    Canvas(modifier.size(width = 112.dp, height = 70.dp)) {
         val w = size.width; val h = size.height
         val gold = Color(0xFFD9A83C)
-        val green = Color(0xFF1E4D3B)
-        val cream = Color(0xFFFFF6E0)
-        // 2.5.5.6 邮票面：偏移落影 + 奶油渐变 + 齿孔点（比 2.5.5.5 的平整奶油面多一层纸感）。
-        val stampBrush = Brush.linearGradient(
-            listOf(Color(0xFFFFF6E0), Color(0xFFF3E2B8)),
-            start = Offset(2.dp.toPx(), 2.dp.toPx()), end = Offset(w * .62f, h),
-        )
-        drawRoundRect(Color.Black.copy(alpha = .18f), Offset(5.dp.toPx(), 6.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()))
-        drawRoundRect(stampBrush, Offset(2.dp.toPx(), 2.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()))
-        drawRoundRect(gold.copy(alpha = .65f), Offset(2.dp.toPx(), 2.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()), style = Stroke(1.2.dp.toPx()))
-        val perf = Color(0xFFD9CBA6).copy(alpha = .9f)
-        for (i in 1..6) {
-            val px = 2.dp.toPx() + (w * .62f - 4.dp.toPx()) * i / 7f
-            drawCircle(perf, 1.2.dp.toPx(), Offset(px, 4.5.dp.toPx()))
-            drawCircle(perf, 1.2.dp.toPx(), Offset(px, h - 4.5.dp.toPx()))
-        }
-        for (i in 1..4) {
-            val py = 2.dp.toPx() + (h - 4.dp.toPx()) * i / 5f
-            drawCircle(perf, 1.2.dp.toPx(), Offset(4.5.dp.toPx(), py))
-            drawCircle(perf, 1.2.dp.toPx(), Offset(2.dp.toPx() + w * .62f - 2.5.dp.toPx(), py))
-        }
-        // 圣诞树（三层三角 + 树干 + 金星）
-        val tx = w * .33f
-        val tiers = listOf(Triple(.30f, .34f, .30f), Triple(.36f, .50f, .48f), Triple(.42f, .66f, .66f))
-        for ((twF, topF, botF) in tiers) {
-            val t = Path().apply {
-                moveTo(tx, h * topF); lineTo(tx - w * twF * .5f, h * botF); lineTo(tx + w * twF * .5f, h * botF); close()
+        val post = Color(0xFF8F7D58).copy(alpha = .8f)
+        // 波浪邮戳线（在邮票左侧）
+        for (row in 0..2) {
+            val y0 = h * (.30f + row * .16f)
+            val wave = Path().apply {
+                moveTo(w * .02f, y0)
+                var x = w * .02f; var up = true
+                while (x < w * .50f) { val nx = minOf(x + w * .05f, w * .50f); quadraticTo((x + nx) / 2, y0 + if (up) -3.dp.toPx() else 3.dp.toPx(), nx, y0); x = nx; up = !up }
             }
-            // 2.5.5.6 树层：偏移深绿影 + 本色 + 左斜面高光线。
-            val treeShX = 1.5.dp.toPx(); val treeShY = 2.dp.toPx()
-            withTransform({ translate(treeShX, treeShY) }) {
-                drawPath(t, Color(0xFF0E3325).copy(alpha = .35f), style = Fill)
+            drawPath(wave, post, style = Stroke(1.3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        // 邮票（微斜，叠在纸角）
+        val sx = w * .54f; val sy = 4.dp.toPx(); val sw = w * .42f; val sh = h - 10.dp.toPx()
+        withTransform({ rotate(5f, Offset(sx + sw / 2, sy + sh / 2)) }) {
+            drawRect(Color.Black.copy(alpha = .18f), Offset(sx + 3.dp.toPx(), sy + 4.dp.toPx()), Size(sw, sh))
+            drawRect(Color(0xFFFFF6E0), Offset(sx, sy), Size(sw, sh))
+            val perf = Color(0xFFEFE3C8)
+            val pr = 2.2.dp.toPx()
+            var px = sx; while (px <= sx + sw) { drawCircle(perf, pr, Offset(px, sy)); drawCircle(perf, pr, Offset(px, sy + sh)); px += 6.dp.toPx() }
+            var py = sy; while (py <= sy + sh) { drawCircle(perf, pr, Offset(sx, py)); drawCircle(perf, pr, Offset(sx + sw, py)); py += 6.dp.toPx() }
+            val inset = 5.dp.toPx()
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF24503F), Color(0xFF14342A)), startY = sy + inset, endY = sy + sh - inset), Offset(sx + inset, sy + inset), Size(sw - inset * 2, sh - inset * 2))
+            drawRect(gold.copy(alpha = .8f), Offset(sx + inset, sy + inset), Size(sw - inset * 2, sh - inset * 2), style = Stroke(1.dp.toPx()))
+            val tx = sx + sw / 2
+            val tiers = listOf(Triple(.34f, .30f, .48f), Triple(.46f, .40f, .64f), Triple(.58f, .52f, .80f))
+            for ((twF, topF, botF) in tiers) {
+                val t = Path().apply {
+                    moveTo(tx, sy + sh * topF); lineTo(tx - sw * twF * .5f, sy + sh * botF); lineTo(tx + sw * twF * .5f, sy + sh * botF); close()
+                }
+                drawPath(t, Color(0xFF3E8A62))
+                drawLine(Color(0xFF6DB38A).copy(alpha = .5f), Offset(tx, sy + sh * topF), Offset(tx - sw * twF * .5f, sy + sh * botF), 1.dp.toPx())
             }
-            drawPath(t, green, style = Fill)
-            drawLine(Color(0xFF35785B).copy(alpha = .55f), Offset(tx, h * topF), Offset(tx - w * twF * .5f, h * botF), 1.dp.toPx())
+            drawRect(Color(0xFF7A4A21), Offset(tx - 2.dp.toPx(), sy + sh * .80f), Size(4.dp.toPx(), sh * .08f))
+            drawStar5Shape(tx, sy + sh * .25f, 4.dp.toPx(), gold)
+            drawCircle(ChristmasBerry, 1.8.dp.toPx(), Offset(tx - sw * .10f, sy + sh * .60f))
+            drawCircle(gold, 1.8.dp.toPx(), Offset(tx + sw * .09f, sy + sh * .70f))
+            drawCircle(ChristmasBerry, 1.6.dp.toPx(), Offset(tx + sw * .05f, sy + sh * .47f))
         }
-        drawRect(Color(0xFF7A4A21), Offset(tx - 2.dp.toPx(), h * .66f), Size(4.dp.toPx(), h * .14f))
-        drawStar5Shape(tx, h * .26f, 4.5.dp.toPx(), gold)
-        drawCircle(ChristmasBerry, 2.dp.toPx(), Offset(tx - w * .08f, h * .52f))
-        drawCircle(gold, 2.dp.toPx(), Offset(tx + w * .07f, h * .58f))
-        drawCircle(Color.White.copy(alpha = .7f), 1.dp.toPx(), Offset(tx - w * .08f - .7.dp.toPx(), h * .52f - .7.dp.toPx()))
-        drawCircle(Color.White.copy(alpha = .7f), 1.dp.toPx(), Offset(tx + w * .07f - .7.dp.toPx(), h * .58f - .7.dp.toPx()))
-        // 邮戳：双圆环 + 波浪线
-        val post = Color(0xFF8F7D58).copy(alpha = .85f)
-        drawCircle(post.copy(alpha = .15f), w * .15f, Offset(w * .72f + 2.dp.toPx(), h * .42f + 2.dp.toPx()), style = Stroke(1.4.dp.toPx()))
-        drawCircle(post.copy(alpha = .15f), w * .205f, Offset(w * .72f + 2.dp.toPx(), h * .42f + 2.dp.toPx()), style = Stroke(1.1.dp.toPx()))
-        drawCircle(post, w * .15f, Offset(w * .72f, h * .42f), style = Stroke(1.4.dp.toPx()))
-        drawCircle(post, w * .205f, Offset(w * .72f, h * .42f), style = Stroke(1.1.dp.toPx()))
-        val wave = Path().apply {
-            moveTo(w * .82f, h * .62f)
-            var x = w * .82f; var up = true
-            while (x < w * .99f) { x += w * .045f; lineTo(minOf(x, w), h * .62f + if (up) -3.dp.toPx() else 3.dp.toPx()); up = !up }
+        // 圆形邮戳压在邮票左缘
+        val pc = Offset(w * .54f, h * .50f)
+        drawCircle(post, h * .30f, pc, style = Stroke(1.4.dp.toPx()))
+        drawCircle(post.copy(alpha = .6f), h * .22f, pc, style = Stroke(1.dp.toPx()))
+    }
+}
+
+/**
+ * 2.5.5.8 圣诞纸下框边（设计稿主页/阅读页纸面下缘）：一排松枝红果，中央一只大红蝴蝶结压住纸边。
+ * 主页用作底栏上沿，阅读页放在正文之后。
+ */
+@Composable
+fun ChristmasPaperEdge(modifier: Modifier = Modifier, heightDp: Int = 40) {
+    Canvas(modifier.fillMaxWidth().height(heightDp.dp)) {
+        val w = size.width; val h = size.height
+        val sprigY = h * .55f
+        var x = 18.dp.toPx(); var i = 0
+        while (x < w) {
+            drawPineSprig(x, sprigY, 46.dp.toPx(), if (i % 2 == 0) ChristmasPineLight else ChristmasPineLight.shaded(.82f))
+            x += 38.dp.toPx(); i++
         }
-        drawPath(wave, post, style = Stroke(1.3.dp.toPx()))
+        var bx = 30.dp.toPx(); var j = 0
+        while (bx < w - 10.dp.toPx()) {
+            if (kotlin.math.abs(bx - w / 2) > 40.dp.toPx()) {
+                drawCircle(ChristmasBerry, 3.2.dp.toPx(), Offset(bx, sprigY + 2.dp.toPx()))
+                drawCircle(ChristmasBerry.shaded(.85f), 2.6.dp.toPx(), Offset(bx + 5.dp.toPx(), sprigY + 6.dp.toPx()))
+                drawCircle(Color.White.copy(alpha = .45f), 1.dp.toPx(), Offset(bx - 1.dp.toPx(), sprigY + 1.dp.toPx()))
+            }
+            bx += if (j % 2 == 0) 46.dp.toPx() else 64.dp.toPx(); j++
+        }
+        drawBowShape(w / 2, h * .42f, minOf(h * .62f, 28.dp.toPx()), ChristmasBerry)
+    }
+}
+
+/** 2.5.5.8 圣诞阅读页顶部深绿框带（设计稿：松枝红果垂边、正中大红蝴蝶结、右侧双金铃铛）。画在顶栏背后。 */
+fun Modifier.christmasReaderBand(): Modifier = drawBehind {
+    run {
+        val w = size.width; val h = size.height
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF0F2A21), Color(0xFF14342A))), Offset(0f, 0f), Size(w, h))
+        val gold = Color(0xFFD9A83C)
+        for (k in 0 until 18) {
+            val fx = ((k * 53) % 97) / 97f; val fy = ((k * 31 + 7) % 89) / 89f
+            drawFourPointStar(w * fx, h * fy, (2f + (k % 3)).dp.toPx(), gold.copy(alpha = .35f))
+        }
+        var x = 14.dp.toPx()
+        while (x < w) { drawPineSprig(x, 6.dp.toPx(), 40.dp.toPx(), ChristmasPineLight); x += 34.dp.toPx() }
+        for (fx in listOf(.18f, .30f, .70f)) {
+            drawCircle(ChristmasBerry, 3.dp.toPx(), Offset(w * fx, 14.dp.toPx()))
+            drawCircle(ChristmasBerry.shaded(.85f), 2.5.dp.toPx(), Offset(w * fx + 5.dp.toPx(), 17.dp.toPx()))
+        }
+        drawLine(gold.copy(alpha = .7f), Offset(12.dp.toPx(), h - 1.dp.toPx()), Offset(w - 12.dp.toPx(), h - 1.dp.toPx()), 1.dp.toPx())
+        drawStar5Shape(w / 2, h - 1.dp.toPx(), 4.dp.toPx(), gold)
+        drawBowShape(w / 2, 14.dp.toPx(), 24.dp.toPx(), ChristmasBerry)
+        val bellTop = h - 44.dp.toPx()
+        if (h > 124.dp.toPx()) {
+        drawBellShape(w - 46.dp.toPx(), bellTop, 20.dp.toPx(), gold)
+        drawBellShape(w - 27.dp.toPx(), bellTop, 20.dp.toPx(), gold)
+        drawBowShape(w - 36.5f.dp.toPx(), bellTop + 1.dp.toPx(), 8.dp.toPx(), ChristmasBerry)
+        }
     }
 }
 
@@ -1156,4 +1252,182 @@ fun DeskSaveBurst(modifier: Modifier = Modifier, onFinished: () -> Unit = {}) {
 @Composable
 fun PlushFabPlaceholderBox(modifier: Modifier = Modifier) {
     Box(modifier.size(56.dp))
+}
+
+/** 2.5.5.8 夜雪松金酒红字（设计稿编辑/阅读正文与卡片标题），奶油纸上对比约 10:1。 */
+val ChristmasWineInk = Color(0xFF7A1E2D)
+
+/** 2.5.5.8 落日邮筒卡片三色轮换（设计稿奶油 / 粉 / 浅黄三张卡叠在景上），按笔记 id 稳定取色。 */
+fun sunsetCardSurface(seed: Long): Color = when (((seed % 3) + 3) % 3) {
+    0L -> Color(0xFFFDF0D6)
+    1L -> Color(0xFFF7D5C8)
+    else -> Color(0xFFFBE8B8)
+}
+
+/** 2.5.5.8 场景主题卡片的正文内边距补偿：给 [sceneCardArt] 的左右小图让位（只加横向，不加高）。 */
+fun sceneCardArtStartDp(palette: CangxiaPaletteOption): Int = if (palette.isChristmasB) 70 else 0
+fun sceneCardArtEndDp(palette: CangxiaPaletteOption): Int = when {
+    palette.isSunsetPostbox -> 60
+    palette.isChristmasB -> 26
+    else -> 0
+}
+
+/**
+ * 2.5.5.8 三套场景主题卡片专用层（画在卡面底色之后、内容之前，跟卡片圆角裁切）：
+ * 深海灯塔信——左缘奶油/珊瑚斜条纹；落日邮筒——右侧一枚小插图（枝叶 / 远山轮换）；
+ * 夜雪松金——左侧圣诞小图缩略（树 / 小屋 / 雪人 / 灯笼 / 礼物轮换）+ 右侧酒红箭头。
+ * 小图都按卡片高度居中、尺寸固定，卡片不因此变高。其它主题原样返回。
+ */
+fun Modifier.sceneCardArt(palette: CangxiaPaletteOption, seed: Long): Modifier = when {
+    palette.isLighthouseLetter -> drawBehind {
+        val stripeW = 6.dp.toPx()
+        clipRect(0f, 0f, stripeW, size.height) {
+            drawRect(Color(0xFFF5E9CB), Offset(0f, 0f), Size(stripeW, size.height))
+            val step = 10.dp.toPx(); val band = 5.dp.toPx()
+            var y = -stripeW * 2
+            while (y < size.height + stripeW) {
+                val p = Path().apply {
+                    moveTo(0f, y + stripeW); lineTo(stripeW, y); lineTo(stripeW, y + band); lineTo(0f, y + stripeW + band); close()
+                }
+                drawPath(p, Color(0xFFE77E72))
+                y += step
+            }
+        }
+    }
+    palette.isSunsetPostbox -> drawBehind {
+        val cx = size.width - 34.dp.toPx(); val cy = size.height * .5f
+        when (((seed % 3) + 3) % 3) {
+            1L -> {
+                // 远山 + 小太阳
+                drawCircle(Color(0xFFF3B04E).copy(alpha = .85f), 5.dp.toPx(), Offset(cx + 9.dp.toPx(), cy - 9.dp.toPx()))
+                val m = Path().apply {
+                    moveTo(cx - 24.dp.toPx(), cy + 12.dp.toPx())
+                    lineTo(cx - 8.dp.toPx(), cy - 8.dp.toPx()); lineTo(cx, cy + 2.dp.toPx())
+                    lineTo(cx + 8.dp.toPx(), cy - 4.dp.toPx()); lineTo(cx + 24.dp.toPx(), cy + 12.dp.toPx()); close()
+                }
+                drawPath(m, Color(0xFFB9705A).copy(alpha = .85f))
+                val m2 = Path().apply {
+                    moveTo(cx - 18.dp.toPx(), cy + 12.dp.toPx()); lineTo(cx - 6.dp.toPx(), cy + 2.dp.toPx())
+                    lineTo(cx + 6.dp.toPx(), cy + 12.dp.toPx()); close()
+                }
+                drawPath(m2, Color(0xFF8F4E3E).copy(alpha = .7f))
+            }
+            else -> drawLeafSprig(cx, cy + 18.dp.toPx(), 40.dp.toPx(), if (seed % 2 == 0L) SunsetOlive else Color(0xFF8C8A45), 10f)
+        }
+    }
+    palette.isChristmasB -> drawBehind {
+        val t = 46.dp.toPx(); val left = 14.dp.toPx(); val top = (size.height - t) / 2
+        drawChristmasThumb(left, top, t, seed)
+        val ax = size.width - 18.dp.toPx(); val ay = size.height / 2
+        val arrow = Path().apply { moveTo(ax - 4.dp.toPx(), ay - 7.dp.toPx()); lineTo(ax + 3.dp.toPx(), ay); lineTo(ax - 4.dp.toPx(), ay + 7.dp.toPx()) }
+        drawPath(arrow, ChristmasWineInk.copy(alpha = .75f), style = Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+    else -> this
+}
+
+/** 2.5.5.8 圣诞卡片左侧小图：深绿夜底金框里一幅小圣诞画（树/小屋/雪人/灯笼/礼物按 seed 轮换）。 */
+private fun DrawScope.drawChristmasThumb(x: Float, y: Float, s: Float, seed: Long) {
+    val gold = Color(0xFFD9A83C)
+    val r = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+    drawRoundRect(Color.Black.copy(alpha = .18f), Offset(x + 1.5.dp.toPx(), y + 2.dp.toPx()), Size(s, s), r)
+    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF1C3D33), Color(0xFF0F2A21)), startY = y, endY = y + s), Offset(x, y), Size(s, s), r)
+    drawRect(Color(0xFFF6EEDD).copy(alpha = .9f), Offset(x, y + s * .80f), Size(s, s * .20f - 1.dp.toPx()))
+    for (k in 0 until 6) drawCircle(Color.White.copy(alpha = .7f), .9.dp.toPx(), Offset(x + s * (((k * 37) % 90) / 100f + .05f), y + s * (((k * 23) % 60) / 100f + .06f)))
+    val cx = x + s / 2
+    when ((((seed % 5) + 5) % 5).toInt()) {
+        0 -> {
+            for ((i, f) in listOf(.30f, .42f, .54f).withIndex()) {
+                val half = s * (.14f + i * .07f)
+                val tier = Path().apply { moveTo(cx, y + s * (f - .14f)); lineTo(cx - half, y + s * (f + .14f)); lineTo(cx + half, y + s * (f + .14f)); close() }
+                drawPath(tier, Color(0xFF3E8A62))
+            }
+            drawRect(Color(0xFF7A4A21), Offset(cx - 2.dp.toPx(), y + s * .68f), Size(4.dp.toPx(), s * .12f))
+            drawStar5Shape(cx, y + s * .14f, 4.dp.toPx(), gold)
+            drawCircle(ChristmasBerry, 1.6.dp.toPx(), Offset(cx - s * .08f, y + s * .48f))
+            drawCircle(gold, 1.6.dp.toPx(), Offset(cx + s * .10f, y + s * .60f))
+        }
+        1 -> {
+            drawRect(Color(0xFFE9D3A6), Offset(cx - s * .26f, y + s * .48f), Size(s * .52f, s * .32f))
+            val roof = Path().apply { moveTo(cx - s * .34f, y + s * .50f); lineTo(cx, y + s * .24f); lineTo(cx + s * .34f, y + s * .50f); close() }
+            drawPath(roof, ChristmasBerry.shaded(.8f))
+            drawLine(Color.White, Offset(cx - s * .34f, y + s * .50f), Offset(cx, y + s * .24f), 2.dp.toPx())
+            drawLine(Color.White, Offset(cx, y + s * .24f), Offset(cx + s * .34f, y + s * .50f), 2.dp.toPx())
+            drawRect(Color(0xFFFFC978), Offset(cx - s * .16f, y + s * .56f), Size(s * .10f, s * .10f))
+            drawRect(Color(0xFFFFC978), Offset(cx + s * .06f, y + s * .56f), Size(s * .10f, s * .10f))
+        }
+        2 -> {
+            drawCircle(Color.White, s * .17f, Offset(cx, y + s * .64f))
+            drawCircle(Color.White, s * .12f, Offset(cx, y + s * .38f))
+            drawRect(ChristmasBerry, Offset(cx - s * .13f, y + s * .47f), Size(s * .26f, s * .05f))
+            drawRect(Color(0xFF2E2110), Offset(cx - s * .10f, y + s * .20f), Size(s * .20f, s * .07f))
+            drawCircle(Color(0xFF2E2110), 1.dp.toPx(), Offset(cx - s * .04f, y + s * .36f))
+            drawCircle(Color(0xFF2E2110), 1.dp.toPx(), Offset(cx + s * .04f, y + s * .36f))
+            drawCircle(Color(0xFFE58A3A), 1.2.dp.toPx(), Offset(cx, y + s * .40f))
+        }
+        3 -> {
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFD27A).copy(alpha = .7f), Color.Transparent), center = Offset(cx, y + s * .52f), radius = s * .36f), s * .36f, Offset(cx, y + s * .52f))
+            drawRoundRect(Color(0xFFFFC978), Offset(cx - s * .15f, y + s * .34f), Size(s * .30f, s * .36f), CornerRadius(2.dp.toPx(), 2.dp.toPx()))
+            drawRoundRect(gold.shaded(.7f), Offset(cx - s * .15f, y + s * .34f), Size(s * .30f, s * .36f), CornerRadius(2.dp.toPx(), 2.dp.toPx()), style = Stroke(1.6.dp.toPx()))
+            drawLine(gold.shaded(.7f), Offset(cx, y + s * .34f), Offset(cx, y + s * .70f), 1.2.dp.toPx())
+            drawLine(gold.shaded(.7f), Offset(cx - s * .15f, y + s * .52f), Offset(cx + s * .15f, y + s * .52f), 1.2.dp.toPx())
+            val cap = Path().apply { moveTo(cx - s * .20f, y + s * .34f); lineTo(cx, y + s * .22f); lineTo(cx + s * .20f, y + s * .34f); close() }
+            drawPath(cap, gold.shaded(.7f))
+            drawCircle(gold, s * .04f, Offset(cx, y + s * .18f), style = Stroke(1.dp.toPx()))
+        }
+        else -> drawGiftShape(cx, y + s * .58f, s * .62f, gold)
+    }
+    drawRoundRect(gold.copy(alpha = .85f), Offset(x, y), Size(s, s), r, style = Stroke(1.2.dp.toPx()))
+}
+
+/** 2.5.5.8 深海灯塔信卡片星标：常态薄荷描边空心，重要（>0）时珊瑚实心（设计稿卡片右下星）。 */
+@Composable
+fun LighthouseCardStar(filled: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(18.dp)) {
+        val cx = size.width / 2; val cy = size.height / 2 + .5.dp.toPx(); val r = size.width * .46f
+        val p = Path().apply {
+            for (i in 0 until 10) {
+                val ang = -PI / 2 + i * PI / 5
+                val rad = if (i % 2 == 0) r else r * .46f
+                val x = cx + cos(ang).toFloat() * rad; val y = cy + sin(ang).toFloat() * rad
+                if (i == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+        if (filled) drawPath(p, Color(0xFFE77E72))
+        else drawPath(p, LighthouseMint, style = Stroke(1.5.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
+
+/** 2.5.5.8 深海灯塔信 FAB 白羽毛笔（设计稿珊瑚圆钮里的白羽笔）。 */
+@Composable
+fun LighthouseQuillIcon(modifier: Modifier = Modifier, color: Color = Color.White) {
+    Canvas(modifier.size(28.dp)) {
+        val w = size.width; val h = size.height
+        val vane = Path().apply {
+            moveTo(w * .80f, h * .10f)
+            cubicTo(w * .52f, h * .14f, w * .30f, h * .36f, w * .26f, h * .66f)
+            lineTo(w * .34f, h * .62f)
+            cubicTo(w * .52f, h * .56f, w * .74f, h * .40f, w * .80f, h * .10f)
+            close()
+        }
+        drawPath(vane, color)
+        // 羽枝缺口（珊瑚底色透出来的斜切）
+        val notch = Color(0xFFE77E72)
+        drawLine(notch, Offset(w * .44f, h * .34f), Offset(w * .54f, h * .30f), 1.4.dp.toPx())
+        drawLine(notch, Offset(w * .36f, h * .48f), Offset(w * .46f, h * .45f), 1.4.dp.toPx())
+        drawLine(notch, Offset(w * .78f, h * .14f), Offset(w * .30f, h * .64f), 1.dp.toPx())
+        drawLine(color, Offset(w * .30f, h * .64f), Offset(w * .18f, h * .86f), 1.8.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** 2.5.5.8 落日邮筒阅读页收尾：细线中间一枝橄榄枝（设计稿阅读页底部）。 */
+@Composable
+fun SunsetReadingFooter(modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxWidth().height(40.dp)) {
+        val w = size.width; val cy = size.height * .55f
+        val line = Color(0xFFC99A63).copy(alpha = .6f)
+        drawLine(line, Offset(w * .06f, cy), Offset(w * .5f - 26.dp.toPx(), cy), 1.dp.toPx())
+        drawLine(line, Offset(w * .5f + 26.dp.toPx(), cy), Offset(w * .94f, cy), 1.dp.toPx())
+        drawLeafSprig(w * .5f - 16.dp.toPx(), cy + 6.dp.toPx(), 34.dp.toPx(), SunsetOlive, 62f)
+    }
 }

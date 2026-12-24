@@ -59,6 +59,9 @@ import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
 import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
 import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.theme.hasGlobalThemeChrome
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.DeskHandPink
@@ -163,10 +166,14 @@ internal fun HomeTopBar(
             // 2.5.2.8 四套全局主题在菜单/多选条/提示条上的专用面只认这一个当前 palette。
             val topPalette = CangxiaPalettes.current
             Column(modifier = Modifier.padding(start = 8.dp)) {
+                // 2.5.5.8 三套场景主题标题按设计稿用衬线字：深海灯塔信奶油、落日邮筒酒红棕、夜雪松金金色。
+                val sceneTitle = topPalette.isLighthouseLetter || topPalette.isSunsetPostbox || topPalette.isChristmasB
                 ThemeText(
                     text = stringResource(R.string.home_title),
-                    style = if (paperMinimal) MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp) else MaterialTheme.typography.displaySmall,
-                    color = CangxiaInkOnThemeBackdrop,
+                    style = if (paperMinimal) MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp, lineHeight = 36.sp)
+                        else if (sceneTitle && topPalette.themeFontKey.isBlank()) MaterialTheme.typography.displaySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif)
+                        else MaterialTheme.typography.displaySmall,
+                    color = if (topPalette.isChristmasB) topPalette.accent else CangxiaInkOnThemeBackdrop,
                     backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                     chosenOutline = CangxiaPalettes.current.outlineColor,
                 )

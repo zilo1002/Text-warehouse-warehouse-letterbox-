@@ -603,23 +603,39 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 addRect(Rect(Offset(cabinX + 9f * unit, cabinY + 9f * unit), Size(9f * unit, 9f * unit)))
                 addRect(Rect(Offset(cabinX + cabinW - 19f * unit, cabinY + 9f * unit), Size(9f * unit, 9f * unit)))
             }
-            val coastY = h * .90f
+            // 2.5.5.8 设计稿下部：夜海小屋倒影——左岸低丘上一座亮窗小屋，窗光倒映在海面，海平线一道微光。
+            val coastY = h * .84f
             val coast = Path().apply {
-                moveTo(0f, h); lineTo(0f, coastY)
-                var x = 0f
-                while (x < w) {
-                    val nx = minOf(w, x + w * .18f)
-                    quadraticTo(x + w * .09f, coastY - 8f * unit, nx, coastY + (random.nextFloat() - .5f) * 5f * unit)
-                    x = nx
-                }
-                lineTo(w, h); close()
+                moveTo(0f, coastY + 10f * unit)
+                cubicTo(w * .10f, coastY - 6f * unit, w * .26f, coastY - 10f * unit, w * .40f, coastY + 4f * unit)
+                quadraticTo(w * .46f, coastY + 9f * unit, w * .52f, coastY + 10f * unit)
+                lineTo(0f, coastY + 12f * unit); close()
+            }
+            val sea = Path().apply { addRect(Rect(Offset(0f, coastY + 8f * unit), Size(w, h - coastY - 8f * unit))) }
+            val homeX = w * .10f; val homeBase = coastY + 2f * unit; val homeW = 46f * unit; val homeH = 22f * unit
+            val home = Path().apply {
+                addRect(Rect(Offset(homeX, homeBase - homeH), Size(homeW, homeH)))
+                moveTo(homeX - 5f * unit, homeBase - homeH); lineTo(homeX + homeW * .42f, homeBase - homeH - 15f * unit)
+                lineTo(homeX + homeW + 5f * unit, homeBase - homeH); close()
+            }
+            val homeWindows = Path().apply {
+                addRect(Rect(Offset(homeX + 8f * unit, homeBase - homeH + 7f * unit), Size(8f * unit, 9f * unit)))
+                addRect(Rect(Offset(homeX + 22f * unit, homeBase - homeH + 7f * unit), Size(8f * unit, 9f * unit)))
             }
             val reflections = Path().apply {
-                var ry = coastY + 16f * unit
-                while (ry < h - 8f * unit) {
-                    val rx = towerX + (random.nextFloat() - .5f) * 40f * unit
-                    moveTo(rx - 16f * unit, ry); lineTo(rx + 16f * unit, ry)
-                    ry += 13f * unit
+                var ry = coastY + 16f * unit; var k = 0
+                while (ry < h - 6f * unit && k < 9) {
+                    val half = (10f - k).coerceAtLeast(3f) * unit
+                    for (wx in listOf(homeX + 12f * unit, homeX + 26f * unit)) { moveTo(wx - half, ry); lineTo(wx + half, ry) }
+                    ry += 9f * unit; k++
+                }
+            }
+            val shimmer = Path().apply {
+                for (k in 0 until 10) {
+                    val sy = coastY + (20f + k * 11f) * unit
+                    if (sy > h) break
+                    val sx = w * (.45f + ((k * 29) % 50) / 100f)
+                    moveTo(sx, sy); lineTo(sx + 22f * unit, sy)
                 }
             }
             val ripples = Path().apply {
@@ -645,8 +661,16 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
             )
             extras += {
                 drawPath(beam, beamBrush)
-                drawPath(coast, dark.copy(alpha = .92f))
-                drawPath(reflections, cream.copy(alpha = .30f), style = reflectionStroke)
+                drawPath(sea, Color(0xFF0B1630).copy(alpha = .92f))
+                drawRect(
+                    Brush.verticalGradient(listOf(warm.copy(alpha = .18f), Color.Transparent), startY = coastY + 6f * unit, endY = coastY + 30f * unit),
+                    Offset(0f, coastY + 6f * unit), Size(w, 24f * unit),
+                )
+                drawPath(shimmer, Color(0xFFA9BBDD).copy(alpha = .25f), style = reflectionStroke)
+                drawPath(coast, dark)
+                drawPath(home, dark)
+                drawPath(homeWindows, warm)
+                drawPath(reflections, warm.copy(alpha = .45f), style = reflectionStroke)
                 drawPath(tower, cream)
                 drawPath(bandLow, palette.accent)
                 drawPath(bandHigh, palette.accent)
@@ -660,45 +684,41 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
             }
         }
         ThemePattern.SUNSET -> {
-            // Pale sun disc (into the fill path), then layered hills and the postbox scene in extras.
-            val sunR = minOf(w, h) * .085f
-            val sunC = Offset(w * .66f, h * .115f)
-            fill.addOval(Rect(Offset(sunC.x - sunR, sunC.y - sunR), Size(sunR * 2, sunR * 2)))
-            fillColor = Color(0xFFFDEBC0).copy(alpha = .95f)
-            fun hill(topY: Float, amp: Float, phase: Float): Path {
+            // 2.5.5.8 按设计稿：落日山丘与红邮筒在上部（标题区后面、第一张卡片压在景上），
+            // 左上一枝落叶；下部只留一道矮山丘和左下枝叶，焦橙圆钮压在其上。中间是桃奶油纸底。
+            val sunR = minOf(w, h) * .07f
+            val sunC = Offset(w * .50f, h * .165f)
+            fun ridge(topY: Float, amp: Float, phase: Float, depth: Float): Path {
                 val path = Path()
-                path.moveTo(0f, h); path.lineTo(0f, topY + sin(phase) * amp)
+                path.moveTo(0f, topY + depth); path.lineTo(0f, topY + sin(phase) * amp)
                 var x = 0f; var i = 0
                 while (x < w) {
-                    val nx = minOf(w, x + w * .16f)
-                    path.quadraticTo(
-                        x + w * .08f,
-                        topY + sin(phase + (i + 1) * 1.7f) * amp,
-                        nx,
-                        topY + sin(phase + (i + 2) * 1.7f) * amp * .6f,
-                    )
+                    val nx = minOf(w, x + w * .18f)
+                    path.quadraticTo(x + w * .09f, topY + sin(phase + (i + 1) * 1.7f) * amp, nx, topY + sin(phase + (i + 2) * 1.7f) * amp * .6f)
                     x = nx; i++
                 }
-                path.lineTo(w, h); path.close()
+                path.lineTo(w, topY + depth); path.close()
                 return path
             }
-            val farHill = hill(h * .64f, 14f * unit, .4f)
-            val midHill = hill(h * .74f, 16f * unit, 2.1f)
-            val nearHill = hill(h * .84f, 12f * unit, 4.0f)
-            val postX = w * .74f; val postW = 56f * unit; val postBase = h * .775f; val postH = 104f * unit
-            val postTop = postBase - postH; val postShoulder = postTop + postW * .62f
+            val skyTop = 0f; val skyBottom = h * .24f
+            val farHill = ridge(h * .175f, 9f * unit, .4f, h * .10f)
+            val midHill = ridge(h * .200f, 10f * unit, 2.1f, h * .08f)
+            val nearHill = ridge(h * .225f, 8f * unit, 4.0f, h * .06f)
+            val lowHillA = ridge(h * .905f, 10f * unit, 1.2f, h * .2f)
+            val lowHillB = ridge(h * .935f, 8f * unit, 3.3f, h * .2f)
+            val postW = 40f * unit; val postX = w * .80f - postW / 2; val postBase = h * .228f; val postH = 76f * unit
+            val postTop = postBase - postH; val postShoulder = postTop + postW * .55f
             val postbox = Path().apply {
                 moveTo(postX, postBase); lineTo(postX, postShoulder)
                 quadraticTo(postX, postTop, postX + postW / 2, postTop)
                 quadraticTo(postX + postW, postTop, postX + postW, postShoulder)
                 lineTo(postX + postW, postBase); close()
             }
-            val slot = Rect(Offset(postX + postW * .18f, postTop + postH * .30f), Size(postW * .64f, postH * .10f))
+            val capBand = Rect(Offset(postX - 3f * unit, postShoulder - 2f * unit), Size(postW + 6f * unit, 6f * unit))
+            val slot = Rect(Offset(postX + postW * .18f, postShoulder + 10f * unit), Size(postW * .64f, 6f * unit))
+            val letter = Rect(Offset(postX + postW * .26f, postShoulder + 6f * unit), Size(postW * .48f, 9f * unit))
             val door = Path().apply {
-                moveTo(postX + postW * .16f, postTop + postH * .52f); lineTo(postX + postW * .84f, postTop + postH * .52f)
-                moveTo(postX + postW * .16f, postTop + postH * .52f); lineTo(postX + postW * .16f, postBase - 8f * unit)
-                moveTo(postX + postW * .84f, postTop + postH * .52f); lineTo(postX + postW * .84f, postBase - 8f * unit)
-                moveTo(postX + postW * .16f, postBase - 8f * unit); lineTo(postX + postW * .84f, postBase - 8f * unit)
+                addRect(Rect(Offset(postX + postW * .18f, postShoulder + 24f * unit), Size(postW * .64f, postBase - postShoulder - 30f * unit)))
             }
             val cypresses = Path().apply {
                 fun tree(cx: Float, base: Float, th: Float, tw: Float) {
@@ -707,47 +727,65 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                     lineTo(cx + tw * .18f, base)
                     quadraticTo(cx + tw / 2, base - th * .45f, cx, base - th); close()
                 }
-                tree(w * .16f, h * .80f, 84f * unit, 20f * unit)
-                tree(w * .30f, h * .835f, 62f * unit, 16f * unit)
-                tree(w * .90f, h * .82f, 72f * unit, 18f * unit)
-            }
-            val hutX = w * .38f; val hutY = h * .795f; val hutW = 52f * unit; val hutH = 26f * unit
-            val hutRoof = Path().apply {
-                moveTo(hutX - 5f * unit, hutY); lineTo(hutX + hutW / 2, hutY - 15f * unit)
-                lineTo(hutX + hutW + 5f * unit, hutY); close()
+                tree(w * .93f, h * .215f, 46f * unit, 12f * unit)
+                tree(w * .30f, h * .200f, 30f * unit, 9f * unit)
+                tree(w * .88f, h * .93f, 40f * unit, 11f * unit)
             }
             val branch = Path().apply {
-                moveTo(w * .015f, h * .035f)
-                quadraticTo(w * .12f, h * .10f, w * .24f, h * .175f)
+                moveTo(w * .015f, h * .02f)
+                quadraticTo(w * .10f, h * .05f, w * .20f, h * .085f)
             }
-            val farC = Color(0xFFE79A5F); val midC = Color(0xFFD67F45); val nearC = Color(0xFFB45A30)
-            val postC = Color(0xFFC05332); val creamC = Color(0xFFFFF3D6)
-            val oliveC = Color(0xFF77743A); val darkC = Color(0xFF5A2E1E)
-            val branchStroke = Stroke(2.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            val doorStroke = Stroke(1.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val farC = Color(0xFFEDB27A); val midC = Color(0xFFE0935B); val nearC = Color(0xFFC9703F)
+            val postC = Color(0xFFC0392B); val postDark = Color(0xFF8E2A1F); val creamC = Color(0xFFFFF3D6)
+            val oliveC = Color(0xFF77743A); val leafC = Color(0xFFC98A5A)
+            val branchStroke = Stroke(2.2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val doorStroke = Stroke(1.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val paperBg = palette.background
             extras += {
+                // 晚霞：上部暖粉→桃色，向下化进纸底。
+                drawRect(
+                    Brush.verticalGradient(listOf(Color(0xFFF4B89A).copy(alpha = .55f), Color(0xFFF9CF96).copy(alpha = .35f), Color.Transparent), startY = skyTop, endY = skyBottom),
+                    Offset(0f, skyTop), Size(w, skyBottom - skyTop),
+                )
+                drawCircle(Color(0xFFFFE7B0).copy(alpha = .55f), sunR * 1.6f, sunC)
+                drawCircle(Color(0xFFFDD88A), sunR, sunC)
                 drawPath(farHill, farC.copy(alpha = .85f))
-                drawPath(midHill, midC.copy(alpha = .95f))
-                drawPath(postbox, postC)
-                drawRect(creamC, slot.topLeft, slot.size)
-                drawPath(door, darkC.copy(alpha = .55f), style = doorStroke)
                 drawPath(cypresses, oliveC.copy(alpha = .85f))
-                drawRect(darkC.copy(alpha = .8f), Offset(hutX, hutY), Size(hutW, hutH))
-                drawPath(hutRoof, darkC.copy(alpha = .8f))
-                drawPath(nearHill, nearC.copy(alpha = .97f))
-                drawPath(branch, oliveC, style = branchStroke)
+                drawPath(midHill, midC.copy(alpha = .92f))
+                drawPath(postbox, postC)
+                drawRect(postDark, capBand.topLeft, capBand.size)
+                drawRect(postDark.copy(alpha = .8f), slot.topLeft, slot.size)
+                drawRect(creamC, letter.topLeft, letter.size)
+                drawLine(postC.copy(alpha = .7f), Offset(letter.left, letter.top), Offset(letter.center.x, letter.center.y), 1f * unit)
+                drawLine(postC.copy(alpha = .7f), Offset(letter.right, letter.top), Offset(letter.center.x, letter.center.y), 1f * unit)
+                drawPath(door, postDark.copy(alpha = .55f), style = doorStroke)
+                drawRect(Color.White.copy(alpha = .18f), Offset(postX + 4f * unit, postShoulder), Size(4f * unit, postBase - postShoulder - 4f * unit))
+                drawPath(nearHill, nearC.copy(alpha = .95f))
+                // 上部山丘底缘化进纸底，卡片之间露出的是桃奶油纸而不是一整片橙。
+                drawRect(
+                    Brush.verticalGradient(listOf(paperBg.copy(alpha = 0f), paperBg), startY = h * .235f, endY = h * .30f),
+                    Offset(0f, h * .235f), Size(w, h * .065f + 1f),
+                )
+                drawPath(lowHillA, farC.copy(alpha = .75f))
+                drawPath(lowHillB, midC.copy(alpha = .85f))
+                drawPath(branch, leafC, style = branchStroke)
                 for (i in 0..6) {
                     val f = i / 6f
-                    val lx = w * .015f + (w * .225f) * f
-                    val ly = h * .035f + (h * .14f) * f * f + 10f * unit * f
-                    val leafW = 26f * unit; val leafH = 9f * unit
+                    val lx = w * .015f + (w * .185f) * f
+                    val ly = h * .02f + (h * .065f) * f * f + 8f * unit * f
+                    val leafW = 22f * unit; val leafH = 8f * unit
                     val side = if (i % 2 == 0) -1f else 1f
                     withTransform({ rotate(side * 38f, Offset(lx, ly)) }) {
-                        drawOval(
-                            oliveC.copy(alpha = .85f),
-                            Offset(lx + side * 4f * unit - leafW / 2, ly - leafH / 2),
-                            Size(leafW, leafH),
-                        )
+                        drawOval(leafC.copy(alpha = .85f), Offset(lx + side * 4f * unit - leafW / 2, ly - leafH / 2), Size(leafW, leafH))
+                    }
+                }
+                // 左下枝叶（落在低丘上）
+                for (j in 0..4) {
+                    val lx = w * .05f + j * 7f * unit
+                    val ly = h * .93f - j * 9f * unit
+                    val side = if (j % 2 == 0) -1f else 1f
+                    withTransform({ rotate(side * 40f - 20f, Offset(lx, ly)) }) {
+                        drawOval(oliveC.copy(alpha = .8f), Offset(lx - 9f * unit, ly - 3.5f * unit), Size(18f * unit, 7f * unit))
                     }
                 }
             }

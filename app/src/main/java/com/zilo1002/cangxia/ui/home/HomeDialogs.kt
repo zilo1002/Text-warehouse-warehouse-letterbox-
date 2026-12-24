@@ -45,6 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import com.zilo1002.cangxia.data.BackupManager
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
@@ -233,26 +236,57 @@ internal fun SettingsDialog(
                     // 2.5.5.6: saved「另存」copies — apply, edit, rename or delete each one independently.
                     // 2.5.5.7: 选择器里也能直接「另存」当前「我的主题」整套存成独立副本（自定义主题N），
                     // 不用进编辑器去找按钮；存下后副本立刻出现在下面的列表里，点圆圈即可选用。
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // 2.5.5.8: 另存按钮单独一行、提示小字在它下面，不再和按钮挤在同一行。
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                         if (UserTheme.config != null) {
                             androidx.compose.material3.TextButton(onClick = {
                                 val created = UserTheme.saveAs(context, UserTheme.config!!)
                                 android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
                             }) { ThemeText(tr(R.string.user_theme_save_as_current), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                            ThemeText(tr(R.string.user_theme_save_as_hint_short), modifier = Modifier.padding(start = 4.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            ThemeText(tr(R.string.user_theme_save_as_hint_short), fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         } else {
                             ThemeText(tr(R.string.user_theme_save_as_need_edit), modifier = Modifier.padding(start = 10.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         }
                     }
+                    // 2.5.5.8: 另存副本一行 = 单选圈 + 小色样 + 名字（占满剩余宽度、过长省略）+ 编辑笔 + ⋮（改名 / 删除）。
+                    // 旧版三个文字按钮把名字挤成 0 宽，所以名字看不见；整行点一下即选用。
                     UserTheme.savedThemes.forEach { saved ->
-                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        var rowMenu by remember(saved.id) { mutableStateOf(false) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { onApplySavedTheme(saved.id) }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             val isActive = selectedPalette == UserTheme.KEY && UserTheme.activeSavedId == saved.id
                             RadioButton(selected = isActive, onClick = { onApplySavedTheme(saved.id) })
-                            PaletteSwatch(UserTheme.palette(saved.config))
-                            ThemeText(saved.name, modifier = Modifier.padding(start = 10.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                            androidx.compose.material3.TextButton(onClick = { onCustomThemeForSaved(saved.id) }) { ThemeText(tr(R.string.user_theme_edit), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                            androidx.compose.material3.TextButton(onClick = { renameSaved = saved; renameText = saved.name }) { ThemeText(tr(R.string.user_theme_rename), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                            androidx.compose.material3.TextButton(onClick = { deleteSaved = saved }) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            PaletteSwatch(UserTheme.palette(saved.config), compact = true)
+                            ThemeText(
+                                saved.name.ifBlank { tr(R.string.user_theme_name) },
+                                modifier = Modifier.padding(start = 8.dp).weight(1f),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                backgroundForOutline = MaterialTheme.colorScheme.surface,
+                            )
+                            androidx.compose.material3.IconButton(onClick = { onCustomThemeForSaved(saved.id) }, modifier = Modifier.size(40.dp)) {
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Edit, contentDescription = tr(R.string.user_theme_edit), modifier = Modifier.size(20.dp))
+                            }
+                            Box {
+                                androidx.compose.material3.IconButton(onClick = { rowMenu = true }, modifier = Modifier.size(40.dp)) {
+                                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), modifier = Modifier.size(20.dp))
+                                }
+                                androidx.compose.material3.DropdownMenu(expanded = rowMenu, onDismissRequest = { rowMenu = false },
+                                    containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current),
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { ThemeText(tr(R.string.user_theme_rename), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current)) },
+                                        onClick = { rowMenu = false; renameSaved = saved; renameText = saved.name },
+                                    )
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { ThemeText(tr(R.string.delete), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current)) },
+                                        onClick = { rowMenu = false; deleteSaved = saved },
+                                    )
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.height(12.dp))

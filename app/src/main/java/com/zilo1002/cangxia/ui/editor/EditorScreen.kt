@@ -118,6 +118,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.isChristmasB
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.applyClockTime
@@ -1145,7 +1147,19 @@ fun EditorScreen(
         com.zilo1002.cangxia.ui.editor.features.paperMinimalPaperColors(backgroundKey, com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current, panel = true)
     } else null
     val paperMinimalFollow = paperMinimalPaperColorsEarly != null
-    val needsBlockLayout = paperMinimalFollow || hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text) ||
+    // 2.5.5.8 三套场景主题默认纸按设计稿是横线信纸（低对比细线），与纸笺极简同法合成横线、强制版面适配对齐真实行。
+    val scenePaletteEarly = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
+    val sceneRuleRgb: Int? = if (templateId.isEmpty() && !hasPhotoBackground(backgroundKey, envelopeBackgroundPath) &&
+        com.zilo1002.cangxia.data.PaperWriting.resolveKey(backgroundKey) in setOf("paper", "")) {
+        when {
+            scenePaletteEarly.isLighthouseLetter -> 0x34466C
+            scenePaletteEarly.isSunsetPostbox -> 0xE6C291
+            scenePaletteEarly.isChristmasB -> 0xE2CFA6
+            else -> null
+        }
+    } else null
+    val syntheticLined = paperMinimalFollow || sceneRuleRgb != null
+    val needsBlockLayout = syntheticLined || hasRenderableInlineMedia || hasDividers || paraSpec.backgrounds.isNotEmpty() || com.zilo1002.cangxia.data.ChoiceMarks.containsChoice(bodyState.text) ||
         // 2.5.4: a long body always edits in blocks (bounded fields from parseForEditor above), never
         // as one whole-body text field; blockLayoutSticky then keeps it there for the session.
         bodyState.text.length > com.zilo1002.cangxia.data.ReaderTextSplit.MAX_CHARS ||
@@ -1167,6 +1181,8 @@ fun EditorScreen(
     val paperTextColor = followPaperColors?.second ?: plainPaperTextColor
     // 1.6.4: an uploaded picture covers the whole screen behind the editor; text colour follows the picture.
     val hasPhoto = hasPhotoBackground(backgroundKey, envelopeBackgroundPath)
+    // 2.5.5.8 三套场景主题（非照片背景）按设计稿排编辑页顶栏与底栏。
+    val sceneEditorChrome = !hasPhoto && (scenePaletteEarly.isLighthouseLetter || scenePaletteEarly.isSunsetPostbox || scenePaletteEarly.isChristmasB)
     val catFollow = followPaperColors != null && globalPaperColors == null && scenePaperColors == null && !hasPhoto
     val photoBackdrop = if (hasPhoto) rememberPhotoBackdrop(envelopeBackgroundPath, FULL_SCREEN_MAX_PX) else null
     val scrimPercent = rememberPhotoScrimPercent()
@@ -1175,7 +1191,7 @@ fun EditorScreen(
     val chromeColor = photoColors?.text ?: CangxiaInk
     // 1.9.0: the editor always draws edge to edge, so the keyboard's insets animate with it and the toolbar rides up
     // together with the keyboard (with the window resized for the keyboard, the toolbar only jumped up afterwards).
-    EdgeToEdgeWhile(enabled = true, lightIcons = photoColors?.lightText ?: com.zilo1002.cangxia.ui.editor.features.isSoftPaper(backgroundTextColor))
+    EdgeToEdgeWhile(enabled = true, lightIcons = photoColors?.lightText ?: ((sceneEditorChrome && scenePaletteEarly.isChristmasB) || com.zilo1002.cangxia.ui.editor.features.isSoftPaper(backgroundTextColor)))
     // Eye protection applies to every selected paper, not just the default one.
     // Blend a warm paper tone underneath the chosen color so its texture and identity remain visible.
     val pageBackground = if (eyeProtection) {
@@ -1228,12 +1244,12 @@ fun EditorScreen(
     // 2.2.6 版面适配纸: rules drawn from the text's own lines, whole-pixel rows, the writer's line colour / thickness.
     // 2.4.9.7 方案 A: 默认纸在纸笺极简下合成横线信纸（lined 行距 + 线色 #E6DFD2），对齐真实文本行。
     val paperMinimalLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm("lined", paraSpec.lineHeightAll)
-    val rulingSpec: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = if ((!paperWriting.ruled && !paperMinimalFollow) || hasPhoto) null else with(rulingDensity) {
+    val rulingSpec: com.zilo1002.cangxia.ui.paper.PaperRulingSpec? = if ((!paperWriting.ruled && !syntheticLined) || hasPhoto) null else with(rulingDensity) {
         com.zilo1002.cangxia.ui.paper.PaperRulingSpec(
-            key = if (paperMinimalFollow && !paperWriting.ruled) "lined" else backgroundKey,
-            lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(fontSizeSp.sp.toPx(), if (paperMinimalFollow && !paperWriting.ruled) paperMinimalLineEm else paperLineEm),
+            key = if (syntheticLined && !paperWriting.ruled) "lined" else backgroundKey,
+            lineHPx = com.zilo1002.cangxia.ui.paper.PaperRulingSpec.linePx(fontSizeSp.sp.toPx(), if (syntheticLined && !paperWriting.ruled) paperMinimalLineEm else paperLineEm),
             textPx = fontSizeSp.sp.toPx(),
-            style = if (paperMinimalFollow && !paperWriting.ruled) com.zilo1002.cangxia.data.RuleStyle(color = (com.zilo1002.cangxia.data.RuleStyle.ALPHA shl 24) or 0xE6DFD2, widthScale = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec).widthScale) else com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
+            style = if (syntheticLined && !paperWriting.ruled) com.zilo1002.cangxia.data.RuleStyle(color = (com.zilo1002.cangxia.data.RuleStyle.ALPHA shl 24) or (sceneRuleRgb ?: 0xE6DFD2), widthScale = com.zilo1002.cangxia.data.RuleStyle.of(paraSpec).widthScale) else com.zilo1002.cangxia.data.RuleStyle.of(paraSpec),
             textLeftPx = 16.dp.toPx(),
         )
     }
@@ -1290,12 +1306,16 @@ fun EditorScreen(
     Scaffold(
         containerColor = if (hasPhoto) Color.Transparent else pageBackground,
         topBar = {
+            // 2.5.5.8 夜雪松金编辑页顶栏按设计稿落深松绿带、奶油字（返回 / 居中写信 / 保存）。
+            val christmasBar = sceneEditorChrome && scenePaletteEarly.isChristmasB
             EditorTopBar(
-                contentColor = chromeColor,
-                background = photoColors?.scrim ?: pageBackground,
+                contentColor = if (christmasBar) scenePaletteEarly.effectiveBackdropInk else chromeColor,
+                background = if (christmasBar) com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(scenePaletteEarly) else photoColors?.scrim ?: pageBackground,
                 modifier = if (photoColors != null) Modifier
                     .background(Brush.verticalGradient(listOf(photoColors.scrim.copy(alpha = (photoColors.scrim.alpha + .25f).coerceAtMost(.7f)), Color.Transparent)))
-                    .statusBarsPadding() else Modifier.statusBarsPadding(),
+                    .statusBarsPadding() else if (christmasBar) Modifier.background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(scenePaletteEarly)).statusBarsPadding() else Modifier.statusBarsPadding(),
+                sceneChrome = sceneEditorChrome,
+                onPalette = { sheet = "noteBackground" },
                 isEditing = noteId != null && noteId > 0,
                 mood = mood,
                 eyeProtection = eyeProtection,
@@ -1359,6 +1379,8 @@ fun EditorScreen(
                     onRedo = ::redo,
                     onChangeTemplate = onChangeTemplate,
                     tagsActive = showTags,
+                    sceneChrome = sceneEditorChrome,
+                    onSave = ::save,
                 )
             }
             }
@@ -1449,7 +1471,7 @@ fun EditorScreen(
                 // 2.4.9.7 方案 A: 纸笺极简下信件标题约 22sp；字体没选过时用系统衬线回退（思源宋体是云字体、未随包内置）。
                 textStyle = MaterialTheme.typography.titleLarge.copy(
                     color = effectiveTextColor,
-                    fontFamily = if (paperMinimalFollow && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
+                    fontFamily = if ((paperMinimalFollow || sceneRuleRgb != null) && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
                     fontWeight = textFontWeight,
                     fontSize = if (paperMinimalFollow) 22.sp else (fontSizeSp + 4).sp,
                     textAlign = textAlignment,
@@ -1687,7 +1709,7 @@ fun EditorScreen(
                                         )),
                                         modifier = Modifier.fillMaxWidth(),
                                         ruling = rulingSpec,
-                                        cursorColor = if (paperMinimalFollow) com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.accent else null,
+                                        cursorColor = if (paperMinimalFollow || (sceneRuleRgb != null && scenePaletteEarly.isLighthouseLetter)) com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.accent else null,
                                         onToggleChoice = { localAt ->
                                             val at = sourceStart + localAt
                                             com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, at)?.let { ticked ->
