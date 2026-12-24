@@ -103,6 +103,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     var pictureLight by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageLightColor else null) }
     var pictureDark by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageDarkColor else null) }
     var fontPickerOpen by remember { mutableStateOf(false) }
+    var saveAsNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(cfg.image) {
         if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null } else withContext(Dispatchers.IO) {
             val decoded = UserTheme.decodeDetailedExtremes(File(UserTheme.dir(context), cfg.image))
@@ -145,16 +146,29 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
                 ThemeText(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                // 2.5.5.6「另存」: snapshot the whole set as a new independent copy
-                // （自定义主题1、2、…，可改名、选用、进备份）; editing simply continues here.
-                TextButton(onClick = {
-                    val created = UserTheme.saveAs(context, cfg)
-                    android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_SHORT).show()
-                }) { ThemeText(tr(R.string.user_theme_save_as), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+                // 2.5.5.7「另存」移到顶栏下方整行按钮（旧顶栏小字按钮真机上找不到）。
                 TextButton(onClick = {
                     if (savedThemeId != null) UserTheme.updateSavedTheme(context, savedThemeId, savedName, cfg) else UserTheme.save(context, cfg)
                     onSaved()
                 }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+            }
+            // 2.5.5.7: 「另存」整行显眼按钮：整套存成新副本自动编号（自定义主题1、2…），存下后按钮下留持久提示，
+            // 不再只有一闪而过的 Toast；编辑器不关，继续改不影响已存的副本。
+            androidx.compose.material3.OutlinedButton(onClick = {
+                val created = UserTheme.saveAs(context, cfg)
+                saveAsNotice = created.name
+                android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
+            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                ThemeText(tr(R.string.user_theme_save_as_full), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+            }
+            saveAsNotice?.let { notice ->
+                ThemeText(
+                    text = context.getString(R.string.user_theme_saved_as_hint, notice),
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                    backgroundForOutline = MaterialTheme.colorScheme.surface,
+                    chosenOutline = palette.outlineColor,
+                )
             }
             if (savedThemeId != null) {
                 androidx.compose.material3.OutlinedTextField(

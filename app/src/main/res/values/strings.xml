@@ -1209,9 +1209,13 @@
     <string name="user_theme_create">Create</string>
     <string name="user_theme_edit">Edit</string>
     <string name="user_theme_title">Custom theme</string>
-    <string name="user_theme_save_as">Save as</string>
     <string name="user_theme_auto_name_format">Custom theme %1$d</string>
     <string name="user_theme_saved_as">Saved as %1$s</string>
+    <string name="user_theme_save_as_full">Save as a new custom theme</string>
+    <string name="user_theme_saved_as_hint">Saved as \"%1$s\" — in Appearance settings it appears under My theme; tap its radio button to use it.</string>
+    <string name="user_theme_save_as_current">Save a copy of the current theme</string>
+    <string name="user_theme_save_as_hint_short">Copies appear below; tap the radio to apply.</string>
+    <string name="user_theme_save_as_need_edit">Tap Edit above to make My theme first, then you can save copies here.</string>
     <string name="user_theme_rename">Rename</string>
     <string name="user_theme_name">Name</string>
     <string name="user_theme_delete_confirm">Delete “%1$s”? The theme in use now will not change.</string>

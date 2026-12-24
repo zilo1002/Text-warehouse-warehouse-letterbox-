@@ -171,13 +171,16 @@ object BackupManager {
                 // backup — full config plus its picture — so names and values round-trip and
                 // stay usable offline. Older versions ignore the extra keys/entries.
                 run {
+                    // 2.5.5.7: 写备份前先从 prefs 同步一次副本列表（apply 异步写盘期刚另存的副本不丢）。
+                    runCatching { UserTheme.load(context) }
                     val writtenThemeImages = mutableSetOf<String>()
                     fun themeImageEntry(fileName: String): String {
                         if (fileName.isBlank()) return ""
                         val base = fileName.substringAfterLast('/')
                         val entryName = "user_theme_media/$base"
                         if (base !in writtenThemeImages) {
-                            val file = File(UserTheme.dir(context), base)
+                            val direct = File(UserTheme.dir(context), base)
+                            val file = if (direct.isFile) direct else File(fileName)
                             if (!file.isFile) return ""
                             zip.putNextEntry(ZipEntry(entryName))
                             file.inputStream().use { it.copyTo(zip) }

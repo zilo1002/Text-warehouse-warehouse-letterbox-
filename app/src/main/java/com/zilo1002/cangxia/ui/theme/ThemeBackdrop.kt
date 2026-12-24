@@ -387,27 +387,7 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 else fill.addOval(Rect(Offset(cx, cy), (.7f + random.nextFloat() * 1.3f) * unit))
             }
             fillColor = palette.accent.copy(alpha = .55f)
-            // Small pine silhouettes tucked along the top edge, drawn in the paper tone so
-            // they read as a quiet border motif behind the top bar, never over content.
-            val trees = Path()
-            val baseY = minOf(h * .16f, 92f * unit)
-            var tx = 18f * unit
-            while (tx < w) {
-                val treeH = (28f + random.nextFloat() * 18f) * unit
-                val treeW = treeH * .72f
-                val topY = baseY - treeH
-                trees.moveTo(tx, topY)
-                trees.lineTo(tx - treeW * .32f, topY + treeH * .42f)
-                trees.lineTo(tx + treeW * .32f, topY + treeH * .42f)
-                trees.close()
-                trees.moveTo(tx, topY + treeH * .30f)
-                trees.lineTo(tx - treeW / 2, baseY - 4f * unit)
-                trees.lineTo(tx + treeW / 2, baseY - 4f * unit)
-                trees.close()
-                trees.addRect(Rect(Offset(tx - 2f * unit, baseY - 4f * unit), Size(4f * unit, 7f * unit)))
-                tx += 64f * unit * (0.85f + random.nextFloat() * .4f)
-            }
-            val treeColor = palette.paper.copy(alpha = .16f)
+            // 2.5.5.7: 顶部那排小松树剪影已删——它在真机上读成一条锯齿山线，正是「丑」的来源之一。
             // 2.5.5.5 圣诞最终组合版主页边框：金色细框 + 顶/底松枝垂边 + 顶中央大红蝴蝶结 +
             // 右上双金铃铛 + 左上拐杖糖 + 边角金色雪花（只在边框带，不盖正文）。
             val goldFrame = palette.accent.copy(alpha = .45f)
@@ -417,15 +397,15 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 val p = Path()
                 var x = 6f * unit
                 while (x < w - 6f * unit) {
-                    val segEnd = minOf(x + 54f * unit, w - 6f * unit)
+                    val segEnd = minOf(x + 64f * unit, w - 6f * unit)
                     p.moveTo(x, baseY)
-                    p.quadraticTo((x + segEnd) / 2, baseY + 14f * unit * flip, segEnd, baseY + 3f * unit * flip)
+                    p.quadraticTo((x + segEnd) / 2, baseY + 18f * unit * flip, segEnd, baseY + 3f * unit * flip)
                     var nx = x + 8f * unit
                     while (nx < segEnd - 4f * unit) {
                         val ny = baseY + 9f * unit * flip * (1f - ((nx - x) / (segEnd - x)).coerceIn(0f, 1f))
-                        p.moveTo(nx, ny); p.lineTo(nx - 5f * unit, ny + 9f * unit * flip)
-                        p.moveTo(nx, ny); p.lineTo(nx + 5f * unit, ny + 9f * unit * flip)
-                        nx += 11f * unit
+                        p.moveTo(nx, ny); p.lineTo(nx - 5f * unit, ny + 6f * unit * flip)
+                        p.moveTo(nx, ny); p.lineTo(nx + 5f * unit, ny + 6f * unit * flip)
+                        nx += 13f * unit
                     }
                     x = segEnd + 10f * unit
                 }
@@ -433,7 +413,7 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
             }
             val sprigTop = sprigBand(12f * unit, 1f)
             val sprigBottom = sprigBand(h - 12f * unit, -1f)
-            val bowCx = w * .5f; val bowCy = 26f * unit; val bowS = 26f * unit
+            val bowCx = w * .5f; val bowCy = 15f * unit; val bowS = 17f * unit
             val bow = Path().apply {
                 moveTo(bowCx, bowCy); lineTo(bowCx - bowS, bowCy - bowS * .48f); lineTo(bowCx - bowS * .82f, bowCy + bowS * .28f); close()
                 moveTo(bowCx, bowCy); lineTo(bowCx + bowS, bowCy - bowS * .48f); lineTo(bowCx + bowS * .82f, bowCy + bowS * .28f); close()
@@ -449,18 +429,16 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 close()
                 addRect(Rect(Offset(cx - s * .44f, topY + s * .72f), Size(s * .88f, s * .16f)))
             }
-            val bellL = bellPath(w - 44f * unit, 18f * unit, 30f * unit)
-            val bellR = bellPath(w - 20f * unit, 22f * unit, 24f * unit)
+            val bellL = bellPath(w - 37f * unit, 5f * unit, 22f * unit)
+            val bellR = bellPath(w - 14f * unit, 5f * unit, 22f * unit)
             val goldBell = Color(0xFFD9A83C).copy(alpha = .9f)
-            val canePath = Path().apply {
-                val cx = 26f * unit; val topY = 14f * unit; val r = 13f * unit
-                moveTo(cx + r, topY + r)
-                quadraticTo(cx + r, topY + 52f * unit, cx + r, topY + 64f * unit)
-                moveTo(cx, topY + r)
-                quadraticTo(cx, topY, cx + r, topY)
-                quadraticTo(cx + r * 2, topY, cx + r * 2, topY + r)
-                quadraticTo(cx + r * 2, topY + r * 1.6f, cx + r * 1.4f, topY + r * 1.5f)
-            }
+            // 2.5.5.7 拐杖糖参数：红白分段、挂左框边竖垂（钩心 x=8unit、糖身中心 x=15unit），
+            // 离开汉堡图标字形区（x>=20unit），不再与菜单线叠成一团。
+            val caneHookCx = 8f * unit
+            val caneTop = 36f * unit
+            val caneH = 38f * unit
+            val caneW = 4.6f * unit
+            val caneR = 7f * unit
             val snow = Path()
             for ((sx, sy) in listOf(.06f to .10f, .94f to .88f, .06f to .9f, .94f to .12f)) {
                 val cx = w * sx; val cy = h * sy; val r = 9f * unit
@@ -490,8 +468,6 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                     ),
                     180f * unit, Offset(bowCx, bowCy),
                 )
-                withTransform({ translate(0f, 2f * unit) }) { drawPath(trees, Color.Black.copy(alpha = .12f)) }
-                drawPath(trees, treeColor)
                 // 金框三层：外发光宽边 + 主框 + 内细框。
                 drawRect(goldFrame.copy(alpha = .18f), Offset(frameInset - 3f * unit, frameInset - 3f * unit), Size(w - (frameInset - 3f * unit) * 2, h - (frameInset - 3f * unit) * 2), style = Stroke(3f * unit))
                 drawRect(goldFrame, Offset(frameInset, frameInset), Size(w - frameInset * 2, h - frameInset * 2), style = Stroke(1.4f * unit))
@@ -507,6 +483,15 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 withTransform({ translate(0f, -1.5f * unit) }) {
                     drawPath(sprigTop, pineHi, style = Stroke(1f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     drawPath(sprigBottom, pineHi, style = Stroke(1f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                // 2.5.5.7 松枝垂边上的红果与暖灯点：沿垂弧落点，只在顶/底边框带里，先于蝴蝶结与铃铛绘制。
+                var dotX = 16f * unit
+                var dotI = 0
+                while (dotX < w - 12f * unit) {
+                    val sag = 10f * unit + 7f * unit * kotlin.math.abs(kotlin.math.sin(dotX / (64f * unit) * PI.toFloat()))
+                    drawCircle(if (dotI % 2 == 0) berry.copy(alpha = .8f) else goldBell.copy(alpha = .7f), 1.9f * unit, Offset(dotX, 12f * unit + sag))
+                    drawCircle(if (dotI % 2 == 0) berry.copy(alpha = .7f) else goldBell.copy(alpha = .6f), 1.9f * unit, Offset(dotX + 20f * unit, h - 12f * unit - sag))
+                    dotX += 34f * unit; dotI++
                 }
                 // 大蝴蝶结：落影 + 酒红渐变 + 褶皱与顶边高光 + 结扣高光。
                 withTransform({ translate(2f * unit, 3f * unit) }) { drawPath(bow, Color.Black.copy(alpha = .25f)) }
@@ -529,33 +514,39 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 drawLine(bowSheen, Offset(bowCx + bowS * .12f, bowCy - bowS * .1f), Offset(bowCx + bowS * .85f, bowCy - bowS * .4f), 1.2f * unit)
                 drawCircle(berry.copy(red = berry.red * .72f, green = berry.green * .72f, blue = berry.blue * .72f), 5f * unit, Offset(bowCx, bowCy))
                 drawCircle(Color.White.copy(alpha = .3f), 1.6f * unit, Offset(bowCx - 1.5f * unit, bowCy - 1.5f * unit))
-                // 双铃铛：铃口影 + 纵向渐变 + 左上反光。
-                drawOval(Color.Black.copy(alpha = .2f), Offset(w - 57f * unit, 40f * unit), Size(26f * unit, 5f * unit))
-                drawOval(Color.Black.copy(alpha = .2f), Offset(w - 30.5f * unit, 40.5f * unit), Size(21f * unit, 4.5f * unit))
-                val bellBrushL = Brush.verticalGradient(
-                    listOf(
-                        Color(0xFFE9C96A).copy(alpha = .9f), goldBell,
-                        Color(0xFFB98A22).copy(alpha = .9f),
-                    ),
-                    startY = 18f * unit, endY = 44f * unit,
+                // 2.5.5.7 双铃铛：等大等高、底座对齐，跨右上框角；裙边横线 + 铃舌 + 顶环，两铃间系小红蝴蝶结。
+                drawOval(Color.Black.copy(alpha = .2f), Offset(w - 47f * unit, 24f * unit), Size(20f * unit, 4f * unit))
+                drawOval(Color.Black.copy(alpha = .2f), Offset(w - 24f * unit, 24f * unit), Size(20f * unit, 4f * unit))
+                val bellBrush = Brush.verticalGradient(
+                    listOf(Color(0xFFE9C96A).copy(alpha = .95f), goldBell, Color(0xFFB98A22).copy(alpha = .95f)),
+                    startY = 5f * unit, endY = 26f * unit,
                 )
-                val bellBrushR = Brush.verticalGradient(
-                    listOf(
-                        Color(0xFFE9C96A).copy(alpha = .9f), goldBell,
-                        Color(0xFFB98A22).copy(alpha = .9f),
-                    ),
-                    startY = 22f * unit, endY = 42f * unit,
-                )
-                drawPath(bellL, bellBrushL); drawPath(bellR, bellBrushR)
-                drawOval(Color.White.copy(alpha = .4f), Offset(w - 51f * unit, 24f * unit), Size(4.5f * unit, 11f * unit))
-                drawOval(Color.White.copy(alpha = .4f), Offset(w - 26f * unit, 27f * unit), Size(3.5f * unit, 9f * unit))
-                // 拐杖糖：偏移影 + 本色 + 左上细高光。
-                withTransform({ translate(2f * unit, 2f * unit) }) {
-                    drawPath(canePath, Color.Black.copy(alpha = .2f), style = Stroke(4.5f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                }
-                drawPath(canePath, berry.copy(alpha = .9f), style = Stroke(4.5f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                withTransform({ translate(-1.2f * unit, -1f * unit) }) {
-                    drawPath(canePath, Color.White.copy(alpha = .35f), style = Stroke(1.6f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(bellL, bellBrush); drawPath(bellR, bellBrush)
+                drawRect(Color(0xFF9A7418).copy(alpha = .55f), Offset(w - 37f * unit - 9.5f * unit, 21f * unit), Size(19f * unit, 3.4f * unit))
+                drawRect(Color(0xFF9A7418).copy(alpha = .55f), Offset(w - 14f * unit - 9.5f * unit, 21f * unit), Size(19f * unit, 3.4f * unit))
+                drawCircle(Color(0xFF8A6414), 2.8f * unit, Offset(w - 37f * unit, 26.5f * unit))
+                drawCircle(Color(0xFF8A6414), 2.8f * unit, Offset(w - 14f * unit, 26.5f * unit))
+                drawOval(Color.White.copy(alpha = .45f), Offset(w - 42f * unit, 10f * unit), Size(3.6f * unit, 9f * unit))
+                drawOval(Color.White.copy(alpha = .45f), Offset(w - 19f * unit, 10f * unit), Size(3.6f * unit, 9f * unit))
+                drawCircle(goldBell, 2.6f * unit, Offset(w - 37f * unit, 5f * unit), style = Stroke(1.8f * unit))
+                drawCircle(goldBell, 2.6f * unit, Offset(w - 14f * unit, 5f * unit), style = Stroke(1.8f * unit))
+                val bbCx = w - 25.5f * unit; val bbCy = 4.5f * unit; val bbS = 8f * unit
+                val bbBrush = Brush.linearGradient(listOf(berry.copy(alpha = .92f), berry.copy(alpha = .78f)), start = Offset(bbCx - bbS, bbCy - bbS * .5f), end = Offset(bbCx + bbS, bbCy + bbS * .3f))
+                val bbL = Path().apply { moveTo(bbCx, bbCy); lineTo(bbCx - bbS, bbCy - bbS * .5f); lineTo(bbCx - bbS * .8f, bbCy + bbS * .3f); close() }
+                val bbR = Path().apply { moveTo(bbCx, bbCy); lineTo(bbCx + bbS, bbCy - bbS * .5f); lineTo(bbCx + bbS * .8f, bbCy + bbS * .3f); close() }
+                drawPath(bbL, bbBrush); drawPath(bbR, bbBrush)
+                drawCircle(berry, 2.4f * unit, Offset(bbCx, bbCy))
+                // 2.5.5.7 拐杖糖：黑影垫底一遍、红白分段本色一遍，挂左框边垂下（离开汉堡图标）。
+                val caneCream = Color(0xFFFFF6E0)
+                for ((ox, oy, shadow) in listOf(Triple(1.8f * unit, 1.8f * unit, true), Triple(0f, 0f, false))) {
+                    fun caneCol(i: Int): Color = if (shadow) Color.Black.copy(alpha = .18f) else if (i % 2 == 0) berry.copy(alpha = .92f) else caneCream.copy(alpha = .95f)
+                    val segH = (caneH - caneR) / 6f
+                    for (i in 0 until 6) {
+                        drawRect(caneCol(i), Offset(caneHookCx + caneR - caneW / 2 + ox, caneTop + caneR + i * segH + oy), Size(caneW, segH + 1f))
+                    }
+                    for (i in 0 until 5) {
+                        drawArc(color = caneCol(i), startAngle = 180f + i * 36f, sweepAngle = 36f, useCenter = false, topLeft = Offset(caneHookCx - caneR + ox, caneTop + oy), size = Size(caneR * 2, caneR * 2), style = Stroke(caneW, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    }
                 }
                 // 雪花光晕垫在雪花下。
                 for ((sx, sy) in listOf(.06f to .10f, .94f to .88f, .06f to .9f, .94f to .12f)) {

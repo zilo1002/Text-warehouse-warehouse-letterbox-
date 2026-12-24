@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.theme
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -355,11 +356,14 @@ object UserTheme {
         load(context)
     }
 
+    // commit() 同步落盘是有意为之（刚另存就导出备份/被杀进程也不能丢副本），不是误用 apply。
+    @SuppressLint("ApplySharedPref")
     private fun persistSavedThemes(context: Context) {
         val edit = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit()
             .putString(PREF_THEMES, savedUserThemesToJson(savedThemes))
         if (activeSavedId == null) edit.remove(PREF_ACTIVE_SAVED) else edit.putString(PREF_ACTIVE_SAVED, activeSavedId)
-        edit.apply()
+        // 2.5.5.7: commit 同步落盘——刚点完「另存」就导出备份或被系统杀掉，副本也不能丢。
+        edit.commit()
     }
 
     private fun newSavedId(): String =

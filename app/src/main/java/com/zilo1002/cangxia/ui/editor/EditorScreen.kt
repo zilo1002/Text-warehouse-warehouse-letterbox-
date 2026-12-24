@@ -117,6 +117,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.applyClockTime
@@ -1602,6 +1603,8 @@ fun EditorScreen(
                         colors = fieldColors,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 640.dp)
                             .padding(if (backgroundKey == "plantBorder") 26.dp else 0.dp)
+                            // 2.5.5.7: 圣诞编辑页上下留白带（串灯姜饼人圣诞帽在上、松果礼物在下）不进正文行。
+                            .padding(top = if (CangxiaPalettes.current.isChristmasB && (scenePaperColors != null || globalPaperColors != null)) 54.dp else 0.dp, bottom = if (CangxiaPalettes.current.isChristmasB && (scenePaperColors != null || globalPaperColors != null)) 52.dp else 0.dp)
                             .padding(horizontal = paperWriting.sidePaddingDp.dp)
                             .then(paperRuleModifier)
                             // 2.2.9: typing / deleting keeps the cursor's line in view.
@@ -1616,7 +1619,7 @@ fun EditorScreen(
                             .padding(horizontal = paperWriting.sidePaddingDp.dp)
                             // 2.2.6: on 版面适配纸 the blocks carry no top / bottom padding (they sit on the grid), so the
                             // page keeps its 16 dp top margin here.
-                            .padding(top = if (rulingSpec != null) 16.dp else 0.dp),
+                            .padding(top = if (CangxiaPalettes.current.isChristmasB && (scenePaperColors != null || globalPaperColors != null)) 54.dp else if (rulingSpec != null) 16.dp else 0.dp).padding(bottom = if (CangxiaPalettes.current.isChristmasB && (scenePaperColors != null || globalPaperColors != null)) 52.dp else 0.dp),
                     ) {
                         // 2.5.1.2: one text segment field and one inline media block, shared by the
                         // plain stack and the wrap pairings below, same field key / tracker / block as before.

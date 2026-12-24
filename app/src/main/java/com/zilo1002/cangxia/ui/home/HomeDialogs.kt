@@ -231,6 +231,19 @@ internal fun SettingsDialog(
                         androidx.compose.material3.TextButton(onClick = onCustomTheme) { ThemeText(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                     }
                     // 2.5.5.6: saved「另存」copies — apply, edit, rename or delete each one independently.
+                    // 2.5.5.7: 选择器里也能直接「另存」当前「我的主题」整套存成独立副本（自定义主题N），
+                    // 不用进编辑器去找按钮；存下后副本立刻出现在下面的列表里，点圆圈即可选用。
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (UserTheme.config != null) {
+                            androidx.compose.material3.TextButton(onClick = {
+                                val created = UserTheme.saveAs(context, UserTheme.config!!)
+                                android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
+                            }) { ThemeText(tr(R.string.user_theme_save_as_current), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            ThemeText(tr(R.string.user_theme_save_as_hint_short), modifier = Modifier.padding(start = 4.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        } else {
+                            ThemeText(tr(R.string.user_theme_save_as_need_edit), modifier = Modifier.padding(start = 10.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        }
+                    }
                     UserTheme.savedThemes.forEach { saved ->
                         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             val isActive = selectedPalette == UserTheme.KEY && UserTheme.activeSavedId == saved.id

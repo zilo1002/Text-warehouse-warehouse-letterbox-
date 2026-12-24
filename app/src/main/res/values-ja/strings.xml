@@ -1201,7 +1201,11 @@
     <string name="user_theme_create">作成</string>
     <string name="user_theme_edit">編集</string>
     <string name="user_theme_title">カスタムテーマ</string>
-    <string name="user_theme_save_as">名前を付けて保存</string>
+    <string name="user_theme_save_as_full">新しいカスタムテーマとして名前を付けて保存</string>
+    <string name="user_theme_saved_as_hint">「%1$s」として保存しました。外観設定の「マイテーマ」の下に表示されます。ラジオボタンをタップして適用できます。</string>
+    <string name="user_theme_save_as_current">現在のテーマのコピーを保存</string>
+    <string name="user_theme_save_as_hint_short">コピーは下に表示されます。ラジオボタンをタップして適用します。</string>
+    <string name="user_theme_save_as_need_edit">先に上の「編集」でマイテーマを作成すると、ここでコピーを保存できます。</string>
     <string name="user_theme_auto_name_format">カスタムテーマ%1$d</string>
     <string name="user_theme_saved_as">%1$s として保存しました</string>
     <string name="user_theme_rename">名前を変更</string>

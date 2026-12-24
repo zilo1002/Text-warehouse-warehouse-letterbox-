@@ -1201,9 +1201,13 @@
     <string name="user_theme_create">自定义</string>
     <string name="user_theme_edit">编辑</string>
     <string name="user_theme_title">自定义主题</string>
-    <string name="user_theme_save_as">另存</string>
     <string name="user_theme_auto_name_format">自定义主题%1$d</string>
     <string name="user_theme_saved_as">已另存为 %1$s</string>
+    <string name="user_theme_save_as_full">另存为新的自定义主题</string>
+    <string name="user_theme_saved_as_hint">已另存为「%1$s」——在外观设置里「我的主题」下方能看到，点它左边的圆圈即可选用。</string>
+    <string name="user_theme_save_as_current">把当前主题另存一份</string>
+    <string name="user_theme_save_as_hint_short">另存的副本会出现在下面，点圆圈即可选用</string>
+    <string name="user_theme_save_as_need_edit">先点上面「编辑」做好「我的主题」，就能在这里另存副本</string>
     <string name="user_theme_rename">改名</string>
     <string name="user_theme_name">名称</string>
     <string name="user_theme_delete_confirm">删除「%1$s」？当前正在用的主题不会变。</string>
