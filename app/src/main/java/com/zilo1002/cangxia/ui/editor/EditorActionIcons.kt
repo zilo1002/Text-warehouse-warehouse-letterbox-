@@ -52,6 +52,10 @@ import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
 import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
 import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
 import com.zilo1002.cangxia.ui.theme.isChristmasB
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
+import com.zilo1002.cangxia.ui.theme.LighthouseMint
+import com.zilo1002.cangxia.ui.theme.SunsetOlive
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
@@ -77,6 +81,9 @@ internal enum class EditorToolGlyph {
 internal fun editorToolbarDetailTint(palette: CangxiaPaletteOption, overPhotoTint: Color?): Color = when {
     overPhotoTint != null -> overPhotoTint
     palette.key == "cat_day" || palette.key == "cat_night" -> palette.accent
+    // 2.5.5.4: 全局主题编辑页每图标强调色对图——B薄荷（效果图Aa调色盘）、D橄榄（效果图底栏描边）。
+    palette.isLighthouseLetter -> LighthouseMint
+    palette.isSunsetPostbox -> SunsetOlive
     else -> palette.accentDark
 }
 
@@ -121,7 +128,7 @@ internal fun EditorToolButton(
     val palette = CangxiaPalettes.current
     val outline = editorToolbarOutlineColor(palette.outlineEnabled, background, palette.outlineColor)
     // 2.5.2.8 四套全局主题：键帽/毛绒球/硬阴影键的按压与选中态。其它主题整段不进分支。
-    val gated = palette.isDeskCreamPink || palette.isPlushStarBlue || palette.isNeoBrutalism || palette.isChristmasB
+    val gated = palette.isDeskCreamPink || palette.isPlushStarBlue || palette.isNeoBrutalism || palette.isChristmasB || palette.isLighthouseLetter || palette.isSunsetPostbox
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val isPressed = pressed && enabled
@@ -178,6 +185,18 @@ internal fun EditorToolButton(
                 .background(if (active) NeoKeyYellow else Color.White)
                 .border(2.5.dp, NeoOutline, RoundedCornerShape(2.dp))
                 .alpha(if (enabled) 1f else .4f)
+            palette.isLighthouseLetter -> Modifier
+                // 2.5.5.4 深海灯塔信编辑键帽：板岩蓝面、珊瑚描边，选中珊瑚面配深字（图为深底栏四图标薄荷/奶油，选中以图珊瑚为准）。
+                .graphicsLayer { translationY = if (isPressed) 2.dp.toPx() else 0f }
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (active) palette.accent else palette.paper)
+                .border(1.4.dp, if (active) palette.accent else palette.accentDark, RoundedCornerShape(14.dp))
+            palette.isSunsetPostbox -> Modifier
+                // 2.5.5.4 落日邮筒编辑键帽：奶油白面、焦橙描边，选中焦橙面白图标（效果图大Save同源）。
+                .graphicsLayer { translationY = if (isPressed) 2.dp.toPx() else 0f }
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (active) palette.accent else Color(0xFFFFFBEF))
+                .border(1.4.dp, if (active) palette.accent else palette.border, RoundedCornerShape(14.dp))
             palette.isChristmasB -> Modifier
                 // 2.5.2.8 圣诞夜雪松金: 效果图是深松绿托盘上的金色细图标——常态无底，选中垫奶油金浅底，
                 // 按下沉 2dp + 金描边（不做键帽块，避免盖住托盘的金线图标）。
@@ -190,10 +209,18 @@ internal fun EditorToolButton(
         Box(modifier = keycapModifier.padding(horizontal = if (gated) 6.dp else 0.dp, vertical = if (gated) 4.dp else 0.dp), contentAlignment = Alignment.Center) {
             val glyphInk = when {
                 palette.isDeskCreamPink && active -> Color(0xFFFFFDF7)
+                palette.isLighthouseLetter && active -> palette.card.onAccent ?: shown
+                palette.isSunsetPostbox && active -> palette.card.onAccent ?: shown
                 palette.isPlushStarBlue && active && !isPressed -> shown
                 else -> shown
             }
-            EditorToolGlyphIcon(glyph, glyphInk, if (palette.isDeskCreamPink && active) Color(0xFFFFFDF7) else shownDetail, Modifier.size(24.dp), outline = outline)
+            val glyphDetail = when {
+                palette.isDeskCreamPink && active -> Color(0xFFFFFDF7)
+                palette.isLighthouseLetter && active -> palette.card.onAccent ?: shownDetail
+                palette.isSunsetPostbox && active -> palette.card.onAccent ?: shownDetail
+                else -> shownDetail
+            }
+            EditorToolGlyphIcon(glyph, glyphInk, glyphDetail, Modifier.size(24.dp), outline = outline)
         }
         Spacer(modifier = Modifier.height(2.dp))
         // 2.5.1.6: the label is outside-note theme text on the toolbar ground the caller already

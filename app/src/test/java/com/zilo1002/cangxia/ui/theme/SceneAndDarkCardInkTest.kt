@@ -4,6 +4,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.ui.editor.features.sceneThemePaperColors
+import com.zilo1002.cangxia.ui.editor.editorToolbarDetailTint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -124,5 +125,42 @@ class SceneAndDarkCardInkTest {
         assertSame(base, base.sceneCardTape(palette("warm")))
         assertSame(base, base.sceneCardTape(palette("lighthouse_letter")))
         assertNotSame(base, base.sceneCardTape(palette("sunset_postbox")))
+    }
+    private fun contrastRatio(a: Color, b: Color): Double {
+        fun lum(c: Color): Double {
+            fun f(v: Float): Double { val x = v.toDouble(); return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+            return 0.2126 * f(c.red) + 0.7152 * f(c.green) + 0.0722 * f(c.blue)
+        }
+        val l1 = lum(a); val l2 = lum(b)
+        val hi = maxOf(l1, l2); val lo = minOf(l1, l2)
+        return (hi + 0.05) / (lo + 0.05)
+    }
+
+    @Test
+    fun sceneDrawerColorsFollowGlobalThemes() {
+        val lighthouse = palette("lighthouse_letter")
+        val sunset = palette("sunset_postbox")
+        val lb = sceneDrawerColors(lighthouse)!!
+        assertEquals(lighthouse.paper, lb.selectedContainer)
+        assertEquals(lighthouse.ink, lb.selectedText)
+        assertEquals(lighthouse.ink, lb.unselectedText)
+        assertTrue(contrastRatio(lb.selectedText, lb.selectedContainer) >= 4.5)
+        assertTrue(contrastRatio(lb.unselectedText, lighthouse.background) >= 4.5)
+        val sb = sceneDrawerColors(sunset)!!
+        assertEquals(sunset.accent, sb.selectedContainer)
+        assertEquals(sunset.card.onAccent, sb.selectedText)
+        assertEquals(sunset.ink, sb.unselectedText)
+        assertTrue(contrastRatio(sb.selectedText, sb.selectedContainer) >= 4.5)
+        assertTrue(contrastRatio(sb.unselectedText, sunset.background) >= 4.5)
+        assertNull(sceneDrawerColors(palette("christmas_b")))
+    }
+
+    @Test
+    fun sceneEditorDetailTintsFollowArtwork() {
+        val lighthouse = palette("lighthouse_letter")
+        val sunset = palette("sunset_postbox")
+        assertEquals(LighthouseMint, editorToolbarDetailTint(lighthouse, null))
+        assertEquals(SunsetOlive, editorToolbarDetailTint(sunset, null))
+        assertEquals(Color(0xFF123456), editorToolbarDetailTint(lighthouse, Color(0xFF123456)))
     }
 }

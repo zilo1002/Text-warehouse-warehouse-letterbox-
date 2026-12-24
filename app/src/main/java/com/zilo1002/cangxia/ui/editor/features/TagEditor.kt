@@ -105,7 +105,7 @@ fun TagEditor(
             Spacer(modifier = Modifier.width(4.dp))
             Box {
                 TextButton(onClick = { existingMenu = true }, enabled = existingTags.isNotEmpty()) { ThemeText(tr(R.string.existing_tags), fontSize = 12.sp, backgroundForOutline = CangxiaPaper) }
-                DropdownMenu(expanded = existingMenu, onDismissRequest = { existingMenu = false }) {
+                DropdownMenu(expanded = existingMenu, onDismissRequest = { existingMenu = false }, containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) {
                     existingTags.forEach { tag ->
                         DropdownMenuItem(
                             text = { ThemeText("#$tag", backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current)) },

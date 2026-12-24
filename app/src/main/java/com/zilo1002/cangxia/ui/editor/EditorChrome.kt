@@ -51,6 +51,11 @@ import com.zilo1002.cangxia.ui.theme.isPaperMinimal
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
+import com.zilo1002.cangxia.ui.theme.LighthouseSaveBg
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 
 
 /** Editor top bar: back, title, mood, preview, eye protection and save. */
@@ -79,6 +84,13 @@ internal fun EditorTopBar(
     // 图标细描边仍按 background 判定（OutlinedThemeIcon），不受影响。
     val displayContentColor = contentColor
     val saveColor = if (paperMinimal) CangxiaPalettes.current.accent else CangxiaAccentDark
+    // 2.5.5.4: B/D 全局主题 Save 按图改胶囊——B深珊瑚白字（达对比）、D焦橙白字（效果图大胶囊）。
+    val sceneSavePalette = CangxiaPalettes.current
+    val sceneSaveBg: Color? = when {
+        sceneSavePalette.isLighthouseLetter -> LighthouseSaveBg
+        sceneSavePalette.isSunsetPostbox -> sceneSavePalette.accent
+        else -> null
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -140,12 +152,15 @@ internal fun EditorTopBar(
             )
         }
         }
-        TextButton(onClick = onSave) {
+        TextButton(
+            onClick = onSave,
+            modifier = if (sceneSaveBg != null) Modifier.clip(RoundedCornerShape(50.dp)).background(sceneSaveBg) else Modifier,
+        ) {
             ThemeText(
                 text = stringResource(if (paperMinimal) R.string.done else R.string.save),
                 style = MaterialTheme.typography.titleMedium,
-                color = saveColor,
-                backgroundForOutline = background,
+                color = if (sceneSaveBg != null) Color.White else saveColor,
+                backgroundForOutline = sceneSaveBg ?: background,
                 chosenOutline = CangxiaPalettes.current.outlineColor,
             )
         }

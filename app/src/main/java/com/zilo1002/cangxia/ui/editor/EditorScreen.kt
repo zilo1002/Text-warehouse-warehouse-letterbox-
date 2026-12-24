@@ -116,6 +116,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaEyeProtectBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
+import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.applyClockTime
@@ -1550,6 +1551,10 @@ fun EditorScreen(
                     } else Modifier),
 
             ) {
+                // 2.5.5.4: B/D 全局主题编辑页场景层落在正文纸面 Box 内（星点/灯塔波纹、落日山丘橄榄枝），只在边距底部可见。
+                if (scenePaperColors != null && !hasPhoto && templateId.isEmpty() && !eyeProtection) {
+                    com.zilo1002.cangxia.ui.theme.SceneEditorDecoration(CangxiaPalettes.current, Modifier.matchParentSize())
+                }
                 if (!backgroundKey.startsWith("custom:") && backgroundKey != "photo") {
                     PaperPatternDecoration(backgroundKey, Modifier.matchParentSize(), textRules = templateId != com.zilo1002.cangxia.data.templates.COLLECTION_TEMPLATE)
                 }

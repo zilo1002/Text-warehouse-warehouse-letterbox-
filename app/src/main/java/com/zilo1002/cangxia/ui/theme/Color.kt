@@ -261,6 +261,7 @@ object CangxiaPalettes {
             muted = Color(0xFFA9BBDD), accent = Color(0xFFE77E72), accentDark = Color(0xFFF09284),
             accentSoft = Color(0xFF3A4A6E), border = Color(0xFF3D5178), isDark = true, pattern = ThemePattern.LIGHTHOUSE,
             menuSurface = ThemeSurfaceOverride(color = Color(0xFF0E1A37)),
+            toolbarSurface = ThemeSurfaceOverride(color = Color(0xFF16264A)),
             card = ThemeCardStyle(cornerDp = 16, edge = Color(0x55E77E72), stripe = listOf(Color(0xFFF5E9CB), Color(0xFFE77E72)), onAccent = Color(0xFF211C12)),
         ),
         CangxiaPaletteOption(
@@ -269,6 +270,7 @@ object CangxiaPalettes {
             muted = Color(0xFF96603A), accent = Color(0xFFC04F20), accentDark = Color(0xFF8F3A17),
             accentSoft = Color(0xFFF5CF9E), border = Color(0xFFE0AA72), pattern = ThemePattern.SUNSET,
             menuSurface = ThemeSurfaceOverride(color = Color(0xFFF7C489)),
+            toolbarSurface = ThemeSurfaceOverride(color = Color(0xFFFFF3D8)),
             card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55C04F20), warmShadow = true, onAccent = Color(0xFFFFFFFF)),
         ),
         // 2.4.9.4 全局主题 · 纸笺极简 (UI scheme A): warm paper white, ink, one caramel accent,

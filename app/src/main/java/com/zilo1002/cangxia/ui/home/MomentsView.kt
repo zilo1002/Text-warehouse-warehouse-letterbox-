@@ -119,6 +119,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaBorder
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
+import com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.ThemeOutlinedTextField
 import com.zilo1002.cangxia.ui.theme.UserTheme
@@ -638,6 +639,7 @@ private fun MomentsProfileHeader(
             DropdownMenu(
                 expanded = coverSettingsExpanded,
                 onDismissRequest = { coverSettingsExpanded = false },
+                containerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
             ) {
                 DropdownMenuItem(
                     text = { Text(tr(R.string.moments_change_cover)) },

@@ -147,6 +147,8 @@ import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaNoteInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.util.formatDate
@@ -1908,6 +1910,15 @@ fun PreviewScreen(
                     .padding(horizontal = 16.dp),
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
+                // 2.5.5.4: B/D 全局主题阅读页场景条（D顶部落日横幅、B夜海岸条）——仅默认纸普通阅读、非照片非模板时出现。
+                if (scenePaperColors != null && !hasPhoto && current.templateId.isNullOrEmpty()) {
+                    val scenePalette = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current
+                    when {
+                        scenePalette.isLighthouseLetter -> com.zilo1002.cangxia.ui.theme.LighthouseReadingCoast()
+                        scenePalette.isSunsetPostbox -> com.zilo1002.cangxia.ui.theme.SunsetReadingBanner()
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
                 // 2.2.0 模板市集: a template letter is drawn by its template, edge to edge across the page.
                 // 2.2.0 月度回顾: the month's numbers come from the letters on this device (read again when they change).
                 val liveNotes by viewModel.notes.collectAsState()

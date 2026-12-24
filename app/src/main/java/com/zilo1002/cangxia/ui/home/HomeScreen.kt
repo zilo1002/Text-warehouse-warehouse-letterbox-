@@ -118,6 +118,8 @@ import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.userThemePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.theme.isPaperMinimal
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
 import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.theme.isDeskCreamPink
 import com.zilo1002.cangxia.ui.theme.isNeoBrutalism
@@ -139,6 +141,9 @@ import com.zilo1002.cangxia.ui.theme.PaperMinimalWaxSeal
 import com.zilo1002.cangxia.ui.theme.PaperMinimalDate
 import java.time.LocalDate
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
@@ -1343,6 +1348,45 @@ fun HomeScreen(
                                     // 2.4.9.8: 标签是文字，胶囊底色（palette.ink）上看不清时自动翻色；图标走细描边、原色不变。
                                     Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = readableInk(if (selected) palette.paper else palette.paper.copy(alpha = .58f), palette.ink), maxLines = 1)
                                 }
+                            }
+                        }
+                    }
+                }
+            } else if ((palette.isLighthouseLetter || palette.isSunsetPostbox) && !selectionMode) {
+                // 2.5.5.4: B/D 全局主题底部导航（图里底栏三图标）——B主页/档案盒/设置，D主页/书签/人物，选中图珊瑚/焦橙加下划线。
+                val sceneBarItems = if (palette.isLighthouseLetter) listOf(
+                    Triple("home", androidx.compose.material.icons.Icons.Default.Home, R.string.nav_paper_home),
+                    Triple("media", Icons.Default.Folder, R.string.drawer_media),
+                    Triple("mine", Icons.Default.Settings, R.string.nav_paper_mine),
+                ) else listOf(
+                    Triple("home", androidx.compose.material.icons.Icons.Default.Home, R.string.nav_paper_home),
+                    Triple("bookmark", Icons.Default.Bookmark, R.string.tags_manage),
+                    Triple("mine", androidx.compose.material.icons.Icons.Default.Person, R.string.nav_paper_mine),
+                )
+                Column(Modifier.fillMaxWidth().background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        sceneBarItems.forEach { (dest, icon, labelRes) ->
+                            val selected = when (dest) {
+                                "home" -> paperMinimalNavDestination(viewMode) == "home"
+                                "media" -> viewMode == HomeViewMode.MEDIA
+                                else -> false
+                            }
+                            val tintColor = if (selected) palette.accent else palette.ink
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.clickable {
+                                    when (dest) {
+                                        "mine" -> scope.launch { drawerState.open() }
+                                        "media" -> chooseViewMode(HomeViewMode.MEDIA)
+                                        "bookmark" -> chooseViewMode(HomeViewMode.LIST)
+                                        else -> chooseViewMode(HomeViewMode.LIST)
+                                    }
+                                }.padding(horizontal = 16.dp, vertical = 4.dp),
+                            ) {
+                                OutlinedThemeIcon(icon, contentDescription = stringResource(labelRes), tint = tintColor, background = com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette), modifier = Modifier.size(24.dp))
+                                Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = tintColor, maxLines = 1)
+                                Box(Modifier.padding(top = 3.dp).size(width = 18.dp, height = 2.5.dp).background(if (selected) palette.accent else Color.Transparent, RoundedCornerShape(2.dp)))
                             }
                         }
                     }
