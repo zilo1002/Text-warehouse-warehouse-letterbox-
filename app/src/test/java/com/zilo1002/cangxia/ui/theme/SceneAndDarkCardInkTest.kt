@@ -160,6 +160,8 @@ class SceneAndDarkCardInkTest {
         assertEquals(christmas.effectiveBackdropInk, xb.unselectedText)
         assertTrue(contrastRatio(xb.selectedText, xb.selectedContainer) >= 4.5)
         assertTrue(contrastRatio(xb.unselectedText, christmas.background) >= 4.5)
+        // 2.5.5.6 圣诞卡片补暖色柔影（此前 christmas_b 无 warmShadow，卡片平贴无投影）。
+        assertTrue(christmas.card.warmShadow)
     }
 
     @Test

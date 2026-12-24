@@ -4,6 +4,8 @@ import com.zilo1002.cangxia.util.tr
 
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.GlobalThemeStore
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 
 import android.content.Context
 import android.net.Uri
@@ -165,6 +167,38 @@ object BackupManager {
                     themeArray.put(JSONObject().put("key", key).put("fileEntry", entryName))
                 }
                 manifest.put("globalThemes", themeArray)
+                // 2.5.5.6: the working custom theme and every saved「另存」copy travel with the
+                // backup — full config plus its picture — so names and values round-trip and
+                // stay usable offline. Older versions ignore the extra keys/entries.
+                run {
+                    val writtenThemeImages = mutableSetOf<String>()
+                    fun themeImageEntry(fileName: String): String {
+                        if (fileName.isBlank()) return ""
+                        val base = fileName.substringAfterLast('/')
+                        val entryName = "user_theme_media/$base"
+                        if (base !in writtenThemeImages) {
+                            val file = File(UserTheme.dir(context), base)
+                            if (!file.isFile) return ""
+                            zip.putNextEntry(ZipEntry(entryName))
+                            file.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                            writtenThemeImages += base
+                        }
+                        return entryName
+                    }
+                    val savedThemeArray = JSONArray()
+                    for (saved in UserTheme.savedThemes) {
+                        savedThemeArray.put(saved.toJson().put("imageEntry", themeImageEntry(saved.config.image)))
+                    }
+                    manifest.put("savedUserThemes", savedThemeArray)
+                    val workingTheme = UserTheme.config
+                    if (workingTheme != null) {
+                        manifest.put("userTheme", JSONObject()
+                            .put("config", JSONObject(workingTheme.encode()))
+                            .put("imageEntry", themeImageEntry(workingTheme.image))
+                            .put("activeSavedId", UserTheme.activeSavedId ?: ""))
+                    }
+                }
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -199,6 +233,7 @@ object BackupManager {
         val mediaFiles = mutableMapOf<String, File>()
         val fontFiles = mutableMapOf<String, File>()
         val themeFiles = mutableMapOf<String, File>()
+        val userThemeFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
         val installedPaths = mutableMapOf<String, String>()
         fun installMediaOrNull(entryName: String, originalName: String): String? {
@@ -235,6 +270,10 @@ object BackupManager {
                             val out = File(tempDir, UUID.randomUUID().toString())
                             out.outputStream().use { zip.copyTo(it) }
                             themeFiles[name] = out
+                        } else if (!entry.isDirectory && name.matches(USER_THEME_ENTRY)) {
+                            val out = File(tempDir, UUID.randomUUID().toString())
+                            out.outputStream().use { zip.copyTo(it) }
+                            userThemeFiles[name] = out
                         }
                         zip.closeEntry()
                         entry = zip.nextEntry
@@ -376,6 +415,13 @@ object BackupManager {
                     runCatching { GlobalThemeStore.installFromBackup(context, theme.optString("key"), temp.readBytes()) }
                 }
             }
+            // 2.5.5.6: saved custom-theme copies (and the working custom theme) come back
+            // with the backup (best effort, like fonts). Older backups have no such keys.
+            runCatching {
+                UserTheme.installFromBackup(context, manifest.optJSONArray("savedUserThemes"), manifest.optJSONObject("userTheme")) { entry ->
+                    userThemeFiles[entry]?.takeIf { it.isFile }?.readBytes()
+                }
+            }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.
@@ -501,6 +547,26 @@ object BackupManager {
             val entry = theme.optString("fileEntry")
             require(entry == GlobalThemeStore.backupEntryName(key) && entry in entries) { tr(R.string.backup_err_theme_pack) }
         }
+        // 2.5.5.6: an older backup has no savedUserThemes/userTheme keys and validates exactly
+        // as before; when present, ids/names must be sane, configs parseable, and every
+        // picture entry must really be in the archive.
+        val savedUserThemes = manifest.optJSONArray("savedUserThemes") ?: JSONArray()
+        val savedThemeIds = mutableSetOf<String>()
+        for (i in 0 until savedUserThemes.length()) {
+            val saved = savedUserThemes.optJSONObject(i) ?: error(tr(R.string.backup_err_user_theme_pack))
+            val sid = saved.optString("id").trim()
+            require(sid.matches(Regex("[A-Za-z0-9_-]{1,64}")) && savedThemeIds.add(sid)) { tr(R.string.backup_err_user_theme_pack) }
+            require(saved.optString("name").isNotBlank()) { tr(R.string.backup_err_user_theme_pack) }
+            require(UserThemeConfig.parse(saved.optJSONObject("config")?.toString()) != null) { tr(R.string.backup_err_user_theme_pack) }
+            val entry = saved.optString("imageEntry")
+            require(entry.isBlank() || (entry.matches(USER_THEME_ENTRY) && entry in entries)) { tr(R.string.backup_err_user_theme_pack) }
+        }
+        val currentUserTheme = manifest.optJSONObject("userTheme")
+        if (currentUserTheme != null) {
+            require(UserThemeConfig.parse(currentUserTheme.optJSONObject("config")?.toString()) != null) { tr(R.string.backup_err_user_theme_pack) }
+            val entry = currentUserTheme.optString("imageEntry")
+            require(entry.isBlank() || (entry.matches(USER_THEME_ENTRY) && entry in entries)) { tr(R.string.backup_err_user_theme_pack) }
+        }
         return manifest
     }
 
@@ -532,6 +598,7 @@ object BackupManager {
     internal const val MAX_TOTAL_BYTES = 32L * 1024 * 1024 * 1024
     private val USER_FONT_ENTRY = Regex("fonts/[A-Za-z0-9_.-]{1,180}")
     private val GLOBAL_THEME_ENTRY = Regex("global_themes/[A-Za-z0-9_.-]{1,180}")
+    private val USER_THEME_ENTRY = Regex("user_theme_media/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "gif", "sticker")
 

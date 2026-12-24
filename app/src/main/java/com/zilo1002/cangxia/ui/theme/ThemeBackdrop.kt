@@ -475,14 +475,92 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
             }
             val frameInset = 10f * unit
             extras += {
+                // 2.5.5.6 夜雪加深：下半深雪夜渐变 + 顶中央蝴蝶结暖晕（低透明，只在边带与底沿）。
+                drawRect(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color.Transparent, Color(0xFF0A1F18).copy(alpha = .35f)),
+                        startY = h * .35f, endY = h,
+                    ),
+                    Offset(0f, 0f), Size(w, h),
+                )
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(Color(0xFFD9A83C).copy(alpha = .14f), Color.Transparent),
+                        center = Offset(bowCx, bowCy), radius = 180f * unit,
+                    ),
+                    180f * unit, Offset(bowCx, bowCy),
+                )
+                withTransform({ translate(0f, 2f * unit) }) { drawPath(trees, Color.Black.copy(alpha = .12f)) }
                 drawPath(trees, treeColor)
+                // 金框三层：外发光宽边 + 主框 + 内细框。
+                drawRect(goldFrame.copy(alpha = .18f), Offset(frameInset - 3f * unit, frameInset - 3f * unit), Size(w - (frameInset - 3f * unit) * 2, h - (frameInset - 3f * unit) * 2), style = Stroke(3f * unit))
                 drawRect(goldFrame, Offset(frameInset, frameInset), Size(w - frameInset * 2, h - frameInset * 2), style = Stroke(1.4f * unit))
+                drawRect(goldFrame.copy(alpha = .3f), Offset(frameInset + 4f * unit, frameInset + 4f * unit), Size(w - (frameInset + 4f * unit) * 2, h - (frameInset + 4f * unit) * 2), style = Stroke(1f * unit))
+                // 松枝垂边三调：落影 + 本色 + 上方高光（光自上）。
+                withTransform({ translate(0f, 2f * unit) }) {
+                    drawPath(sprigTop, Color.Black.copy(alpha = .3f), style = Stroke(2.2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawPath(sprigBottom, Color.Black.copy(alpha = .3f), style = Stroke(2.2f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
                 drawPath(sprigTop, pineLine, style = Stroke(1.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 drawPath(sprigBottom, pineLine, style = Stroke(1.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                drawPath(bow, berry)
+                val pineHi = Color(0xFF5E9A6E).copy(alpha = .45f)
+                withTransform({ translate(0f, -1.5f * unit) }) {
+                    drawPath(sprigTop, pineHi, style = Stroke(1f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawPath(sprigBottom, pineHi, style = Stroke(1f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                // 大蝴蝶结：落影 + 酒红渐变 + 褶皱与顶边高光 + 结扣高光。
+                withTransform({ translate(2f * unit, 3f * unit) }) { drawPath(bow, Color.Black.copy(alpha = .25f)) }
+                val bowBrush = Brush.linearGradient(
+                    listOf(
+                        berry.copy(red = berry.red + (1f - berry.red) * .25f, green = berry.green + (1f - berry.green) * .25f, blue = berry.blue + (1f - berry.blue) * .25f),
+                        berry,
+                        berry.copy(red = berry.red * .78f, green = berry.green * .78f, blue = berry.blue * .78f),
+                    ),
+                    start = Offset(bowCx - bowS, bowCy - bowS * .5f), end = Offset(bowCx + bowS * .8f, bowCy + bowS * .6f),
+                )
+                drawPath(bow, bowBrush)
+                val bowFold = berry.copy(red = berry.red * .55f, green = berry.green * .55f, blue = berry.blue * .55f, alpha = .35f)
+                drawLine(bowFold, Offset(bowCx, bowCy), Offset(bowCx - bowS * .8f, bowCy - bowS * .18f), 1.2f * unit)
+                drawLine(bowFold, Offset(bowCx, bowCy), Offset(bowCx + bowS * .8f, bowCy - bowS * .18f), 1.2f * unit)
+                drawLine(bowFold, Offset(bowCx, bowCy + bowS * .08f), Offset(bowCx - bowS * .3f, bowCy + bowS * .52f), 1.2f * unit)
+                drawLine(bowFold, Offset(bowCx, bowCy + bowS * .08f), Offset(bowCx + bowS * .3f, bowCy + bowS * .52f), 1.2f * unit)
+                val bowSheen = Color.White.copy(alpha = .3f)
+                drawLine(bowSheen, Offset(bowCx - bowS * .85f, bowCy - bowS * .4f), Offset(bowCx - bowS * .12f, bowCy - bowS * .1f), 1.2f * unit)
+                drawLine(bowSheen, Offset(bowCx + bowS * .12f, bowCy - bowS * .1f), Offset(bowCx + bowS * .85f, bowCy - bowS * .4f), 1.2f * unit)
                 drawCircle(berry.copy(red = berry.red * .72f, green = berry.green * .72f, blue = berry.blue * .72f), 5f * unit, Offset(bowCx, bowCy))
-                drawPath(bellL, goldBell); drawPath(bellR, goldBell)
+                drawCircle(Color.White.copy(alpha = .3f), 1.6f * unit, Offset(bowCx - 1.5f * unit, bowCy - 1.5f * unit))
+                // 双铃铛：铃口影 + 纵向渐变 + 左上反光。
+                drawOval(Color.Black.copy(alpha = .2f), Offset(w - 57f * unit, 40f * unit), Size(26f * unit, 5f * unit))
+                drawOval(Color.Black.copy(alpha = .2f), Offset(w - 30.5f * unit, 40.5f * unit), Size(21f * unit, 4.5f * unit))
+                val bellBrushL = Brush.verticalGradient(
+                    listOf(
+                        Color(0xFFE9C96A).copy(alpha = .9f), goldBell,
+                        Color(0xFFB98A22).copy(alpha = .9f),
+                    ),
+                    startY = 18f * unit, endY = 44f * unit,
+                )
+                val bellBrushR = Brush.verticalGradient(
+                    listOf(
+                        Color(0xFFE9C96A).copy(alpha = .9f), goldBell,
+                        Color(0xFFB98A22).copy(alpha = .9f),
+                    ),
+                    startY = 22f * unit, endY = 42f * unit,
+                )
+                drawPath(bellL, bellBrushL); drawPath(bellR, bellBrushR)
+                drawOval(Color.White.copy(alpha = .4f), Offset(w - 51f * unit, 24f * unit), Size(4.5f * unit, 11f * unit))
+                drawOval(Color.White.copy(alpha = .4f), Offset(w - 26f * unit, 27f * unit), Size(3.5f * unit, 9f * unit))
+                // 拐杖糖：偏移影 + 本色 + 左上细高光。
+                withTransform({ translate(2f * unit, 2f * unit) }) {
+                    drawPath(canePath, Color.Black.copy(alpha = .2f), style = Stroke(4.5f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
                 drawPath(canePath, berry.copy(alpha = .9f), style = Stroke(4.5f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                withTransform({ translate(-1.2f * unit, -1f * unit) }) {
+                    drawPath(canePath, Color.White.copy(alpha = .35f), style = Stroke(1.6f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                // 雪花光晕垫在雪花下。
+                for ((sx, sy) in listOf(.06f to .10f, .94f to .88f, .06f to .9f, .94f to .12f)) {
+                    drawCircle(goldFrame.copy(alpha = .10f), 16f * unit, Offset(w * sx, h * sy))
+                }
                 drawPath(snow, goldFrame, style = Stroke(1.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }
         }

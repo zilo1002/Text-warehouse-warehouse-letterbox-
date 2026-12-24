@@ -61,6 +61,7 @@ class I18nResourcesTest {
             "NumberedBullets.kt" to "Chinese numerals written as 一、二、 list markers",
             "NoteWeather.kt" to "WMO weather words stored on notes and carried by backup/history (data, not static UI copy)",
             "TimelineGrouping.kt" to "locale relative date labels (今天/昨天/今年/去年), same class as TimeFormat date patterns",
+            "UserTheme.kt" to "2.5.5.6 saved custom-theme auto-name prefixes matched across locales (data matching; displayed names come from resources)",
         )
         val cjkLiteral = Regex("\"[^\"\\n]*[\\u4e00-\\u9fff][^\"\\n]*\"")
         val offenders = File("src/main/java").walkTopDown().filter { it.extension == "kt" && it.name !in allowed }.flatMap { file ->

@@ -88,16 +88,20 @@ import java.io.File
  * palette, so no saved colour changes and no built-in theme is affected.
  */
 @Composable
-fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
+fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var cfg by remember { mutableStateOf(UserTheme.config ?: UserThemeConfig(base = CangxiaPalettes.current.key.takeIf { k -> CangxiaPalettes.options.any { it.key == k } } ?: "warm")) }
-    var picture by remember { mutableStateOf<ImageBitmap?>(UserTheme.image) }
+    // 2.5.5.6: opening one saved「另存」copy seeds the editor from that copy (its picture decoded by
+    // the cfg.image effect below); without an id it is the plain working custom theme, as before.
+    val editingSaved = remember(savedThemeId) { savedThemeId?.let { id -> UserTheme.savedThemes.firstOrNull { it.id == id } } }
+    var cfg by remember(savedThemeId) { mutableStateOf(editingSaved?.config ?: UserTheme.config ?: UserThemeConfig(base = CangxiaPalettes.current.key.takeIf { k -> CangxiaPalettes.options.any { it.key == k } } ?: "warm")) }
+    var savedName by remember(savedThemeId) { mutableStateOf(editingSaved?.name ?: "") }
+    var picture by remember(savedThemeId) { mutableStateOf<ImageBitmap?>(if (editingSaved == null) UserTheme.image else null) }
     // 2.4.9.9: the preview title sits on backdrop + picture, so it is judged against the picture's
     // average colour blended over the base background — a dark photo keeps a chosen white white.
-    var pictureAverage by remember { mutableStateOf(UserTheme.imageAverageColor) }
-    var pictureLight by remember { mutableStateOf(UserTheme.imageLightColor) }
-    var pictureDark by remember { mutableStateOf(UserTheme.imageDarkColor) }
+    var pictureAverage by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageAverageColor else null) }
+    var pictureLight by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageLightColor else null) }
+    var pictureDark by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageDarkColor else null) }
     var fontPickerOpen by remember { mutableStateOf(false) }
     LaunchedEffect(cfg.image) {
         if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null } else withContext(Dispatchers.IO) {
@@ -141,7 +145,25 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
                 ThemeText(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                TextButton(onClick = { UserTheme.save(context, cfg); onSaved() }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+                // 2.5.5.6「另存」: snapshot the whole set as a new independent copy
+                // （自定义主题1、2、…，可改名、选用、进备份）; editing simply continues here.
+                TextButton(onClick = {
+                    val created = UserTheme.saveAs(context, cfg)
+                    android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_SHORT).show()
+                }) { ThemeText(tr(R.string.user_theme_save_as), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+                TextButton(onClick = {
+                    if (savedThemeId != null) UserTheme.updateSavedTheme(context, savedThemeId, savedName, cfg) else UserTheme.save(context, cfg)
+                    onSaved()
+                }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+            }
+            if (savedThemeId != null) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = savedName,
+                    onValueChange = { savedName = it },
+                    label = { ThemeText(tr(R.string.user_theme_name), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    singleLine = true,
+                )
             }
             // Live preview: the home backdrop, the picture, a letter card, a chip and the + button in the chosen colours.
             Box(

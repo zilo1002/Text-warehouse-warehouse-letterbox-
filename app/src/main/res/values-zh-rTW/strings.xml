@@ -1201,6 +1201,13 @@
     <string name="user_theme_create">自訂</string>
     <string name="user_theme_edit">編輯</string>
     <string name="user_theme_title">自訂主題</string>
+    <string name="user_theme_save_as">另存</string>
+    <string name="user_theme_auto_name_format">自訂主題%1$d</string>
+    <string name="user_theme_saved_as">已另存為 %1$s</string>
+    <string name="user_theme_rename">重新命名</string>
+    <string name="user_theme_name">名稱</string>
+    <string name="user_theme_delete_confirm">刪除「%1$s」？目前正在用的主題不會變。</string>
+    <string name="backup_err_user_theme_pack">備份裡的自訂主題資料無效</string>
     <string name="user_theme_chip">標籤</string>
     <string name="user_theme_sample_title">一封信</string>
     <string name="user_theme_sample_body">卡片的樣子</string>

@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -77,6 +78,9 @@ val SunsetOlive = Color(0xFF77743A)
 /** 2.5.5.5 夜雪松金设计色：浆果红与亮松绿（效果图蝴蝶结/松枝/猩红挂饰）。 */
 val ChristmasBerry = Color(0xFFB02334)
 val ChristmasPineLight = Color(0xFF2C5F47)
+/** 2.5.5.6 圣诞质感富化：装饰色加深/提亮（只用于 Canvas 装饰层，不碰 palette 可读性字段）。 */
+private fun Color.shaded(f: Float) = copy(red = red * f, green = green * f, blue = blue * f)
+private fun Color.lightened(f: Float) = copy(red = red + (1f - red) * f, green = green + (1f - green) * f, blue = blue + (1f - blue) * f)
 
 /** 场景全局主题（B/D，圣诞在下一批并入）的抽屉选中/未选配色，纯函数供抽屉与单测共用。 */
 data class SceneDrawerColors(
@@ -119,20 +123,80 @@ fun sceneDrawerColors(palette: CangxiaPaletteOption): SceneDrawerColors? = when 
 }
 
 
+/** 2.5.5.6 圣诞纸面质感：暖黄光晕 + 底部暖洗 + 边缘暗角 + 确定性纸纹颗粒（低透明，不压正文对比）。 */
+private fun DrawScope.drawChristmasPaperTexture(w: Float, h: Float) {
+    drawRect(
+        Brush.radialGradient(
+            listOf(Color(0xFFD9A83C).copy(alpha = .10f), Color.Transparent),
+            center = Offset(w * .5f, 0f), radius = w * .7f,
+        ),
+        Offset(0f, 0f), Size(w, h),
+    )
+    drawRect(
+        Brush.verticalGradient(
+            listOf(Color.Transparent, Color(0xFF8F6B3D).copy(alpha = .06f)),
+            startY = h * .5f, endY = h,
+        ),
+        Offset(0f, 0f), Size(w, h),
+    )
+    drawRect(
+        Brush.horizontalGradient(
+            listOf(
+                Color(0xFF8F6B3D).copy(alpha = .05f), Color.Transparent,
+                Color.Transparent, Color(0xFF8F6B3D).copy(alpha = .05f),
+            ),
+            startX = 0f, endX = w,
+        ),
+        Offset(0f, 0f), Size(w, h),
+    )
+    for (i in 0 until 140) {
+        val fx = ((i * 53) % 97) / 97f
+        val fy = ((i * 97 + 31) % 89) / 89f
+        drawCircle(
+            if (i % 2 == 0) Color(0xFF8F6B3D).copy(alpha = .05f) else Color(0xFFD9A83C).copy(alpha = .06f),
+            1.dp.toPx(), Offset(w * fx, h * fy),
+        )
+    }
+}
+
+/** 2.5.5.6 圣诞阅读页暖晕：垫在邮票区后层（阅读页是滚动列，整页纸纹只集中在邮票一带）。 */
+@Composable
+fun ChristmasReadingGlow(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        drawChristmasPaperTexture(size.width, size.height)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(Color(0xFFD9A83C).copy(alpha = .12f), Color.Transparent),
+                center = Offset(size.width * .82f, size.height * .4f), radius = size.width * .55f,
+            ),
+            size.width * .55f, Offset(size.width * .82f, size.height * .4f),
+        )
+    }
+}
+
 /** 2.5.5.5 松枝一束：横茎 + 两侧斜针（原创 Canvas，供圣诞主页边框/编辑顶饰复用）。 */
 private fun DrawScope.drawPineSprig(cx: Float, cy: Float, len: Float, color: Color) {
     val x0 = cx - len / 2; val x1 = cx + len / 2
-    val stem = Path().apply {
-        moveTo(x0, cy); quadraticTo(cx, cy - len * .10f, x1, cy + len * .06f)
+    val cap = androidx.compose.ui.graphics.StrokeCap.Round
+    fun stemPath(dy: Float) = Path().apply {
+        moveTo(x0, cy + dy); quadraticTo(cx, cy - len * .10f + dy, x1, cy + len * .06f + dy)
     }
-    drawPath(stem, color, style = Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    // 2.5.5.6 松枝三调：落影茎 + 本色茎 + 高光茎，针叶同样三层（效果图的松枝厚度感）。
+    drawPath(stemPath(len * .045f), Color.Black.copy(alpha = .28f), style = Stroke(2.4.dp.toPx(), cap = cap))
+    drawPath(stemPath(0f), color, style = Stroke(2.dp.toPx(), cap = cap))
+    drawPath(stemPath(-len * .03f), color.lightened(.3f).copy(alpha = .6f), style = Stroke(.9.dp.toPx(), cap = cap))
     for (i in 0..6) {
         val t = i / 6f
         val bx = x0 + (x1 - x0) * t
         val by = cy - len * .10f * sin(t * PI.toFloat()) + len * .03f
         val nl = len * .20f * (0.55f + 0.45f * sin(t * PI.toFloat()))
+        val shx = 1.5.dp.toPx(); val shy = 2.dp.toPx(); val ho = .7.dp.toPx()
+        drawLine(color.shaded(.45f).copy(alpha = .45f), Offset(bx + shx, by + shy), Offset(bx - nl * .38f + shx, by + nl + shy), 1.6.dp.toPx())
+        drawLine(color.shaded(.45f).copy(alpha = .45f), Offset(bx + shx, by + shy), Offset(bx + nl * .38f + shx, by + nl + shy), 1.6.dp.toPx())
         drawLine(color, Offset(bx, by), Offset(bx - nl * .38f, by + nl), 1.4.dp.toPx())
         drawLine(color, Offset(bx, by), Offset(bx + nl * .38f, by + nl), 1.4.dp.toPx())
+        drawLine(color.lightened(.4f).copy(alpha = .5f), Offset(bx - ho, by - ho), Offset(bx - nl * .38f - ho, by + nl - ho), .8.dp.toPx())
+        drawLine(color.lightened(.4f).copy(alpha = .5f), Offset(bx - ho, by - ho), Offset(bx + nl * .38f - ho, by + nl - ho), .8.dp.toPx())
     }
 }
 
@@ -144,7 +208,6 @@ private fun DrawScope.drawBowShape(cx: Float, cy: Float, s: Float, color: Color)
     val right = Path().apply {
         moveTo(cx, cy); lineTo(cx + s, cy - s * .48f); lineTo(cx + s * .82f, cy + s * .28f); close()
     }
-    drawPath(left, color, style = Fill); drawPath(right, color, style = Fill)
     val tailL = Path().apply {
         moveTo(cx - s * .16f, cy + s * .10f); lineTo(cx - s * .42f, cy + s * .62f)
         lineTo(cx - s * .08f, cy + s * .58f); lineTo(cx, cy + s * .18f); close()
@@ -153,32 +216,74 @@ private fun DrawScope.drawBowShape(cx: Float, cy: Float, s: Float, color: Color)
         moveTo(cx + s * .16f, cy + s * .10f); lineTo(cx + s * .42f, cy + s * .62f)
         lineTo(cx + s * .08f, cy + s * .58f); lineTo(cx, cy + s * .18f); close()
     }
-    drawPath(tailL, color, style = Fill); drawPath(tailR, color, style = Fill)
-    drawCircle(color.copy(red = color.red * .72f, green = color.green * .72f, blue = color.blue * .72f), s * .16f, Offset(cx, cy))
+    // 2.5.5.6 蝴蝶结：整体落影 + 斜向渐变丝带 + 褶皱线 + 上缘高光。
+    withTransform({ translate(s * .06f, s * .10f) }) {
+        drawPath(left, Color.Black.copy(alpha = .22f), style = Fill); drawPath(right, Color.Black.copy(alpha = .22f), style = Fill)
+        drawPath(tailL, Color.Black.copy(alpha = .22f), style = Fill); drawPath(tailR, Color.Black.copy(alpha = .22f), style = Fill)
+    }
+    val brush = Brush.linearGradient(
+        listOf(color.lightened(.28f), color, color.shaded(.78f)),
+        start = Offset(cx - s, cy - s * .5f), end = Offset(cx + s * .8f, cy + s * .62f),
+    )
+    drawPath(left, brush, style = Fill); drawPath(right, brush, style = Fill)
+    drawPath(tailL, brush, style = Fill); drawPath(tailR, brush, style = Fill)
+    val fold = color.shaded(.55f).copy(alpha = .35f)
+    drawLine(fold, Offset(cx, cy), Offset(cx - s * .78f, cy - s * .18f), s * .045f)
+    drawLine(fold, Offset(cx, cy), Offset(cx + s * .78f, cy - s * .18f), s * .045f)
+    drawLine(fold, Offset(cx, cy + s * .08f), Offset(cx - s * .3f, cy + s * .52f), s * .04f)
+    drawLine(fold, Offset(cx, cy + s * .08f), Offset(cx + s * .3f, cy + s * .52f), s * .04f)
+    val sheen = Color.White.copy(alpha = .32f)
+    drawLine(sheen, Offset(cx - s * .88f, cy - s * .4f), Offset(cx - s * .12f, cy - s * .1f), s * .05f)
+    drawLine(sheen, Offset(cx + s * .12f, cy - s * .1f), Offset(cx + s * .88f, cy - s * .4f), s * .05f)
+    drawLine(sheen, Offset(cx - s * .34f, cy + s * .2f), Offset(cx - s * .16f, cy + s * .52f), s * .04f)
+    drawCircle(color.shaded(.72f), s * .16f, Offset(cx, cy))
+    drawCircle(Color.White.copy(alpha = .3f), s * .05f, Offset(cx - s * .05f, cy - s * .06f))
 }
 
 /** 2.5.5.5 金铃铛：圆顶 + 裙边 + 铃舌，顶部小环。 */
 private fun DrawScope.drawBellShape(cx: Float, topY: Float, s: Float, color: Color) {
+    // 2.5.5.6 铃铛：铃口柔影 + 纵向高光渐变 + 左上反光斑。
+    drawOval(Color.Black.copy(alpha = .2f), Offset(cx - s * .42f, topY + s * .82f), Size(s * .84f, s * .14f))
     val body = Path().apply {
         moveTo(cx - s * .30f, topY + s * .78f)
         cubicTo(cx - s * .34f, topY + s * .30f, cx - s * .16f, topY + s * .08f, cx, topY + s * .06f)
         cubicTo(cx + s * .16f, topY + s * .08f, cx + s * .34f, topY + s * .30f, cx + s * .30f, topY + s * .78f)
         close()
     }
-    drawPath(body, color, style = Fill)
-    drawRect(color, Offset(cx - s * .44f, topY + s * .72f), Size(s * .88f, s * .16f))
-    drawCircle(color.copy(red = color.red * .8f, green = color.green * .8f, blue = color.blue * .8f), s * .11f, Offset(cx, topY + s * .98f))
-    drawCircle(color, s * .10f, Offset(cx, topY - s * .02f), style = Stroke(1.6.dp.toPx()))
+    val brush = Brush.verticalGradient(
+        listOf(color.lightened(.3f), color, color.shaded(.78f)),
+        startY = topY, endY = topY + s * .85f,
+    )
+    drawPath(body, brush, style = Fill)
+    val skirtBrush = Brush.verticalGradient(
+        listOf(color.lightened(.15f), color.shaded(.82f)),
+        startY = topY + s * .7f, endY = topY + s * .92f,
+    )
+    drawRect(skirtBrush, Offset(cx - s * .44f, topY + s * .72f), Size(s * .88f, s * .16f))
+    drawOval(Color.White.copy(alpha = .45f), Offset(cx - s * .24f, topY + s * .18f), Size(s * .16f, s * .4f))
+    drawCircle(color.shaded(.75f), s * .11f, Offset(cx, topY + s * .98f))
+    drawCircle(color.lightened(.1f), s * .10f, Offset(cx, topY - s * .02f), style = Stroke(1.6.dp.toPx()))
 }
 
 /** 2.5.5.5 拐杖糖：红白分段弯钩（直段分段矩形 + 弧段分段描边）。 */
 private fun DrawScope.drawCandyCaneShape(cx: Float, topY: Float, h: Float, wdt: Float) {
     val red = ChristmasBerry; val cream = Color(0xFFFFF6E0)
     val r = h * .20f
-    val stemX = cx + r
     val stemTop = topY + r
     val stemBottom = topY + h
     val seg = 6
+    // 2.5.5.6 拐杖糖：偏移落影整段 + 本色红白段 + 左缘白色反光条与钩顶高光弧。
+    for (i in 0 until seg) {
+        val y0 = stemTop + (stemBottom - stemTop) * i / seg
+        val y1 = stemTop + (stemBottom - stemTop) * (i + 1) / seg
+        drawRect(Color.Black.copy(alpha = .18f), Offset(cx + r - wdt / 2 + 2.dp.toPx(), y0 + 2.5.dp.toPx()), Size(wdt, y1 - y0 + 1f))
+    }
+    for (i in 0 until 6) {
+        drawArc(
+            color = Color.Black.copy(alpha = .18f), startAngle = 180f + i * 30f, sweepAngle = 30f, useCenter = false,
+            topLeft = Offset(cx - r + 2.dp.toPx(), topY + 2.5.dp.toPx()), size = Size(r * 2, r * 2), style = Stroke(wdt),
+        )
+    }
     for (i in 0 until seg) {
         val y0 = stemTop + (stemBottom - stemTop) * i / seg
         val y1 = stemTop + (stemBottom - stemTop) * (i + 1) / seg
@@ -192,14 +297,28 @@ private fun DrawScope.drawCandyCaneShape(cx: Float, topY: Float, h: Float, wdt: 
             topLeft = Offset(cx - r, topY), size = Size(r * 2, r * 2), style = hookStroke,
         )
     }
+    drawRect(Color.White.copy(alpha = .35f), Offset(cx + r - wdt * .28f, stemTop), Size(wdt * .18f, stemBottom - stemTop))
+    drawArc(
+        color = Color.White.copy(alpha = .3f), startAngle = 200f, sweepAngle = 80f, useCenter = false,
+        topLeft = Offset(cx - r - wdt * .12f, topY - wdt * .12f), size = Size(r * 2 + wdt * .24f, r * 2 + wdt * .24f),
+        style = Stroke(wdt * .3f),
+    )
 }
 
 /** 2.5.5.5 圣诞球挂饰：小钩 + 红球 + 高光。 */
 private fun DrawScope.drawBaubleShape(cx: Float, cy: Float, r: Float, color: Color) {
+    // 2.5.5.6 圣诞球：底部柔影 + 左上光源的径向渐变 + 双高光点。
+    drawOval(Color.Black.copy(alpha = .18f), Offset(cx - r * .8f, cy + r * .72f), Size(r * 1.6f, r * .42f))
     drawLine(color.copy(alpha = .8f), Offset(cx, cy - r * 1.7f), Offset(cx, cy - r * .85f), 1.4.dp.toPx())
-    drawCircle(color, r, Offset(cx, cy))
-    drawRect(color.copy(red = color.red * .75f, green = color.green * .75f, blue = color.blue * .75f), Offset(cx - r * .28f, cy - r - r * .18f), Size(r * .56f, r * .24f))
+    drawLine(Color.White.copy(alpha = .25f), Offset(cx - 1.dp.toPx(), cy - r * 1.7f), Offset(cx - 1.dp.toPx(), cy - r * .85f), .8.dp.toPx())
+    val brush = Brush.radialGradient(
+        listOf(color.lightened(.35f), color, color.shaded(.7f)),
+        center = Offset(cx - r * .35f, cy - r * .35f), radius = r * 1.8f,
+    )
+    drawCircle(brush, r, Offset(cx, cy))
+    drawRect(color.shaded(.75f), Offset(cx - r * .28f, cy - r - r * .18f), Size(r * .56f, r * .24f))
     drawCircle(Color.White.copy(alpha = .75f), r * .18f, Offset(cx - r * .35f, cy - r * .3f))
+    drawCircle(Color.White.copy(alpha = .55f), r * .07f, Offset(cx - r * .52f, cy - r * .48f))
 }
 
 /** 2.5.5.5 垂挂圣诞帽：耷拉尖 + 白边 + 白球。 */
@@ -210,21 +329,48 @@ private fun DrawScope.drawSantaHatShape(cx: Float, topY: Float, s: Float) {
         cubicTo(cx + s * .30f, topY + s * .34f, cx + s * .36f, topY + s * .55f, cx + s * .5f, topY + s * .72f)
         close()
     }
-    drawPath(cap, ChristmasBerry, style = Fill)
+    // 2.5.5.6 圣诞帽：偏移落影 + 横向渐变绒面 + 褶皱线 + 毛边下衬影，绒球带阴影与高光。
+    withTransform({ translate(s * .05f, s * .08f) }) {
+        drawPath(cap, Color.Black.copy(alpha = .22f), style = Fill)
+        drawRoundRect(Color.Black.copy(alpha = .18f), Offset(cx - s * .56f, topY + s * .62f + 2.dp.toPx()), Size(s * 1.12f, s * .26f), CornerRadius(s * .13f, s * .13f))
+    }
+    val capBrush = Brush.horizontalGradient(
+        listOf(ChristmasBerry.lightened(.22f), ChristmasBerry, ChristmasBerry.shaded(.8f)),
+        startX = cx - s * .5f, endX = cx + s * .5f,
+    )
+    drawPath(cap, capBrush, style = Fill)
+    val foldDark = ChristmasBerry.shaded(.6f).copy(alpha = .25f)
+    drawLine(foldDark, Offset(cx - s * .28f, topY + s * .2f), Offset(cx - s * .18f, topY + s * .55f), s * .04f)
+    drawLine(foldDark, Offset(cx + s * .08f, topY + s * .14f), Offset(cx + s * .16f, topY + s * .5f), s * .04f)
     drawRoundRect(Color(0xFFFFF6E0), Offset(cx - s * .56f, topY + s * .62f), Size(s * 1.12f, s * .26f), CornerRadius(s * .13f, s * .13f))
-    drawCircle(Color(0xFFFFF6E0), s * .15f, Offset(cx + s * .54f, topY + s * .28f))
+    drawLine(Color(0xFFE8D8B8).copy(alpha = .7f), Offset(cx - s * .5f, topY + s * .86f), Offset(cx + s * .5f, topY + s * .86f), s * .035f)
+    drawCircle(Color(0xFFEFE3C8), s * .15f, Offset(cx + s * .54f, topY + s * .28f))
+    drawCircle(Color.White.copy(alpha = .5f), s * .05f, Offset(cx + s * .49f, topY + s * .23f))
 }
 
 /** 2.5.5.5 姜饼人（不戴帽、系红领结）：头/身/四肢 + 领结 + 糖霜钮。 */
 private fun DrawScope.drawGingerbreadShape(cx: Float, cy: Float, s: Float) {
     val dough = Color(0xFF9A5B2E)
-    val limb = Stroke(s * .15f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    // 2.5.5.6 姜饼人：整体偏移落影（粗一圈兼作描边）+ 本体 + 左侧高光弧，领结与糖霜点不变。
+    val shadowCol = Color.Black.copy(alpha = .18f)
+    withTransform({ translate(s * .05f, s * .07f) }) {
+        drawLine(shadowCol, Offset(cx - s * .12f, cy + s * .12f), Offset(cx - s * .44f, cy + s * .34f), s * .185f)
+        drawLine(shadowCol, Offset(cx + s * .12f, cy + s * .12f), Offset(cx + s * .44f, cy + s * .34f), s * .185f)
+        drawLine(shadowCol, Offset(cx - s * .08f, cy + s * .36f), Offset(cx - s * .22f, cy + s * .62f), s * .185f)
+        drawLine(shadowCol, Offset(cx + s * .08f, cy + s * .36f), Offset(cx + s * .22f, cy + s * .62f), s * .185f)
+        drawOval(shadowCol, Offset(cx - s * .215f, cy - s * .195f), Size(s * .43f, s * .61f))
+        drawCircle(shadowCol, s * .205f, Offset(cx, cy - s * .36f))
+    }
     drawLine(dough, Offset(cx - s * .12f, cy + s * .12f), Offset(cx - s * .44f, cy + s * .34f), s * .15f)
     drawLine(dough, Offset(cx + s * .12f, cy + s * .12f), Offset(cx + s * .44f, cy + s * .34f), s * .15f)
     drawLine(dough, Offset(cx - s * .08f, cy + s * .36f), Offset(cx - s * .22f, cy + s * .62f), s * .15f)
     drawLine(dough, Offset(cx + s * .08f, cy + s * .36f), Offset(cx + s * .22f, cy + s * .62f), s * .15f)
     drawOval(dough, Offset(cx - s * .20f, cy - s * .18f), Size(s * .40f, s * .58f))
     drawCircle(dough, s * .19f, Offset(cx, cy - s * .36f))
+    val hi = Color(0xFFC07F45).copy(alpha = .5f)
+    drawArc(hi, 110f, 130f, false, Offset(cx - s * .16f, cy - s * .52f), Size(s * .32f, s * .32f), style = Stroke(s * .03f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    drawLine(hi, Offset(cx - s * .14f, cy - s * .08f), Offset(cx - s * .12f, cy + s * .3f), s * .03f)
+    drawLine(hi, Offset(cx - s * .36f, cy + s * .18f), Offset(cx - s * .26f, cy + s * .27f), s * .03f)
     // 红领结
     val bowL = Path().apply { moveTo(cx, cy - s * .16f); lineTo(cx - s * .22f, cy - s * .28f); lineTo(cx - s * .22f, cy - s * .04f); close() }
     val bowR = Path().apply { moveTo(cx, cy - s * .16f); lineTo(cx + s * .22f, cy - s * .28f); lineTo(cx + s * .22f, cy - s * .04f); close() }
@@ -236,40 +382,79 @@ private fun DrawScope.drawGingerbreadShape(cx: Float, cy: Float, s: Float) {
     drawCircle(dark, s * .028f, Offset(cx + s * .07f, cy - s * .38f))
     drawCircle(Color(0xFFFFF6E0), s * .035f, Offset(cx, cy + s * .02f))
     drawCircle(Color(0xFFFFF6E0), s * .035f, Offset(cx, cy + s * .18f))
-    @Suppress("UNUSED_VARIABLE") val unusedLimb = limb
 }
 
 /** 2.5.5.5 松果：层叠弧鳞。 */
 private fun DrawScope.drawPineconeShape(cx: Float, cy: Float, s: Float) {
     val shades = listOf(Color(0xFF7A4A21), Color(0xFF8F5A2B), Color(0xFF6B3E1B), Color(0xFF96622F))
+    // 2.5.5.6 松果：偏移落影鳞弧 + 本色鳞弧 + 左上高光鳞弧，三层鳞片更立体。
+    for (row in 0..3) {
+        val rw = s * (.34f - row * .05f)
+        val ry = cy - s * .30f + row * s * .20f
+        drawArc(Color.Black.copy(alpha = .22f), 15f, 150f, false, Offset(cx - rw / 2 + 2.dp.toPx(), ry + 2.5.dp.toPx()), Size(rw, s * .34f), style = Stroke(2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    }
     for (row in 0..3) {
         val rw = s * (.34f - row * .05f)
         val ry = cy - s * .30f + row * s * .20f
         drawArc(shades[row], 15f, 150f, false, Offset(cx - rw / 2, ry), Size(rw, s * .34f), style = Stroke(2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+    }
+    for (row in 0..3) {
+        val rw = s * (.34f - row * .05f)
+        val ry = cy - s * .30f + row * s * .20f
+        drawArc(Color(0xFFB9834F).copy(alpha = .35f), 30f, 90f, false, Offset(cx - rw / 2 - 1.5.dp.toPx(), ry - 1.5.dp.toPx()), Size(rw, s * .34f), style = Stroke(1.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
     drawLine(shades[0], Offset(cx, cy - s * .34f), Offset(cx + s * .12f, cy - s * .52f), 2.dp.toPx())
 }
 
 /** 2.5.5.5 五角金星。 */
 private fun DrawScope.drawStar5Shape(cx: Float, cy: Float, r: Float, color: Color) {
-    val p = Path()
-    for (i in 0 until 10) {
-        val ang = -PI / 2 + i * PI / 5
-        val rad = if (i % 2 == 0) r else r * .48f
-        val x = cx + cos(ang).toFloat() * rad
-        val y = cy + sin(ang).toFloat() * rad
-        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    fun starPath(sx: Float, sy: Float, sr: Float) = Path().apply {
+        for (i in 0 until 10) {
+            val ang = -PI / 2 + i * PI / 5
+            val rad = if (i % 2 == 0) sr else sr * .48f
+            val x = sx + cos(ang).toFloat() * rad
+            val y = sy + sin(ang).toFloat() * rad
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
     }
-    p.close()
-    drawPath(p, color, style = Fill)
+    // 2.5.5.6 金星：偏移落影 + 对角金渐变 + 左上内层高光小星。
+    withTransform({ translate(r * .12f, r * .18f) }) {
+        drawPath(starPath(cx, cy, r), Color.Black.copy(alpha = .25f), style = Fill)
+    }
+    val brush = Brush.linearGradient(
+        listOf(color.lightened(.3f), color, color.shaded(.8f)),
+        start = Offset(cx - r, cy - r), end = Offset(cx + r, cy + r),
+    )
+    drawPath(starPath(cx, cy, r), brush, style = Fill)
+    drawPath(starPath(cx - r * .08f, cy - r * .12f, r * .55f), Color.White.copy(alpha = .18f), style = Fill)
 }
 
 /** 2.5.5.5 红丝带礼物：深红盒身 + 金十字带 + 小蝴蝶结。 */
 private fun DrawScope.drawGiftShape(cx: Float, cy: Float, s: Float, gold: Color) {
-    drawRect(Color(0xFF8E2434), Offset(cx - s * .36f, cy - s * .08f), Size(s * .72f, s * .56f))
-    drawRect(Color(0xFFA52B3E), Offset(cx - s * .42f, cy - s * .22f), Size(s * .84f, s * .18f))
-    drawRect(gold, Offset(cx - s * .05f, cy - s * .22f), Size(s * .10f, s * .70f))
-    drawRect(gold, Offset(cx - s * .42f, cy + s * .10f), Size(s * .84f, s * .08f))
+    // 2.5.5.6 礼物：盒体/盖偏移落影 + 纵向红渐变 + 金带横向渐变 + 左缘反光条，蝴蝶结走富化版。
+    withTransform({ translate(s * .05f, s * .07f) }) {
+        drawRect(Color.Black.copy(alpha = .2f), Offset(cx - s * .36f, cy - s * .08f), Size(s * .72f, s * .56f))
+        drawRect(Color.Black.copy(alpha = .2f), Offset(cx - s * .42f, cy - s * .22f), Size(s * .84f, s * .18f))
+    }
+    val boxBrush = Brush.verticalGradient(
+        listOf(Color(0xFFB53A4D), Color(0xFF8E2434), Color(0xFF7A1E2D)),
+        startY = cy - s * .08f, endY = cy + s * .48f,
+    )
+    val lidBrush = Brush.verticalGradient(
+        listOf(Color(0xFFC0455A), Color(0xFFA52B3E)),
+        startY = cy - s * .22f, endY = cy - s * .04f,
+    )
+    val ribbonBrush = Brush.horizontalGradient(
+        listOf(gold.lightened(.25f), gold, gold.shaded(.8f)),
+        startX = cx - s * .42f, endX = cx + s * .42f,
+    )
+    drawRect(boxBrush, Offset(cx - s * .36f, cy - s * .08f), Size(s * .72f, s * .56f))
+    drawRect(lidBrush, Offset(cx - s * .42f, cy - s * .22f), Size(s * .84f, s * .18f))
+    drawRect(ribbonBrush, Offset(cx - s * .05f, cy - s * .22f), Size(s * .10f, s * .70f))
+    drawRect(ribbonBrush, Offset(cx - s * .42f, cy + s * .10f), Size(s * .84f, s * .08f))
+    drawRect(Color.White.copy(alpha = .16f), Offset(cx - s * .36f, cy - s * .08f), Size(s * .18f, s * .56f))
+    drawRect(Color.White.copy(alpha = .2f), Offset(cx - s * .42f, cy - s * .22f), Size(s * .84f, s * .04f))
     drawBowShape(cx, cy - s * .30f, s * .22f, gold)
 }
 
@@ -305,6 +490,7 @@ fun SceneEditorDecoration(palette: CangxiaPaletteOption, modifier: Modifier = Mo
         fun pp(x: Float, y: Float) = Offset(w * x, h * y)
         if (palette.isChristmasB) {
             val gold = palette.accent
+            drawChristmasPaperTexture(w, h)
             // 顶部松枝串灯带：两道垂弧 + 松枝束 + 沿弧彩灯泡
             val swag = Path().apply {
                 moveTo(0f, 10.dp.toPx())
@@ -322,7 +508,12 @@ fun SceneEditorDecoration(palette: CangxiaPaletteOption, modifier: Modifier = Mo
                 .71f to 27.dp.toPx(), .79f to 29.dp.toPx(), .87f to 24.dp.toPx(), .95f to 17.dp.toPx(),
             )
             bulbPts.forEachIndexed { idx, (fx, fy) ->
-                drawCircle(bulbCols[idx % 3], 3.6.dp.toPx(), Offset(w * fx, fy))
+                // 2.5.5.6 灯泡辉光：外晕 + 中层 + 亮芯 + 左上针尖高光。
+                val bc = bulbCols[idx % 3]
+                drawCircle(bc.copy(alpha = .16f), 9.dp.toPx(), Offset(w * fx, fy))
+                drawCircle(bc.copy(alpha = .25f), 5.5.dp.toPx(), Offset(w * fx, fy))
+                drawCircle(bc, 3.6.dp.toPx(), Offset(w * fx, fy))
+                drawCircle(Color.White.copy(alpha = .8f), 1.2.dp.toPx(), Offset(w * fx - 1.2.dp.toPx(), fy - 1.2.dp.toPx()))
             }
             // 纸面左上：无帽、系红领结的姜饼人
             drawGingerbreadShape(w * .09f, 104.dp.toPx(), 48.dp.toPx())
@@ -475,9 +666,25 @@ fun ChristmasStamp(modifier: Modifier = Modifier) {
         val gold = Color(0xFFD9A83C)
         val green = Color(0xFF1E4D3B)
         val cream = Color(0xFFFFF6E0)
-        // 邮票面 + 齿孔点
-        drawRoundRect(cream, Offset(2.dp.toPx(), 2.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()))
+        // 2.5.5.6 邮票面：偏移落影 + 奶油渐变 + 齿孔点（比 2.5.5.5 的平整奶油面多一层纸感）。
+        val stampBrush = Brush.linearGradient(
+            listOf(Color(0xFFFFF6E0), Color(0xFFF3E2B8)),
+            start = Offset(2.dp.toPx(), 2.dp.toPx()), end = Offset(w * .62f, h),
+        )
+        drawRoundRect(Color.Black.copy(alpha = .18f), Offset(5.dp.toPx(), 6.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()))
+        drawRoundRect(stampBrush, Offset(2.dp.toPx(), 2.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()))
         drawRoundRect(gold.copy(alpha = .65f), Offset(2.dp.toPx(), 2.dp.toPx()), Size(w * .62f, h - 4.dp.toPx()), CornerRadius(3.dp.toPx(), 3.dp.toPx()), style = Stroke(1.2.dp.toPx()))
+        val perf = Color(0xFFD9CBA6).copy(alpha = .9f)
+        for (i in 1..6) {
+            val px = 2.dp.toPx() + (w * .62f - 4.dp.toPx()) * i / 7f
+            drawCircle(perf, 1.2.dp.toPx(), Offset(px, 4.5.dp.toPx()))
+            drawCircle(perf, 1.2.dp.toPx(), Offset(px, h - 4.5.dp.toPx()))
+        }
+        for (i in 1..4) {
+            val py = 2.dp.toPx() + (h - 4.dp.toPx()) * i / 5f
+            drawCircle(perf, 1.2.dp.toPx(), Offset(4.5.dp.toPx(), py))
+            drawCircle(perf, 1.2.dp.toPx(), Offset(2.dp.toPx() + w * .62f - 2.5.dp.toPx(), py))
+        }
         // 圣诞树（三层三角 + 树干 + 金星）
         val tx = w * .33f
         val tiers = listOf(Triple(.30f, .34f, .30f), Triple(.36f, .50f, .48f), Triple(.42f, .66f, .66f))
@@ -485,14 +692,24 @@ fun ChristmasStamp(modifier: Modifier = Modifier) {
             val t = Path().apply {
                 moveTo(tx, h * topF); lineTo(tx - w * twF * .5f, h * botF); lineTo(tx + w * twF * .5f, h * botF); close()
             }
+            // 2.5.5.6 树层：偏移深绿影 + 本色 + 左斜面高光线。
+            val treeShX = 1.5.dp.toPx(); val treeShY = 2.dp.toPx()
+            withTransform({ translate(treeShX, treeShY) }) {
+                drawPath(t, Color(0xFF0E3325).copy(alpha = .35f), style = Fill)
+            }
             drawPath(t, green, style = Fill)
+            drawLine(Color(0xFF35785B).copy(alpha = .55f), Offset(tx, h * topF), Offset(tx - w * twF * .5f, h * botF), 1.dp.toPx())
         }
         drawRect(Color(0xFF7A4A21), Offset(tx - 2.dp.toPx(), h * .66f), Size(4.dp.toPx(), h * .14f))
         drawStar5Shape(tx, h * .26f, 4.5.dp.toPx(), gold)
         drawCircle(ChristmasBerry, 2.dp.toPx(), Offset(tx - w * .08f, h * .52f))
         drawCircle(gold, 2.dp.toPx(), Offset(tx + w * .07f, h * .58f))
+        drawCircle(Color.White.copy(alpha = .7f), 1.dp.toPx(), Offset(tx - w * .08f - .7.dp.toPx(), h * .52f - .7.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = .7f), 1.dp.toPx(), Offset(tx + w * .07f - .7.dp.toPx(), h * .58f - .7.dp.toPx()))
         // 邮戳：双圆环 + 波浪线
         val post = Color(0xFF8F7D58).copy(alpha = .85f)
+        drawCircle(post.copy(alpha = .15f), w * .15f, Offset(w * .72f + 2.dp.toPx(), h * .42f + 2.dp.toPx()), style = Stroke(1.4.dp.toPx()))
+        drawCircle(post.copy(alpha = .15f), w * .205f, Offset(w * .72f + 2.dp.toPx(), h * .42f + 2.dp.toPx()), style = Stroke(1.1.dp.toPx()))
         drawCircle(post, w * .15f, Offset(w * .72f, h * .42f), style = Stroke(1.4.dp.toPx()))
         drawCircle(post, w * .205f, Offset(w * .72f, h * .42f), style = Stroke(1.1.dp.toPx()))
         val wave = Path().apply {

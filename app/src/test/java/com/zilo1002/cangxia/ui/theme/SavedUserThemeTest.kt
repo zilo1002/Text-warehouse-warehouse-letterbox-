@@ -1,0 +1,144 @@
+package com.zilo1002.cangxia.ui.theme
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * 2.5.5.6 自定义主题「另存」: 整套独立副本、自动编号不撞名、可改名、进备份往返。
+ * Covers the pure list/serialization helpers the editor, selector and backup share.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SavedUserThemeTest {
+
+    private fun fullConfig() = UserThemeConfig(
+        base = "night",
+        accent = 0xFF3E6FA8.toInt(),
+        image = "bg_restore_u1_photo.img",
+        transparency = .7f,
+        fontFamily = "notoSerifSc",
+        textColor = 0xFFFFFFFF.toInt(),
+        glassEnabled = true,
+        glassIntensity = .8f,
+        cardMaterial = "glass",
+        outlineColor = 0xFF123456.toInt(),
+        outlineEnabled = false,
+        cardColor = 0xFF203040.toInt(),
+        menuMaterial = "solid",
+        menuColor = 0xFF405060.toInt(),
+        menuGlassIntensity = .3f,
+        toolbarMaterial = "transparent",
+        toolbarColor = 0xFF607080.toInt(),
+        toolbarGlassIntensity = .9f,
+    )
+
+    private fun saved(id: String, name: String, cfg: UserThemeConfig = fullConfig()) =
+        SavedUserTheme(id, name, cfg)
+
+    @Test
+    fun nextNumberStartsAtOneAndNeverCollides() {
+        assertEquals(1, nextSavedUserThemeNumber(emptyList()))
+        assertEquals(4, nextSavedUserThemeNumber(listOf("自定义主题1", "自定义主题3")))
+        assertEquals(3, nextSavedUserThemeNumber(listOf("Custom theme 2")))
+        assertEquals(3, nextSavedUserThemeNumber(listOf("Custom Theme 2")))
+        assertEquals(11, nextSavedUserThemeNumber(listOf("自定义主题10")))
+        assertEquals(2, nextSavedUserThemeNumber(listOf("自訂主題1")))
+        assertEquals(2, nextSavedUserThemeNumber(listOf("自定义主题 1")))
+    }
+
+    @Test
+    fun renamedNonPatternNamesDoNotStealNumbers() {
+        assertEquals(1, nextSavedUserThemeNumber(listOf("我的主题", "自定义主题x", "自定义主题", "abc123")))
+        assertEquals(2, nextSavedUserThemeNumber(listOf("我的主题", "自定义主题1")))
+    }
+
+    @Test
+    fun storageRoundTripPreservesWholeSet() {
+        val list = listOf(
+            saved("u1", "自定义主题1"),
+            saved("u2", "自定义主题2", fullConfig().copy(accent = 0xFFFF0000.toInt(), image = "")),
+        )
+        assertEquals(list, parseSavedUserThemes(savedUserThemesToJson(list)))
+    }
+
+    @Test
+    fun parseToleratesEmptyAndGarbage() {
+        assertEquals(emptyList<SavedUserTheme>(), parseSavedUserThemes(null))
+        assertEquals(emptyList<SavedUserTheme>(), parseSavedUserThemes(""))
+        assertEquals(emptyList<SavedUserTheme>(), parseSavedUserThemes("not json"))
+        assertEquals(emptyList<SavedUserTheme>(), parseSavedUserThemes("[]"))
+    }
+
+    @Test
+    fun invalidIdIsRejected() {
+        val bad = saved("bad id!", "x").toJson()
+        assertNull(SavedUserTheme.fromJson(bad))
+        val noId = saved("u1", "x").toJson().put("id", "")
+        assertNull(SavedUserTheme.fromJson(noId))
+        assertNull(SavedUserTheme.fromJson(null))
+    }
+
+    @Test
+    fun duplicateIdsKeepFirstOnly() {
+        val first = saved("u1", "自定义主题1")
+        val raw = savedUserThemesToJson(listOf(first, saved("u1", "覆盖者")))
+        assertEquals(listOf(first), parseSavedUserThemes(raw))
+    }
+
+    @Test
+    fun appendNeverOverwritesExistingCopy() {
+        val existing = listOf(saved("u1", "自定义主题1"))
+        assertEquals(existing, appendedSavedTheme(existing, saved("u1", "自定义主题2")))
+        val appended = appendedSavedTheme(existing, saved("u2", "自定义主题2"))
+        assertEquals(2, appended.size)
+        assertEquals("u1", appended[0].id)
+        assertEquals("u2", appended[1].id)
+    }
+
+    @Test
+    fun savedCopyIsIndependentOfLaterWorkingEdits() {
+        val working = fullConfig()
+        val stored = saved("u1", "自定义主题1", working)
+        val editedWorking = working.copy(accent = 0xFF000000.toInt(), textColor = null, image = "other.img")
+        assertEquals(working, stored.config)
+        assertTrue(stored.config != editedWorking)
+    }
+
+    @Test
+    fun renameTrimsAndRejectsBlankOrUnknown() {
+        val list = listOf(saved("u1", "自定义主题1"), saved("u2", "自定义主题2"))
+        val renamed = renamedSavedThemes(list, "u1", "  夜里灯塔  ")
+        assertEquals("夜里灯塔", renamed?.first { it.id == "u1" }?.name)
+        assertEquals("自定义主题2", renamed?.first { it.id == "u2" }?.name)
+        assertNull(renamedSavedThemes(list, "u1", "   "))
+        assertNull(renamedSavedThemes(list, "missing", "新名字"))
+    }
+
+    @Test
+    fun replaceAndRemoveTouchOnlyTarget() {
+        val list = listOf(saved("u1", "一"), saved("u2", "二"))
+        val replaced = replacedSavedTheme(list, saved("u2", "二改", fullConfig().copy(transparency = .1f)))
+        assertEquals("二改", replaced?.first { it.id == "u2" }?.name)
+        assertEquals("一", replaced?.first { it.id == "u1" }?.name)
+        assertNull(replacedSavedTheme(list, saved("missing", "无")))
+        val removed = withoutSavedTheme(list, "u1")
+        assertEquals(listOf("u2"), removed.map { it.id })
+        assertEquals(list, withoutSavedTheme(list, "missing"))
+    }
+
+    @Test
+    fun jsonCarriesConfigNotJustName() {
+        val entry = saved("u9", "自定义主题9")
+        val json: JSONObject = entry.toJson()
+        assertEquals("u9", json.optString("id"))
+        assertEquals("自定义主题9", json.optString("name"))
+        assertEquals(fullConfig(), UserThemeConfig.parse(json.optJSONObject("config")?.toString()))
+        assertEquals(entry, SavedUserTheme.fromJson(json))
+    }
+}

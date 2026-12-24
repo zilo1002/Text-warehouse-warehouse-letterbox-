@@ -1209,6 +1209,13 @@
     <string name="user_theme_create">Create</string>
     <string name="user_theme_edit">Edit</string>
     <string name="user_theme_title">Custom theme</string>
+    <string name="user_theme_save_as">Save as</string>
+    <string name="user_theme_auto_name_format">Custom theme %1$d</string>
+    <string name="user_theme_saved_as">Saved as %1$s</string>
+    <string name="user_theme_rename">Rename</string>
+    <string name="user_theme_name">Name</string>
+    <string name="user_theme_delete_confirm">Delete “%1$s”? The theme in use now will not change.</string>
+    <string name="backup_err_user_theme_pack">Saved custom theme data in the backup is invalid</string>
     <string name="user_theme_chip">Chip</string>
     <string name="user_theme_sample_title">A letter</string>
     <string name="user_theme_sample_body">How the cards look</string>

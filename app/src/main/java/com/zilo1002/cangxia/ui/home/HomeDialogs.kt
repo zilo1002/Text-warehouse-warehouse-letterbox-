@@ -53,6 +53,9 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.CangxiaAccentDark
 import com.zilo1002.cangxia.ui.theme.GlobalThemeStore
+import com.zilo1002.cangxia.ui.theme.SavedUserTheme
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import androidx.compose.ui.platform.LocalContext
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.util.formatDateTime
 import androidx.compose.material3.OutlinedButton
@@ -150,6 +153,9 @@ internal fun SettingsDialog(
     onRemoveAvatar: () -> Unit = {},
     /** 2.2.9 自定义主题: opens the editor. */
     onCustomTheme: () -> Unit = {},
+    /** 2.5.5.6: opens the editor for one saved「另存」copy, and applies a saved copy. */
+    onCustomThemeForSaved: (String) -> Unit = {},
+    onApplySavedTheme: (String) -> Unit = {},
     /** 2.4.0 定时护眼: minutes of day for the scheduled window (default 21:00-07:00). */
     eyeAutoEnabled: Boolean = false,
     onEyeAutoEnabledChange: (Boolean) -> Unit = {},
@@ -169,6 +175,38 @@ internal fun SettingsDialog(
     onDismiss: () -> Unit,
 ) {
     val selectedPalette = CangxiaPalettes.current.key
+    val context = LocalContext.current
+    var renameSaved by remember { mutableStateOf<SavedUserTheme?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var deleteSaved by remember { mutableStateOf<SavedUserTheme?>(null) }
+    renameSaved?.let { saved ->
+        AlertDialog(
+            onDismissRequest = { renameSaved = null },
+            title = { ThemeText(tr(R.string.user_theme_rename), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = {
+                OutlinedTextField(value = renameText, onValueChange = { renameText = it }, label = { ThemeText(tr(R.string.user_theme_name), backgroundForOutline = MaterialTheme.colorScheme.surface) }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = { UserTheme.renameSavedTheme(context, saved.id, renameText); renameSaved = null }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameSaved = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            },
+        )
+    }
+    deleteSaved?.let { saved ->
+        AlertDialog(
+            onDismissRequest = { deleteSaved = null },
+            title = { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(context.getString(R.string.user_theme_delete_confirm, saved.name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            confirmButton = {
+                TextButton(onClick = { UserTheme.deleteSavedTheme(context, saved.id); deleteSaved = null }) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteSaved = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            },
+        )
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { ThemeText(when (section) { "appearance" -> tr(R.string.settings_appearance); "security" -> tr(R.string.settings_diary_lock); else -> tr(R.string.about_title) }, backgroundForOutline = MaterialTheme.colorScheme.surface) },
@@ -191,6 +229,18 @@ internal fun SettingsDialog(
                         if (user != null) PaletteSwatch(user)
                         ThemeText(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
                         androidx.compose.material3.TextButton(onClick = onCustomTheme) { ThemeText(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    }
+                    // 2.5.5.6: saved「另存」copies — apply, edit, rename or delete each one independently.
+                    UserTheme.savedThemes.forEach { saved ->
+                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val isActive = selectedPalette == UserTheme.KEY && UserTheme.activeSavedId == saved.id
+                            RadioButton(selected = isActive, onClick = { onApplySavedTheme(saved.id) })
+                            PaletteSwatch(UserTheme.palette(saved.config))
+                            ThemeText(saved.name, modifier = Modifier.padding(start = 10.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            androidx.compose.material3.TextButton(onClick = { onCustomThemeForSaved(saved.id) }) { ThemeText(tr(R.string.user_theme_edit), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            androidx.compose.material3.TextButton(onClick = { renameSaved = saved; renameText = saved.name }) { ThemeText(tr(R.string.user_theme_rename), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            androidx.compose.material3.TextButton(onClick = { deleteSaved = saved }) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                        }
                     }
                     Spacer(Modifier.height(12.dp))
                     // 2.4.9.5 主题分类: 纯色 is warm..matcha, 系列主题 is kraft..hark_echo plus the two cat themes;

@@ -247,6 +247,7 @@ fun HomeScreen(
     var clearCacheSize by remember { mutableStateOf<Long?>(null) }
     var splashOpen by remember { mutableStateOf(false) }
     var userThemeOpen by remember { mutableStateOf(false) }
+    var userThemeSavedId by remember { mutableStateOf<String?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
     val backupStatus by viewModel.backupStatus.collectAsState()
     val eyeAutoEnabled by viewModel.eyeAutoEnabled.collectAsState()
@@ -827,12 +828,14 @@ fun HomeScreen(
         )
     }
     if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsScreen(onDismiss = { splashOpen = false })
-    if (userThemeOpen) UserThemeDialog(onSaved = { userThemeOpen = false; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false })
+    if (userThemeOpen) UserThemeDialog(savedThemeId = userThemeSavedId, onSaved = { userThemeOpen = false; userThemeSavedId = null; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false; userThemeSavedId = null })
     if (settingsOpen) {
         SettingsDialog(
             section = settingsSection,
             onPaletteChange = onPaletteChange,
-            onCustomTheme = { userThemeOpen = true },
+            onCustomTheme = { userThemeSavedId = null; userThemeOpen = true },
+            onCustomThemeForSaved = { id -> userThemeSavedId = id; userThemeOpen = true },
+            onApplySavedTheme = { id -> if (com.zilo1002.cangxia.ui.theme.UserTheme.applySavedTheme(context, id)) onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
             eyeAutoEnabled = eyeAutoEnabled,
             onEyeAutoEnabledChange = viewModel::setEyeAutoEnabled,
             eyeAutoStartMinute = eyeAutoStartMinute,

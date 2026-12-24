@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.zilo1002.cangxia.R
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -111,6 +112,71 @@ data class UserThemeConfig(
     }
 }
 
+
+/**
+ * 2.5.5.6: a custom theme saved as its own independent copy (「另存」). The working theme (the single
+ * legacy "user" slot above) keeps working exactly as before; a saved copy snapshots the whole config
+ * (base, accent, picture, transparency, font, text/card/menu/toolbar colours and materials, glass,
+ * outlines) plus its own name, so later edits to either side never change the other.
+ */
+data class SavedUserTheme(
+    val id: String,
+    val name: String,
+    val config: UserThemeConfig,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("config", JSONObject(config.encode()))
+
+    companion object {
+        fun fromJson(item: JSONObject?): SavedUserTheme? {
+            if (item == null) return null
+            val id = item.optString("id").trim()
+            if (!id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) return null
+            val name = item.optString("name").trim().ifBlank { id }
+            val cfg = UserThemeConfig.parse(item.optJSONObject("config")?.toString()) ?: return null
+            return SavedUserTheme(id, name, cfg)
+        }
+    }
+}
+
+fun parseSavedUserThemes(raw: String?): List<SavedUserTheme> {
+    if (raw.isNullOrBlank()) return emptyList()
+    return runCatching {
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { SavedUserTheme.fromJson(array.optJSONObject(it)) }.distinctBy { it.id }
+    }.getOrDefault(emptyList())
+}
+
+fun savedUserThemesToJson(themes: List<SavedUserTheme>): String =
+    JSONArray().apply { themes.forEach { put(it.toJson()) } }.toString()
+
+private val SAVED_USER_THEME_NUMBER = Regex("""^(?:自定义主题|自訂主題|Custom theme|Custom Theme|カスタムテーマ|사용자 지정 테마)\s*(\d+)$""")
+
+/** 2.5.5.6: the next free auto-name number — max existing same-pattern number + 1, never a collision. */
+fun nextSavedUserThemeNumber(names: Collection<String>): Int =
+    names.mapNotNull { SAVED_USER_THEME_NUMBER.matchEntire(it.trim())?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull()?.plus(1) ?: 1
+
+/** Appends [entry] unless its id is already there (a save-as never overwrites an existing copy). */
+fun appendedSavedTheme(existing: List<SavedUserTheme>, entry: SavedUserTheme): List<SavedUserTheme> =
+    if (existing.any { it.id == entry.id }) existing else existing + entry
+
+/** Renames one saved copy in [existing]; null when the name is blank or the id is unknown. */
+fun renamedSavedThemes(existing: List<SavedUserTheme>, id: String, newName: String): List<SavedUserTheme>? {
+    val clean = newName.trim()
+    if (clean.isEmpty() || existing.none { it.id == id }) return null
+    return existing.map { if (it.id == id) it.copy(name = clean) else it }
+}
+
+/** Replaces one saved copy by id; null when the id is unknown. */
+fun replacedSavedTheme(existing: List<SavedUserTheme>, updated: SavedUserTheme): List<SavedUserTheme>? =
+    if (existing.none { it.id == updated.id }) null else existing.map { if (it.id == updated.id) updated else it }
+
+/** Removes one saved copy; every other copy is untouched. */
+fun withoutSavedTheme(existing: List<SavedUserTheme>, id: String): List<SavedUserTheme> =
+    existing.filter { it.id != id }
+
 /** The group of button colours made from one colour. */
 data class ButtonColorSet(val accent: Color, val accentDark: Color, val accentSoft: Color, val onAccent: Color)
 
@@ -118,11 +184,21 @@ object UserTheme {
     const val KEY = "user"
     private const val PREF = "user_theme"
     private const val DIR = "user_theme"
+    private const val PREF_THEMES = "user_themes"
+    private const val PREF_ACTIVE_SAVED = "user_theme_active_saved"
 
     /** Ready-made button colours (赤陶, 海蓝, 松绿, 葡萄紫, 樱粉, 琥珀, 石墨, 薄荷). */
     val PRESETS: List<Int> = listOf(0xFFD97757, 0xFF3E6FA8, 0xFF3F7D5C, 0xFF7B5EA7, 0xFFE0909F, 0xFFD9A13D, 0xFF4A4F57, 0xFF3FA38F).map { it.toInt() }
 
     var config by mutableStateOf<UserThemeConfig?>(null)
+        private set
+
+    /** 2.5.5.6: independently saved custom-theme copies (「另存」), in creation order. */
+    var savedThemes by mutableStateOf<List<SavedUserTheme>>(emptyList())
+        private set
+
+    /** The saved copy currently loaded as the working "user" theme, or null for the plain working theme. */
+    var activeSavedId by mutableStateOf<String?>(null)
         private set
     var image by mutableStateOf<ImageBitmap?>(null)
         private set
@@ -242,27 +318,180 @@ object UserTheme {
     }
 
     fun load(context: Context) {
-        val cfg = UserThemeConfig.parse(context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).getString(PREF, null))
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        val cfg = UserThemeConfig.parse(prefs.getString(PREF, null))
+        savedThemes = parseSavedUserThemes(prefs.getString(PREF_THEMES, null))
+        activeSavedId = prefs.getString(PREF_ACTIVE_SAVED, null)?.takeIf { id -> savedThemes.any { it.id == id } }
         config = cfg
         CangxiaPalettes.userPalette = cfg?.let { palette(it) }
+        loadImageFor(context, cfg)
+    }
+
+    private fun loadImageFor(context: Context, cfg: UserThemeConfig?) {
         image = null
         imageAverageColor = null
         imageLightColor = null
         imageDarkColor = null
         if (cfg != null && cfg.image.isNotEmpty()) Thread {
             val decoded = decodeDetailedExtremes(File(dir(context), cfg.image))
-            image = decoded?.first
-            imageAverageColor = decoded?.second
-            imageLightColor = decoded?.third?.first
-            imageDarkColor = decoded?.third?.second
+            // A newer apply/save may have switched the picture meanwhile; publish only when still current.
+            if (config?.image == cfg.image) {
+                image = decoded?.first
+                imageAverageColor = decoded?.second
+                imageLightColor = decoded?.third?.first
+                imageDarkColor = decoded?.third?.second
+            }
         }.start()
     }
 
     fun save(context: Context, cfg: UserThemeConfig) {
-        context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit().putString(PREF, cfg.encode()).apply()
-        // Pictures no longer used are removed.
-        dir(context).listFiles().orEmpty().filter { it.name != cfg.image }.forEach { it.delete() }
+        // Saving the plain working theme makes it the standalone theme again (no saved copy active).
+        context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit()
+            .putString(PREF, cfg.encode()).remove(PREF_ACTIVE_SAVED).apply()
+        activeSavedId = null
+        // Pictures no longer used are removed; pictures belonging to saved copies (2.5.5.6) stay.
+        val keep = savedThemes.map { it.config.image }.toSet() + cfg.image
+        dir(context).listFiles().orEmpty().filter { it.name !in keep }.forEach { it.delete() }
         load(context)
+    }
+
+    private fun persistSavedThemes(context: Context) {
+        val edit = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit()
+            .putString(PREF_THEMES, savedUserThemesToJson(savedThemes))
+        if (activeSavedId == null) edit.remove(PREF_ACTIVE_SAVED) else edit.putString(PREF_ACTIVE_SAVED, activeSavedId)
+        edit.apply()
+    }
+
+    private fun newSavedId(): String =
+        "u" + System.currentTimeMillis().toString(36) + "_" + System.nanoTime().mod(1000000L).toString(36)
+
+    /** The config for a save-as copy: its picture is duplicated under a new file name (or dropped when gone), so the copy owns its whole set. */
+    private fun copiedConfigForSaveAs(context: Context, cfg: UserThemeConfig, id: String): UserThemeConfig {
+        if (cfg.image.isBlank()) return cfg
+        val source = File(dir(context), cfg.image.substringAfterLast('/'))
+        if (!source.isFile) return cfg.copy(image = "")
+        val stored = "bg_save_" + id.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".img"
+        return try {
+            source.copyTo(File(dir(context), stored), overwrite = true)
+            cfg.copy(image = stored)
+        } catch (e: Exception) {
+            cfg.copy(image = "")
+        }
+    }
+
+    /**
+     * 2.5.5.6「另存」: snapshots the whole current custom set as a new independent saved copy,
+     * auto-named 自定义主题1, 自定义主题2, … (next free number after the largest existing one,
+     * in the current locale's wording). The working theme — and every earlier copy — is untouched.
+     */
+    fun saveAs(context: Context, cfg: UserThemeConfig, name: String? = null): SavedUserTheme {
+        val cleanName = name?.trim()?.ifEmpty { null }
+            ?: context.getString(R.string.user_theme_auto_name_format, nextSavedUserThemeNumber(savedThemes.map { it.name }))
+        val id = newSavedId()
+        val entry = SavedUserTheme(id, cleanName, copiedConfigForSaveAs(context, cfg, id))
+        savedThemes = appendedSavedTheme(savedThemes, entry)
+        persistSavedThemes(context)
+        return entry
+    }
+
+    /** Loads a saved copy as the working "user" theme (legacy slot included, so every existing path follows it). */
+    fun applySavedTheme(context: Context, id: String): Boolean {
+        val entry = savedThemes.firstOrNull { it.id == id } ?: return false
+        context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit()
+            .putString(PREF, entry.config.encode()).putString(PREF_ACTIVE_SAVED, id).apply()
+        activeSavedId = id
+        config = entry.config
+        CangxiaPalettes.userPalette = palette(entry.config)
+        loadImageFor(context, entry.config)
+        return true
+    }
+
+    /** Renames a saved copy; the name is persisted with the list and survives restarts and backups. */
+    fun renameSavedTheme(context: Context, id: String, newName: String): Boolean {
+        val renamed = renamedSavedThemes(savedThemes, id, newName) ?: return false
+        savedThemes = renamed
+        persistSavedThemes(context)
+        return true
+    }
+
+    /** Saves edits back into one saved copy (and reapplies it when it is the active one). */
+    fun updateSavedTheme(context: Context, id: String, name: String, cfg: UserThemeConfig): Boolean {
+        val current = savedThemes.firstOrNull { it.id == id } ?: return false
+        val updated = SavedUserTheme(id, name.trim().ifBlank { current.name }, cfg)
+        replacedSavedTheme(savedThemes, updated)?.let { savedThemes = it } ?: return false
+        persistSavedThemes(context)
+        if (activeSavedId == id) {
+            applySavedTheme(context, id)
+        } else {
+            val oldImage = current.config.image
+            val keep = savedThemes.map { it.config.image }.toSet() + listOfNotNull(config?.image)
+            if (oldImage.isNotBlank() && oldImage !in keep) runCatching { File(dir(context), oldImage).delete() }
+        }
+        return true
+    }
+
+    /** Deletes one saved copy; other copies — and a picture the working theme may still show — are untouched. */
+    fun deleteSavedTheme(context: Context, id: String): Boolean {
+        val removed = savedThemes.firstOrNull { it.id == id } ?: return false
+        savedThemes = withoutSavedTheme(savedThemes, id)
+        if (activeSavedId == id) activeSavedId = null
+        persistSavedThemes(context)
+        val keep = savedThemes.map { it.config.image }.toSet() + listOfNotNull(config?.image)
+        if (removed.config.image.isNotBlank() && removed.config.image !in keep) {
+            runCatching { File(dir(context), removed.config.image).delete() }
+        }
+        return true
+    }
+
+    /**
+     * 2.5.5.6 backup restore: merges saved copies by id (the backup's copy wins for the same id,
+     * local-only copies stay) and restores the working theme + active copy when present.
+     * [readEntry] returns the bytes of a "user_theme_media/…" entry, or null to skip its picture.
+     * Backups from older versions simply never call this with anything to install.
+     */
+    fun installFromBackup(context: Context, savedArray: JSONArray?, currentTheme: JSONObject?, readEntry: (String) -> ByteArray?) {
+        fun installImage(entryName: String, tag: String): String? {
+            if (entryName.isBlank()) return ""
+            val bytes = readEntry(entryName) ?: return null
+            val base = entryName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9_.-]"), "_").ifBlank { return null }
+            val file = File(dir(context), "bg_restore_" + tag + "_" + base)
+            return try {
+                file.writeBytes(bytes)
+                file.name
+            } catch (e: Exception) {
+                null
+            }
+        }
+        var merged = savedThemes
+        if (savedArray != null) {
+            for (i in 0 until savedArray.length()) {
+                val item = savedArray.optJSONObject(i) ?: continue
+                val id = item.optString("id").trim()
+                if (!id.matches(Regex("[A-Za-z0-9_-]{1,64}"))) continue
+                val rawName = item.optString("name").trim()
+                if (rawName.isEmpty()) continue
+                val name = rawName
+                val parsed = UserThemeConfig.parse(item.optJSONObject("config")?.toString()) ?: continue
+                val storedImage = installImage(item.optString("imageEntry"), id)
+                val cfg = if (storedImage == null) parsed.copy(image = "") else parsed.copy(image = storedImage)
+                val entry = SavedUserTheme(id, name, cfg)
+                merged = if (merged.any { it.id == id }) replacedSavedTheme(merged, entry) ?: merged else appendedSavedTheme(merged, entry)
+            }
+        }
+        savedThemes = merged
+        if (currentTheme != null) {
+            val parsed = UserThemeConfig.parse(currentTheme.optJSONObject("config")?.toString())
+            if (parsed != null) {
+                val storedImage = installImage(currentTheme.optString("imageEntry"), "current")
+                val cfg = if (storedImage == null) parsed.copy(image = "") else parsed.copy(image = storedImage)
+                context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit().putString(PREF, cfg.encode()).apply()
+            }
+        }
+        val wantedActive = currentTheme?.optString("activeSavedId")?.trim().orEmpty()
+        activeSavedId = wantedActive.takeIf { want -> merged.any { it.id == want } }
+        persistSavedThemes(context)
+        load(context)
+        if (activeSavedId != null) applySavedTheme(context, activeSavedId!!)
     }
 
     fun dir(context: Context): File = File(context.filesDir, DIR).apply { mkdirs() }

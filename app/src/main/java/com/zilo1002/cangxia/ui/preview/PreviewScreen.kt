@@ -1922,8 +1922,12 @@ fun PreviewScreen(
                 }
                 // 2.5.5.5 圣诞最终组合版阅读页：圣诞树邮票 + 邮戳（效果图阅读页纸面右上）。仅默认纸普通阅读。
                 if (globalPaperColors != null && com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.isChristmasB && !hasPhoto && current.templateId.isNullOrEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
-                        com.zilo1002.cangxia.ui.theme.ChristmasStamp()
+                    // 2.5.5.6 邮票区垫暖晕纸纹（滚动列里整页纸纹的集中落点，透明低存在感）。
+                    Box(Modifier.fillMaxWidth()) {
+                        com.zilo1002.cangxia.ui.theme.ChristmasReadingGlow(Modifier.matchParentSize())
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                            com.zilo1002.cangxia.ui.theme.ChristmasStamp()
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }

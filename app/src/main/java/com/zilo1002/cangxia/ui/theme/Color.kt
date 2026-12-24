@@ -294,7 +294,7 @@ object CangxiaPalettes {
             menuSurface = ThemeSurfaceOverride(color = Color(0xFF14342A)),
             toolbarSurface = ThemeSurfaceOverride(color = Color(0xFF14342A)),
             downloadDeadlineEpochMs = CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS,
-            card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55D9A83C), stripe = listOf(Color(0xFFD9A83C)), onAccent = Color(0xFF2E2110)),
+            card = ThemeCardStyle(cornerDp = 18, warmShadow = true, edge = Color(0x55D9A83C), stripe = listOf(Color(0xFFD9A83C)), onAccent = Color(0xFF2E2110)),
         ),
         CangxiaPaletteOption(
             key = "desk_cream_pink", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_desk_cream_pink,

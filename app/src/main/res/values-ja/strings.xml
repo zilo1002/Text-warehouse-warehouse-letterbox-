@@ -1201,6 +1201,13 @@
     <string name="user_theme_create">作成</string>
     <string name="user_theme_edit">編集</string>
     <string name="user_theme_title">カスタムテーマ</string>
+    <string name="user_theme_save_as">名前を付けて保存</string>
+    <string name="user_theme_auto_name_format">カスタムテーマ%1$d</string>
+    <string name="user_theme_saved_as">%1$s として保存しました</string>
+    <string name="user_theme_rename">名前を変更</string>
+    <string name="user_theme_name">名前</string>
+    <string name="user_theme_delete_confirm">「%1$s」を削除しますか？使用中のテーマは変わりません。</string>
+    <string name="backup_err_user_theme_pack">バックアップのカスタムテーマデータが無効です</string>
     <string name="user_theme_chip">タグ</string>
     <string name="user_theme_sample_title">手紙</string>
     <string name="user_theme_sample_body">カードの見え方</string>
