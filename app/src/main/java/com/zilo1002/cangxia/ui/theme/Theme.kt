@@ -42,7 +42,8 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
             inversePrimary = palette.accentDark,
             secondary = palette.accent,
             onSecondary = CangxiaDarkOnAccent,
-            secondaryContainer = palette.accentSoft,
+            // 2.5.5.3 深海灯塔信: 选中胶囊落板岩蓝卡面（与效果图卡面同源），奶油字在其上达标。
+            secondaryContainer = if (palette.isLighthouseLetter) palette.paper else palette.accentSoft,
             onSecondaryContainer = displayInk,
             tertiary = palette.accent,
             onTertiary = CangxiaDarkOnAccent,
@@ -72,7 +73,8 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
     } else {
         lightColorScheme(
             primary = palette.accent,
-            onPrimary = displayInk,
+            // 2.5.5.3 落日邮筒: 焦橙主填充上的字用 onAccent 白（酒红墨在焦橙上仅 2.77:1，保存钮会看不清）。
+            onPrimary = if (palette.isSunsetPostbox) (palette.card.onAccent ?: displayInk) else displayInk,
             primaryContainer = palette.accentSoft,
             onPrimaryContainer = displayInk,
             inversePrimary = palette.accentSoft,
@@ -81,11 +83,13 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
             secondaryContainer = when {
                 palette.isDeskCreamPink -> palette.accent
                 palette.isNeoBrutalism -> NeoKeyYellow
+                palette.isSunsetPostbox -> palette.accent
                 else -> palette.accentSoft
             },
             onSecondaryContainer = when {
                 palette.isDeskCreamPink -> palette.paper
                 palette.isNeoBrutalism -> NeoOutline
+                palette.isSunsetPostbox -> (palette.card.onAccent ?: displayInk)
                 else -> displayInk
             },
             tertiary = palette.accentDark,
@@ -132,6 +136,16 @@ fun CangxiaTheme(content: @Composable () -> Unit) {
             extraLarge = RoundedCornerShape(24.dp),
         )
         palette.isChristmasB -> Shapes(
+            extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp),
+            medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(22.dp),
+            extraLarge = RoundedCornerShape(26.dp),
+        )
+        palette.isLighthouseLetter -> Shapes(
+            extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp), large = RoundedCornerShape(20.dp),
+            extraLarge = RoundedCornerShape(24.dp),
+        )
+        palette.isSunsetPostbox -> Shapes(
             extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(14.dp),
             medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(22.dp),
             extraLarge = RoundedCornerShape(26.dp),

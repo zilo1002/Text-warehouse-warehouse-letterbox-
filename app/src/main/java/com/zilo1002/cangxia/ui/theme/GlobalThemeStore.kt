@@ -24,13 +24,33 @@ object GlobalThemeStore {
     private const val KEY_DOWNLOADED = "global_theme_downloaded"
     private const val PACK_VERSION = 1
 
+    /** 2.5.5.3: 主题曾在 2.5.5.2 按内置系列发布、现改为可下载全局；升级时正在用这两套的用户
+     *  不丢主题（见 [init] 的迁移），未在用的仍按下载门槛走。 */
+    private val MIGRATED_SERIES_KEYS = listOf("lighthouse_letter", "sunset_postbox")
+
     /** Load the downloaded set (preferences plus any pack files already on disk) before selection. */
     fun init(context: Context) {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val stored = prefs.getStringSet(KEY_DOWNLOADED, emptySet()).orEmpty()
         val onDisk = downloadableKeys().filter { packFile(app, it).isFile }
-        val merged = (stored + onDisk).filter { isDownloadableThemeKey(it) }.toSet()
+        val base = (stored + onDisk).filter { isDownloadableThemeKey(it) }.toSet()
+        // 2.5.5.3 迁移: 2.5.5.2 里这两套无需下载就能选；若升级前正选着其中一套，补齐下载态并
+        // 落盘 pack，使当前主题不被门槛弹回 warm，且自动进备份。没选过的按普通可下载主题走。
+        val migrated = base.toMutableSet()
+        val savedPalette = prefs.getString("interface_palette", null)
+        for (key in MIGRATED_SERIES_KEYS) {
+            if (savedPalette == key && key !in migrated && isDownloadableThemeKey(key)) {
+                val palette = CangxiaPalettes.options.firstOrNull { it.key == key } ?: continue
+                runCatching {
+                    val file = packFile(app, key)
+                    file.parentFile?.mkdirs()
+                    if (!file.isFile) file.writeBytes(packBytes(palette))
+                }
+                migrated += key
+            }
+        }
+        val merged = migrated.toSet()
         CangxiaPalettes.downloadedGlobalThemes = merged
         if (merged != stored) prefs.edit().putStringSet(KEY_DOWNLOADED, merged).apply()
     }

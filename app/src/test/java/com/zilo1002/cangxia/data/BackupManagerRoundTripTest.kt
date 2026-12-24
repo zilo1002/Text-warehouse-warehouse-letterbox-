@@ -254,6 +254,44 @@ class BackupManagerRoundTripTest {
     }
 
     @Test
+    fun downloadedLighthousePackSurvivesBackupRoundTrip() = runBlocking {
+        // 2.5.5.3: 深海灯塔信改为可下载全局主题后与圣诞同口径进备份（无截止日，这里不断言下架规则）。
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        try {
+            GlobalThemeStore.dir(context).deleteRecursively()
+            prefs.edit().remove("global_theme_downloaded").commit()
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            assertTrue(GlobalThemeStore.download(context, "lighthouse_letter"))
+            sourceDb.noteDao().insert(Note(id = 89, title = "灯塔备份", body = "备份已下载灯塔主题", createdAt = 1000L, updatedAt = 1001L))
+
+            val archive = File(workDir, "lighthouse-backup.cangxia")
+            BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+            ZipFile(archive).use { zip ->
+                val manifest = JSONObject(zip.getInputStream(zip.getEntry("manifest.json")).readBytes().toString(Charsets.UTF_8))
+                val globalThemes = manifest.getJSONArray("globalThemes")
+                assertEquals(1, globalThemes.length())
+                assertEquals("lighthouse_letter", globalThemes.getJSONObject(0).getString("key"))
+                assertEquals("global_themes/lighthouse_letter.json", globalThemes.getJSONObject(0).getString("fileEntry"))
+                assertNotNull(zip.getEntry("global_themes/lighthouse_letter.json"))
+            }
+
+            // Simulate a fresh device: no pack, no recorded state.
+            GlobalThemeStore.dir(context).deleteRecursively()
+            prefs.edit().remove("global_theme_downloaded").commit()
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            assertEquals(1, BackupManager.restore(context, restoredDb, Uri.fromFile(archive)).imported)
+            assertTrue("lighthouse_letter" in GlobalThemeStore.downloadedKeys(context))
+            assertTrue(GlobalThemeStore.packFile(context, "lighthouse_letter").isFile)
+            assertTrue(CangxiaPalettes.options.first { it.key == "lighthouse_letter" }.isUsable(GlobalThemeStore.downloadedKeys(context)))
+        } finally {
+            GlobalThemeStore.dir(context).deleteRecursively()
+            prefs.edit().remove("global_theme_downloaded").commit()
+            CangxiaPalettes.downloadedGlobalThemes = emptySet()
+            CangxiaPalettes.select("warm")
+        }
+    }
+
+    @Test
     fun legacyBackupWithoutNewFieldsRestoresWithDefaults() = runBlocking {
         val manifest = JSONObject()
             .put("formatVersion", 1)

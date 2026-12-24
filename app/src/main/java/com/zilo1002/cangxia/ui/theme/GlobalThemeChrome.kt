@@ -36,9 +36,9 @@ val CangxiaPaletteOption.isChristmasB: Boolean get() = key == "christmas_b"
 val CangxiaPaletteOption.isDeskCreamPink: Boolean get() = key == "desk_cream_pink"
 val CangxiaPaletteOption.isPlushStarBlue: Boolean get() = key == "plush_star_blue"
 val CangxiaPaletteOption.isNeoBrutalism: Boolean get() = key == "neo_brutalism"
-/** 2.5.5.2 落日邮筒: 内置系列主题，卡片顶部带胶带条（见 [sceneCardTape]），无下载门槛。 */
+/** 2.5.5.3 落日邮筒: 可下载全局主题（2.5.5.2 曾按内置系列做，本人纠正后改口径），卡片顶部带胶带条（见 [sceneCardTape]）。 */
 val CangxiaPaletteOption.isSunsetPostbox: Boolean get() = key == "sunset_postbox"
-/** 2.5.5.2 深海灯塔信: 内置系列主题，卡片左侧条纹走 card.stripe，本标记供纸面/背景门控共用。 */
+/** 2.5.5.3 深海灯塔信: 可下载全局主题（2.5.5.2 曾按内置系列做，本人纠正后改口径），卡片左侧条纹走 card.stripe，本标记供纸面/背景门控共用。 */
 val CangxiaPaletteOption.isLighthouseLetter: Boolean get() = key == "lighthouse_letter"
 
 /** True for the four 2.5.2.8 downloadable global themes that carry a dedicated chrome layer. */

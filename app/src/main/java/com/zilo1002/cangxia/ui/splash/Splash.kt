@@ -983,6 +983,16 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         // 2.5.1.8 开屏设置页闪一下: 窗口首帧底色与页面底对齐 (默认窗口白底会在内容画上前闪一帧),
         // 并把下方预览区固定为同高舞台 (见 BoxWithConstraints), 两处一起消除进页时的闪烁。
         val settingsView = LocalView.current
+        // 2.5.5.3: 同一窗口底色在首帧组合期就设好；SideEffect 在首帧提交后才跑，仍会晚一帧
+        // 露出默认窗口白底（进开屏设置页时跳一下）。下方 SideEffect 保留作纠偏。
+        remember(settingsView) {
+            runCatching {
+                (settingsView.parent as? DialogWindowProvider)?.window?.setBackgroundDrawable(
+                    android.graphics.drawable.ColorDrawable(CangxiaBackground.toArgb())
+                )
+            }
+            settingsView
+        }
         SideEffect {
             runCatching {
                 (settingsView.parent as? DialogWindowProvider)?.window?.setBackgroundDrawable(

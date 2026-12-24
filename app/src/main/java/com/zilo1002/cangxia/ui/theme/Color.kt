@@ -251,21 +251,25 @@ object CangxiaPalettes {
             accentSoft = Color(0xFF3C3C28), border = Color(0xFF48443E), isDark = true, pattern = ThemePattern.CATS,
             card = ThemeCardStyle(cornerDp = 16, edge = Color(0x33F5EDDC), stripe = listOf(Color(0xFFDCE33A)), onAccent = Color(0xFF211C12), pawMark = true),
         ),
-        // 2.5.5.2 系列主题 · 深海灯塔信 / 落日邮筒: 按效果图采样色值建成内置系列主题（无下载门槛）。
+        // 2.5.5.2 按效果图采样色值建成深海灯塔信 / 落日邮筒；2.5.5.3 按本人纠正改为可下载全局主题
+        // （与圣诞等同一口径：下载一次离线可用、进备份；2.5.5.2 已在用者由 GlobalThemeStore 迁移保住）。
         // B 是深靛夜底、板岩蓝卡面、珊瑚强调与奶油字；D 是桃奶油纸底、沙粉/暖沙卡面、焦橙强调与深酒红棕字。
+        // 两套的左侧菜单都落主题底色（menuSurface），选中项/弹窗跟主题色走，不再停在默认色。
         CangxiaPaletteOption(
-            key = "lighthouse_letter", category = PaletteCategory.SERIES, nameRes = R.string.palette_lighthouse_letter,
+            key = "lighthouse_letter", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_lighthouse_letter, requiresDownload = true,
             background = Color(0xFF0E1A37), paper = Color(0xFF29385C), ink = Color(0xFFF5E9CB),
             muted = Color(0xFFA9BBDD), accent = Color(0xFFE77E72), accentDark = Color(0xFFF09284),
             accentSoft = Color(0xFF3A4A6E), border = Color(0xFF3D5178), isDark = true, pattern = ThemePattern.LIGHTHOUSE,
-            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x55E77E72), stripe = listOf(Color(0xFFF5E9CB), Color(0xFFE77E72)), onAccent = Color(0xFFF5E9CB)),
+            menuSurface = ThemeSurfaceOverride(color = Color(0xFF0E1A37)),
+            card = ThemeCardStyle(cornerDp = 16, edge = Color(0x55E77E72), stripe = listOf(Color(0xFFF5E9CB), Color(0xFFE77E72)), onAccent = Color(0xFF211C12)),
         ),
         CangxiaPaletteOption(
-            key = "sunset_postbox", category = PaletteCategory.SERIES, nameRes = R.string.palette_sunset_postbox,
+            key = "sunset_postbox", category = PaletteCategory.GLOBAL, nameRes = R.string.palette_sunset_postbox, requiresDownload = true,
             background = Color(0xFFF7C489), paper = Color(0xFFFCE8C4), ink = Color(0xFF521E2E),
             muted = Color(0xFF96603A), accent = Color(0xFFC04F20), accentDark = Color(0xFF8F3A17),
             accentSoft = Color(0xFFF5CF9E), border = Color(0xFFE0AA72), pattern = ThemePattern.SUNSET,
-            card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55C04F20), warmShadow = true, onAccent = Color(0xFFFFF6E3)),
+            menuSurface = ThemeSurfaceOverride(color = Color(0xFFF7C489)),
+            card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55C04F20), warmShadow = true, onAccent = Color(0xFFFFFFFF)),
         ),
         // 2.4.9.4 全局主题 · 纸笺极简 (UI scheme A): warm paper white, ink, one caramel accent,
         // soft shadows instead of outlines, larger corners, faint letter lines.

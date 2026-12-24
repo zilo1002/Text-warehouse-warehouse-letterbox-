@@ -14,7 +14,7 @@ import org.junit.Test
 
 /**
  * 2.5.5.2 回归:
- * - 深海灯塔信 / 落日邮筒 注册为内置系列主题（无下载门槛），默认纸跟随只对默认纸生效。
+ * - 深海灯塔信 / 落日邮筒 注册为可下载全局主题（2.5.5.3 起，2.5.5.2 曾是内置系列），默认纸跟随只对默认纸生效。
  * - 夜里咪信 / 终端绿等深色主题: 卡面实际是主题深卡面时, 内容字回退到卡片时间同色的主题墨,
  *   不再深字压深底; 浅卡面保留原黑色, 笔记自选且能看清的字色保留, 非主题化路径不变。
  */
@@ -22,13 +22,13 @@ class SceneAndDarkCardInkTest {
     private fun palette(key: String) = CangxiaPalettes.options.first { it.key == key }
 
     @Test
-    fun sceneThemesRegisteredAsBuiltInSeriesWithoutDownload() {
+    fun sceneThemesRegisteredAsDownloadableGlobals() {
         val lighthouse = palette("lighthouse_letter")
         val sunset = palette("sunset_postbox")
-        assertEquals(PaletteCategory.SERIES, lighthouse.category)
-        assertEquals(PaletteCategory.SERIES, sunset.category)
-        assertFalse(lighthouse.requiresDownload)
-        assertFalse(sunset.requiresDownload)
+        assertEquals(PaletteCategory.GLOBAL, lighthouse.category)
+        assertEquals(PaletteCategory.GLOBAL, sunset.category)
+        assertTrue(lighthouse.requiresDownload)
+        assertTrue(sunset.requiresDownload)
         assertEquals(ThemePattern.LIGHTHOUSE, lighthouse.pattern)
         assertEquals(ThemePattern.SUNSET, sunset.pattern)
         assertTrue(lighthouse.isDark)

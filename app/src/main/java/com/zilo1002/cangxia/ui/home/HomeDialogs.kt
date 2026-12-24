@@ -468,7 +468,8 @@ internal fun BackupDialog(
         onDismissRequest = onDismiss,
         title = { ThemeText(tr(R.string.backup_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
-            Column {
+            // 2.5.5.3: 最小高度兜住自动备份多出的三行，弹窗首帧不再因状态行出现而长高跳一下。
+            Column(Modifier.heightIn(min = 250.dp)) {
                 ThemeText(
                     tr(R.string.backup_last, status?.lastBackupAt?.takeIf { it > 0 }?.let { formatDateTime(it) } ?: tr(R.string.backup_never)),
                     color = CangxiaInk,

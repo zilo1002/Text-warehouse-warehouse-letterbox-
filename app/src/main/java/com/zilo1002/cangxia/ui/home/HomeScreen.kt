@@ -1053,24 +1053,33 @@ fun HomeScreen(
             HomeDrawerContent(
                 allNotesSelected = viewMode in PersistedLayoutModes && query.isBlank(),
                 mediaSelected = viewMode == "media",
+                // 2.5.5.3 左侧菜单点开跳一下: 抽屉收完再打开目标（await close 后才改状态）。
+                // 原写法是同时启动收抽屉动画并翻开弹窗/切视图，目标页首帧与抽屉滑动叠在一起就跳。
+                // 凡在抽屉里点开弹窗、切视图或进笔记的入口都走这里同一顺序；手册/关于保持原 snapTo
+                // （1.8.8 注释：立刻打开且不播收起动画，避免主页先闪），日历/回收站是整页导航、
+                // 分享是系统选择器盖屏，均不在此列。
                 onAllNotes = {
-                    viewMode = layoutPreference.get(); query = ""; selectedTag = null; searchOpen = false
-                    viewModel.selectWarehouse(0L)
-                    scope.launch { drawerState.close() }
+                    scope.launch {
+                        drawerState.close()
+                        viewMode = layoutPreference.get(); query = ""; selectedTag = null; searchOpen = false
+                        viewModel.selectWarehouse(0L)
+                    }
                 },
                 onCalendar = { onCalendarClick() },
-                onMedia = { viewMode = "media"; scope.launch { drawerState.close() } },
-                onAppearance = { settingsSection = "appearance"; settingsOpen = true; scope.launch { drawerState.close() } },
-                onSecurity = { settingsSection = "security"; settingsOpen = true; scope.launch { drawerState.close() } },
-                onTags = { tagBrowserOpen = true; scope.launch { drawerState.close() } },
-                onBackup = { scope.launch { drawerState.close() }; backupDialogOpen = true },
+                onMedia = { scope.launch { drawerState.close(); viewMode = "media" } },
+                onAppearance = { scope.launch { drawerState.close(); settingsSection = "appearance"; settingsOpen = true } },
+                onSecurity = { scope.launch { drawerState.close(); settingsSection = "security"; settingsOpen = true } },
+                onTags = { scope.launch { drawerState.close(); tagBrowserOpen = true } },
+                onBackup = { scope.launch { drawerState.close(); viewModel.refreshBackupStatus(); backupDialogOpen = true } },
                 onManual = { onManualClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
                 onTrash = { onTrashClick() },
                 onClearCache = {
-                    scope.launch { drawerState.close() }
-                    scope.launch { clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) } }
+                    scope.launch {
+                        drawerState.close()
+                        clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) }
+                    }
                 },
-                onSplash = { splashOpen = true; scope.launch { drawerState.close() } },
+                onSplash = { scope.launch { drawerState.close(); splashOpen = true } },
                 onShare = {
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -1085,31 +1094,33 @@ fun HomeScreen(
                 warehouses = warehouses,
                 notes = notes,
                 selectedWarehouseId = selectedWarehouseId,
-                onOpenNote = { note -> handleNoteClick(note); scope.launch { drawerState.close() } },
+                onOpenNote = { note -> scope.launch { drawerState.close(); handleNoteClick(note) } },
                 onNewDiary = { warehouseId ->
-                    viewModel.selectWarehouse(warehouseId)
-                    onCreateClick()
-                    scope.launch { drawerState.close() }
+                    scope.launch {
+                        drawerState.close()
+                        viewModel.selectWarehouse(warehouseId)
+                        onCreateClick()
+                    }
                 },
                 onSelectWarehouse = { id ->
-                    viewModel.selectWarehouse(id)
-                    scope.launch { drawerState.close() }
+                    scope.launch {
+                        drawerState.close()
+                        viewModel.selectWarehouse(id)
+                    }
                 },
                 onNewWarehouse = { parentId ->
-                    scope.launch { drawerState.close() }
-                    newWarehouseParent = parentId
+                    scope.launch { drawerState.close(); newWarehouseParent = parentId }
                 },
                 onRenameWarehouse = { w ->
-                    scope.launch { drawerState.close() }
-                    renameWarehouseTarget = w
+                    scope.launch { drawerState.close(); renameWarehouseTarget = w }
                 },
                 onDeleteWarehouse = { w ->
-                    scope.launch { drawerState.close() }
-                    deleteWarehouseTarget = w
+                    scope.launch { drawerState.close(); deleteWarehouseTarget = w }
                 },
                 signature = displayAuthor(signature, stringResource(R.string.feed_default_author)),
                 avatarFileName = profileAvatarFile,
-                onAvatarClick = { settingsSection = "appearance"; settingsOpen = true },
+                // 头像在抽屉头里：原来不关抽屉直接开设置，抽屉还开着就叠上弹窗同样跳一下，一并收完再开。
+                onAvatarClick = { scope.launch { drawerState.close(); settingsSection = "appearance"; settingsOpen = true } },
             )
         },
     ) {

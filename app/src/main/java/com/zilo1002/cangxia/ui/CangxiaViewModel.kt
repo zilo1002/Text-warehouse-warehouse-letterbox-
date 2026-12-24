@@ -197,6 +197,9 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         refreshDays()
+        // 2.5.5.3 备份页首帧: 同步预载备份状态（只读偏好）——备份与恢复点开时不再先是 null 的
+        // 「从未备份/开关不可用」空壳，状态回来再长高跳一下；下方异步刷新随后修正 hasNotes。
+        _backupStatus.value = runCatching { AutoBackup.status(getApplication(), hasNotes = false) }.getOrNull()
         // 防丢信: a weekly automatic backup runs on app start when one is due.
         viewModelScope.launch {
             runCatching { AutoBackup.runIfDue(getApplication(), AppDatabase.get(getApplication())) }

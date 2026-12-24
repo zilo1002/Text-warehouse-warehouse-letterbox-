@@ -54,6 +54,8 @@ import com.zilo1002.cangxia.ui.theme.PlushMilky
 import com.zilo1002.cangxia.ui.theme.PlushEarPink
 import com.zilo1002.cangxia.ui.theme.PlushStarBlueDesign
 import com.zilo1002.cangxia.ui.theme.isPlushStarBlue
+import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
 import com.zilo1002.cangxia.ui.theme.DeskHandPink
 import com.zilo1002.cangxia.ui.theme.DeskHeart
 import com.zilo1002.cangxia.ui.theme.DeskMistBlue
@@ -429,6 +431,9 @@ private fun WarehouseDrawerRow(
     val rowShape = when {
         rowPalette.isPlushStarBlue -> RoundedCornerShape(16.dp)
         rowPalette.isDeskCreamPink -> RoundedCornerShape(10.dp)
+        // 2.5.5.3 深海灯塔信/落日邮筒改为全局主题：邮仓行圆角跟各自卡面圆角走。
+        rowPalette.isLighthouseLetter -> RoundedCornerShape(16.dp)
+        rowPalette.isSunsetPostbox -> RoundedCornerShape(18.dp)
         else -> RoundedCornerShape(2.dp)
     }
     Row(
@@ -443,6 +448,9 @@ private fun WarehouseDrawerRow(
                     }
                     rowPalette.isPlushStarBlue && selected -> Modifier.background(androidx.compose.ui.graphics.Color.White).border(2.5.dp, PlushEarPink, rowShape)
                     rowPalette.isDeskCreamPink && selected -> Modifier.background(DeskRose)
+                    // 2.5.5.3: 深海灯塔信选中落板岩蓝卡面、落日邮筒选中落焦橙（与抽屉选中胶囊同源）。
+                    rowPalette.isLighthouseLetter && selected -> Modifier.background(rowPalette.paper)
+                    rowPalette.isSunsetPostbox && selected -> Modifier.background(rowPalette.accent)
                     else -> Modifier
                 },
             )
@@ -460,17 +468,34 @@ private fun WarehouseDrawerRow(
         }
         DrawerThemeText(
             name,
-            color = if (rowPalette.isDeskCreamPink && selected) Color.White else CangxiaInk,
+            color = when {
+                rowPalette.isDeskCreamPink && selected -> Color.White
+                rowPalette.isSunsetPostbox && selected -> (rowPalette.card.onAccent ?: Color.White)
+                else -> CangxiaInk
+            },
             modifier = Modifier.weight(1f),
-            backgroundForOutline = if (rowPalette.isDeskCreamPink && selected) DeskRose else themeMenuSurfaceColor(CangxiaPalettes.current),
+            backgroundForOutline = when {
+                rowPalette.isDeskCreamPink && selected -> DeskRose
+                rowPalette.isSunsetPostbox && selected -> rowPalette.accent
+                rowPalette.isLighthouseLetter && selected -> rowPalette.paper
+                else -> themeMenuSurfaceColor(CangxiaPalettes.current)
+            },
             chosenOutline = CangxiaPalettes.current.outlineColor,
         )
         trailing?.invoke()
         IconButton(onClick = onRename) {
-            Icon(Icons.Default.Edit, contentDescription = tr(R.string.warehouse_rename), tint = if (rowPalette.isDeskCreamPink && selected) Color.White else CangxiaMuted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Edit, contentDescription = tr(R.string.warehouse_rename), tint = when {
+                rowPalette.isDeskCreamPink && selected -> Color.White
+                rowPalette.isSunsetPostbox && selected -> (rowPalette.card.onAccent ?: Color.White)
+                else -> CangxiaMuted
+            }, modifier = Modifier.size(18.dp))
         }
         IconButton(onClick = onDelete) {
-            Icon(Icons.Default.Delete, contentDescription = tr(R.string.warehouse_delete), tint = if (rowPalette.isDeskCreamPink && selected) Color.White else CangxiaMuted, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Delete, contentDescription = tr(R.string.warehouse_delete), tint = when {
+                rowPalette.isDeskCreamPink && selected -> Color.White
+                rowPalette.isSunsetPostbox && selected -> (rowPalette.card.onAccent ?: Color.White)
+                else -> CangxiaMuted
+            }, modifier = Modifier.size(18.dp))
         }
     }
 }
