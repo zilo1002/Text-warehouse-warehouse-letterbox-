@@ -152,7 +152,14 @@ class SceneAndDarkCardInkTest {
         assertEquals(sunset.ink, sb.unselectedText)
         assertTrue(contrastRatio(sb.selectedText, sb.selectedContainer) >= 4.5)
         assertTrue(contrastRatio(sb.unselectedText, sunset.background) >= 4.5)
-        assertNull(sceneDrawerColors(palette("christmas_b")))
+        // 2.5.5.5 圣诞最终版：未选奶油字落深松绿 menuSurface，选中金胶囊配深字（此前圣诞走默认菜单色没换）。
+        val christmas = palette("christmas_b")
+        val xb = sceneDrawerColors(christmas)!!
+        assertEquals(christmas.accent, xb.selectedContainer)
+        assertEquals(christmas.card.onAccent, xb.selectedText)
+        assertEquals(christmas.effectiveBackdropInk, xb.unselectedText)
+        assertTrue(contrastRatio(xb.selectedText, xb.selectedContainer) >= 4.5)
+        assertTrue(contrastRatio(xb.unselectedText, christmas.background) >= 4.5)
     }
 
     @Test
@@ -162,5 +169,6 @@ class SceneAndDarkCardInkTest {
         assertEquals(LighthouseMint, editorToolbarDetailTint(lighthouse, null))
         assertEquals(SunsetOlive, editorToolbarDetailTint(sunset, null))
         assertEquals(Color(0xFF123456), editorToolbarDetailTint(lighthouse, Color(0xFF123456)))
+        assertEquals(palette("christmas_b").accent, editorToolbarDetailTint(palette("christmas_b"), null))
     }
 }

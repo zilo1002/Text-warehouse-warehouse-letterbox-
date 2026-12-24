@@ -149,6 +149,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
 import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.util.formatDate
@@ -1916,6 +1917,13 @@ fun PreviewScreen(
                     when {
                         scenePalette.isLighthouseLetter -> com.zilo1002.cangxia.ui.theme.LighthouseReadingCoast()
                         scenePalette.isSunsetPostbox -> com.zilo1002.cangxia.ui.theme.SunsetReadingBanner()
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                // 2.5.5.5 圣诞最终组合版阅读页：圣诞树邮票 + 邮戳（效果图阅读页纸面右上）。仅默认纸普通阅读。
+                if (globalPaperColors != null && com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.isChristmasB && !hasPhoto && current.templateId.isNullOrEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
+                        com.zilo1002.cangxia.ui.theme.ChristmasStamp()
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }

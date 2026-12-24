@@ -52,6 +52,7 @@ import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor
 import com.zilo1002.cangxia.ui.theme.isLighthouseLetter
+import com.zilo1002.cangxia.ui.theme.isChristmasB
 import com.zilo1002.cangxia.ui.theme.isSunsetPostbox
 import com.zilo1002.cangxia.ui.theme.LighthouseSaveBg
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,6 +90,8 @@ internal fun EditorTopBar(
     val sceneSaveBg: Color? = when {
         sceneSavePalette.isLighthouseLetter -> LighthouseSaveBg
         sceneSavePalette.isSunsetPostbox -> sceneSavePalette.accent
+        // 2.5.5.5 圣诞最终组合版：Save 金胶囊（效果图编辑页金色 Save），配深字见下方文字色。
+        sceneSavePalette.isChristmasB -> sceneSavePalette.accent
         else -> null
     }
     Row(
@@ -159,7 +162,11 @@ internal fun EditorTopBar(
             ThemeText(
                 text = stringResource(if (paperMinimal) R.string.done else R.string.save),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (sceneSaveBg != null) Color.White else saveColor,
+                color = when {
+                    sceneSavePalette.isChristmasB && sceneSaveBg != null -> sceneSavePalette.card.onAccent ?: Color.White
+                    sceneSaveBg != null -> Color.White
+                    else -> saveColor
+                },
                 backgroundForOutline = sceneSaveBg ?: background,
                 chosenOutline = CangxiaPalettes.current.outlineColor,
             )

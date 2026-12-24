@@ -408,7 +408,83 @@ fun Modifier.themeBackdrop(palette: CangxiaPaletteOption, drawBackground: Boolea
                 tx += 64f * unit * (0.85f + random.nextFloat() * .4f)
             }
             val treeColor = palette.paper.copy(alpha = .16f)
-            extras += { drawPath(trees, treeColor) }
+            // 2.5.5.5 圣诞最终组合版主页边框：金色细框 + 顶/底松枝垂边 + 顶中央大红蝴蝶结 +
+            // 右上双金铃铛 + 左上拐杖糖 + 边角金色雪花（只在边框带，不盖正文）。
+            val goldFrame = palette.accent.copy(alpha = .45f)
+            val pineLine = Color(0xFF2C5F47).copy(alpha = .85f)
+            val berry = Color(0xFFB02334)
+            fun sprigBand(baseY: Float, flip: Float): Path {
+                val p = Path()
+                var x = 6f * unit
+                while (x < w - 6f * unit) {
+                    val segEnd = minOf(x + 54f * unit, w - 6f * unit)
+                    p.moveTo(x, baseY)
+                    p.quadraticTo((x + segEnd) / 2, baseY + 14f * unit * flip, segEnd, baseY + 3f * unit * flip)
+                    var nx = x + 8f * unit
+                    while (nx < segEnd - 4f * unit) {
+                        val ny = baseY + 9f * unit * flip * (1f - ((nx - x) / (segEnd - x)).coerceIn(0f, 1f))
+                        p.moveTo(nx, ny); p.lineTo(nx - 5f * unit, ny + 9f * unit * flip)
+                        p.moveTo(nx, ny); p.lineTo(nx + 5f * unit, ny + 9f * unit * flip)
+                        nx += 11f * unit
+                    }
+                    x = segEnd + 10f * unit
+                }
+                return p
+            }
+            val sprigTop = sprigBand(12f * unit, 1f)
+            val sprigBottom = sprigBand(h - 12f * unit, -1f)
+            val bowCx = w * .5f; val bowCy = 26f * unit; val bowS = 26f * unit
+            val bow = Path().apply {
+                moveTo(bowCx, bowCy); lineTo(bowCx - bowS, bowCy - bowS * .48f); lineTo(bowCx - bowS * .82f, bowCy + bowS * .28f); close()
+                moveTo(bowCx, bowCy); lineTo(bowCx + bowS, bowCy - bowS * .48f); lineTo(bowCx + bowS * .82f, bowCy + bowS * .28f); close()
+                moveTo(bowCx - bowS * .16f, bowCy + bowS * .10f); lineTo(bowCx - bowS * .42f, bowCy + bowS * .62f)
+                lineTo(bowCx - bowS * .08f, bowCy + bowS * .58f); lineTo(bowCx, bowCy + bowS * .18f); close()
+                moveTo(bowCx + bowS * .16f, bowCy + bowS * .10f); lineTo(bowCx + bowS * .42f, bowCy + bowS * .62f)
+                lineTo(bowCx + bowS * .08f, bowCy + bowS * .58f); lineTo(bowCx, bowCy + bowS * .18f); close()
+            }
+            fun bellPath(cx: Float, topY: Float, s: Float): Path = Path().apply {
+                moveTo(cx - s * .30f, topY + s * .78f)
+                cubicTo(cx - s * .34f, topY + s * .30f, cx - s * .16f, topY + s * .08f, cx, topY + s * .06f)
+                cubicTo(cx + s * .16f, topY + s * .08f, cx + s * .34f, topY + s * .30f, cx + s * .30f, topY + s * .78f)
+                close()
+                addRect(Rect(Offset(cx - s * .44f, topY + s * .72f), Size(s * .88f, s * .16f)))
+            }
+            val bellL = bellPath(w - 44f * unit, 18f * unit, 30f * unit)
+            val bellR = bellPath(w - 20f * unit, 22f * unit, 24f * unit)
+            val goldBell = Color(0xFFD9A83C).copy(alpha = .9f)
+            val canePath = Path().apply {
+                val cx = 26f * unit; val topY = 14f * unit; val r = 13f * unit
+                moveTo(cx + r, topY + r)
+                quadraticTo(cx + r, topY + 52f * unit, cx + r, topY + 64f * unit)
+                moveTo(cx, topY + r)
+                quadraticTo(cx, topY, cx + r, topY)
+                quadraticTo(cx + r * 2, topY, cx + r * 2, topY + r)
+                quadraticTo(cx + r * 2, topY + r * 1.6f, cx + r * 1.4f, topY + r * 1.5f)
+            }
+            val snow = Path()
+            for ((sx, sy) in listOf(.06f to .10f, .94f to .88f, .06f to .9f, .94f to .12f)) {
+                val cx = w * sx; val cy = h * sy; val r = 9f * unit
+                for (a in 0 until 6) {
+                    val ang = a * PI.toFloat() / 3f
+                    snow.moveTo(cx, cy); snow.lineTo(cx + cos(ang) * r, cy + sin(ang) * r)
+                    snow.moveTo(cx + cos(ang) * r * .55f, cy + sin(ang) * r * .55f)
+                    snow.lineTo(cx + cos(ang + .7f) * r * .35f, cy + sin(ang + .7f) * r * .35f)
+                    snow.moveTo(cx + cos(ang) * r * .55f, cy + sin(ang) * r * .55f)
+                    snow.lineTo(cx + cos(ang - .7f) * r * .35f, cy + sin(ang - .7f) * r * .35f)
+                }
+            }
+            val frameInset = 10f * unit
+            extras += {
+                drawPath(trees, treeColor)
+                drawRect(goldFrame, Offset(frameInset, frameInset), Size(w - frameInset * 2, h - frameInset * 2), style = Stroke(1.4f * unit))
+                drawPath(sprigTop, pineLine, style = Stroke(1.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(sprigBottom, pineLine, style = Stroke(1.8f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(bow, berry)
+                drawCircle(berry.copy(red = berry.red * .72f, green = berry.green * .72f, blue = berry.blue * .72f), 5f * unit, Offset(bowCx, bowCy))
+                drawPath(bellL, goldBell); drawPath(bellR, goldBell)
+                drawPath(canePath, berry.copy(alpha = .9f), style = Stroke(4.5f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(snow, goldFrame, style = Stroke(1.4f * unit, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
         }
         ThemePattern.LIGHTHOUSE -> {
             // Cream stars over the deep indigo night; the lighthouse scene itself is drawn in extras.

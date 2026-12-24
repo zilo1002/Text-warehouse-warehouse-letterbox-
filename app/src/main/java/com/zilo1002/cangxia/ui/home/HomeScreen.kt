@@ -1352,6 +1352,39 @@ fun HomeScreen(
                         }
                     }
                 }
+            } else if (palette.isChristmasB && !selectionMode) {
+                // 2.5.5.5 圣诞最终组合版主页底栏：拐杖糖/双铃铛红蝴蝶结/圣诞球/圣诞帽（效果图四图标），
+                // 深松绿托盘 + 金色顶线；日历走 onCalendarClick 真开日历，标签走现有标签管理，设置开抽屉。
+                Column(Modifier.fillMaxWidth().background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(palette.accent.copy(alpha = .65f)))
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        val christmasItems = listOf(
+                            Triple("cane", R.string.nav_paper_home, "home"),
+                            Triple("bells", R.string.calendar_title, "calendar"),
+                            Triple("bauble", R.string.tags_manage, "tags"),
+                            Triple("hat", R.string.nav_paper_mine, "mine"),
+                        )
+                        christmasItems.forEach { (kind, labelRes, dest) ->
+                            val selected = dest == "home" && paperMinimalNavDestination(viewMode) == "home"
+                            val tintColor = if (selected) palette.accent else palette.effectiveBackdropInk
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.clickable {
+                                    when (dest) {
+                                        "calendar" -> onCalendarClick()
+                                        "tags" -> tagBrowserOpen = true
+                                        "mine" -> scope.launch { drawerState.open() }
+                                        else -> chooseViewMode(HomeViewMode.LIST)
+                                    }
+                                }.padding(horizontal = 16.dp, vertical = 4.dp),
+                            ) {
+                                com.zilo1002.cangxia.ui.theme.ChristmasNavIcon(kind)
+                                Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = tintColor, maxLines = 1)
+                                Box(Modifier.padding(top = 3.dp).size(width = 18.dp, height = 2.5.dp).background(if (selected) palette.accent else Color.Transparent, RoundedCornerShape(2.dp)))
+                            }
+                        }
+                    }
+                }
             } else if ((palette.isLighthouseLetter || palette.isSunsetPostbox) && !selectionMode) {
                 // 2.5.5.4: B/D 全局主题底部导航（图里底栏三图标）——B主页/档案盒/设置，D主页/书签/人物，选中图珊瑚/焦橙加下划线。
                 val sceneBarItems = if (palette.isLighthouseLetter) listOf(

@@ -290,6 +290,9 @@ object CangxiaPalettes {
             muted = Color(0xFF8F7D58), accent = Color(0xFFD9A83C), accentDark = Color(0xFF7A5510),
             accentSoft = Color(0xFFEFE0B8), border = Color(0xFFD9CBA6), isDark = true, pattern = ThemePattern.CHRISTMAS,
             backdropInk = Color(0xFFF3E7C8), requiresDownload = true,
+            // 2.5.5.5: 圣诞最终组合版左菜单/编辑托盘落深松绿（此前无覆盖落奶油 paper，菜单没换色）。
+            menuSurface = ThemeSurfaceOverride(color = Color(0xFF14342A)),
+            toolbarSurface = ThemeSurfaceOverride(color = Color(0xFF14342A)),
             downloadDeadlineEpochMs = CHRISTMAS_B_DOWNLOAD_DEADLINE_EPOCH_MS,
             card = ThemeCardStyle(cornerDp = 18, edge = Color(0x55D9A83C), stripe = listOf(Color(0xFFD9A83C)), onAccent = Color(0xFF2E2110)),
         ),

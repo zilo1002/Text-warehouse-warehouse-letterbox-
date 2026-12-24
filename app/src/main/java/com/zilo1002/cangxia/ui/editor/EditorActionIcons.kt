@@ -84,6 +84,8 @@ internal fun editorToolbarDetailTint(palette: CangxiaPaletteOption, overPhotoTin
     // 2.5.5.4: 全局主题编辑页每图标强调色对图——B薄荷（效果图Aa调色盘）、D橄榄（效果图底栏描边）。
     palette.isLighthouseLetter -> LighthouseMint
     palette.isSunsetPostbox -> SunsetOlive
+    // 2.5.5.5 圣诞最终组合版：编辑底栏细描边跟着效果图的金线走（深绿托盘上金色可见，弃 accentDark 深金棕）。
+    palette.isChristmasB -> palette.accent
     else -> palette.accentDark
 }
 
@@ -119,13 +121,16 @@ internal fun EditorToolButton(
     /** 2.5.2.8: selected-tool state for the tagged tools (标签) under the four global themes. */
     active: Boolean = false,
 ) {
+    val palette = CangxiaPalettes.current
+    // 2.5.5.5 圣诞最终组合版：未选中工具在深松绿托盘上用奶油字（效果图金线细图标的底色面），
+    // 不能沿用默认深棕 CangxiaInk（压在深绿上看不见）；选中垫奶油金浅底时改回 ink，见 glyphInk/标签。
+    val effectiveTint = if (palette.isChristmasB && !active) palette.effectiveBackdropInk else tint
     // 1.8.9: a tool that can't be used right now (上一步 / 下一步 with nothing to undo or redo) is greyed out.
-    val shown = if (enabled) tint else tint.copy(alpha = tint.alpha * .32f)
+    val shown = if (enabled) effectiveTint else effectiveTint.copy(alpha = effectiveTint.alpha * .32f)
     val shownDetail = if (enabled) detailTint else detailTint.copy(alpha = detailTint.alpha * .32f)
     // 2.5.1.4: 工具栏字属于编辑页外表面，主题字体不按底色翻色，原样显示；字形仍保留细描边
     // (EditorToolGlyphIcon)，描边逻辑不受这次收窄影响。
     val labelColor = shown
-    val palette = CangxiaPalettes.current
     val outline = editorToolbarOutlineColor(palette.outlineEnabled, background, palette.outlineColor)
     // 2.5.2.8 四套全局主题：键帽/毛绒球/硬阴影键的按压与选中态。其它主题整段不进分支。
     val gated = palette.isDeskCreamPink || palette.isPlushStarBlue || palette.isNeoBrutalism || palette.isChristmasB || palette.isLighthouseLetter || palette.isSunsetPostbox
@@ -211,6 +216,7 @@ internal fun EditorToolButton(
                 palette.isDeskCreamPink && active -> Color(0xFFFFFDF7)
                 palette.isLighthouseLetter && active -> palette.card.onAccent ?: shown
                 palette.isSunsetPostbox && active -> palette.card.onAccent ?: shown
+                palette.isChristmasB && active -> palette.ink
                 palette.isPlushStarBlue && active && !isPressed -> shown
                 else -> shown
             }
@@ -218,6 +224,7 @@ internal fun EditorToolButton(
                 palette.isDeskCreamPink && active -> Color(0xFFFFFDF7)
                 palette.isLighthouseLetter && active -> palette.card.onAccent ?: shownDetail
                 palette.isSunsetPostbox && active -> palette.card.onAccent ?: shownDetail
+                palette.isChristmasB && active -> palette.accentDark
                 else -> shownDetail
             }
             EditorToolGlyphIcon(glyph, glyphInk, glyphDetail, Modifier.size(24.dp), outline = outline)
@@ -229,7 +236,11 @@ internal fun EditorToolButton(
         ThemeText(
             text = label,
             fontSize = 11.sp,
-            color = if (palette.isDeskCreamPink && active) DeskRose else labelColor,
+            color = when {
+                palette.isDeskCreamPink && active -> DeskRose
+                palette.isChristmasB && active -> palette.ink
+                else -> labelColor
+            },
             maxLines = 1,
             backgroundForOutline = background,
         )
