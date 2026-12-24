@@ -70,9 +70,9 @@ fun NoteBackgroundPickerSheet(
         val color = AndroidColor.HSVToColor(floatArrayOf(h, s, v))
         onColorChanged("#%06X".format(color and 0xFFFFFF))
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            ThemeText(tr(R.string.note_background), fontSize = 19.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+            ThemeText(tr(R.string.note_background), fontSize = 19.sp, fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily, color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(8.dp))
             ThemeText(tr(R.string.pick_color_freely), fontSize = 14.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             androidx.compose.foundation.layout.Box(

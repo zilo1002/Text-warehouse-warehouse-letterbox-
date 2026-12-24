@@ -40,7 +40,7 @@ fun HalfScreenSheet(
     val screenDp = LocalConfiguration.current.screenHeightDp
     val maxHeight = (screenDp * maxFraction.coerceIn(.2f, .95f)).dp
     val tall = maxFraction > 0.5f
-    ModalBottomSheet(
+    com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = !tall),
         scrimColor = Color.Black.copy(alpha = .06f),

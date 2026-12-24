@@ -201,9 +201,9 @@ fun MediaLayoutSheet(
     var current by remember { mutableStateOf(layout) }
     var caption by remember { mutableStateOf(layout.caption) }
     fun update(next: MediaLayout) { current = next; onChange(next) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            ThemeText(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else if (isGif) R.string.media_layout_title_gif else R.string.media_layout_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+            ThemeText(tr(if (moreOnly) R.string.media_tool_more else if (isVideo) R.string.media_layout_title_video else if (isGif) R.string.media_layout_title_gif else R.string.media_layout_title), fontSize = 18.sp, fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily, color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(14.dp))
             if (!moreOnly) {
             ThemeText(tr(R.string.media_layout_align), fontSize = 13.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)

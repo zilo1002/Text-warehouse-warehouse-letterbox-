@@ -253,7 +253,8 @@ fun DrawingPad(
                     stringResource(R.string.m2_draw_picture)
                 },
                 fontSize = 18.sp,
-                color = CangxiaInk,
+                fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily,
+                color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk,
                 modifier = Modifier.weight(1f),
             backgroundForOutline = CangxiaPaper,)
             // Mode switch: sticker <-> picture.

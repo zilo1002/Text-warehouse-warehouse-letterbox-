@@ -155,7 +155,7 @@ fun BulletPickerSheet(
     onPicked: (symbol: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -166,7 +166,8 @@ fun BulletPickerSheet(
             ThemeText(
                 text = stringResource(R.string.m2_bullet_title),
                 fontSize = 18.sp,
-                color = CangxiaInk,
+                fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily,
+                color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk,
             backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(16.dp))
             LazyVerticalGrid(

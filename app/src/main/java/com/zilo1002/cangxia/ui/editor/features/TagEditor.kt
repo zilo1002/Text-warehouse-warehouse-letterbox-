@@ -105,14 +105,19 @@ fun TagEditor(
             Spacer(modifier = Modifier.width(4.dp))
             Box {
                 TextButton(onClick = { existingMenu = true }, enabled = existingTags.isNotEmpty()) { ThemeText(tr(R.string.existing_tags), fontSize = 12.sp, backgroundForOutline = CangxiaPaper) }
-                DropdownMenu(expanded = existingMenu, onDismissRequest = { existingMenu = false }, containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) {
+                // 2.5.5.9 三套场景主题：已有标签菜单落弹窗统一面板色与描边。
+                val tagMenuSurface = com.zilo1002.cangxia.ui.theme.scenePopupPanelColor()
+                    ?: com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)
+                com.zilo1002.cangxia.ui.theme.ScenePopupTheme {
+                DropdownMenu(expanded = existingMenu, onDismissRequest = { existingMenu = false }, containerColor = tagMenuSurface, border = com.zilo1002.cangxia.ui.theme.scenePopupBorder()) {
                     existingTags.forEach { tag ->
                         DropdownMenuItem(
-                            text = { ThemeText("#$tag", backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(CangxiaPalettes.current)) },
+                            text = { ThemeText("#$tag", backgroundForOutline = tagMenuSurface) },
                             leadingIcon = { Checkbox(checked = tag in tags, onCheckedChange = null) },
                             onClick = { onTagsChange(com.zilo1002.cangxia.data.TagSelection.toggle(tags.toSet(), tag).toList()) },
                         )
                     }
+                }
                 }
             }
             Spacer(modifier = Modifier.width(4.dp))

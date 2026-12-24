@@ -402,16 +402,32 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
 
 
 /** 2.5.5.8 三套场景主题编辑底栏「设计稿那几样」的专用细线字形（与 16 个 C+E 工具字形分开）。 */
-internal enum class SceneToolGlyph { AA, IMAGE, SMILE, PALETTE, LIST, BELL, STAR, BAUBLE, HOLLY, GIFT }
+internal enum class SceneToolGlyph {
+    AA, IMAGE, SMILE, PALETTE, LIST, BELL, STAR, BAUBLE, HOLLY, GIFT,
+    // 2.5.5.9 设计稿没画到、向右滑出的其余工具：按同一细线笔法补画（三套共用），夜雪松金另换三枚节日字形。
+    UNDO, REDO, MIC, PEN, LAYOUT, DROP, SHEET, FOLD, DIVIDER, TAG, PILCROW, SPARKLE, TREE, WREATH, GARLAND,
+}
 
 /** 2.5.5.8 场景底栏前排工具：等宽格里一个细线字形（夜雪松金下面再带一行小字）。 */
 @Composable
-internal fun SceneLeadToolButton(glyph: SceneToolGlyph, label: String, ink: Color, detail: Color, showLabel: Boolean, onClick: () -> Unit) {
+internal fun SceneLeadToolButton(
+    glyph: SceneToolGlyph,
+    label: String,
+    ink: Color,
+    detail: Color,
+    showLabel: Boolean,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    /** 2.5.5.9 选中态（标签）：字形下垫一道主题强调色细短线，不再套旧键帽。 */
+    activeColor: Color? = null,
+    labelColor: Color = ink,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .semantics { contentDescription = label }
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else .35f)
             .padding(horizontal = 10.dp, vertical = if (showLabel) 4.dp else 8.dp),
     ) {
         Canvas(Modifier.size(if (showLabel) 24.dp else 26.dp)) {
@@ -502,11 +518,145 @@ internal fun SceneLeadToolButton(glyph: SceneToolGlyph, label: String, ink: Colo
                     drawArc(detail, 180f, 200f, false, p(.30f, .14f), Size(size.width * .22f, size.height * .18f), style = stroke)
                     drawArc(detail, 160f, 200f, false, p(.48f, .14f), Size(size.width * .22f, size.height * .18f), style = stroke)
                 }
+                // ---- 2.5.5.9 扩展细线字形：主线用 ink，一处点睛用 detail（灯塔薄荷 / 落日同色 / 圣诞金）。----
+                SceneToolGlyph.UNDO, SceneToolGlyph.REDO -> {
+                    val m = glyph == SceneToolGlyph.REDO
+                    fun q(x: Float, y: Float) = p(if (m) 1f - x else x, y)
+                    val a = Path().apply {
+                        moveTo(q(.20f, .34f).x, q(.20f, .34f).y); lineTo(q(.60f, .34f).x, q(.60f, .34f).y)
+                        cubicTo(q(.90f, .34f).x, q(.90f, .34f).y, q(.90f, .80f).x, q(.90f, .80f).y, q(.60f, .80f).x, q(.60f, .80f).y)
+                        lineTo(q(.36f, .80f).x, q(.36f, .80f).y)
+                    }
+                    drawPath(a, ink, style = stroke)
+                    val h = Path().apply { moveTo(q(.36f, .18f).x, q(.36f, .18f).y); lineTo(q(.20f, .34f).x, q(.20f, .34f).y); lineTo(q(.36f, .50f).x, q(.36f, .50f).y) }
+                    drawPath(h, detail, style = stroke)
+                }
+                SceneToolGlyph.MIC -> {
+                    drawRoundRect(ink, p(.38f, .12f), Size(size.width * .24f, size.height * .44f), CornerRadius(s * .12f, s * .12f), style = stroke)
+                    drawArc(ink, 0f, 180f, false, p(.26f, .30f), Size(size.width * .48f, size.height * .42f), style = stroke)
+                    line(.50f, .72f, .50f, .86f); line(.36f, .86f, .64f, .86f, detail)
+                }
+                SceneToolGlyph.PEN -> {
+                    val pen = Path().apply {
+                        moveTo(p(.20f, .80f).x, p(.20f, .80f).y); lineTo(p(.26f, .60f).x, p(.26f, .60f).y)
+                        lineTo(p(.64f, .22f).x, p(.64f, .22f).y); lineTo(p(.78f, .36f).x, p(.78f, .36f).y)
+                        lineTo(p(.40f, .74f).x, p(.40f, .74f).y); close()
+                    }
+                    drawPath(pen, ink, style = stroke)
+                    line(.26f, .60f, .40f, .74f); line(.56f, .30f, .70f, .44f, detail)
+                    line(.50f, .86f, .84f, .86f, detail)
+                }
+                SceneToolGlyph.LAYOUT -> {
+                    drawRoundRect(ink, p(.14f, .16f), Size(size.width * .72f, size.height * .68f), CornerRadius(s * .07f, s * .07f), style = stroke)
+                    line(.14f, .38f, .86f, .38f); line(.42f, .38f, .42f, .84f)
+                    line(.54f, .54f, .74f, .54f, detail); line(.54f, .68f, .68f, .68f, detail)
+                }
+                SceneToolGlyph.DROP -> {
+                    val d = Path().apply {
+                        moveTo(p(.50f, .12f).x, p(.50f, .12f).y)
+                        cubicTo(p(.50f, .12f).x, p(.50f, .12f).y, p(.22f, .46f).x, p(.22f, .46f).y, p(.22f, .62f).x, p(.22f, .62f).y)
+                        cubicTo(p(.22f, .80f).x, p(.22f, .80f).y, p(.36f, .88f).x, p(.36f, .88f).y, p(.50f, .88f).x, p(.50f, .88f).y)
+                        cubicTo(p(.64f, .88f).x, p(.64f, .88f).y, p(.78f, .80f).x, p(.78f, .80f).y, p(.78f, .62f).x, p(.78f, .62f).y)
+                        cubicTo(p(.78f, .46f).x, p(.78f, .46f).y, p(.50f, .12f).x, p(.50f, .12f).y, p(.50f, .12f).x, p(.50f, .12f).y)
+                        close()
+                    }
+                    drawPath(d, ink, style = stroke)
+                    drawArc(detail, 100f, 70f, false, p(.32f, .50f), Size(size.width * .28f, size.height * .26f), style = stroke)
+                }
+                SceneToolGlyph.SHEET -> {
+                    val sh = Path().apply {
+                        moveTo(p(.26f, .12f).x, p(.26f, .12f).y); lineTo(p(.60f, .12f).x, p(.60f, .12f).y)
+                        lineTo(p(.76f, .28f).x, p(.76f, .28f).y); lineTo(p(.76f, .88f).x, p(.76f, .88f).y)
+                        lineTo(p(.26f, .88f).x, p(.26f, .88f).y); close()
+                    }
+                    drawPath(sh, ink, style = stroke)
+                    val c = Path().apply { moveTo(p(.60f, .12f).x, p(.60f, .12f).y); lineTo(p(.60f, .28f).x, p(.60f, .28f).y); lineTo(p(.76f, .28f).x, p(.76f, .28f).y) }
+                    drawPath(c, ink, style = stroke)
+                    line(.36f, .48f, .66f, .48f); line(.36f, .62f, .66f, .62f); line(.36f, .76f, .54f, .76f, detail)
+                }
+                SceneToolGlyph.FOLD -> {
+                    val fo = Path().apply {
+                        moveTo(p(.12f, .30f).x, p(.12f, .30f).y); lineTo(p(.38f, .20f).x, p(.38f, .20f).y)
+                        lineTo(p(.62f, .30f).x, p(.62f, .30f).y); lineTo(p(.88f, .20f).x, p(.88f, .20f).y)
+                        lineTo(p(.88f, .70f).x, p(.88f, .70f).y); lineTo(p(.62f, .80f).x, p(.62f, .80f).y)
+                        lineTo(p(.38f, .70f).x, p(.38f, .70f).y); lineTo(p(.12f, .80f).x, p(.12f, .80f).y); close()
+                    }
+                    drawPath(fo, ink, style = stroke)
+                    line(.38f, .20f, .38f, .70f, detail); line(.62f, .30f, .62f, .80f, detail)
+                }
+                SceneToolGlyph.DIVIDER -> {
+                    line(.10f, .50f, .36f, .50f); line(.64f, .50f, .90f, .50f)
+                    val dm = Path().apply {
+                        moveTo(p(.50f, .36f).x, p(.50f, .36f).y); lineTo(p(.64f, .50f).x, p(.64f, .50f).y)
+                        lineTo(p(.50f, .64f).x, p(.50f, .64f).y); lineTo(p(.36f, .50f).x, p(.36f, .50f).y); close()
+                    }
+                    drawPath(dm, detail, style = stroke)
+                }
+                SceneToolGlyph.TAG -> {
+                    val t = Path().apply {
+                        moveTo(p(.16f, .16f).x, p(.16f, .16f).y); lineTo(p(.50f, .16f).x, p(.50f, .16f).y)
+                        lineTo(p(.86f, .52f).x, p(.86f, .52f).y); lineTo(p(.52f, .86f).x, p(.52f, .86f).y)
+                        lineTo(p(.16f, .50f).x, p(.16f, .50f).y); close()
+                    }
+                    drawPath(t, ink, style = stroke)
+                    drawCircle(detail, s * .06f, p(.34f, .34f), style = stroke)
+                }
+                SceneToolGlyph.PILCROW -> {
+                    val head = Path().apply {
+                        moveTo(p(.56f, .18f).x, p(.56f, .18f).y); lineTo(p(.44f, .18f).x, p(.44f, .18f).y)
+                        cubicTo(p(.22f, .18f).x, p(.22f, .18f).y, p(.22f, .52f).x, p(.22f, .52f).y, p(.44f, .52f).x, p(.44f, .52f).y)
+                        lineTo(p(.56f, .52f).x, p(.56f, .52f).y)
+                    }
+                    drawPath(head, ink, style = stroke)
+                    line(.56f, .18f, .56f, .86f); line(.72f, .18f, .72f, .86f); line(.56f, .18f, .80f, .18f, detail)
+                }
+                SceneToolGlyph.SPARKLE -> {
+                    val sparkPath = Path().apply {
+                        moveTo(p(.44f, .14f).x, p(.44f, .14f).y); lineTo(p(.53f, .41f).x, p(.53f, .41f).y)
+                        lineTo(p(.80f, .50f).x, p(.80f, .50f).y); lineTo(p(.53f, .59f).x, p(.53f, .59f).y)
+                        lineTo(p(.44f, .86f).x, p(.44f, .86f).y); lineTo(p(.35f, .59f).x, p(.35f, .59f).y)
+                        lineTo(p(.08f, .50f).x, p(.08f, .50f).y); lineTo(p(.35f, .41f).x, p(.35f, .41f).y); close()
+                    }
+                    drawPath(sparkPath, ink, style = stroke)
+                    line(.80f, .12f, .80f, .30f, detail); line(.71f, .21f, .89f, .21f, detail)
+                }
+                SceneToolGlyph.TREE -> {
+                    val treePath = Path().apply {
+                        moveTo(p(.50f, .14f).x, p(.50f, .14f).y); lineTo(p(.72f, .44f).x, p(.72f, .44f).y)
+                        lineTo(p(.62f, .44f).x, p(.62f, .44f).y); lineTo(p(.82f, .72f).x, p(.82f, .72f).y)
+                        lineTo(p(.18f, .72f).x, p(.18f, .72f).y); lineTo(p(.38f, .44f).x, p(.38f, .44f).y)
+                        lineTo(p(.28f, .44f).x, p(.28f, .44f).y); close()
+                    }
+                    drawPath(treePath, ink, style = stroke)
+                    line(.50f, .72f, .50f, .88f); line(.40f, .88f, .60f, .88f)
+                    drawCircle(detail, s * .045f, p(.50f, .10f))
+                }
+                SceneToolGlyph.WREATH -> {
+                    drawCircle(ink, s * .32f, p(.50f, .46f), style = stroke)
+                    drawCircle(ink, s * .16f, p(.50f, .46f), style = stroke)
+                    drawCircle(detail, s * .045f, p(.28f, .30f)); drawCircle(detail, s * .045f, p(.72f, .30f)); drawCircle(detail, s * .045f, p(.50f, .16f))
+                    val bow = Path().apply {
+                        moveTo(p(.50f, .80f).x, p(.50f, .80f).y); lineTo(p(.36f, .70f).x, p(.36f, .70f).y); lineTo(p(.36f, .90f).x, p(.36f, .90f).y); close()
+                        moveTo(p(.50f, .80f).x, p(.50f, .80f).y); lineTo(p(.64f, .70f).x, p(.64f, .70f).y); lineTo(p(.64f, .90f).x, p(.64f, .90f).y); close()
+                    }
+                    drawPath(bow, detail, style = stroke)
+                }
+                SceneToolGlyph.GARLAND -> {
+                    drawArc(ink, 10f, 160f, false, p(.10f, .18f), Size(size.width * .40f, size.height * .40f), style = stroke)
+                    drawArc(ink, 10f, 160f, false, p(.50f, .18f), Size(size.width * .40f, size.height * .40f), style = stroke)
+                    drawCircle(ink, s * .045f, p(.12f, .40f)); drawCircle(ink, s * .045f, p(.50f, .40f)); drawCircle(ink, s * .045f, p(.88f, .40f))
+                    line(.30f, .58f, .30f, .64f, detail); drawCircle(detail, s * .07f, p(.30f, .72f), style = stroke)
+                    line(.70f, .58f, .70f, .64f, detail); drawCircle(detail, s * .07f, p(.70f, .72f), style = stroke)
+                }
             }
+        }
+        if (activeColor != null) {
+            Spacer(Modifier.height(2.dp))
+            Box(Modifier.size(width = 14.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(activeColor))
         }
         if (showLabel) {
             Spacer(Modifier.height(2.dp))
-            ThemeText(text = label, fontSize = 11.sp, color = ink, maxLines = 1)
+            ThemeText(text = label, fontSize = 11.sp, color = labelColor, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }

@@ -237,7 +237,8 @@ fun BackgroundPickerSheet(
             ThemeText(
                 text = stringResource(R.string.m2_bg_title),
                 fontSize = 18.sp,
-                color = CangxiaInk,
+                fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily,
+                color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk,
                 modifier = Modifier.padding(horizontal = 20.dp),
             backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(12.dp))

@@ -294,7 +294,7 @@ internal fun CreatedTimeDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DrawModeChooserSheet(onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -304,7 +304,8 @@ internal fun DrawModeChooserSheet(onPick: (String) -> Unit, onDismiss: () -> Uni
             ThemeText(
                 text = stringResource(R.string.m2_draw_choose_title),
                 fontSize = 18.sp,
-                color = CangxiaInk,
+                fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily,
+                color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk,
             backgroundForOutline = MaterialTheme.colorScheme.surface,)
             Spacer(modifier = Modifier.height(16.dp))
             Button(

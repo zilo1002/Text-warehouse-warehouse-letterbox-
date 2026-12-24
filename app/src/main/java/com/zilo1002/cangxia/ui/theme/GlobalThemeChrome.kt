@@ -125,7 +125,7 @@ fun sceneDrawerColors(palette: CangxiaPaletteOption): SceneDrawerColors? = when 
 
 
 /** 2.5.5.6 圣诞纸面质感：暖黄光晕 + 底部暖洗 + 边缘暗角 + 确定性纸纹颗粒（低透明，不压正文对比）。 */
-private fun DrawScope.drawChristmasPaperTexture(w: Float, h: Float) {
+internal fun DrawScope.drawChristmasPaperTexture(w: Float, h: Float) {
     drawRect(
         Brush.radialGradient(
             listOf(Color(0xFFD9A83C).copy(alpha = .10f), Color.Transparent),

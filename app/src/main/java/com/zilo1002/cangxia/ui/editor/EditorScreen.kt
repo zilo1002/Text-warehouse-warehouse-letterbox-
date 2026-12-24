@@ -1961,7 +1961,7 @@ fun EditorScreen(
             },
             onDismiss = { sheet = null },
         )
-        "drawing" -> ModalBottomSheet(
+        "drawing" -> com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(
             onDismissRequest = { sheet = null },
             sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         ) {
@@ -2006,7 +2006,7 @@ fun EditorScreen(
             },
             onDismiss = { sheet = null },
         )
-        "fold" -> ModalBottomSheet(onDismissRequest = { sheet = null }) {
+        "fold" -> com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = { sheet = null }) {
             FoldPanel(
                 selected = fold,
                 onSelected = { fold = it },

@@ -415,7 +415,7 @@ fun DividerPickerSheet(onPicked: (DividerToken) -> Unit, onDismiss: () -> Unit) 
     var colorHex by remember { mutableStateOf(DividerColors.first()) }
     HalfScreenSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().background(CangxiaPaper).padding(horizontal = 16.dp, vertical = 8.dp)) {
-            ThemeText(tr(R.string.divider_title), fontSize = 18.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+            ThemeText(tr(R.string.divider_title), fontSize = 18.sp, fontFamily = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleFamily, color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
             ThemeText(tr(R.string.divider_tap_to_insert), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(12.dp))
             ThemeText(tr(R.string.divider_color), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)

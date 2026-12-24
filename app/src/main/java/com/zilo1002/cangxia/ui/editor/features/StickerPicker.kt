@@ -175,16 +175,23 @@ fun InlinePanelFrame(
     onClose: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    // 2.5.5.9 三套场景主题：表情 / 贴纸面板落弹窗统一面板色、顶线与强调色。
+    val scene = com.zilo1002.cangxia.ui.theme.scenePopupStyle(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)
+    val panelBg = scene?.panel ?: CangxiaPaper
+    val panelInk = scene?.ink ?: CangxiaInk
+    val panelMuted = scene?.muted ?: CangxiaMuted
+    val panelAccent = scene?.accent ?: CangxiaAccentDark
+    com.zilo1002.cangxia.ui.theme.ScenePopupTheme {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(CangxiaPaper)
+            .background(panelBg)
             .navigationBarsPadding(),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(CangxiaBorder))
+        Box(Modifier.fillMaxWidth().height(if (scene != null) scene.borderWidthDp.dp else 1.dp).background(scene?.border ?: CangxiaBorder))
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
-                OutlinedThemeIcon(Icons.Default.KeyboardArrowDown, contentDescription = tr(R.string.sticker_panel_close), tint = CangxiaInk, background = CangxiaPaper)
+                OutlinedThemeIcon(Icons.Default.KeyboardArrowDown, contentDescription = tr(R.string.sticker_panel_close), tint = panelInk, background = panelBg)
             }
             ScrollableTabRow(
                 selectedTabIndex = selected.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),
@@ -193,7 +200,7 @@ fun InlinePanelFrame(
                 divider = {},
                 indicator = { positions ->
                     positions.getOrNull(selected)?.let {
-                        TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(it), color = CangxiaAccentDark)
+                        TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(it), color = panelAccent)
                     }
                 },
                 modifier = Modifier.weight(1f),
@@ -202,13 +209,14 @@ fun InlinePanelFrame(
                     Tab(
                         selected = index == selected,
                         onClick = { onTab(index) },
-                        text = { ThemeText(label, fontSize = 14.sp, color = if (index == selected) CangxiaAccentDark else CangxiaMuted, backgroundForOutline = CangxiaPaper) },
+                        text = { ThemeText(label, fontSize = 14.sp, color = if (index == selected) panelAccent else panelMuted, backgroundForOutline = panelBg) },
                     )
                 }
             }
         }
-        ThemeText(hint, fontSize = 11.sp, color = CangxiaMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), backgroundForOutline = CangxiaPaper)
+        ThemeText(hint, fontSize = 11.sp, color = panelMuted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), backgroundForOutline = panelBg)
         Box(Modifier.fillMaxWidth().height(260.dp)) { content() }
+    }
     }
 }
 

@@ -213,30 +213,36 @@ internal fun EditorTopBar(
             IconButton(onClick = { menuOpen = true }) {
                 OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.media_tool_more), tint = contentColor, background = background)
             }
+            // 2.5.5.9 三套场景主题：⋮ 菜单落弹窗统一面板色与描边，菜单项跟主题字色。
+            val menuSurface = com.zilo1002.cangxia.ui.theme.scenePopupPanelColor()
+                ?: com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)
+            com.zilo1002.cangxia.ui.theme.ScenePopupTheme {
             androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false },
-                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                containerColor = menuSurface,
                                 tonalElevation = 0.dp,
+                                border = com.zilo1002.cangxia.ui.theme.scenePopupBorder(),
                     ) {
                 // 纸笺极简：顶栏上收起的心情 / 预览保存效果 / 护眼都收进这张现有菜单，入口不丢。
                 // 2.5.5.8 三套场景主题同样收进来（灯塔顶栏已有眼睛预览，菜单里不重复）。
                 if (paperMinimal || sceneAny) {
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(stringResource(R.string.m2_mood_button), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(stringResource(R.string.m2_mood_button), backgroundForOutline = menuSurface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onMoodClick() },
                     )
                     if (!sceneLighthouse) androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(tr(R.string.preview_saved_look), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(tr(R.string.preview_saved_look), backgroundForOutline = menuSurface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onPreviewClick() },
                     )
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = menuSurface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                         onClick = { menuOpen = false; onToggleEyeProtection() },
                     )
                 }
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { ThemeText(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                    text = { ThemeText(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title), backgroundForOutline = menuSurface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                     onClick = { menuOpen = false; onToggleTitle() },
                 )
+            }
             }
         }
     }
@@ -432,6 +438,9 @@ internal fun EditorToolbar(
 }
 
 
+/** 2.5.5.9 场景底栏的一格工具。 */
+private data class SceneBarTool(val glyph: SceneToolGlyph, val label: String, val onClick: () -> Unit, val enabled: Boolean = true, val active: Boolean = false)
+
 /**
  * 2.5.5.8 三套场景主题编辑底栏（按设计稿）：
  * 深海灯塔信——浮起的深蓝圆角托盘，Aa / 图片 / 笑脸奶油色、调色盘薄荷色，竖细线分隔，不带字；
@@ -511,34 +520,47 @@ private fun SceneEditorToolbar(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = if (showLabels) 4.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                leads.forEachIndexed { index, lead ->
+                // 2.5.5.9 设计稿那几样之后的原有工具也按同一笔法补画字形、同宽同分隔，整条滑起来是一条连续的设计稿底栏。
+                val isXmas = palette.isChristmasB
+                val detailTint = when {
+                    lighthouse -> LighthouseMint
+                    isXmas -> palette.accent
+                    else -> ink
+                }
+                val activeTint = palette.accent
+                val more = buildList {
+                    add(SceneBarTool(SceneToolGlyph.UNDO, tr(R.string.tool_undo), onUndo, enabled = canUndo))
+                    add(SceneBarTool(SceneToolGlyph.REDO, tr(R.string.tool_redo), onRedo, enabled = canRedo))
+                    if (!isXmas) add(SceneBarTool(SceneToolGlyph.MIC, stringResource(R.string.m2_tool_voice), onVoice))
+                    add(SceneBarTool(SceneToolGlyph.PEN, stringResource(R.string.m2_tool_draw), { onOpenSheet("drawChooser") }))
+                    if (onChangeTemplate != null) add(SceneBarTool(if (isXmas) SceneToolGlyph.WREATH else SceneToolGlyph.LAYOUT, tr(R.string.tool_change_template), onChangeTemplate))
+                    if (!lighthouse) add(SceneBarTool(if (isXmas) SceneToolGlyph.TREE else SceneToolGlyph.DROP, tr(R.string.tool_background), { onOpenSheet("noteBackground") }))
+                    if (!isXmas) add(SceneBarTool(SceneToolGlyph.SHEET, tr(R.string.tool_paper), { onOpenSheet("paper") }))
+                    add(SceneBarTool(SceneToolGlyph.FOLD, tr(R.string.tool_fold), { onOpenSheet("fold") }))
+                    if (!sunset) add(SceneBarTool(SceneToolGlyph.LIST, stringResource(R.string.m2_tool_bullet), { onOpenSheet("bullet") }))
+                    if (sunset) add(SceneBarTool(SceneToolGlyph.SMILE, stringResource(R.string.m2_tool_emoji), { onOpenSheet("emoji") }))
+                    add(SceneBarTool(if (isXmas) SceneToolGlyph.GARLAND else SceneToolGlyph.DIVIDER, tr(R.string.tool_divider), { onOpenSheet("divider") }))
+                    add(SceneBarTool(SceneToolGlyph.TAG, stringResource(R.string.m2_tool_tag), onToggleTags, active = tagsActive))
+                    if (isXmas) add(SceneBarTool(SceneToolGlyph.AA, stringResource(R.string.m2_tool_font), { onOpenSheet("font") }))
+                    add(SceneBarTool(SceneToolGlyph.PILCROW, tr(R.string.para_title), { onOpenSheet("paragraph") }))
+                    if (!isXmas) add(SceneBarTool(SceneToolGlyph.SPARKLE, stringResource(R.string.m2_tool_sticker), { onOpenSheet("sticker") }))
+                }
+                val all = leads.map { SceneBarTool(it.glyph, it.label, it.onClick) to it.tint } + more.map { it to (if (isXmas) palette.accent else ink) }
+                all.forEachIndexed { index, (tool, tint) ->
                     Box(Modifier.width(leadWidth), contentAlignment = Alignment.Center) {
-                        SceneLeadToolButton(lead.glyph, lead.label, lead.tint, if (palette.isChristmasB) palette.accent else lead.tint, showLabels, lead.onClick)
-                        if (index > 0 && !palette.isChristmasB) Box(
+                        SceneLeadToolButton(
+                            glyph = tool.glyph, label = tool.label, ink = tint,
+                            detail = if (isXmas) palette.accent else if (index < leads.size) tint else detailTint,
+                            showLabel = showLabels, onClick = tool.onClick, enabled = tool.enabled,
+                            activeColor = if (tool.active) activeTint else null,
+                            labelColor = if (isXmas) palette.accent else tint,
+                        )
+                        if (index > 0 && !isXmas) Box(
                             Modifier.align(Alignment.CenterStart).width(1.dp).height(22.dp)
                                 .background(ink.copy(alpha = if (lighthouse) .18f else .28f)),
                         )
                     }
                 }
-                // 其余原有工具接在后面（向右滑），保持原来的键帽与字。
-                val tint = ink
-                val detail = editorToolbarDetailTint(palette, null)
-                Box(Modifier.width(1.dp).height(28.dp).background(ink.copy(alpha = .2f)))
-                EditorToolButton(EditorToolGlyph.UNDO, tr(R.string.tool_undo), onUndo, tint, detail, enabled = canUndo, background = trayColor)
-                EditorToolButton(EditorToolGlyph.REDO, tr(R.string.tool_redo), onRedo, tint, detail, enabled = canRedo, background = trayColor)
-                if (!palette.isChristmasB) EditorToolButton(EditorToolGlyph.VOICE, stringResource(R.string.m2_tool_voice), onVoice, tint, detail, background = trayColor)
-                EditorToolButton(EditorToolGlyph.DRAW, stringResource(R.string.m2_tool_draw), { onOpenSheet("drawChooser") }, tint, detail, background = trayColor)
-                if (onChangeTemplate != null) EditorToolButton(EditorToolGlyph.TEMPLATE, tr(R.string.tool_change_template), onChangeTemplate, tint, detail, background = trayColor)
-                if (!lighthouse) EditorToolButton(EditorToolGlyph.BACKGROUND, tr(R.string.tool_background), { onOpenSheet("noteBackground") }, tint, detail, background = trayColor)
-                if (!palette.isChristmasB) EditorToolButton(EditorToolGlyph.PAPER, tr(R.string.tool_paper), { onOpenSheet("paper") }, tint, detail, background = trayColor)
-                EditorToolButton(EditorToolGlyph.FOLD, tr(R.string.tool_fold), { onOpenSheet("fold") }, tint, detail, background = trayColor)
-                if (!sunset) EditorToolButton(EditorToolGlyph.BULLET, stringResource(R.string.m2_tool_bullet), { onOpenSheet("bullet") }, tint, detail, background = trayColor)
-                if (sunset) EditorToolButton(EditorToolGlyph.EMOJI, stringResource(R.string.m2_tool_emoji), { onOpenSheet("emoji") }, tint, detail, background = trayColor)
-                EditorToolButton(EditorToolGlyph.DIVIDER, tr(R.string.tool_divider), { onOpenSheet("divider") }, tint, detail, background = trayColor)
-                EditorToolButton(EditorToolGlyph.TAG, stringResource(R.string.m2_tool_tag), onToggleTags, tint, detail, background = trayColor, active = tagsActive)
-                if (palette.isChristmasB) EditorToolButton(EditorToolGlyph.FONT, stringResource(R.string.m2_tool_font), { onOpenSheet("font") }, tint, detail, background = trayColor)
-                EditorToolButton(EditorToolGlyph.PARAGRAPH, tr(R.string.para_title), { onOpenSheet("paragraph") }, tint, detail, background = trayColor)
-                if (!palette.isChristmasB) EditorToolButton(EditorToolGlyph.STICKER, stringResource(R.string.m2_tool_sticker), { onOpenSheet("sticker") }, tint, detail, background = trayColor)
             }
         }
         if (sunset) {
