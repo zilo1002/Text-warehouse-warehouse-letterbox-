@@ -1,5 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -314,7 +315,7 @@ fun MediaToolbar(
                 .semantics { contentDescription = closeLabel },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Close, contentDescription = null, tint = CangxiaPalettes.current.ink, modifier = Modifier.size(16.dp))
+            OutlinedThemeIcon(Icons.Filled.Close, contentDescription = null, tint = CangxiaPalettes.current.ink, background = CangxiaPalettes.current.paper, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -330,7 +331,7 @@ private fun ToolItem(icon: ImageVector, label: String, enabled: Boolean, onClick
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        OutlinedThemeIcon(icon, contentDescription = null, tint = tint, background = MediaToolbarColor, modifier = Modifier.size(22.dp))
         ThemeText(label, color = tint, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1, backgroundForOutline = MediaToolbarColor)
     }
 }

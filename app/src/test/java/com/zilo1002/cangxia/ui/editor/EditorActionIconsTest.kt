@@ -44,6 +44,12 @@ class EditorActionIconsTest {
         assertEquals(Color.Black, editorToolbarOutlineColor(enabled = true, background = ground, chosen = null))
         assertEquals(Color.White, editorToolbarOutlineColor(enabled = true, background = Color.Black, chosen = null))
         assertEquals(null, editorToolbarOutlineColor(enabled = true, background = null, chosen = green))
+        // Custom theme: automatic outline contrasts with dark glyph ink AND light ground,
+        // instead of invisible black around dark ink.
+        assertEquals(green, editorToolbarOutlineColor(
+            enabled = true, background = ground, chosen = null,
+            fill = Color(0xFF232323), always = true, autoCandidates = listOf(green),
+        ))
     }
 
     @Test

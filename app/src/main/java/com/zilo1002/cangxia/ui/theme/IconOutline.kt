@@ -15,12 +15,11 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /**
- * 2.4.9.8: a Material icon that stays readable on its real background. When [tint] cannot be read on
- * [background] (contrast below [READABLE_CONTRAST_MIN]), thin copies of the same glyph are drawn
- * underneath at a 1dp step in the eight neighbouring directions, in the outline colour from
- * [iconOutlineColor] (black on light grounds, white on dark ones) — a fine line around the silhouette.
- * The icon itself keeps its exact colour, shape and size; the copies carry no semantics and no clicks.
- * When the contrast is already enough, this draws exactly one plain icon.
+ * Interface Material icon with the theme outline. On a custom theme with the outline
+ * switch on, every such icon is outlined in the chosen colour — or a visible automatic
+ * colour contrasting with both tint and ground. Built-in themes keep the older
+ * readability-only outline. Thin copies of the glyph are drawn underneath at a 1dp step
+ * in eight directions; the icon keeps its exact colour, shape and size.
  */
 @Composable
 fun OutlinedThemeIcon(
@@ -32,7 +31,16 @@ fun OutlinedThemeIcon(
     // 2.5.1.8: the writer-chosen outline colour (persisted in the theme); null = automatic.
     chosenOutline: Color? = null,
 ) {
-    val outline = if (CangxiaPalettes.current.outlineEnabled) iconOutlineColor(tint, background, chosenOutline) else null
+    val palette = CangxiaPalettes.current
+    val outline = resolveThemeOutlineColor(
+        fill = tint, grounds = listOf(background),
+        chosenOutline = chosenOutline ?: palette.outlineColor,
+        enabled = palette.outlineEnabled,
+        // Same rule as interface text: a custom theme's outline switch outlines every
+        // interface icon too (editor top row included), not only unreadable ones.
+        always = palette.key == UserTheme.KEY,
+        autoCandidates = listOf(palette.accent, palette.accentDark),
+    )
     Box(modifier) {
         if (outline != null) {
             val step = with(LocalDensity.current) { ICON_OUTLINE_STEP_DP.dp.roundToPx() }

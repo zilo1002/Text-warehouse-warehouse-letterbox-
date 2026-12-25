@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Preview
 import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
 import androidx.compose.material.icons.filled.Videocam
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.resolveThemeOutlineColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -89,9 +90,19 @@ internal fun editorToolbarDetailTint(palette: CangxiaPaletteOption, overPhotoTin
     else -> palette.accentDark
 }
 
-/** The editor toolbar's outline is controlled by the same custom-theme master switch as the rest of the UI. */
-internal fun editorToolbarOutlineColor(enabled: Boolean, background: Color?, chosen: Color?): Color? {
+/** The editor toolbar's outline follows the same custom-theme master switch as the rest
+ *  of the UI. On a custom theme ([always]) the automatic colour must contrast with both
+ *  the glyph ink and the toolbar ground — black around dark ink was drawn but invisible. */
+internal fun editorToolbarOutlineColor(
+    enabled: Boolean,
+    background: Color?,
+    chosen: Color?,
+    fill: Color = Color.Black,
+    always: Boolean = false,
+    autoCandidates: List<Color> = emptyList(),
+): Color? {
     if (!enabled || background == null) return null
+    if (always) return resolveThemeOutlineColor(fill, listOf(background), chosen, enabled = true, always = true, autoCandidates = autoCandidates)
     return chosen?.copy(alpha = 1f) ?: if (background.luminance() > .5f) Color.Black else Color.White
 }
 
@@ -131,7 +142,11 @@ internal fun EditorToolButton(
     // 2.5.1.4: 工具栏字属于编辑页外表面，主题字体不按底色翻色，原样显示；字形仍保留细描边
     // (EditorToolGlyphIcon)，描边逻辑不受这次收窄影响。
     val labelColor = shown
-    val outline = editorToolbarOutlineColor(palette.outlineEnabled, background, palette.outlineColor)
+    val outline = editorToolbarOutlineColor(
+        palette.outlineEnabled, background, palette.outlineColor,
+        fill = shown, always = palette.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY,
+        autoCandidates = listOf(palette.accent, palette.accentDark),
+    )
     // 2.5.2.8 四套全局主题：键帽/毛绒球/硬阴影键的按压与选中态。其它主题整段不进分支。
     val gated = palette.isDeskCreamPink || palette.isPlushStarBlue || palette.isNeoBrutalism || palette.isChristmasB || palette.isLighthouseLetter || palette.isSunsetPostbox
     val interactionSource = remember { MutableInteractionSource() }
