@@ -46,7 +46,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,7 +100,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -350,6 +348,73 @@ fun splashVideoPlayerMayStart(isVideo: Boolean, coverSettled: Boolean): Boolean 
  *  until the preload decode settles there is nothing truthful to frame, so the button stays
  *  disabled instead of opening on a blank canvas. */
 fun splashCropMayOpen(hasFile: Boolean, hasBitmap: Boolean): Boolean = hasFile && hasBitmap
+
+/** 2.5.6.5 (video path only): the live-video geometry, computed exactly the way
+ * [SplashAdaptiveImage] draws the cover (and an uploaded picture): the playback box
+ * ([splashPlaybackBoxSize]), the scale-1 fit size inside it as the layout size, the
+ * intended drawn size (fit * saved scale) for the pan translation, and the saved
+ * zoom as a graphics-layer scale about the centre. The layout size never exceeds
+ * the box, so Compose cannot coerce it per-axis the way it coerced a
+ * `Modifier.size(drawn)` live view whenever she had pinched past the box (2.4.8.7's
+ * picture bug, carried into the video player in 2.5.5.11/2.5.6.4): there the
+ * clamped TextureView/VideoView stretched the frame into the box and the crop
+ * framing was lost between the cover and the live video. [drawnW]/[drawnH] stay
+ * available for the translation maths, which is shared with the picture path. */
+internal data class SplashVideoLiveGeometry(
+    val boxW: Dp,
+    val boxH: Dp,
+    val layoutW: Dp,
+    val layoutH: Dp,
+    val drawnW: Dp,
+    val drawnH: Dp,
+    val translationX: Dp,
+    val translationY: Dp,
+    val layerScale: Float,
+)
+
+internal fun splashVideoLiveGeometry(
+    areaW: Dp,
+    areaH: Dp,
+    dispW: Int,
+    dispH: Int,
+    ratio: String,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float,
+    canvasAspect: Float,
+): SplashVideoLiveGeometry {
+    if (dispW <= 0 || dispH <= 0) {
+        return SplashVideoLiveGeometry(areaW, areaH, areaW, areaH, areaW, areaH, 0.dp, 0.dp, 1f)
+    }
+    val (boxW, boxH) = splashPlaybackBoxSize(areaW, areaH, dispW, dispH, ratio, canvasAspect)
+    val (drawnW, drawnH) = splashPlaybackDisplaySize(areaW, areaH, dispW, dispH, ratio, scale, canvasAspect)
+    val (layoutW, layoutH) = splashFitSize(boxW, boxH, dispW, dispH)
+    return SplashVideoLiveGeometry(
+        boxW = boxW,
+        boxH = boxH,
+        layoutW = layoutW,
+        layoutH = layoutH,
+        drawnW = drawnW,
+        drawnH = drawnH,
+        translationX = splashImageOffset(drawnW, boxW, offsetX),
+        translationY = splashImageOffset(drawnH, boxH, offsetY),
+        layerScale = splashClampedScale(scale),
+    )
+}
+
+/** The modifier the live video views (fullscreen TextureView, settings small-preview
+ * TextureView) are laid out with: scale-1 fit layout inside the playback box plus the
+ * saved zoom as a graphics-layer scale about the centre and the saved pan as its
+ * translation - the exact mechanism [SplashAdaptiveImage] uses for the cover and
+ * for pictures, so the live frame lands where the crop page framed it. */
+internal fun Modifier.splashVideoLiveModifier(geometry: SplashVideoLiveGeometry, density: Float): Modifier =
+    size(geometry.layoutW, geometry.layoutH).graphicsLayer {
+        scaleX = geometry.layerScale
+        scaleY = geometry.layerScale
+        transformOrigin = TransformOrigin(0.5f, 0.5f)
+        translationX = geometry.translationX.value * density
+        translationY = geometry.translationY.value * density
+    }
 
 /** 2.5.5.11: how long the video splash waits for the first frame before giving up and finishing,
  *  so a video that can never render does not hold the opening screen forever (a tap skips sooner). */
@@ -808,6 +873,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     val scope = rememberCoroutineScope()
     val (textFace, textWeight) = rememberFontFamily(cfg.fontFamily)
     val displayMetrics = context.resources.displayMetrics
+    val density = LocalDensity.current
     val mediaKey = splashMediaAspectKey(displayMetrics.widthPixels, displayMetrics.heightPixels, cfg)
     fun finish() {
         if (done) return
@@ -903,14 +969,18 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                     // saved crop / scale / offsets now apply to the video itself, not only its cover.
                     val videoDims = picture?.let { it.width to it.height }
                         ?: videoSize.takeIf { it.first > 0 && it.second > 0 }
-                    val liveBox = if (videoDims != null) {
-                        splashPlaybackBoxSize(areaW, areaH, videoDims.first, videoDims.second, cfg.ratio, mediaAspect)
-                    } else areaW to areaH
-                    val liveDisp = if (videoDims != null) {
-                        splashPlaybackDisplaySize(areaW, areaH, videoDims.first, videoDims.second, cfg.ratio, cfg.scale, mediaAspect)
-                    } else areaW to areaH
+                    // 2.5.6.5 (video path only): the live view is laid out exactly like the
+                    // cover picture above ([SplashAdaptiveImage]): scale-1 fit layout inside
+                    // the playback box, saved zoom as graphics-layer scale, saved pan as its
+                    // translation, clipped at the box. The old size(drawn)+offset layout was
+                    // coerced to the box per-axis whenever she had pinched past it, so the
+                    // live frame stretched into the box and lost her crop framing at the
+                    // cover-to-live hand-over - the same bug 2.4.8.7 fixed for pictures.
+                    val liveGeometry = videoDims?.let {
+                        splashVideoLiveGeometry(areaW, areaH, it.first, it.second, cfg.ratio, cfg.scale, cfg.offsetX, cfg.offsetY, mediaAspect)
+                    }
                     Box(
-                        Modifier.align(Alignment.Center).size(liveBox.first, liveBox.second)
+                        Modifier.align(Alignment.Center).size(liveGeometry?.boxW ?: areaW, liveGeometry?.boxH ?: areaH)
                             .clip(RectangleShape).background(splashCanvasColor(cfg.bgColor)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -936,8 +1006,10 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                                             )
                                         }
                                     },
-                                    modifier = Modifier.align(Alignment.Center).size(liveDisp.first, liveDisp.second)
-                                        .offset(x = splashImageOffset(liveDisp.first, liveBox.first, cfg.offsetX), y = splashImageOffset(liveDisp.second, liveBox.second, cfg.offsetY)),
+                                    modifier = Modifier.align(Alignment.Center).then(
+                                        if (liveGeometry != null) Modifier.splashVideoLiveModifier(liveGeometry, density.density)
+                                        else Modifier.size(areaW, areaH)
+                                    ),
                                     onRelease = { splashVideoPlayer.releaseAsync() },
                                 )
                             }
@@ -1153,6 +1225,13 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
 @Composable
 fun SplashSettingsScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val density = LocalDensity.current
+    // 2.5.6.5 (video path only): the settings small preview plays through the same
+    // TextureView holder as fullscreen playback, so both live surfaces take the
+    // one geometry ([splashVideoLiveModifier]) instead of VideoView's own
+    // aspect-correcting measure - what the crop page frames is what both show.
+    val splashSmallPreviewPlayer = remember { SplashVideoPlayerHolder() }
+    DisposableEffect(splashSmallPreviewPlayer) { onDispose { splashSmallPreviewPlayer.releaseAsync() } }
     val scope = rememberCoroutineScope()
     var cfg by remember { mutableStateOf(SplashStore.load(context)) }
     var previewing by remember { mutableStateOf(false) }
@@ -1371,45 +1450,40 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                         // rotation already applied by the decode), clipped at the
                                         // box - so the framing adjusted on the crop page is what
                                         // this preview shows, not a bare fillMaxSize stretch.
-                                        // Before the cover lands it keeps the old full-area player.
+                                        // Before the cover lands the canvas stays empty (the image
+                                        // path's pre-decode state) instead of a full-area stretch,
+                                        // and no second decoder contends with the cover decode.
                                         val cover = previewPicture
                                         if (cover != null) {
                                             val vCanvas = rememberSplashCanvasAspect(cfg)
-                                            val (vBoxW, vBoxH) = splashPlaybackBoxSize(previewAreaW, previewAreaH, cover.width, cover.height, cfg.ratio, vCanvas)
-                                            val (vDispW, vDispH) = splashPlaybackDisplaySize(previewAreaW, previewAreaH, cover.width, cover.height, cfg.ratio, cfg.scale, vCanvas)
+                                            // 2.5.6.5 (video path only): same live geometry as
+                                            // fullscreen playback and the cover - fit layout plus
+                                            // graphics-layer zoom/pan inside the playback box,
+                                            // never a size(drawn) layout the box would coerce
+                                            // per-axis once she pinches past it.
+                                            val vGeometry = splashVideoLiveGeometry(previewAreaW, previewAreaH, cover.width, cover.height, cfg.ratio, cfg.scale, cfg.offsetX, cfg.offsetY, vCanvas)
                                             Box(
-                                                Modifier.size(vBoxW, vBoxH).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)),
+                                                Modifier.size(vGeometry.boxW, vGeometry.boxH).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)),
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 AndroidView(
                                                     factory = { ctx ->
-                                                        android.widget.VideoView(ctx).apply {
-                                                            setVideoPath(previewFile?.absolutePath.orEmpty())
-                                                            setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
-                                                            setOnErrorListener { _, _, _ -> true }
+                                                        TextureView(ctx).apply {
+                                                            splashSmallPreviewPlayer.attach(
+                                                                view = this,
+                                                                path = previewFile?.absolutePath.orEmpty(),
+                                                                sound = false,
+                                                                onVideoSize = { _, _ -> },
+                                                                onFirstFrame = {},
+                                                                onError = {},
+                                                            )
                                                         }
                                                     },
-                                                    modifier = Modifier.size(vDispW, vDispH)
-                                                        .offset {
-                                                            IntOffset(
-                                                                splashImageOffset(vDispW, vBoxW, cfg.offsetX).roundToPx(),
-                                                                splashImageOffset(vDispH, vBoxH, cfg.offsetY).roundToPx(),
-                                                            )
-                                                        },
-                                                    onRelease = { it.stopPlayback() },
+                                                    modifier = Modifier.splashVideoLiveModifier(vGeometry, density.density),
+                                                    onRelease = { splashSmallPreviewPlayer.releaseAsync() },
                                                 )
                                             }
-                                        } else AndroidView(
-                                            factory = { ctx ->
-                                                android.widget.VideoView(ctx).apply {
-                                                    setVideoPath(previewFile?.absolutePath.orEmpty())
-                                                    setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
-                                                    setOnErrorListener { _, _, _ -> true }
-                                                }
-                                            },
-                                            modifier = Modifier.fillMaxSize(),
-                                            onRelease = { it.stopPlayback() },
-                                        )
+                                        }
                                     }
                                 }
                             }

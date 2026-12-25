@@ -1014,4 +1014,66 @@ class SplashAndThemeSettingsTest {
         assertTrue(splashVideoPlayerMayStart(isVideo = false, coverSettled = true))
     }
 
+    @Test
+    fun splashVideoLiveGeometryMatchesPictureGeometryAtEverySavedZoom() {
+        // 2.5.6.5 (video path only): the live video surfaces must frame exactly like
+        // the cover picture / uploaded picture - same playback box, same drawn size,
+        // same pan translation - at every zoom she can save, in the fullscreen area
+        // and in the 300dp-capped settings preview, for every ratio preset and for
+        // portrait, rotated-portrait, square and wide frames. The one difference the
+        // 2.4.8.7 picture fix made - layout size is the scale-1 fit (never past the
+        // box), zoom is a graphics-layer scale - is what lets the live TextureView
+        // keep her framing instead of being coerced per-axis into a stretched rect.
+        val canvas = 360f / 640f
+        val areas = listOf(360f to 640f, 320f to 300f)
+        val dims = listOf(720 to 1280, 1080 to 1920, 1000 to 1000, 1600 to 900)
+        val scales = listOf(0.5f, 1f, 1.5f, 2f, 3f, 99f, Float.NaN)
+        val offsets = listOf(0f to 0f, 1f to -1f, -1f to 0.5f, 0.5f to -0.5f)
+        for ((aw, ah) in areas) {
+            for (ratio in listOf("original", "9:16", "4:3", "3:4")) {
+                for ((dw, dh) in dims) {
+                    for (sc in scales) {
+                        for ((ox, oy) in offsets) {
+                            val g = splashVideoLiveGeometry(aw.dp, ah.dp, dw, dh, ratio, sc, ox, oy, canvas)
+                            val where = "area=${aw}x$ah ratio=$ratio dims=${dw}x$dh scale=$sc off=$ox,$oy"
+                            val box = splashPlaybackBoxSize(aw.dp, ah.dp, dw, dh, ratio, canvas)
+                            assertEquals(where, box.first, g.boxW)
+                            assertEquals(where, box.second, g.boxH)
+                            val drawn = splashPlaybackDisplaySize(aw.dp, ah.dp, dw, dh, ratio, sc, canvas)
+                            assertEquals(where, drawn.first, g.drawnW)
+                            assertEquals(where, drawn.second, g.drawnH)
+                            val fit = splashFitSize(box.first, box.second, dw, dh)
+                            assertEquals(where, fit.first, g.layoutW)
+                            assertEquals(where, fit.second, g.layoutH)
+                            assertTrue(where, g.layoutW >= 0.dp && g.layoutH >= 0.dp)
+                            assertTrue(where, g.layoutW * g.layerScale == g.drawnW)
+                            assertTrue(where, g.layoutH * g.layerScale == g.drawnH)
+                            assertEquals(where, splashClampedScale(sc), g.layerScale, .001f)
+                            assertEquals(where, splashImageOffset(g.drawnW, g.boxW, ox), g.translationX)
+                            assertEquals(where, splashImageOffset(g.drawnH, g.boxH, oy), g.translationY)
+                            assertEquals(where, dw.toFloat() / dh.toFloat(), g.drawnW.value / g.drawnH.value, .001f)
+                        }
+                    }
+                }
+            }
+        }
+        // The zoomed-past-the-box state that broke the picture in 2.4.8.7, now on the
+        // live video: drawn size overhangs the box on both axes, the layout never does.
+        val zoomed = splashVideoLiveGeometry(360.dp, 640.dp, 1000, 1000, "original", 2f, -0.9f, 0f, canvas)
+        assertEquals(720f, zoomed.drawnW.value, .01f)
+        assertEquals(720f, zoomed.drawnH.value, .01f)
+        assertTrue(zoomed.layoutW in 0.dp..zoomed.boxW && zoomed.layoutH in 0.dp..zoomed.boxH)
+        assertEquals(-162f, zoomed.translationX.value, .01f)
+        // Degenerate dims fall back to the whole area at 1x (the transient before any
+        // size is known), never a crash or a zero-size surface.
+        val bad = splashVideoLiveGeometry(360.dp, 640.dp, 0, 720, "original", 2f, 1f, 1f, canvas)
+        assertEquals(360.dp, bad.boxW)
+        assertEquals(640.dp, bad.boxH)
+        assertEquals(360.dp, bad.layoutW)
+        assertEquals(640.dp, bad.layoutH)
+        assertEquals(1f, bad.layerScale, .001f)
+        assertEquals(0.dp, bad.translationX)
+        assertEquals(0.dp, bad.translationY)
+    }
+
 }

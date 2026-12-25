@@ -7,6 +7,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.activity.ComponentActivity
@@ -171,4 +180,70 @@ class SplashPreviewRenderTest {
         assertTrue(cropSize.toString() + " vs " + previewSize.toString(), cropSize == previewSize)
         assertTrue(cropSize.toString(), cropSize.getValue("top") == "canvas" && cropSize.getValue("left") == "canvas")
     }
+
+    // 2.5.6.5 (video path only): the live video must land pixel-for-pixel where its
+    // cover picture lands. Renders the real [SplashAdaptiveImage] beside an
+    // a Canvas filling the same layout bounds the live TextureView fills, laid out
+    // with the same [splashVideoLiveModifier] production uses (fit layout +
+    // graphics-layer zoom),
+    // at a zoomed-and-panned state overhanging the box - the state the old
+    // size(drawn)+offset layout coerced and stretched.
+    @Test
+    fun liveVideoSurfaceFramesIdenticallyToCoverPicture() {
+        val scale = 1.56f; val offX = 0.6f; val offY = -0.4f
+        val bmp = quadrantBitmap()
+        composeRule.setContent {
+            val density = LocalDensity.current.density
+            val geometry = splashVideoLiveGeometry(360.dp, 640.dp, 200, 200, "original", scale, offX, offY, 360f / 640f)
+            Row {
+                Box(Modifier.size(360.dp, 640.dp)) {
+                    SplashAdaptiveImage(bmp.asImageBitmap(), scale, "#FF0000", Modifier.fillMaxSize(), "original", offX, offY, 360f / 640f)
+                }
+                Box(
+                    Modifier.size(geometry.boxW, geometry.boxH).clip(RectangleShape).background(Color.Red),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(
+                        Modifier.align(Alignment.Center).then(Modifier.splashVideoLiveModifier(geometry, density)),
+                    ) {
+                        drawRect(Color(0, 0, 255), size = size)
+                        drawRect(Color(255, 0, 255), topLeft = Offset(0f, 0f), size = Size(size.width / 2f, size.height / 2f))
+                        drawRect(Color(0, 190, 0), topLeft = Offset(size.width / 2f, 0f), size = Size(size.width / 2f, size.height / 2f))
+                        drawRect(Color(255, 165, 0), topLeft = Offset(0f, size.height / 2f), size = Size(size.width / 2f, size.height / 2f))
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val decor = composeRule.activity.window.decorView
+        val d = composeRule.activity.resources.displayMetrics.density
+        val dw = (720 * d).toInt().coerceAtLeast(1); val dh = (640 * d).toInt().coerceAtLeast(1)
+        decor.measure(android.view.View.MeasureSpec.makeMeasureSpec(dw, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(dh, android.view.View.MeasureSpec.EXACTLY))
+        decor.layout(0, 0, dw, dh)
+        composeRule.waitForIdle()
+        val shot = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
+        decor.draw(Canvas(shot))
+        fun region(ox: Int, oy: Int, w: Int, h: Int): Map<String, String> {
+            fun px(fx: Double, fy: Double): Int = shot.getPixel(
+                (ox + w * fx).toInt().coerceIn(ox, ox + w - 1),
+                (oy + h * fy).toInt().coerceIn(oy, oy + h - 1),
+            )
+            return mapOf(
+                "tl" to paletteName(px(0.25, 0.25)), "tr" to paletteName(px(0.75, 0.25)),
+                "bl" to paletteName(px(0.25, 0.75)), "br" to paletteName(px(0.75, 0.75)),
+                "top" to paletteName(px(0.5, 0.05)), "bottom" to paletteName(px(0.5, 0.97)),
+                "left" to paletteName(px(0.03, 0.30)), "right" to paletteName(px(0.97, 0.30)),
+            )
+        }
+        val wA = (360 * d).toInt(); val hA = (640 * d).toInt()
+        val cover = region(0, 0, wA, hA)
+        val live = region(wA, 0, wA, hA)
+        val expected = mapOf(
+            "tl" to "magenta", "tr" to "green", "bl" to "orange", "br" to "blue",
+            "top" to "magenta", "bottom" to "canvas", "left" to "magenta", "right" to "green",
+        )
+        assertTrue(cover.toString(), cover == expected)
+        assertTrue(live.toString() + " vs cover " + cover.toString(), live == cover)
+    }
+
 }
