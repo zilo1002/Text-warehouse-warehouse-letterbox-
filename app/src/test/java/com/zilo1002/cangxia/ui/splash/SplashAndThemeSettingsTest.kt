@@ -960,4 +960,16 @@ class SplashAndThemeSettingsTest {
         assertEquals(1080 to 0, splashCoverScaledDims(1080, 0))
     }
 
+    @Test
+    fun splashVideoPlayerWaitsForCoverDecodeToSettle() {
+        // 2.5.6.3 (video path only): while the cover frame is still decoding, the live player
+        // must not be created - two decoders on one file is what starved the opening frames
+        // black for seconds on device. Once settled (frame ready, failed, or timed out) it may.
+        assertFalse(splashVideoPlayerMayStart(isVideo = true, coverSettled = false))
+        assertTrue(splashVideoPlayerMayStart(isVideo = true, coverSettled = true))
+        // The image path is never gated.
+        assertTrue(splashVideoPlayerMayStart(isVideo = false, coverSettled = false))
+        assertTrue(splashVideoPlayerMayStart(isVideo = false, coverSettled = true))
+    }
+
 }

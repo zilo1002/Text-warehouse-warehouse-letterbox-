@@ -5,6 +5,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.net.Uri
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -66,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -331,6 +336,12 @@ fun splashCoverScaledDims(w: Int, h: Int, maxSide: Int = SPLASH_COVER_MAX_SIDE_P
  *  (MEDIA_INFO_VIDEO_RENDERING_START), or once the player has failed for good. */
 fun splashVideoTimerReady(renderingStarted: Boolean, failed: Boolean): Boolean = renderingStarted || failed
 
+/** 2.5.6.3 (video path only): the live player may only be created once the cover decode has
+ *  settled, so the retriever and the player never decode the same file at the same time -
+ *  on the device that contention is what starved the first frames for seconds while the
+ *  surface sat black underneath. Non-video splashes are never gated. */
+fun splashVideoPlayerMayStart(isVideo: Boolean, coverSettled: Boolean): Boolean = !isVideo || coverSettled
+
 /** 2.5.5.11: how long the video splash waits for the first frame before giving up and finishing,
  *  so a video that can never render does not hold the opening screen forever (a tap skips sooner). */
 const val SPLASH_VIDEO_PREPARE_TIMEOUT_MS = 10_000L
@@ -375,6 +386,80 @@ internal object SplashPreload {
             val k = key(file, type)
             if (cachedKey == k || cachedKey == null) { cachedKey = k; cachedFrame = frame; finished = true }
         }
+    }
+}
+
+/**
+ * 2.5.6.3 (video path only): a [MediaPlayer] bound to a [TextureView] for the splash's live
+ *  video, modelled on the notes/moments players already proven on device. Unlike VideoView's
+ *  SurfaceView, a TextureView draws in the normal view hierarchy, so the decoded cover image
+ *  composed above it reliably covers the preparing surface until the first frame renders.
+ *  [releaseAsync] hands the player to a background thread, so disposal never blocks the UI.
+ */
+internal class SplashVideoPlayerHolder {
+    private var mediaPlayer: MediaPlayer? = null
+    private var surface: Surface? = null
+
+    fun attach(
+        view: TextureView,
+        path: String,
+        sound: Boolean,
+        onVideoSize: (Int, Int) -> Unit,
+        onFirstFrame: () -> Unit,
+        onError: () -> Unit,
+    ) {
+        view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                val s = Surface(texture)
+                surface = s
+                val mp = MediaPlayer()
+                mediaPlayer = mp
+                try {
+                    mp.setSurface(s)
+                    mp.setDataSource(path)
+                    mp.setOnVideoSizeChangedListener { _, w, h -> if (w > 0 && h > 0) onVideoSize(w, h) }
+                    mp.setOnPreparedListener { player ->
+                        player.isLooping = true
+                        if (!sound) player.setVolume(0f, 0f)
+                        if (player.videoWidth > 0 && player.videoHeight > 0) {
+                            onVideoSize(player.videoWidth, player.videoHeight)
+                        }
+                        // No seekTo(0): a freshly prepared player is already at the first frame,
+                        // and seeking before start can stall the surface on black for seconds.
+                        player.start()
+                    }
+                    mp.setOnInfoListener { _, what, _ ->
+                        if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFirstFrame()
+                        false
+                    }
+                    mp.setOnErrorListener { _, _, _ -> onError(); true }
+                    mp.prepareAsync()
+                } catch (_: Exception) {
+                    onError()
+                }
+            }
+
+            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+
+            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                releaseAsync()
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+        }
+    }
+
+    fun releaseAsync() {
+        val mp = mediaPlayer ?: return
+        val s = surface
+        mediaPlayer = null
+        surface = null
+        Thread {
+            runCatching { mp.reset() }
+            runCatching { mp.release() }
+            runCatching { s?.release() }
+        }.apply { name = "cangxia-splash-video-release" }.start()
     }
 }
 
@@ -722,6 +807,13 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     }
     var videoReady by remember(file) { mutableStateOf(false) }
     var videoFailed by remember(file) { mutableStateOf(false) }
+    // 2.5.6.3 (video path only): whether the cover decode has settled. The live player below is
+    // gated on this so the retriever and the player never decode the same file at once.
+    var coverSettled by remember(file) {
+        mutableStateOf(cfg.type == "video" && SplashPreload.isFinished(file, cfg.type))
+    }
+    val splashVideoPlayer = remember(file) { SplashVideoPlayerHolder() }
+    DisposableEffect(splashVideoPlayer) { onDispose { splashVideoPlayer.releaseAsync() } }
     var videoSize by remember(file) { mutableStateOf(0 to 0) }
     // 2.5.2.7: the preloaded first frame (started in onCreate) is the initial value, so the very
     // first composition already draws the picture; the IO decode below only runs on a cache miss
@@ -740,6 +832,16 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                 value = SplashPreload.peek(file, cfg.type)
             }
             if (value == null) value = SplashPreload.peek(file, cfg.type)
+            // 2.5.6.3 (video path only): a decode that settled empty (failed outright, or was
+            // poisoned by an earlier competing decode) gets exactly one serial retry here - the
+            // live player is gated on coverSettled below, so nothing else decodes meanwhile.
+            // This branch previously left picture null forever in that case: black surface only.
+            if (value == null && SplashPreload.isFinished(file, cfg.type)) {
+                value = withContext(Dispatchers.IO) {
+                    splashFirstFrame(file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
+                }
+            }
+            coverSettled = true
         } else {
             value = SplashPreload.peek(file, cfg.type) ?: withContext(Dispatchers.IO) {
                 splashFirstFrame(file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
@@ -759,8 +861,8 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     }
     // 2.5.5.11 (video path only): a video that never reaches its first frame must not hold the
     // splash forever; after the prepare timeout the splash finishes (a tap still skips sooner).
-    LaunchedEffect(cfg.type) {
-        if (cfg.type != "video") return@LaunchedEffect
+    LaunchedEffect(cfg.type, coverSettled) {
+        if (cfg.type != "video" || !coverSettled) return@LaunchedEffect
         delay(splashVideoWatchdogMs())
         // Read the player states themselves, not the composition-time snapshot above.
         if (!splashVideoTimerReady(videoReady, videoFailed)) finish()
@@ -803,28 +905,34 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                             .clip(RectangleShape).background(splashCanvasColor(cfg.bgColor)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        AndroidView(
-                            factory = { ctx ->
-                                android.widget.VideoView(ctx).apply {
-                                    setBackgroundColor(splashCanvasColor(cfg.bgColor).toArgb())
-                                    setVideoPath(file.absolutePath)
-                                    setOnPreparedListener { mp ->
-                                        mp.isLooping = true
-                                        if (!cfg.sound) mp.setVolume(0f, 0f)
-                                        if (mp.videoWidth > 0 && mp.videoHeight > 0) videoSize = mp.videoWidth to mp.videoHeight
-                                        // 2.5.5.12 (video path only): no seekTo(0) here - a freshly
-                                        // prepared player is already at the first frame, and seeking
-                                        // before start can stall the surface on black for seconds.
-                                        start()
-                                    }
-                                    setOnInfoListener { _, what, _ -> if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) videoReady = true; false }
-                                    setOnErrorListener { _, _, _ -> videoFailed = true; true }
-                                }
-                            },
-                            modifier = Modifier.align(Alignment.Center).size(liveDisp.first, liveDisp.second)
-                                .offset(x = splashImageOffset(liveDisp.first, liveBox.first, cfg.offsetX), y = splashImageOffset(liveDisp.second, liveBox.second, cfg.offsetY)),
-                            onRelease = { it.stopPlayback() },
-                        )
+                        // 2.5.6.3 (video path only): the player is only created after the cover
+                        // decode has settled ([splashVideoPlayerMayStart]), so the retriever and
+                        // the player never decode the same file at once; and it draws into a
+                        // TextureView, whose place in the view hierarchy lets the cover image
+                        // composed above reliably hide the preparing surface. Until the gate
+                        // opens, the decoded cover (or the canvas colour) shows - never a surface
+                        // starved black by a competing decoder, as on 2.5.6.2 and earlier.
+                        if (splashVideoPlayerMayStart(isVideo = true, coverSettled = coverSettled)) {
+                            key(file.absolutePath) {
+                                AndroidView(
+                                    factory = { ctx ->
+                                        TextureView(ctx).apply {
+                                            splashVideoPlayer.attach(
+                                                view = this,
+                                                path = file.absolutePath,
+                                                sound = cfg.sound,
+                                                onVideoSize = { w, h -> videoSize = w to h },
+                                                onFirstFrame = { videoReady = true },
+                                                onError = { videoFailed = true },
+                                            )
+                                        }
+                                    },
+                                    modifier = Modifier.align(Alignment.Center).size(liveDisp.first, liveDisp.second)
+                                        .offset(x = splashImageOffset(liveDisp.first, liveBox.first, cfg.offsetX), y = splashImageOffset(liveDisp.second, liveBox.second, cfg.offsetY)),
+                                    onRelease = { splashVideoPlayer.releaseAsync() },
+                                )
+                            }
+                        }
                     }
                     // Until the first frame renders (or the player fails, leaving the cover up as a still), the decoded opening frame covers the preparing surface.
                     if (!videoReady) picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
