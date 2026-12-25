@@ -275,7 +275,17 @@ internal fun splashFirstFrame(file: File, type: String): ImageBitmap? =
                 // frame. OPTION_CLOSEST_SYNC could hand back a later keyframe, flashing a wrong
                 // opening frame over the live video's real start; it stays only as a fallback
                 // for a file that yields nothing at time 0.
-                val frame = retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST)
+                // 2.5.5.12 (video path only): decode the cover at a capped size first - a
+                // full-size OPTION_CLOSEST grab of a phone video can take seconds on the
+                // device, which is exactly the black opening this cover exists to hide.
+                // The cap keeps the frame's aspect, so playback framing is unchanged.
+                val codedW = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                val codedH = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val (coverW, coverH) = splashCoverScaledDims(codedW, codedH)
+                val frame = (if (android.os.Build.VERSION.SDK_INT >= 27 && coverW > 0 && coverH > 0 && (coverW != codedW || coverH != codedH)) {
+                        runCatching { retriever.getScaledFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST, coverW, coverH) }.getOrNull()
+                    } else null)
+                    ?: retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST)
                     ?: retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: return@let null
                 // Phone videos are stored sideways with a rotation flag: VideoView presents them
@@ -302,6 +312,20 @@ fun splashRotationDegrees(raw: String?): Int {
 /** 2.5.5.11: display width/height of a coded frame once [rotation] is applied (90/270 swap the sides). */
 fun splashDisplayDims(w: Int, h: Int, rotation: Int): Pair<Int, Int> =
     if ((rotation == 90 || rotation == 270) && w > 0 && h > 0) h to w else w to h
+
+/** 2.5.5.12: long-side cap for the decoded video cover frame ([splashFirstFrame]). */
+const val SPLASH_COVER_MAX_SIDE_PX = 1600
+
+/** 2.5.5.12: cover decode size capped at [maxSide] on the long side with the aspect kept,
+ *  so a full-size first-frame grab cannot stall the opening for seconds; unknown sizes
+ *  (0) pass through and the caller falls back to a native-size grab. */
+fun splashCoverScaledDims(w: Int, h: Int, maxSide: Int = SPLASH_COVER_MAX_SIDE_PX): Pair<Int, Int> {
+    if (w <= 0 || h <= 0 || maxSide <= 0) return w to h
+    val longSide = maxOf(w, h)
+    if (longSide <= maxSide) return w to h
+    val f = maxSide.toFloat() / longSide.toFloat()
+    return (w * f + 0.5f).toInt().coerceAtLeast(1) to (h * f + 0.5f).toInt().coerceAtLeast(1)
+}
 
 /** 2.5.5.11: the video splash timer may run once the first frame is actually rendering
  *  (MEDIA_INFO_VIDEO_RENDERING_START), or once the player has failed for good. */
@@ -788,7 +812,9 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                                         mp.isLooping = true
                                         if (!cfg.sound) mp.setVolume(0f, 0f)
                                         if (mp.videoWidth > 0 && mp.videoHeight > 0) videoSize = mp.videoWidth to mp.videoHeight
-                                        mp.seekTo(0)
+                                        // 2.5.5.12 (video path only): no seekTo(0) here - a freshly
+                                        // prepared player is already at the first frame, and seeking
+                                        // before start can stall the surface on black for seconds.
                                         start()
                                     }
                                     setOnInfoListener { _, what, _ -> if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) videoReady = true; false }
@@ -1032,10 +1058,23 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             val name = withContext(Dispatchers.IO) { SplashStore.import(context, uri, video) }
             busy = false
             if (name == null) Toast.makeText(context, tr(if (video) R.string.splash_video_too_large else R.string.splash_pick_failed), Toast.LENGTH_LONG).show()
-            else cfg = cfg.copy(file = name, type = if (video) "video" else "image", enabled = true)
+            else {
+                val newCfg = cfg.copy(file = name, type = if (video) "video" else "image", enabled = true)
+                cfg = newCfg
+                // 2.5.5.12 (video path only): decode the opening frame right away, while she
+                // is still in settings, so the fullscreen preview opens on the cover frame
+                // instead of waiting for a decode that only starts when the preview opens.
+                if (video) SplashPreload.start(context, newCfg)
+            }
         }
     }
     val previewFile = remember(cfg.file) { if (cfg.file.isEmpty()) null else File(SplashStore.dir(context), cfg.file) }
+    // 2.5.5.12 (video path only): a video chosen in an earlier session gets its opening
+    // frame decoded as soon as settings opens, for the same reason as at pick time above.
+    // SplashPreload.start is keyed by file+type and idempotent.
+    LaunchedEffect(cfg.file, cfg.type) {
+        if (cfg.type == "video" && cfg.file.isNotEmpty()) SplashPreload.start(context, cfg.copy(enabled = true))
+    }
     // 2.5.5.8 进入开屏动画设置页弹一下: start from the preloaded first frame when the splash file's
     // frame is already decoded (the cold-start preload), so the preview box does not pop from the
     // empty canvas to the picture a beat after the page appears.
@@ -1177,7 +1216,12 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                 backgroundForOutline = splashCanvasColor(cfg.bgColor),)
                             } else if (cfg.type == "video") {
                                 key(cfg.file) {
-                                    AndroidView(
+                                    // 2.5.5.12 (video path only): while the fullscreen preview is
+                                    // up, this small player leaves composition instead of decoding
+                                    // the same file behind the dialog - two live decoders starve
+                                    // the preview's player into seconds of black. It replays from
+                                    // the start when the preview closes.
+                                    if (!previewing) AndroidView(
                                         factory = { ctx ->
                                             android.widget.VideoView(ctx).apply {
                                                 setVideoPath(previewFile?.absolutePath.orEmpty())

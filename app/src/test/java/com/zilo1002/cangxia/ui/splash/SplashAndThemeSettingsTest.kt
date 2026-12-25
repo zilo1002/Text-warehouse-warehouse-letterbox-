@@ -947,4 +947,17 @@ class SplashAndThemeSettingsTest {
         assertEquals(SPLASH_VIDEO_PREPARE_TIMEOUT_MS, splashVideoWatchdogMs())
     }
 
+    @Test
+    fun splashCoverDimsCapLongSideKeepingAspect() {
+        // 2.5.5.12: the cover decodes capped so a full-size first-frame grab cannot stall
+        // the opening for seconds; aspect is kept so playback framing does not change.
+        assertEquals(1600 to 900, splashCoverScaledDims(1920, 1080))
+        assertEquals(720 to 1600, splashCoverScaledDims(1080, 2400))
+        assertEquals(800 to 600, splashCoverScaledDims(800, 600))
+        assertEquals(1600 to 900, splashCoverScaledDims(1600, 900))
+        assertEquals(1000 to 750, splashCoverScaledDims(4000, 3000, 1000))
+        assertEquals(0 to 1080, splashCoverScaledDims(0, 1080))
+        assertEquals(1080 to 0, splashCoverScaledDims(1080, 0))
+    }
+
 }
