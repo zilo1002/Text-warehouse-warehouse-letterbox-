@@ -911,4 +911,40 @@ class SplashAndThemeSettingsTest {
         assertEquals(null, UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "junk")).card.material)
     }
 
+    // 2.5.5.11: video splash path only - the opening frame, its rotation, and the timer gate.
+    @Test
+    fun splashVideoRotationNormalisesFlags() {
+        assertEquals(0, splashRotationDegrees(null))
+        assertEquals(0, splashRotationDegrees(""))
+        assertEquals(0, splashRotationDegrees("0"))
+        assertEquals(90, splashRotationDegrees("90"))
+        assertEquals(180, splashRotationDegrees("180"))
+        assertEquals(270, splashRotationDegrees("270"))
+        assertEquals(270, splashRotationDegrees("-90"))
+        assertEquals(90, splashRotationDegrees(" 450 "))
+        assertEquals(0, splashRotationDegrees("45"))
+        assertEquals(0, splashRotationDegrees("junk"))
+    }
+
+    @Test
+    fun splashVideoDisplayDimsSwapSidewaysFrames() {
+        assertEquals(1080 to 1920, splashDisplayDims(1920, 1080, 90))
+        assertEquals(1080 to 1920, splashDisplayDims(1920, 1080, 270))
+        assertEquals(1920 to 1080, splashDisplayDims(1920, 1080, 0))
+        assertEquals(1920 to 1080, splashDisplayDims(1920, 1080, 180))
+        assertEquals(0 to 1080, splashDisplayDims(0, 1080, 90))
+    }
+
+    @Test
+    fun splashVideoTimerWaitsForFirstRenderedFrame() {
+        // Neither rendered nor failed: the splash clock must not run yet, so prepare latency
+        // cannot eat the showing time while the preparing surface sits under the cover frame.
+        assertFalse(splashVideoTimerReady(renderingStarted = false, failed = false))
+        assertTrue(splashVideoTimerReady(renderingStarted = true, failed = false))
+        assertTrue(splashVideoTimerReady(renderingStarted = false, failed = true))
+        assertTrue(splashVideoTimerReady(renderingStarted = true, failed = true))
+        assertEquals(10_000L, splashVideoWatchdogMs())
+        assertEquals(SPLASH_VIDEO_PREPARE_TIMEOUT_MS, splashVideoWatchdogMs())
+    }
+
 }

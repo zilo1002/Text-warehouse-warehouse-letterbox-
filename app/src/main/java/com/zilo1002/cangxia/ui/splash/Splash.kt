@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -270,14 +271,52 @@ internal fun splashFirstFrame(file: File, type: String): ImageBitmap? =
         android.media.MediaMetadataRetriever().let { retriever ->
             try {
                 retriever.setDataSource(file.absolutePath)
-                retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.asImageBitmap()
+                // 2.5.5.11 (video path only): OPTION_CLOSEST at time 0 is the video's actual first
+                // frame. OPTION_CLOSEST_SYNC could hand back a later keyframe, flashing a wrong
+                // opening frame over the live video's real start; it stays only as a fallback
+                // for a file that yields nothing at time 0.
+                val frame = retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST)
+                    ?: retriever.getFrameAtTime(0L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: return@let null
+                // Phone videos are stored sideways with a rotation flag: VideoView presents them
+                // upright, the bare retriever frame does not. Rotate the cover the same way, or
+                // it flashes sideways / wrong-sized before the live video takes over.
+                val degrees = splashRotationDegrees(
+                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                )
+                if (degrees == 0) frame.asImageBitmap() else {
+                    val matrix = android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }
+                    android.graphics.Bitmap.createBitmap(frame, 0, 0, frame.width, frame.height, matrix, true).asImageBitmap()
+                }
             } finally { retriever.release() }
         }
     }.getOrNull()
 
+/** 2.5.5.11: a stored video rotation flag normalised to 0/90/180/270; anything else means no rotation. */
+fun splashRotationDegrees(raw: String?): Int {
+    val v = raw?.trim()?.toIntOrNull() ?: return 0
+    val normalized = ((v % 360) + 360) % 360
+    return if (normalized == 90 || normalized == 180 || normalized == 270) normalized else 0
+}
+
+/** 2.5.5.11: display width/height of a coded frame once [rotation] is applied (90/270 swap the sides). */
+fun splashDisplayDims(w: Int, h: Int, rotation: Int): Pair<Int, Int> =
+    if ((rotation == 90 || rotation == 270) && w > 0 && h > 0) h to w else w to h
+
+/** 2.5.5.11: the video splash timer may run once the first frame is actually rendering
+ *  (MEDIA_INFO_VIDEO_RENDERING_START), or once the player has failed for good. */
+fun splashVideoTimerReady(renderingStarted: Boolean, failed: Boolean): Boolean = renderingStarted || failed
+
+/** 2.5.5.11: how long the video splash waits for the first frame before giving up and finishing,
+ *  so a video that can never render does not hold the opening screen forever (a tap skips sooner). */
+const val SPLASH_VIDEO_PREPARE_TIMEOUT_MS = 10_000L
+
+fun splashVideoWatchdogMs(): Long = SPLASH_VIDEO_PREPARE_TIMEOUT_MS
+
 internal object SplashPreload {
     private var cachedKey: String? = null
     private var cachedFrame: ImageBitmap? = null
+    private var finished: Boolean = false
 
     private fun key(file: File, type: String): String = file.absolutePath + "|" + type
 
@@ -290,10 +329,11 @@ internal object SplashPreload {
             if (cachedKey == k) return
             cachedKey = k
             cachedFrame = null
+            finished = false
         }
         Thread {
             val decoded = runCatching { splashFirstFrame(file, cfg.type) }.getOrNull()
-            synchronized(this) { if (cachedKey == k) cachedFrame = decoded }
+            synchronized(this) { if (cachedKey == k) { cachedFrame = decoded; finished = true } }
         }.start()
     }
 
@@ -301,10 +341,15 @@ internal object SplashPreload {
         if (cachedKey == key(file, type)) cachedFrame else null
     }
 
+    /** 2.5.5.11: whether the decode for this file has settled (frame ready, or failed to null). */
+    fun isFinished(file: File, type: String): Boolean = synchronized(this) {
+        cachedKey == key(file, type) && finished
+    }
+
     fun store(file: File, type: String, frame: ImageBitmap?) {
         synchronized(this) {
             val k = key(file, type)
-            if (cachedKey == k || cachedKey == null) { cachedKey = k; cachedFrame = frame }
+            if (cachedKey == k || cachedKey == null) { cachedKey = k; cachedFrame = frame; finished = true }
         }
     }
 }
@@ -651,20 +696,51 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
         done = true
         scope.launch { fade.animateTo(0f, tween(260)); onFinish() }
     }
-    LaunchedEffect(Unit) {
-        if (cfg.text.isNotBlank()) launch { delay(300); reveal.animateTo(1f, tween(durationMillis = (cfg.text.length * 90).coerceIn(600, 2400), easing = LinearEasing)) }
-        delay(cfg.durationSec * 1000L)
-        finish()
-    }
+    var videoReady by remember(file) { mutableStateOf(false) }
+    var videoFailed by remember(file) { mutableStateOf(false) }
+    var videoSize by remember(file) { mutableStateOf(0 to 0) }
     // 2.5.2.7: the preloaded first frame (started in onCreate) is the initial value, so the very
     // first composition already draws the picture; the IO decode below only runs on a cache miss
     // (e.g. the settings preview) and then feeds the preload cache.
     val picture by produceState<ImageBitmap?>(SplashPreload.peek(file, cfg.type), file, cfg.type) {
-        value = SplashPreload.peek(file, cfg.type) ?: withContext(Dispatchers.IO) {
-            splashFirstFrame(file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
+        if (cfg.type == "video") {
+            // 2.5.5.11 (video path only): await the single preload decode instead of starting a
+            // second, competing retriever decode here. Cold start already began it in onCreate;
+            // the settings preview begins it now. While it settles there is no cover yet, and the
+            // timer below has not started, so nothing is lost to the wait.
+            SplashPreload.start(context, cfg)
+            value = SplashPreload.peek(file, cfg.type)
+            var waitedMs = 0L
+            while (value == null && !SplashPreload.isFinished(file, cfg.type) && waitedMs < SPLASH_VIDEO_PREPARE_TIMEOUT_MS) {
+                delay(30); waitedMs += 30
+                value = SplashPreload.peek(file, cfg.type)
+            }
+            if (value == null) value = SplashPreload.peek(file, cfg.type)
+        } else {
+            value = SplashPreload.peek(file, cfg.type) ?: withContext(Dispatchers.IO) {
+                splashFirstFrame(file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
+            }
         }
     }
-    var videoReady by remember(file) { mutableStateOf(false) }
+    // 2.5.5.11 (video path only): the splash clock - and the text reveal with it - starts when the
+    // video's first frame actually renders, not at composition. Prepare latency no longer eats the
+    // showing time; the seconds before readiness pass under the cover frame. The image path keeps
+    // its long-standing clock (ready from the first composition) untouched.
+    val videoTimerReady = cfg.type != "video" || splashVideoTimerReady(videoReady, videoFailed)
+    LaunchedEffect(videoTimerReady) {
+        if (!videoTimerReady) return@LaunchedEffect
+        if (cfg.text.isNotBlank()) launch { delay(300); reveal.animateTo(1f, tween(durationMillis = (cfg.text.length * 90).coerceIn(600, 2400), easing = LinearEasing)) }
+        delay(cfg.durationSec * 1000L)
+        finish()
+    }
+    // 2.5.5.11 (video path only): a video that never reaches its first frame must not hold the
+    // splash forever; after the prepare timeout the splash finishes (a tap still skips sooner).
+    LaunchedEffect(cfg.type) {
+        if (cfg.type != "video") return@LaunchedEffect
+        delay(splashVideoWatchdogMs())
+        // Read the player states themselves, not the composition-time snapshot above.
+        if (!splashVideoTimerReady(videoReady, videoFailed)) finish()
+    }
     Column(
         Modifier.fillMaxSize().alpha(fade.value).background(splashCanvasColor(cfg.bgColor))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { finish() },
@@ -681,20 +757,50 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                 SplashStore.saveMeasuredMediaAspect(context, mediaKey, mediaAspect)
             }
             if (cfg.type == "video") {
+                val areaW = maxWidth
+                val areaH = maxHeight
                 Box(Modifier.fillMaxSize().background(splashCanvasColor(cfg.bgColor))) {
-                    AndroidView(
-                        factory = { ctx ->
-                            android.widget.VideoView(ctx).apply {
-                                setBackgroundColor(splashCanvasColor(cfg.bgColor).toArgb())
-                                setVideoPath(file.absolutePath)
-                                setOnPreparedListener { mp -> mp.isLooping = true; if (!cfg.sound) mp.setVolume(0f, 0f); start() }
-                                setOnInfoListener { _, what, _ -> if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) videoReady = true; false }
-                                setOnErrorListener { _, _, _ -> true }
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                        onRelease = { it.stopPlayback() },
-                    )
+                    // 2.5.5.11 (video path only): the live video sits in the same playback box at
+                    // the same displayed size as its cover (SplashAdaptiveImage below), using the
+                    // display dimensions the cover was decoded at (rotation already applied) and
+                    // the prepared coded size until then. Same box, same size, clipped at the box:
+                    // the hand-over from cover to live video no longer jumps or reframes, and the
+                    // saved crop / scale / offsets now apply to the video itself, not only its cover.
+                    val videoDims = picture?.let { it.width to it.height }
+                        ?: videoSize.takeIf { it.first > 0 && it.second > 0 }
+                    val liveBox = if (videoDims != null) {
+                        splashPlaybackBoxSize(areaW, areaH, videoDims.first, videoDims.second, cfg.ratio, mediaAspect)
+                    } else areaW to areaH
+                    val liveDisp = if (videoDims != null) {
+                        splashPlaybackDisplaySize(areaW, areaH, videoDims.first, videoDims.second, cfg.ratio, cfg.scale, mediaAspect)
+                    } else areaW to areaH
+                    Box(
+                        Modifier.align(Alignment.Center).size(liveBox.first, liveBox.second)
+                            .clip(RectangleShape).background(splashCanvasColor(cfg.bgColor)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AndroidView(
+                            factory = { ctx ->
+                                android.widget.VideoView(ctx).apply {
+                                    setBackgroundColor(splashCanvasColor(cfg.bgColor).toArgb())
+                                    setVideoPath(file.absolutePath)
+                                    setOnPreparedListener { mp ->
+                                        mp.isLooping = true
+                                        if (!cfg.sound) mp.setVolume(0f, 0f)
+                                        if (mp.videoWidth > 0 && mp.videoHeight > 0) videoSize = mp.videoWidth to mp.videoHeight
+                                        mp.seekTo(0)
+                                        start()
+                                    }
+                                    setOnInfoListener { _, what, _ -> if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) videoReady = true; false }
+                                    setOnErrorListener { _, _, _ -> videoFailed = true; true }
+                                }
+                            },
+                            modifier = Modifier.align(Alignment.Center).size(liveDisp.first, liveDisp.second)
+                                .offset(x = splashImageOffset(liveDisp.first, liveBox.first, cfg.offsetX), y = splashImageOffset(liveDisp.second, liveBox.second, cfg.offsetY)),
+                            onRelease = { it.stopPlayback() },
+                        )
+                    }
+                    // Until the first frame renders (or the player fails, leaving the cover up as a still), the decoded opening frame covers the preparing surface.
                     if (!videoReady) picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
                 }
             } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
