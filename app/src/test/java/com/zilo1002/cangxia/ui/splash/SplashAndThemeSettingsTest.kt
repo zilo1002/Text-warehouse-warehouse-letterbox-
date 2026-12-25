@@ -961,6 +961,48 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun splashVideoCropOpensOnCoverAndPlaysWithSameTransform() {
+        // 2.5.6.4 (video path only): a picked video must reach the same crop page an
+        // image does - the button/page gate is file present + cover bitmap available,
+        // for image and video alike, and nothing opens on a blank canvas before the
+        // preload decode settles.
+        assertTrue(splashCropMayOpen(hasFile = true, hasBitmap = true))
+        assertFalse(splashCropMayOpen(hasFile = true, hasBitmap = false))
+        assertFalse(splashCropMayOpen(hasFile = false, hasBitmap = true))
+        assertFalse(splashCropMayOpen(hasFile = false, hasBitmap = false))
+        // What the crop page saves for a video travels in the same config fields
+        // playback already reads, and survives the store round-trip unchanged.
+        val cfg = SplashConfig(
+            enabled = true, type = "video", file = "a.mp4",
+            scale = 1.8f, ratio = "9:16", offsetX = 0.5f, offsetY = -0.25f, bgColor = "#112233",
+        )
+        assertEquals(cfg, SplashConfig.parse(cfg.encode()))
+        // Playback applies that saved transform to the live video and to its cover
+        // through one geometry: at scale 1 a 720x1280 video fits its 9:16 box whole
+        // (no auto-crop), her own pinch at 1.5x draws at exactly 1.5x the fit size,
+        // and the saved offsets are half-overflow fractions of that drawn size.
+        val box = splashPlaybackBoxSize(360.dp, 640.dp, 720, 1280, "9:16")
+        assertEquals(360f, box.first.value, .01f)
+        assertEquals(640f, box.second.value, .01f)
+        val fit = splashPlaybackDisplaySize(360.dp, 640.dp, 720, 1280, "9:16", 1f)
+        assertEquals(box.first, fit.first)
+        assertEquals(box.second, fit.second)
+        val zoomed = splashPlaybackDisplaySize(360.dp, 640.dp, 720, 1280, "9:16", 1.5f)
+        assertEquals(540f, zoomed.first.value, .01f)
+        assertEquals(960f, zoomed.second.value, .01f)
+        assertEquals(90f, splashImageOffset(zoomed.first, box.first, 1f).value, .01f)
+        assertEquals(-160f, splashImageOffset(zoomed.second, box.second, -1f).value, .01f)
+        // A preset ratio only re-scales the whole video into its box at scale 1 -
+        // the picture never loses an edge to the ratio itself.
+        val presetBox = splashPlaybackBoxSize(360.dp, 640.dp, 720, 1280, "4:3")
+        val preset = splashPlaybackDisplaySize(360.dp, 640.dp, 720, 1280, "4:3", 1f)
+        assertEquals(270f, presetBox.second.value, .01f)
+        assertEquals(270f, preset.second.value, .01f)
+        assertEquals(151.875f, preset.first.value, .01f)
+        assertTrue(preset.first <= presetBox.first && preset.second <= presetBox.second)
+    }
+
+    @Test
     fun splashVideoPlayerWaitsForCoverDecodeToSettle() {
         // 2.5.6.3 (video path only): while the cover frame is still decoding, the live player
         // must not be created - two decoders on one file is what starved the opening frames

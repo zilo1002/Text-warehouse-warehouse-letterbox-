@@ -101,6 +101,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
@@ -341,6 +342,14 @@ fun splashVideoTimerReady(renderingStarted: Boolean, failed: Boolean): Boolean =
  *  on the device that contention is what starved the first frames for seconds while the
  *  surface sat black underneath. Non-video splashes are never gated. */
 fun splashVideoPlayerMayStart(isVideo: Boolean, coverSettled: Boolean): Boolean = !isVideo || coverSettled
+
+/** 2.5.6.4 (video path only): the crop page edits the decoded cover frame for a video exactly
+ *  as it edits an uploaded picture - same gesture, same saved scale/ratio/offset fields, and
+ *  the same [SplashAdaptiveImage] drawing playback uses for both the cover and the live video.
+ *  It may only open once a file is present and its (cover) bitmap is actually available;
+ *  until the preload decode settles there is nothing truthful to frame, so the button stays
+ *  disabled instead of opening on a blank canvas. */
+fun splashCropMayOpen(hasFile: Boolean, hasBitmap: Boolean): Boolean = hasFile && hasBitmap
 
 /** 2.5.5.11: how long the video splash waits for the first frame before giving up and finishing,
  *  so a video that can never render does not hold the opening screen forever (a tap skips sooner). */
@@ -1187,7 +1196,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
     // frame is already decoded (the cold-start preload), so the preview box does not pop from the
     // empty canvas to the picture a beat after the page appears.
     val previewPicture by produceState<ImageBitmap?>(
-        previewFile?.takeIf { cfg.type == "image" }?.let { SplashPreload.peek(it, cfg.type) },
+        previewFile?.let { SplashPreload.peek(it, cfg.type) },
         cfg.file, cfg.type,
     ) {
         val f = previewFile
@@ -1195,6 +1204,23 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             SplashPreload.peek(f, cfg.type) ?: withContext(Dispatchers.IO) {
                 com.zilo1002.cangxia.ui.theme.UserTheme.decode(f).also { SplashPreload.store(f, cfg.type, it) }
             }
+        } else if (cfg.type == "video" && f != null) {
+            // 2.5.6.4 (video path only): the crop page frames the video's decoded opening
+            // frame, so settings needs that bitmap for a video too. Consume the single
+            // preload decode already started above (at pick time / settings entry) by
+            // polling its result - never a second retriever decode here, which would
+            // contend with the small preview player for the same file, the exact failure
+            // 2.5.6.3 removed from fullscreen playback. If the decode failed outright the
+            // poll ends at isFinished with no frame and the crop button stays disabled;
+            // fullscreen playback still does its one serial retry there.
+            SplashPreload.start(context, cfg.copy(enabled = true))
+            var frame = SplashPreload.peek(f, cfg.type)
+            var waitedMs = 0L
+            while (frame == null && !SplashPreload.isFinished(f, cfg.type) && waitedMs < SPLASH_VIDEO_PREPARE_TIMEOUT_MS) {
+                delay(30); waitedMs += 30
+                frame = SplashPreload.peek(f, cfg.type)
+            }
+            frame ?: SplashPreload.peek(f, cfg.type)
         } else null
     }
     if (previewing && cfg.file.isNotEmpty()) {
@@ -1216,7 +1242,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             }
         }
     }
-    if (cropOpen && cfg.type == "image") previewPicture?.let { bmp ->
+    // 2.5.6.4 (video path only): a video opens the same crop page on its cover frame;
+    // SplashCropScreen saves into the same scale/ratio/offsetX/offsetY fields playback
+    // already applies to both the cover and the live video. No image-only gate.
+    if (cropOpen && splashCropMayOpen(cfg.file.isNotEmpty(), previewPicture != null)) previewPicture?.let { bmp ->
         SplashCropScreen(bmp, cfg, onCancel = { cropOpen = false }) { updated -> cfg = updated; cropOpen = false }
     }
     if (durationOpen) {
@@ -1286,6 +1315,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 // 2.5.1.8: 舞台恒为 300dp 高 — 图片解码前(空盒)与解码后(图片框)占同一块地,
                 // 内容不再上下跳一帧 (此前两分支高度不同, 进页会闪/跳一下)。
                 BoxWithConstraints(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                    // 2.5.6.4: captured here, in the BoxWithConstraints scope itself, for the
+                    // nested small-preview video box below (whose own scope has no maxWidth).
+                    val previewAreaW = maxWidth
+                    val previewAreaH = maxHeight
                     val bmp = if (cfg.type == "image") previewPicture else null
                     if (bmp != null) {
                         val pCanvas = rememberSplashCanvasAspect(cfg)
@@ -1329,17 +1362,55 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                     // the same file behind the dialog - two live decoders starve
                                     // the preview's player into seconds of black. It replays from
                                     // the start when the preview closes.
-                                    if (!previewing) AndroidView(
-                                        factory = { ctx ->
-                                            android.widget.VideoView(ctx).apply {
-                                                setVideoPath(previewFile?.absolutePath.orEmpty())
-                                                setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
-                                                setOnErrorListener { _, _, _ -> true }
+                                    if (!previewing) {
+                                        // 2.5.6.4 (video path only): once the cover frame is decoded,
+                                        // the small preview plays inside the same playback box at the
+                                        // same displayed size and offsets as fullscreen playback and
+                                        // the crop page (splashPlaybackBoxSize /
+                                        // splashPlaybackDisplaySize on the cover's dimensions,
+                                        // rotation already applied by the decode), clipped at the
+                                        // box - so the framing adjusted on the crop page is what
+                                        // this preview shows, not a bare fillMaxSize stretch.
+                                        // Before the cover lands it keeps the old full-area player.
+                                        val cover = previewPicture
+                                        if (cover != null) {
+                                            val vCanvas = rememberSplashCanvasAspect(cfg)
+                                            val (vBoxW, vBoxH) = splashPlaybackBoxSize(previewAreaW, previewAreaH, cover.width, cover.height, cfg.ratio, vCanvas)
+                                            val (vDispW, vDispH) = splashPlaybackDisplaySize(previewAreaW, previewAreaH, cover.width, cover.height, cfg.ratio, cfg.scale, vCanvas)
+                                            Box(
+                                                Modifier.size(vBoxW, vBoxH).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                AndroidView(
+                                                    factory = { ctx ->
+                                                        android.widget.VideoView(ctx).apply {
+                                                            setVideoPath(previewFile?.absolutePath.orEmpty())
+                                                            setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
+                                                            setOnErrorListener { _, _, _ -> true }
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(vDispW, vDispH)
+                                                        .offset {
+                                                            IntOffset(
+                                                                splashImageOffset(vDispW, vBoxW, cfg.offsetX).roundToPx(),
+                                                                splashImageOffset(vDispH, vBoxH, cfg.offsetY).roundToPx(),
+                                                            )
+                                                        },
+                                                    onRelease = { it.stopPlayback() },
+                                                )
                                             }
-                                        },
-                                        modifier = Modifier.fillMaxSize(),
-                                        onRelease = { it.stopPlayback() },
-                                    )
+                                        } else AndroidView(
+                                            factory = { ctx ->
+                                                android.widget.VideoView(ctx).apply {
+                                                    setVideoPath(previewFile?.absolutePath.orEmpty())
+                                                    setOnPreparedListener { mp -> mp.isLooping = true; mp.setVolume(0f, 0f); start() }
+                                                    setOnErrorListener { _, _, _ -> true }
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxSize(),
+                                            onRelease = { it.stopPlayback() },
+                                        )
+                                    }
                                 }
                             }
                             SplashPreviewFloatButtons(
@@ -1394,9 +1465,13 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     steps = SplashConfig.MAX_SEC - SplashConfig.MIN_SEC - 1,
                     onValueChange = { cfg = cfg.copy(durationSec = it.toInt().coerceIn(SplashConfig.MIN_SEC, SplashConfig.MAX_SEC)) },
                 )
-                if (cfg.type == "image") {
+                // 2.5.6.4 (video path only): the scale readout, the crop button and the canvas
+                // colour are the very fields fullscreen playback applies to a video (cover and
+                // live frame alike), so a video shows this block too once a file is picked -
+                // the image path keeps its long-standing always-visible block unchanged.
+                if (cfg.type == "image" || cfg.file.isNotEmpty()) {
                     ThemeText(tr(R.string.splash_scale, (cfg.scale * 100).toInt()), backgroundForOutline = CangxiaBackground)
-                    OutlinedButton(onClick = { cropOpen = true }, enabled = cfg.file.isNotEmpty() && previewPicture != null) {
+                    OutlinedButton(onClick = { cropOpen = true }, enabled = splashCropMayOpen(cfg.file.isNotEmpty(), previewPicture != null)) {
                         ThemeText(tr(R.string.splash_crop), backgroundForOutline = CangxiaBackground)
                     }
                     ThemeText(tr(R.string.splash_crop_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
