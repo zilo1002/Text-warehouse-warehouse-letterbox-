@@ -491,9 +491,9 @@
     <string name="reader_title">Reading</string>
     <string name="record_system_audio">Record system audio</string>
     <string name="record_time">Time</string>
-    <string name="record_time_hint">Use the 24-hour clock, as HH:MM.</string>
-    <string name="record_time_invalid">Enter a valid time, e.g. 09:30.</string>
-    <string name="record_time_placeholder">e.g. 09:30</string>
+    <string name="record_time_hint">Use the 24-hour clock, as HH:MM:SS.</string>
+    <string name="record_time_invalid">Enter a valid time, e.g. 09:30:15.</string>
+    <string name="record_time_placeholder">e.g. 09:30:15</string>
     <string name="recording_channel">Recording status</string>
     <string name="recording_stop_failed">Couldn\'t stop the recording</string>
     <string name="remove">Remove</string>
@@ -702,6 +702,8 @@
     <string name="media_view_large">View large</string>
     <string name="editor_add_title">Show title</string>
     <string name="editor_remove_title">Remove title</string>
+    <string name="editor_switch_warehouse">Switch warehouse</string>
+    <string name="editor_warehouse_current">Current</string>
     <string name="align_selected_lines_only">Applies to the selected lines only</string>
     <string name="align_select_lines_hint">Select one or more lines to align them on their own</string>
     <string name="update_checking">Checking for updates…</string>

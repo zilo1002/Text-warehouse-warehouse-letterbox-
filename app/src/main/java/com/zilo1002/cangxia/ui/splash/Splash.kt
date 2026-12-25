@@ -930,9 +930,19 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         }
     }
     val previewFile = remember(cfg.file) { if (cfg.file.isEmpty()) null else File(SplashStore.dir(context), cfg.file) }
-    val previewPicture by produceState<ImageBitmap?>(null, cfg.file, cfg.type) {
+    // 2.5.5.8 进入开屏动画设置页弹一下: start from the preloaded first frame when the splash file's
+    // frame is already decoded (the cold-start preload), so the preview box does not pop from the
+    // empty canvas to the picture a beat after the page appears.
+    val previewPicture by produceState<ImageBitmap?>(
+        previewFile?.takeIf { cfg.type == "image" }?.let { SplashPreload.peek(it, cfg.type) },
+        cfg.file, cfg.type,
+    ) {
         val f = previewFile
-        value = if (cfg.type == "image" && f != null) withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.decode(f) } else null
+        value = if (cfg.type == "image" && f != null) {
+            SplashPreload.peek(f, cfg.type) ?: withContext(Dispatchers.IO) {
+                com.zilo1002.cangxia.ui.theme.UserTheme.decode(f).also { SplashPreload.store(f, cfg.type, it) }
+            }
+        } else null
     }
     if (previewing && cfg.file.isNotEmpty()) {
         // 2.4.8.9: edge-to-edge like actual playback in MainActivity (decorFitsSystemWindows

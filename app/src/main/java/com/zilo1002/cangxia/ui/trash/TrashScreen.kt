@@ -63,7 +63,7 @@ internal fun trashItemTitle(note: Note): String =
 fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
     val trashRaw by viewModel.trash.collectAsState()
     // 2.2.9 笔记连线密码: a locked letter shows its title and a lock, never its text.
-    val notes = remember(trashRaw) { trashRaw.map { com.zilo1002.cangxia.data.NoteLock.masked(it, tr(R.string.note_locked_preview)) } }
+    val notes = remember(trashRaw) { trashRaw?.map { com.zilo1002.cangxia.data.NoteLock.masked(it, tr(R.string.note_locked_preview)) } }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var confirmForever by remember { mutableStateOf<Note?>(null) }
@@ -78,7 +78,7 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
                     Icon(Icons.Default.ArrowBack, contentDescription = tr(R.string.back), tint = CangxiaInk)
                 }
                 ThemeText(tr(R.string.trash_title), style = MaterialTheme.typography.titleLarge, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
-                if (notes.isNotEmpty()) {
+                if (!notes.isNullOrEmpty()) {
                     TextButton(onClick = { confirmEmpty = true }) {
                         ThemeText(tr(R.string.trash_empty_all), color = MaterialTheme.colorScheme.error, backgroundForOutline = CangxiaBackground)
                     }
@@ -86,7 +86,11 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
             }
         },
     ) { padding ->
-        if (notes.isEmpty()) {
+        if (notes == null) {
+            // 2.5.5.8 进入回收站弹一下: while the trash list is still loading, show only the page
+            // ground (no empty-state text) — the empty state flashing in and out was the bounce.
+            Box(Modifier.fillMaxSize().padding(padding).background(CangxiaBackground))
+        } else if (notes.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     ThemeText(tr(R.string.trash_empty), color = CangxiaInk, fontSize = 17.sp, backgroundForOutline = CangxiaBackground)
@@ -167,7 +171,7 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
             title = { ThemeText(tr(R.string.trash_empty_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-            text = { ThemeText(trPlural(R.plurals.trash_empty_body, notes.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            text = { ThemeText(trPlural(R.plurals.trash_empty_body, notes?.size ?: 0), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false

@@ -490,9 +490,9 @@
     <string name="reader_title">읽기</string>
     <string name="record_system_audio">시스템 소리 녹음</string>
     <string name="record_time">기록 시각</string>
-    <string name="record_time_hint">24시간제로 \"시:분\" 형식으로 입력하세요.</string>
-    <string name="record_time_invalid">올바른 시각을 입력하세요(예: 09:30).</string>
-    <string name="record_time_placeholder">예: 09:30</string>
+    <string name="record_time_hint">24시간제로 시:분:초 형식으로 입력하세요.</string>
+    <string name="record_time_invalid">올바른 시각을 입력하세요(예: 09:30:15).</string>
+    <string name="record_time_placeholder">예: 09:30:15</string>
     <string name="recording_channel">녹음 상태</string>
     <string name="recording_stop_failed">녹음을 멈추지 못했습니다</string>
     <string name="remove">제거</string>
@@ -696,6 +696,8 @@
     <string name="media_view_large">크게 보기</string>
     <string name="editor_add_title">제목 표시</string>
     <string name="editor_remove_title">제목 없애기</string>
+    <string name="editor_switch_warehouse">우체통 전환</string>
+    <string name="editor_warehouse_current">현재</string>
     <string name="align_selected_lines_only">선택한 줄에만 적용</string>
     <string name="align_select_lines_hint">한 줄 이상을 선택하면 그 줄만 따로 정렬할 수 있어요</string>
     <string name="update_checking">업데이트 확인 중…</string>

@@ -490,9 +490,9 @@
     <string name="reader_title">阅读</string>
     <string name="record_system_audio">录系统声音</string>
     <string name="record_time">记录时间</string>
-    <string name="record_time_hint">使用 24 小时制，格式为 时:分。</string>
-    <string name="record_time_invalid">请输入有效时间，例如 09:30。</string>
-    <string name="record_time_placeholder">例如 09:30</string>
+    <string name="record_time_hint">使用 24 小时制，格式为 时:分:秒。</string>
+    <string name="record_time_invalid">请输入有效时间，例如 09:30:15。</string>
+    <string name="record_time_placeholder">例如 09:30:15</string>
     <string name="recording_channel">录制状态</string>
     <string name="recording_stop_failed">录音停止失败</string>
     <string name="remove">移除</string>
@@ -696,6 +696,8 @@
     <string name="media_view_large">查看大图</string>
     <string name="editor_add_title">显示标题</string>
     <string name="editor_remove_title">取消标题</string>
+    <string name="editor_switch_warehouse">切换邮仓</string>
+    <string name="editor_warehouse_current">当前</string>
     <string name="align_selected_lines_only">只对选中的行生效</string>
     <string name="align_select_lines_hint">选中一行或几行文字，可以单独设置对齐</string>
     <string name="update_checking">正在检查更新…</string>

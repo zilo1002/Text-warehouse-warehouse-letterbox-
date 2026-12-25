@@ -162,6 +162,7 @@ import com.zilo1002.cangxia.ui.theme.OutlinedThemeIcon
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.util.formatDate
 import com.zilo1002.cangxia.util.formatDateTime
+import com.zilo1002.cangxia.util.formatDateTimeSeconds
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.Dispatchers
@@ -2983,8 +2984,8 @@ private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateNam
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 InfoRow(tr(R.string.note_info_title), info.title.ifBlank { tr(R.string.untitled_short) })
-                InfoRow(tr(R.string.created_at, ""), formatDateTime(info.createdAt))
-                InfoRow(tr(R.string.modified_at, ""), formatDateTime(info.updatedAt))
+                InfoRow(tr(R.string.created_at, ""), formatDateTimeSeconds(info.createdAt))
+                InfoRow(tr(R.string.modified_at, ""), formatDateTimeSeconds(info.updatedAt))
                 InfoRow(tr(R.string.word_count, info.wordCount), "")
                 InfoRow(tr(R.string.note_info_tags), if (info.tags.isEmpty()) "-" else info.tags.joinToString(" ") { "#$it" })
                 val tpl = templateName?.takeIf { it.isNotEmpty() } ?: info.templateId.takeIf { it.isNotEmpty() }

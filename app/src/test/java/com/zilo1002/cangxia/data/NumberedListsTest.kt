@@ -53,8 +53,59 @@ class NumberedListsTest {
 
     @Test
     fun typedNumbersAreLeftAlone() {
+        // 2.5.5.8: a year is not a list, but a typed "1." is the writer starting the sequence herself —
+        // it is adopted (its space becomes the no-break tag, invisible) and the app item after it
+        // continues as 2. instead of starting another 1. head.
         val body = "2026. was a good year\n1. typed by hand\n" + item("4.", "app item")
-        assertEquals("2026. was a good year\n1. typed by hand\n" + item("1.", "app item"), NumberedLists.renumber(body))
+        assertEquals("2026. was a good year\n" + item("1.", "typed by hand") + "\n" + item("2.", "app item"), NumberedLists.renumber(body))
+    }
+
+    @Test
+    fun aTypedSequenceTheWriterStartedHimselfContinues() {
+        // She typed 1. 2. 3. by hand; the continuation Enter inserts must be 4., not a fresh 1.
+        val typed = "1. first\n2. second\n3. third"
+        val body = typed + "\n" + item("1.", "fourth")
+        val want = listOf(item("1.", "first"), item("2.", "second"), item("3.", "third"), item("4.", "fourth")).joinToString("\n")
+        assertEquals(want, NumberedLists.renumber(body))
+    }
+
+    @Test
+    fun aTypedSequenceNotStartingAtOneKeepsItsNumbers() {
+        // Picking up a sequence at 7.: the typed start is kept as the offset, the continuation is 9.
+        val body = "7. seventh\n8. eighth\n" + item("1.", "ninth")
+        val want = item("7.", "seventh") + "\n" + item("8.", "eighth") + "\n" + item("9.", "ninth")
+        assertEquals(want, NumberedLists.renumber(body))
+    }
+
+    @Test
+    fun aLoneTypedNumberAdoptsWhenTheInsertedContinuationFollowsIt() {
+        // One typed line, then Enter: nextBulletForLine inserts the app-made 8., and the typed 7. is
+        // adopted with it instead of the inserted item being renumbered to a fresh 1.
+        val body = "7. seventh\n" + item("8.", "eighth")
+        assertEquals(item("7.", "seventh") + "\n" + item("8.", "eighth"), NumberedLists.renumber(body))
+    }
+
+    @Test
+    fun typedContinuationAfterAppItemsAdoptsAndCounts() {
+        // App-made 1. 2., then she types 3. herself: it joins the list, the next inserted item is 4.
+        val body = item("1.", "a") + "\n" + item("2.", "b") + "\n3. typed\n" + item("9.", "d")
+        val want = item("1.", "a") + "\n" + item("2.", "b") + "\n" + item("3.", "typed") + "\n" + item("4.", "d")
+        assertEquals(want, NumberedLists.renumber(body))
+    }
+
+    @Test
+    fun aYearAndALoneTypedNumberStayTypedText() {
+        assertEquals("2026. was a good year", NumberedLists.renumber("2026. was a good year"))
+        assertEquals("7. lonely", NumberedLists.renumber("7. lonely"))
+        assertEquals("7. lonely", NumberedLists.migrate("7. lonely"))
+    }
+
+    @Test
+    fun migrationAdoptsATypedSequenceAtAnyStartWithoutChangingLengths() {
+        val old = "7. seventh\n8. eighth"
+        val migrated = NumberedLists.migrate(old)
+        assertEquals(old.length, migrated.length)
+        assertEquals(item("7.", "seventh") + "\n" + item("8.", "eighth"), migrated)
     }
 
     @Test

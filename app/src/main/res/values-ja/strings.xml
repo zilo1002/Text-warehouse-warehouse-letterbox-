@@ -490,9 +490,9 @@
     <string name="reader_title">読む</string>
     <string name="record_system_audio">システム音声を録音</string>
     <string name="record_time">記録の時刻</string>
-    <string name="record_time_hint">24 時間制で「時:分」の形式で入力してください。</string>
-    <string name="record_time_invalid">有効な時刻を入力してください（例：09:30）。</string>
-    <string name="record_time_placeholder">例：09:30</string>
+    <string name="record_time_hint">24 時間制で「時:分:秒」の形式で入力してください。</string>
+    <string name="record_time_invalid">有効な時刻を入力してください（例：09:30:15）。</string>
+    <string name="record_time_placeholder">例：09:30:15</string>
     <string name="recording_channel">録音の状態</string>
     <string name="recording_stop_failed">録音を停止できませんでした</string>
     <string name="remove">削除</string>
@@ -696,6 +696,8 @@
     <string name="media_view_large">拡大表示</string>
     <string name="editor_add_title">タイトルを表示</string>
     <string name="editor_remove_title">タイトルなしにする</string>
+    <string name="editor_switch_warehouse">郵便倉庫を切り替え</string>
+    <string name="editor_warehouse_current">現在</string>
     <string name="align_selected_lines_only">選択した行だけに適用</string>
     <string name="align_select_lines_hint">1行または数行を選択すると、その行だけ揃えを変えられます</string>
     <string name="update_checking">アップデートを確認しています…</string>

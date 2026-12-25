@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -59,6 +62,7 @@ import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.editor.features.PhotoBlock
 import com.zilo1002.cangxia.ui.editor.features.backgroundColors
 import com.zilo1002.cangxia.util.formatDateTime
+import com.zilo1002.cangxia.util.parseClockTime
 import com.zilo1002.cangxia.ui.theme.CangxiaAccent
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import java.time.Instant
@@ -185,15 +189,21 @@ internal fun CreatedDatePickerDialog(
     ) { DatePicker(state = datePickerState) }
 }
 
-/** Type the letter's time of day as HH:mm (24-hour). */
-/** HH:mm 24-hour parse shared by the wheel sync and the manual box. Null when not a full valid value. */
-private fun parseClockInput(value: String): Pair<Int, Int>? {
-    val match = Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$").matchEntire(value.trim()) ?: return null
-    val parts = match.value.split(":")
-    return parts[0].toInt() to parts[1].toInt()
+/** 2.5.5.8: the value a virtual wheel index shows — the range repeated endlessly, so the wheel
+ *  cycles (23 is followed by 00, 59 by 00) instead of stopping at either end. */
+internal fun cyclicWheelValue(values: IntRange, virtualIndex: Int): Int =
+    values.first + Math.floorMod(virtualIndex, values.count())
+
+/** 2.5.5.8: where a cyclic wheel starts for [selected] — deep in the repeated middle copy, so
+ *  scrolling either way has hundreds of full cycles before any end could be reached. */
+internal fun cyclicWheelStartIndex(selected: Int, values: IntRange): Int {
+    val count = values.count()
+    return count * 100 + (selected - values.first).coerceIn(0, count - 1)
 }
 
-/** One snap wheel (hour 0-23 or minute 0-59): centred item is the selected value, tap jumps to it. */
+/** One snap wheel (hour 0-23, minute/second 0-59): centred item is the selected value, tap jumps to it.
+ *  2.5.5.8: the list is the range repeated 201 times; indices wrap by modulo, so scrolling down past
+ *  23 / 59 continues at 00 and scrolling up past 00 continues at the top value — never a dead end. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TimeWheel(
@@ -201,28 +211,33 @@ private fun TimeWheel(
     selected: Int,
     onSelected: (Int) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    val valueList = remember(values) { values.toList() }
+    val count = values.count()
+    val startIndex = cyclicWheelStartIndex(selected, values)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
     // Manual box -> wheel: whenever the selected value changes and the centred item differs, jump there.
+    // Jumping between identical repeated copies is invisible (the neighbour sequence is the same).
     LaunchedEffect(selected) {
-        if (listState.firstVisibleItemIndex != selected) listState.scrollToItem(selected)
+        if (cyclicWheelValue(values, listState.firstVisibleItemIndex) != selected) {
+            listState.scrollToItem(cyclicWheelStartIndex(selected, values))
+        }
     }
     // Wheel -> manual box: once scrolling settles, report the centred item.
-    LaunchedEffect(listState, valueList) {
+    LaunchedEffect(listState, values) {
         snapshotFlow { listState.isScrollInProgress to listState.firstVisibleItemIndex }.collect { (scrolling, index) ->
             if (!scrolling) {
-                val value = valueList.getOrNull(index) ?: return@collect
+                val value = cyclicWheelValue(values, index)
                 if (value != selected) onSelected(value)
             }
         }
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.width(72.dp).height(108.dp),
+        modifier = Modifier.width(64.dp).height(108.dp),
         flingBehavior = rememberSnapFlingBehavior(listState, snapPosition = SnapPosition.Center),
         contentPadding = PaddingValues(vertical = 36.dp),
     ) {
-        items(valueList) { value ->
+        items(count * 201) { virtualIndex ->
+            val value = cyclicWheelValue(values, virtualIndex)
             val isSelected = value == selected
             Box(
                 Modifier.fillMaxWidth().height(36.dp).clickable { onSelected(value) },
@@ -239,7 +254,9 @@ private fun TimeWheel(
     }
 }
 
-/** Pick the letter's time of day: a snap wheel pair plus a manual HH:mm box, kept in sync both ways. */
+/** Pick the letter's time of day: three cyclic snap wheels (hour / minute / second, every minute
+ *  selectable so the recorded time reaches the second) plus a manual HH:mm:ss box, kept in sync
+ *  both ways. Minutes run 00-59 and wrap to 00 after 59; seconds likewise. (2.5.5.8) */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun CreatedTimeDialog(
@@ -249,13 +266,14 @@ internal fun CreatedTimeDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val initial = parseClockInput(timeInput)
+    val initial = parseClockTime(timeInput)
     var wheelHour by remember { mutableIntStateOf(initial?.first ?: 0) }
     var wheelMinute by remember { mutableIntStateOf(initial?.second ?: 0) }
-    fun pushWheel() { onTimeInputChange("%02d:%02d".format(wheelHour, wheelMinute)) }
+    var wheelSecond by remember { mutableIntStateOf(initial?.third ?: 0) }
+    fun pushWheel() { onTimeInputChange("%02d:%02d:%02d".format(wheelHour, wheelMinute, wheelSecond)) }
     // Manual typing (valid value) moves the wheels; incomplete/invalid typing leaves them at the last valid time.
     LaunchedEffect(timeInput) {
-        parseClockInput(timeInput)?.let { (h, m) -> wheelHour = h; wheelMinute = m }
+        parseClockTime(timeInput)?.let { (h, m, sec) -> wheelHour = h; wheelMinute = m; wheelSecond = sec }
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
@@ -268,11 +286,13 @@ internal fun CreatedTimeDialog(
                     TimeWheel(values = 0..23, selected = wheelHour, onSelected = { wheelHour = it; pushWheel() })
                     ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
                     TimeWheel(values = 0..59, selected = wheelMinute, onSelected = { wheelMinute = it; pushWheel() })
+                    ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    TimeWheel(values = 0..59, selected = wheelSecond, onSelected = { wheelSecond = it; pushWheel() })
                 }
                 Spacer(Modifier.height(8.dp))
                 TextField(
                     value = timeInput,
-                    onValueChange = { onTimeInputChange(it.take(5)) },
+                    onValueChange = { onTimeInputChange(it.take(8)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     isError = timeInputError,
@@ -285,6 +305,62 @@ internal fun CreatedTimeDialog(
             TextButton(onClick = {
                 onConfirm()
             }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+    )
+}
+
+/** 2.5.5.8 编辑页切换邮仓: the current warehouse is marked; a new one can be created right here
+ *  (the caller de-duplicates against existing top-level names and syncs it to the home drawer,
+ *  which reads the same warehouse list). */
+@Composable
+internal fun EditorWarehousePickerDialog(
+    targets: List<Pair<Long, String>>,
+    currentId: Long,
+    onDismiss: () -> Unit,
+    onPick: (Long) -> Unit,
+    onCreateNew: (String) -> Unit,
+) {
+    var creating by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { ThemeText(tr(R.string.editor_switch_warehouse), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    items(targets, key = { it.first }) { (id, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ThemeText(label, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            if (id == currentId) {
+                                ThemeText(
+                                    "\u2713 " + tr(R.string.editor_warehouse_current),
+                                    color = CangxiaInk,
+                                    backgroundForOutline = MaterialTheme.colorScheme.surface,
+                                )
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = { creating = true }) { ThemeText(tr(R.string.warehouse_new), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                if (creating) {
+                    TextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { ThemeText(tr(R.string.warehouse_name_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (creating) {
+                TextButton(onClick = { onCreateNew(name.trim()) }, enabled = name.isNotBlank()) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
     )

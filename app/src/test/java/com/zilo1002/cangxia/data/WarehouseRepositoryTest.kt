@@ -189,4 +189,22 @@ class WarehouseRepositoryTest {
         assertTrue(otherDb.warehouseDao().getAllOnce().isEmpty())
         assertTrue(otherDb.noteCommentDao().getAllOnce().isEmpty())
     }
+
+    // 2.5.5.8 编辑页「切换邮仓」: a warehouse created in the editor lands in the same list the
+    // home drawer reads, and a new note saved with that explicit warehouseId is filed there.
+    @Test fun editorCreatedWarehouseReceivesNewNoteSavedWithExplicitId() = runBlocking {
+        val newId = repo.createWarehouse("编辑新仓")
+        assertEquals(listOf("编辑新仓"), db.warehouseDao().getAllOnce().map { it.name })
+        val noteId = repo.saveNoteFull(
+            id = null, title = "切换后保存的信", body = "未保存编辑都在这一封里", envelopeStyle = "plain",
+            mood = "", tags = "", backgroundKey = "", fontFamily = "", fontSizeSp = 16f,
+            fontColorHex = "", textAlign = "", fold = "", envelopeColorHex = "",
+            envelopeBackgroundPath = "", envelopeCropX = 0f, envelopeCropY = 0f,
+            pendingAttachments = emptyList(), createdAt = 1_700_000_000_037L, warehouseId = newId,
+        )
+        val saved = db.noteDao().getById(noteId)
+        assertEquals(newId, saved?.warehouseId)
+        assertEquals("未保存编辑都在这一封里", saved?.body)
+        assertEquals(1_700_000_000_037L, saved?.createdAt)
+    }
 }

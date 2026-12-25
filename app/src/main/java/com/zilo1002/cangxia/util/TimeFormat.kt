@@ -95,12 +95,28 @@ object NoteTimeFormat {
         else -> "h:mm a"
     }
 
+    /** 2.5.5.8: the same shapes with seconds, for the editor's time button and the note-info panel
+     *  (reading mode itself stays at minutes — see [dateTime]). */
+    fun timePatternForSeconds(hour12: Boolean, locale: Locale): String = when {
+        !hour12 -> "HH:mm:ss"
+        locale.language in setOf("zh", "ja", "ko") -> "a h:mm:ss"
+        else -> "h:mm:ss a"
+    }
+
     fun date(millis: Long, locale: Locale, style: NoteDateStyle = this.style): String =
         millisToLocalDate(millis).format(DateTimeFormatter.ofPattern(datePatternFor(style, locale), locale))
 
     fun dateTime(millis: Long, locale: Locale, style: NoteDateStyle = this.style, hour12: Boolean = this.hour12): String {
         val pattern = if (style == NoteDateStyle.AUTO && !hour12) datePattern(DateStyle.DATE_TIME, locale)
             else datePatternFor(style, locale) + " " + timePatternFor(hour12, locale)
+        return Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+
+    /** 2.5.5.8: date + time to the second, for the note-info panel. The stored seconds are shown
+     *  as they are — never rounded — while [dateTime] (reading mode) truncates the display to HH:mm. */
+    fun dateTimeSeconds(millis: Long, locale: Locale, style: NoteDateStyle = this.style, hour12: Boolean = this.hour12): String {
+        val pattern = if (style == NoteDateStyle.AUTO && !hour12) datePattern(DateStyle.DATE_TIME, locale) + ":ss"
+            else datePatternFor(style, locale) + " " + timePatternForSeconds(hour12, locale)
         return Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern(pattern, locale))
     }
 }
@@ -110,6 +126,9 @@ fun formatDate(millis: Long, locale: Locale = Locale.getDefault()): String = Not
 
 /** e.g. "2026年11月25日 02:05" / "Nov 25, 2026 02:05" (2.3.0: or the 时间显示 style and 12-hour clock chosen in 主题). */
 fun formatDateTime(millis: Long, locale: Locale = Locale.getDefault()): String = NoteTimeFormat.dateTime(millis, locale)
+
+/** 2.5.5.8: e.g. "2026年11月25日 02:05:37" — to the second, for the editor / note-info panel only. */
+fun formatDateTimeSeconds(millis: Long, locale: Locale = Locale.getDefault()): String = NoteTimeFormat.dateTimeSeconds(millis, locale)
 
 /** e.g. "2026年11月" / "November 2026" */
 fun formatYearMonth(year: Int, month: Int, locale: Locale = Locale.getDefault()): String =

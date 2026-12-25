@@ -385,8 +385,10 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
     suspend fun toggleChoice(id: Long, at: Int, snapshot: Boolean): Note? = repository.toggleChoice(id, at, snapshot)
 
     /** Letters in the 回收站, most recently deleted first. */
-    val trash: StateFlow<List<Note>> = repository.observeTrash()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    // 2.5.5.8 进入回收站弹一下: the initial value is null (still loading), not an empty list — a
+    // cold subscription used to show the empty state for a frame and then swap in the real list.
+    val trash: StateFlow<List<Note>?> = repository.observeTrash()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     suspend fun restoreNote(id: Long): Boolean {
         val restored = repository.restoreFromTrash(id)

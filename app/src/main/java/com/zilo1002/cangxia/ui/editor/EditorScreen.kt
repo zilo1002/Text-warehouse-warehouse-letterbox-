@@ -213,6 +213,10 @@ fun EditorScreen(
     val eyeProtection by viewModel.eyeProtection.collectAsState()
     val savedNotes by viewModel.notes.collectAsState()
     val existingTags = remember(savedNotes) { savedNotes.flatMap { com.zilo1002.cangxia.data.TagText.split(it.tags) }.distinct().sorted() }
+    // 2.5.5.8 编辑页切换邮仓: the same warehouse list the home drawer reads, so a warehouse created
+    // here appears in the home left menu as soon as it exists.
+    val warehouses by viewModel.warehouses.collectAsState()
+    val selectedWarehouse by viewModel.selectedWarehouse.collectAsState()
 
     var title by remember { mutableStateOf("") }
     var bodyState by remember { mutableStateOf(TextFieldValue("")) }
@@ -239,6 +243,13 @@ fun EditorScreen(
     var showCreatedTimeDialog by remember { mutableStateOf(false) }
     var timeInput by remember { mutableStateOf("") }
     var timeInputError by remember { mutableStateOf(false) }
+    // 2.5.5.8: the date just picked waits here until the time dialog confirms; cancelling the
+    // time dialog discards it instead of quietly writing the date.
+    var pendingCreatedAt by remember { mutableStateOf<Long?>(null) }
+    // 2.5.5.8 编辑页切换邮仓: this letter's warehouse (null until loaded; a new letter starts at the
+    // home-selected warehouse and carries it into the draft like the other rich fields).
+    var noteWarehouseId by remember { mutableStateOf<Long?>(null) }
+    var showWarehousePicker by remember { mutableStateOf(false) }
     val localZone = remember { ZoneId.systemDefault() }
     var loaded by remember { mutableStateOf(false) }
     // 1.6.2: the title and body also live in saved instance state, so a configuration change (fold/unfold,
@@ -317,7 +328,7 @@ fun EditorScreen(
     fun editorSignature(): String = listOf(
         title.trim(), bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY,
         envelopePatternKey, mood, tags.joinToString(","), backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign,
-        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, StickerLayer.encode(stickers), templateId, noteLat, noteLng, notePlaceName, noteWeatherText, noteWeatherTemp,
+        paraStyle, fold, foldPaperSize, if (timestampEdited) createdAt else 0L, noteWarehouseId ?: -2L, StickerLayer.encode(stickers), templateId, noteLat, noteLng, notePlaceName, noteWeatherText, noteWeatherTemp,
         attachments.joinToString("|") { "${it.kind}#${it.path}#${it.extra}#${it.stickerEmoji}#${it.anchorId}#${it.layout.encode()}#${it.scale},${it.rotation},${it.offsetX},${it.offsetY}" },
     ).joinToString("\u0001")
     var baselineSignature by remember { mutableStateOf<String?>(null) }
@@ -329,12 +340,14 @@ fun EditorScreen(
         // A new letter never inherits text from an earlier 新建: leftover drafts of other new-letter sessions
         // (and 1.5.x's shared "new" draft) are cleared; only this session's own draft can come back.
         if (noteId == null || noteId <= 0) viewModel.deleteStaleNewDrafts(keep = key)
+        if (noteId == null || noteId <= 0) noteWarehouseId = viewModel.selectedWarehouse.value
         val draft = draftToRestore(key, viewModel.loadDraft(key))
         if (noteId != null && noteId > 0) {
             val (note, savedAttachments) = viewModel.loadNoteWithAttachments(noteId)
             note?.let {
                 if (!com.zilo1002.cangxia.data.NoteLock.isOpen(it)) { lockGateHash = it.lockHash; lockGateTitle = it.title }
                 createdAt = it.createdAt
+                noteWarehouseId = it.warehouseId
                 timestampEdited = false
                 mood = it.mood
                 tags = parseTags(it.tags)
@@ -405,6 +418,7 @@ fun EditorScreen(
                 envelopeColorHex = rich.optString("envelopeColorHex", envelopeColorHex)
                 envelopeBackgroundPath = rich.optString("envelopeBackgroundPath", envelopeBackgroundPath)
                 createdAt = rich.optLong("createdAt", createdAt)
+                if (rich.has("warehouseId")) { val w = rich.optLong("warehouseId", -1L); if (w >= 0L) noteWarehouseId = w }
                 timestampEdited = rich.optBoolean("timestampEdited", false)
                 envelopeCropX = rich.optDouble("envelopeCropX", envelopeCropX.toDouble()).toFloat().coerceIn(0f, 1f)
                 envelopeCropY = rich.optDouble("envelopeCropY", envelopeCropY.toDouble()).toFloat().coerceIn(0f, 1f)
@@ -501,7 +515,7 @@ fun EditorScreen(
     // Rich local draft auto-save, including metadata and media placement.
     // 1.8.1: copied only when the attachments change, not on every recomposition.
     val attachmentSnapshot = remember { derivedStateOf { attachments.toList() } }.value
-    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, attachmentSnapshot, stickers, templateId, noteLat, noteLng, notePlaceName, noteWeatherText, noteWeatherTemp) {
+    LaunchedEffect(title, bodyState.text, envelopeStyle, envelopeColorHex, envelopeBackgroundPath, envelopeCropX, envelopeCropY, envelopePatternKey, mood, tags, backgroundKey, fontFamily, fontSizeSp, fontColorHex, textAlign, paraStyle, fold, foldPaperSize, createdAt, timestampEdited, noteWarehouseId, attachmentSnapshot, stickers, templateId, noteLat, noteLng, notePlaceName, noteWeatherText, noteWeatherTemp) {
         if (!loaded || saving) return@LaunchedEffect
         delay(600)
         if (saving) return@LaunchedEffect
@@ -513,7 +527,7 @@ fun EditorScreen(
                 .put("textAlign", textAlign).put("paraStyle", paraStyle).put("fold", fold).put("foldPaperSize", foldPaperSize).put("envelopeColorHex", envelopeColorHex).put("envelopeBackgroundPath", envelopeBackgroundPath)
                 .put("envelopeCropX", envelopeCropX).put("envelopeCropY", envelopeCropY)
                 .put("envelopePatternKey", envelopePatternKey)
-                .put("createdAt", createdAt).put("timestampEdited", timestampEdited)
+                .put("createdAt", createdAt).put("timestampEdited", timestampEdited).put("warehouseId", noteWarehouseId ?: -1L)
                 .put("stickers", StickerLayer.encode(stickers))
                 .put("templateId", templateId)
                 .put("locationLat", noteLat).put("locationLng", noteLng).put("locationName", notePlaceName)
@@ -746,6 +760,16 @@ fun EditorScreen(
         }
     }
 
+    /** 2.5.5.8 编辑页切换邮仓: retargets this letter (unsaved edits stay in the editor untouched).
+     *  A letter already saved moves at once (warehouse only, updatedAt untouched), and the next save
+     *  carries the same warehouse, so the switch and the edits land together; a new letter simply
+     *  saves into the target warehouse when it is saved. */
+    fun switchWarehouse(targetId: Long) {
+        noteWarehouseId = targetId
+        val existingId = noteId?.takeIf { it > 0 } ?: return
+        scope.launch { viewModel.moveNotes(listOf(existingId), targetId) }
+    }
+
     fun save() {
         if (bodyState.text.isBlank()) {
             showBodyError = true
@@ -784,6 +808,7 @@ fun EditorScreen(
                     templateId = templateId,
                     locationLat = noteLat, locationLng = noteLng, locationName = notePlaceName,
                     weatherText = noteWeatherText, weatherTempC = noteWeatherTemp,
+                    warehouseId = noteWarehouseId,
                 )
                 if (noteWeatherText.isBlank() && (noteLat != 0.0 || noteLng != 0.0)) {
                     val lat0 = noteLat; val lng0 = noteLng
@@ -1334,6 +1359,7 @@ fun EditorScreen(
                 onSave = ::save,
                 showTitle = showTitle,
                 onToggleTitle = { if (showTitle) { title = ""; showTitle = false } else showTitle = true },
+                onSwitchWarehouse = { showWarehousePicker = true },
             )
         },
         bottomBar = {
@@ -1424,14 +1450,14 @@ fun EditorScreen(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier.defaultMinSize(minWidth = 1.dp),
                     onClick = {
-                    timeInput = java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        .format(DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT))
+                    pendingCreatedAt = createdAt
+                    timeInput = com.zilo1002.cangxia.util.clockTimeText(createdAt, localZone)
                     timeInputError = false
                     showCreatedTimeDialog = true
                 }) {
                     // 2.3.0: in the 12-hour clock when 主题 → 时间显示 says so (the edit box keeps HH:mm).
                     ThemeText(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternFor(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
+                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternForSeconds(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
                 }
                 if (draftSaved) {
                     ThemeText(
@@ -1917,8 +1943,12 @@ fun EditorScreen(
             createdAt = createdAt,
             localZone = localZone,
             onDatePicked = { picked ->
-                createdAt = picked
-                timestampEdited = true
+                // 2.5.5.8: choosing a date moves straight into the time wheels; nothing is written
+                // until the time is confirmed — cancelling there discards the picked date too.
+                pendingCreatedAt = picked
+                timeInput = com.zilo1002.cangxia.util.clockTimeText(picked, localZone)
+                timeInputError = false
+                showCreatedTimeDialog = true
             },
             onDismiss = { showCreatedDatePicker = false },
         )
@@ -1929,14 +1959,48 @@ fun EditorScreen(
             timeInputError = timeInputError,
             onTimeInputChange = { timeInput = it; timeInputError = false },
             onConfirm = {
-                val updated = applyClockTime(timeInput, createdAt, localZone)
+                val updated = applyClockTime(timeInput, pendingCreatedAt ?: createdAt, localZone)
                 if (updated == null) timeInputError = true else {
                     createdAt = updated
                     timestampEdited = true
+                    pendingCreatedAt = null
                     showCreatedTimeDialog = false
                 }
             },
-            onDismiss = { showCreatedTimeDialog = false },
+            onDismiss = { showCreatedTimeDialog = false; pendingCreatedAt = null },
+        )
+    }
+    if (showWarehousePicker) {
+        val targets = mutableListOf(0L to tr(R.string.drawer_all))
+        for (w in com.zilo1002.cangxia.data.WarehouseTree.childrenOf(warehouses, 0L)) {
+            targets += w.id to w.name
+            for (child in com.zilo1002.cangxia.data.WarehouseTree.childrenOf(warehouses, w.id)) {
+                targets += child.id to (w.name + " / " + child.name)
+            }
+        }
+        EditorWarehousePickerDialog(
+            targets = targets,
+            currentId = noteWarehouseId ?: selectedWarehouse,
+            onDismiss = { showWarehousePicker = false },
+            onPick = { id ->
+                showWarehousePicker = false
+                switchWarehouse(id)
+            },
+            onCreateNew = { name ->
+                showWarehousePicker = false
+                val clean = name.trim()
+                if (clean.isNotEmpty()) {
+                    scope.launch {
+                        // A same-name top-level warehouse already exists: switch into it instead of
+                        // creating a duplicate, so the pick stays unambiguous. A genuinely new
+                        // warehouse lands in the same list the home left menu reads, so it shows
+                        // there at once — and travels in backups with the note's warehouseId.
+                        val existing = warehouses.firstOrNull { it.parentId == 0L && it.name == clean }
+                        val id = existing?.id ?: viewModel.createWarehouse(clean, 0L)
+                        switchWarehouse(id)
+                    }
+                }
+            },
         )
     }
 

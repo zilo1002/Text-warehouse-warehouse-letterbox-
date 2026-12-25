@@ -78,6 +78,8 @@ internal fun EditorTopBar(
     /** 1.6.8: the ⋮ menu offers to drop the title (or bring it back). */
     showTitle: Boolean = true,
     onToggleTitle: () -> Unit = {},
+    /** 2.5.5.8: the ⋮ menu also offers switching this letter's warehouse. */
+    onSwitchWarehouse: () -> Unit = {},
     /** 1.6.4: icon and title colour; over an uploaded picture it follows the picture (light or ink). */
     contentColor: Color = CangxiaInk,
     /** 2.4.9.8: 顶栏实际底色——标题/保存文字看不清时自动翻色显示，图标原色看不清时细描边。照片时传 scrim 近似色。 */
@@ -241,6 +243,10 @@ internal fun EditorTopBar(
                 androidx.compose.material3.DropdownMenuItem(
                     text = { ThemeText(stringResource(if (showTitle) R.string.editor_remove_title else R.string.editor_add_title), backgroundForOutline = menuSurface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                     onClick = { menuOpen = false; onToggleTitle() },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { ThemeText(stringResource(R.string.editor_switch_warehouse), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                    onClick = { menuOpen = false; onSwitchWarehouse() },
                 )
             }
             }
