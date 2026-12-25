@@ -22,7 +22,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 172
-        versionName = "2.5.6.10"
+        versionName = "2.5.7.0"
         // 1.6.2 i18n: ship only the app's own languages (drops unused library translations).
         // values/ = English (fallback), values-zh = 简体中文, zh-rTW / zh-rHK = 繁體中文, ja, ko.
         resourceConfigurations += listOf("en", "zh", "zh-rTW", "zh-rHK", "ja", "ko")

@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.5.6.10-blue)
+![Version](https://img.shields.io/badge/Version-2.5.7.0-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -105,7 +105,7 @@
 
 ## 📜 版本历史
 
-### [2.5.6.10] — 2026-12-26
+### [2.5.7.0] — 2026-12-26
 
 - 界面图标也跟随描边：编辑页上面一排图标、底部工具栏图标、媒体工具栏图标，自定义主题描边打开时都有看得见的描边；选择时间菜单和右上角菜单的文字描边同理。笔记输入内容仍不描边。
 
