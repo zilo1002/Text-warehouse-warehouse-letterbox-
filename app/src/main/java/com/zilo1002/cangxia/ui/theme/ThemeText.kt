@@ -138,16 +138,19 @@ internal fun resolveThemeOutlineColor(
     chosenOutline?.let { return it.copy(alpha = 1f) }
     val opaqueFill = fill.copy(alpha = 1f)
     val opaqueGrounds = grounds.map { it.copy(alpha = 1f) }
-    val candidates = (autoCandidates + listOf(
+    fun visibility(candidate: Color): Double = minOf(
+        contrastRatio(candidate, opaqueFill),
+        opaqueGrounds.minOf { contrastRatio(candidate, it) },
+    )
+    // Theme accents are preferred while they are actually visible against both fill and
+    // ground; the fixed fallbacks only take over when every accent would blend in.
+    val accents = autoCandidates.map { it.copy(alpha = 1f) }.distinct()
+    accents.maxByOrNull(::visibility)?.takeIf { visibility(it) >= 1.8 }?.let { return it }
+    val candidates = (accents + listOf(
         Color(0xFFB7791F), Color(0xFF356B57), Color(0xFFA63D40),
         Color(0xFF1F1E1D), Color(0xFFFBFAF6),
-    )).map { it.copy(alpha = 1f) }.distinct()
-    return candidates.maxByOrNull { candidate ->
-        minOf(
-            contrastRatio(candidate, opaqueFill),
-            opaqueGrounds.minOf { contrastRatio(candidate, it) },
-        )
-    }
+    )).distinct()
+    return candidates.maxByOrNull(::visibility)
 }
 
 /**
