@@ -9,32 +9,40 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,24 +55,29 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.R
+import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
-import com.zilo1002.cangxia.ui.theme.UserTheme
-import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.ThemeCardMaterial
 import com.zilo1002.cangxia.ui.theme.ThemeText
+import com.zilo1002.cangxia.ui.theme.UserTheme
+import com.zilo1002.cangxia.ui.theme.UserThemeConfig
+import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
 import com.zilo1002.cangxia.ui.theme.glassWashAlpha
 import com.zilo1002.cangxia.ui.theme.opaqueOver
+import com.zilo1002.cangxia.ui.theme.referenceTones
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
-import com.zilo1002.cangxia.ui.theme.themeEffectiveBackdropColor
+import com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor
 import com.zilo1002.cangxia.ui.theme.themeGlassBlur
 import com.zilo1002.cangxia.ui.theme.themeGlassWash
-import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
+import com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor
 import com.zilo1002.cangxia.ui.theme.themePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
@@ -86,6 +99,13 @@ import java.io.File
  * individual controls directly. A saved config's base is kept untouched as the hidden rendering
  * foundation (see UserThemeConfig), and a brand-new config still seeds it from the current built-in
  * palette, so no saved colour changes and no built-in theme is affected.
+ *
+ * 2.5.6.7: the controls are grouped （背景 / 卡片 / 菜单 / 工具栏 / 按钮 / 字体） with a divider between
+ * groups and one uniform 10dp row spacing throughout (the colour rows' spacing). The preview pages
+ * left/right between home, menu and toolbar, scaled to the preview width so the + button and the
+ * toolbar fit the picture instead of rendering at full phone size. Every group ends with three
+ * tappable reference tones of its colour. The outline switch previews live: on shows an outline in
+ * the preview, off shows none, regardless of the saved theme.
  */
 @Composable
 fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: String? = null) {
@@ -104,6 +124,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     var pictureDark by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageDarkColor else null) }
     var fontPickerOpen by remember { mutableStateOf(false) }
     var saveAsNotice by remember { mutableStateOf<String?>(null) }
+    // 2.5.6.7: 0 = home, 1 = menu, 2 = toolbar preview page.
+    var previewPage by remember { mutableIntStateOf(0) }
     LaunchedEffect(cfg.image) {
         if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null } else withContext(Dispatchers.IO) {
             val decoded = UserTheme.decodeDetailedExtremes(File(UserTheme.dir(context), cfg.image))
@@ -120,8 +142,6 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
         }
     }
     val palette = UserTheme.palette(cfg, hasImage = picture != null)
-    // 2.4.9.8: the preview already wears the theme's own font and its ink flipped for display
-    // (a light ink on a light ground shows dark here, while the saved choice stays as picked).
     // 2.5.1.4: 预览与首页同口径——主题字体在笔记外不再按背景/纸色翻色，预览里选中色原样显示，
     // 哪怕白字落在浅底上看不清（用户新取舍）；保存值不受影响。
     val previewInkOnBackground = palette.ink
@@ -139,34 +159,40 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     }
     val previewCardSurface = themeCardSurfaceColor(palette)
     val previewCardGrounds = previewGrounds.map { opaqueOver(previewCardSurface, it) }
+    // 2.5.6.7: menu/toolbar preview surfaces resolve through the same functions the real drawer
+    // and editor toolbar use, so material, colour and strength all show as they will render.
+    val previewMenuSurface = themeMenuSurfaceColor(palette)
+    val previewToolbarSurface = themeEditorToolbarSurfaceColor(palette)
+    val previewMenuGrounds = previewGrounds.map { opaqueOver(previewMenuSurface, it) }
+    val previewToolbarGrounds = previewGrounds.map { opaqueOver(previewToolbarSurface, it) }
+    val surface = MaterialTheme.colorScheme.surface
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).statusBarsPadding().navigationBarsPadding(),
+            Modifier.fillMaxSize().background(surface).statusBarsPadding().navigationBarsPadding(),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                ThemeText(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                // 2.5.5.7「另存」移到顶栏下方整行按钮（旧顶栏小字按钮真机上找不到）。
+                TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                ThemeText(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
                 TextButton(onClick = {
                     if (savedThemeId != null) UserTheme.updateSavedTheme(context, savedThemeId, savedName, cfg) else UserTheme.save(context, cfg)
                     onSaved()
-                }) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
+                }) { ThemeText(tr(R.string.save), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
             }
             // 2.5.5.7: 「另存」整行显眼按钮：整套存成新副本自动编号（自定义主题1、2…），存下后按钮下留持久提示，
             // 不再只有一闪而过的 Toast；编辑器不关，继续改不影响已存的副本。
-            androidx.compose.material3.OutlinedButton(onClick = {
+            OutlinedButton(onClick = {
                 val created = UserTheme.saveAs(context, cfg)
                 saveAsNotice = created.name
                 android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
             }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-                ThemeText(tr(R.string.user_theme_save_as_full), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                ThemeText(tr(R.string.user_theme_save_as_full), backgroundForOutline = surface, chosenOutline = palette.outlineColor)
             }
             saveAsNotice?.let { notice ->
                 ThemeText(
                     text = context.getString(R.string.user_theme_saved_as_hint, notice),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    backgroundForOutline = MaterialTheme.colorScheme.surface,
+                    backgroundForOutline = surface,
                     chosenOutline = palette.outlineColor,
                 )
             }
@@ -174,279 +200,352 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                 androidx.compose.material3.OutlinedTextField(
                     value = savedName,
                     onValueChange = { savedName = it },
-                    label = { ThemeText(tr(R.string.user_theme_name), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) },
+                    label = { ThemeText(tr(R.string.user_theme_name), backgroundForOutline = surface, chosenOutline = palette.outlineColor) },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     singleLine = true,
                 )
             }
-            // Live preview: the home backdrop, the picture, a letter card, a chip and the + button in the chosen colours.
-            Box(
-                Modifier.padding(16.dp).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp))
+            // 2.5.6.7 live preview, three pages (home / menu / toolbar) switched with the side
+            // arrows; everything inside scales with the preview width (a 360dp phone is 1.0), so
+            // the + button and toolbar fit the picture on narrow screens instead of overflowing.
+            BoxWithConstraints(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(216.dp).clip(RoundedCornerShape(16.dp))
                     .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             ) {
+                val scale = (maxWidth / 360.dp).coerceIn(.78f, 1.05f)
                 // 2.5.1.6 毛玻璃置底: background-only sibling layer (pattern -> picture -> frosted
-                // wash, blur over this empty layer only); the preview Column and "+" below are
-                // siblings drawn above it and stay sharp. Before, blur+wash wrapped the whole
-                // preview Box incl. its content — the "glass on top" bug.
+                // wash, blur over this empty layer only); the preview content below is a sibling
+                // drawn above it and stays sharp.
                 Box(
                     Modifier.fillMaxSize()
                         .themeGlassBlur(palette).themeBackdrop(palette, drawGlassWash = false)
                         .themePicture(picture, cfg.transparency).themeGlassWash(palette),
                 )
-                Column(Modifier.padding(14.dp)) {
-                    ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = 18.sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor)
-                    Spacer(Modifier.height(8.dp))
-                    ThemeText(
-                        tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontSize = 12.sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(palette.accent).padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Column(Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(previewCardSurface).padding(12.dp)) {
-                        ThemeText(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = 15.sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor)
-                        ThemeText(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = 12.sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor)
+                when (previewPage) {
+                    1 -> {
+                        // Menu preview: the drawer panel in the menu surface, one selected entry.
+                        Column(
+                            Modifier.fillMaxHeight().fillMaxWidth(.62f)
+                                .background(previewMenuSurface)
+                                .padding(horizontal = (16 * scale).dp, vertical = (14 * scale).dp),
+                            verticalArrangement = Arrangement.spacedBy((6 * scale).dp),
+                        ) {
+                            ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = (17 * scale).sp, backgroundsForOutline = previewMenuGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true, maxLines = 1)
+                            Spacer(Modifier.height((4 * scale).dp))
+                            val entries = listOf(R.string.drawer_all, R.string.calendar_title, R.string.settings_appearance, R.string.backup_title, R.string.about_title)
+                            entries.forEachIndexed { index, labelRes ->
+                                val selected = index == 0
+                                ThemeText(
+                                    tr(labelRes),
+                                    color = if (selected) palette.card.onAccent ?: palette.ink else previewInkOnBackground,
+                                    fontFamily = previewFontFamily, fontSize = (14 * scale).sp, maxLines = 1,
+                                    backgroundsForOutline = if (selected) listOf(palette.accent) else previewMenuGrounds,
+                                    chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape((10 * scale).dp))
+                                        .background(if (selected) palette.accent else Color.Transparent)
+                                        .padding(horizontal = (12 * scale).dp, vertical = (7 * scale).dp),
+                                )
+                            }
+                        }
+                    }
+                    2 -> {
+                        // Toolbar preview: a letter page over the backdrop, editor toolbar along
+                        // the bottom in the toolbar surface, save pill in the button colour.
+                        Column(Modifier.fillMaxSize()) {
+                            Column(
+                                Modifier.weight(1f).fillMaxWidth()
+                                    .padding(horizontal = (18 * scale).dp, vertical = (14 * scale).dp),
+                                verticalArrangement = Arrangement.spacedBy((6 * scale).dp),
+                            ) {
+                                ThemeText(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = (16 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = (13 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().background(previewToolbarSurface)
+                                    .padding(horizontal = (14 * scale).dp, vertical = (10 * scale).dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                ThemeText("B", color = previewInkOnBackground, fontWeight = FontWeight.Bold, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText("I", color = previewInkOnBackground, fontStyle = FontStyle.Italic, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                Icon(Icons.Outlined.Palette, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
+                                Icon(Icons.Default.Image, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
+                                Icon(Icons.Default.Mic, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
+                                ThemeText(
+                                    tr(R.string.save), color = palette.card.onAccent ?: palette.ink, fontSize = (13 * scale).sp,
+                                    backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
+                                    outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
+                                    modifier = Modifier.clip(RoundedCornerShape((14 * scale).dp)).background(palette.accent)
+                                        .padding(horizontal = (14 * scale).dp, vertical = (6 * scale).dp),
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        Column(Modifier.padding((14 * scale).dp), verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
+                            ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = (18 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true, maxLines = 1)
+                            ThemeText(
+                                tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontSize = (12 * scale).sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
+                                outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
+                                modifier = Modifier.clip(RoundedCornerShape((12 * scale).dp)).background(palette.accent).padding(horizontal = (10 * scale).dp, vertical = (4 * scale).dp),
+                            )
+                            Column(
+                                Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(previewCardSurface)
+                                    .padding((12 * scale).dp),
+                                verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
+                            ) {
+                                ThemeText(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = (15 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = (12 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                            }
+                        }
+                        Box(
+                            Modifier.align(Alignment.BottomEnd).padding((14 * scale).dp).size((48 * scale).dp).clip(CircleShape).background(palette.accent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ThemeText("+", color = palette.card.onAccent ?: palette.ink, fontSize = (24 * scale).sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                        }
                     }
                 }
+                // Page label, side arrows and dots: the switcher the writer asked for — the
+                // right-hand button pages forward, the left-hand one back, wrapping around.
+                ThemeText(
+                    tr(when (previewPage) { 1 -> R.string.user_theme_preview_menu; 2 -> R.string.user_theme_preview_toolbar; else -> R.string.user_theme_preview_home }),
+                    fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface,
+                    backgroundForOutline = surface.copy(alpha = .88f), chosenOutline = palette.outlineColor,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(surface.copy(alpha = .88f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
                 Box(
-                    Modifier.align(Alignment.BottomEnd).padding(14.dp).size(48.dp).clip(CircleShape).background(palette.accent),
+                    Modifier.align(Alignment.CenterStart).padding(start = 6.dp).size(32.dp).clip(CircleShape)
+                        .background(surface.copy(alpha = .85f))
+                        .clickable { previewPage = (previewPage + 2) % 3 },
                     contentAlignment = Alignment.Center,
-                ) { ThemeText("+", color = palette.card.onAccent ?: palette.ink, fontSize = 24.sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor) }
+                ) { Icon(Icons.Default.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
+                Box(
+                    Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(32.dp).clip(CircleShape)
+                        .background(surface.copy(alpha = .85f))
+                        .clickable { previewPage = (previewPage + 1) % 3 },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(3) { index ->
+                        Box(
+                            Modifier.height(6.dp).width(if (index == previewPage) 16.dp else 6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (index == previewPage) palette.accent else surface.copy(alpha = .75f)),
+                        )
+                    }
+                }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                Spacer(Modifier.height(16.dp))
-                ThemeText(tr(R.string.user_theme_picture), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                        ThemeText(tr(if (cfg.image.isEmpty()) R.string.user_theme_upload else R.string.user_theme_replace), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                    }
-                    if (cfg.image.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(image = "") }) { ThemeText(tr(R.string.user_theme_remove_picture), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                }
-                if (cfg.image.isNotEmpty()) {
-                    ThemeText(tr(R.string.user_theme_transparency, (cfg.transparency * 100).toInt()), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                    Slider(value = cfg.transparency, onValueChange = { cfg = cfg.copy(transparency = it) }, valueRange = 0f..1f)
-                }
-                Spacer(Modifier.height(16.dp))
-                // 2.5.1.5 毛玻璃: 背景开关 + 浓度(始终可调,玻璃卡也用它定填充透明度);只改显示不改已存图片/透明度值。
-                ThemeText(tr(R.string.user_theme_glass), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.user_theme_glass_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Switch(checked = cfg.glassEnabled, onCheckedChange = { cfg = cfg.copy(glassEnabled = it) })
-                    ThemeText(tr(R.string.user_theme_glass_background), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                }
-                ThemeText(tr(R.string.user_theme_glass_intensity, (cfg.glassIntensity * 100).toInt()), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Slider(value = cfg.glassIntensity, onValueChange = { cfg = cfg.copy(glassIntensity = it) }, valueRange = 0f..1f)
-                Spacer(Modifier.height(12.dp))
-                // 2.5.1.5 卡片材质: 实色/毛玻璃/透明三选一; 未选过的新字段为空时按解析后的实际材质高亮(旧存档样子不变),点选才写入显式值。
-                ThemeText(tr(R.string.user_theme_card_material), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.user_theme_card_material_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val materialOptions = listOf(
-                        ThemeCardMaterial.SOLID to R.string.user_theme_card_solid,
-                        ThemeCardMaterial.GLASS to R.string.user_theme_card_glass,
-                        ThemeCardMaterial.TRANSPARENT to R.string.user_theme_card_transparent,
+                // ---- 背景组: 背景颜色 / 背景图片 / 透明度 / 玻璃效果 / 浓度 ----
+                ThemeGroup(title = tr(R.string.user_theme_group_background), palette = palette, first = true) {
+                    ThemeText(tr(R.string.user_theme_background_color), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.user_theme_background_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    val chosenBackgroundHex = cfg.backgroundColor?.let { Color(it).toHexRgb() }
+                    ColorSwatchGrid(selectedHex = chosenBackgroundHex, palette = palette) { argb -> cfg = cfg.copy(backgroundColor = argb) }
+                    CustomFontColor(
+                        currentColorHex = chosenBackgroundHex ?: palette.background.toHexRgb(),
+                        onColor = { hex -> cfg = cfg.copy(backgroundColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
                     )
-                    for ((material, labelRes) in materialOptions) {
-                        val selected = palette.card.effectiveMaterial == material
-                        Box(
-                            Modifier.clip(RoundedCornerShape(10.dp))
-                                .background(if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable {
-                                    cfg = cfg.copy(cardMaterial = when (material) {
-                                        ThemeCardMaterial.SOLID -> "solid"
-                                        ThemeCardMaterial.GLASS -> "glass"
-                                        ThemeCardMaterial.TRANSPARENT -> "transparent"
-                                    })
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            ThemeText(tr(labelRes), fontSize = 13.sp, color = if (selected) palette.card.onAccent ?: palette.ink else MaterialTheme.colorScheme.onSurface, backgroundForOutline = if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant, chosenOutline = palette.outlineColor)
-                        }
+                    if (cfg.backgroundColor != null) {
+                        TextButton(onClick = { cfg = cfg.copy(backgroundColor = null) }) { ThemeText(tr(R.string.user_theme_background_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
                     }
+                    ThemeText(tr(R.string.user_theme_picture), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                            ThemeText(tr(if (cfg.image.isEmpty()) R.string.user_theme_upload else R.string.user_theme_replace), backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                        }
+                        if (cfg.image.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(image = "") }) { ThemeText(tr(R.string.user_theme_remove_picture), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                    }
+                    if (cfg.image.isNotEmpty()) {
+                        LabeledSlider(
+                            label = tr(R.string.user_theme_transparency, (cfg.transparency * 100).toInt()),
+                            value = cfg.transparency, palette = palette,
+                        ) { cfg = cfg.copy(transparency = it) }
+                    }
+                    ThemeText(tr(R.string.user_theme_glass), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.user_theme_glass_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Switch(checked = cfg.glassEnabled, onCheckedChange = { cfg = cfg.copy(glassEnabled = it) })
+                        ThemeText(tr(R.string.user_theme_glass_background), backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    }
+                    LabeledSlider(
+                        label = tr(R.string.user_theme_glass_intensity, (cfg.glassIntensity * 100).toInt()),
+                        value = cfg.glassIntensity, palette = palette,
+                    ) { cfg = cfg.copy(glassIntensity = it) }
+                    ReferenceColorsRow(main = palette.background, palette = palette) { tone -> cfg = cfg.copy(backgroundColor = tone.toArgb()) }
                 }
-                Spacer(Modifier.height(12.dp))
-                // 2.5.1.8 卡片颜色: the writer's own card face colour, stored in the one global
-                // cardColor field — home cards, Moments and table rows all resolve it through
-                // themeCardSurfaceColor, and this preview card already wears it live. Not picked
-                // (null) keeps the base paper exactly as saved themes rendered before.
-                ThemeText(tr(R.string.user_theme_card_color), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.user_theme_card_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(8.dp))
-                val chosenCardHex = cfg.cardColor?.let { Color(it).toHexRgb() }
-                for ((rowIndex, rowColors) in FontColors.chunked(FONT_COLOR_ROW).withIndex()) {
-                    if (rowIndex > 0) Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for ((hex, color) in rowColors) {
-                            val isChosen = chosenCardHex?.equals(hex, ignoreCase = true) == true
+                // ---- 卡片组: 材质 / 卡片颜色 / 卡片浓度 ----
+                ThemeGroup(title = tr(R.string.user_theme_group_card), palette = palette) {
+                    ThemeText(tr(R.string.user_theme_card_material), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.user_theme_card_material_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    MaterialChips(
+                        material = when (palette.card.effectiveMaterial) {
+                            ThemeCardMaterial.SOLID -> "solid"
+                            ThemeCardMaterial.GLASS -> "glass"
+                            ThemeCardMaterial.TRANSPARENT -> "transparent"
+                        },
+                        palette = palette,
+                    ) { cfg = cfg.copy(cardMaterial = it, cardGlassIntensity = cfg.cardGlassIntensity ?: cfg.glassIntensity) }
+                    ThemeText(tr(R.string.user_theme_card_color), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.user_theme_card_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    val chosenCardHex = cfg.cardColor?.let { Color(it).toHexRgb() }
+                    ColorSwatchGrid(selectedHex = chosenCardHex, palette = palette) { argb -> cfg = cfg.copy(cardColor = argb) }
+                    CustomFontColor(
+                        currentColorHex = chosenCardHex ?: palette.paper.toHexRgb(),
+                        onColor = { hex -> cfg = cfg.copy(cardColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
+                    )
+                    if (cfg.cardColor != null) {
+                        TextButton(onClick = { cfg = cfg.copy(cardColor = null) }) { ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                    }
+                    // 2.5.6.7 卡片浓度: the card's own glass strength (was shared with the backdrop).
+                    val cardIntensity = cfg.cardGlassIntensity ?: cfg.glassIntensity
+                    LabeledSlider(
+                        label = tr(R.string.user_theme_glass_intensity, (cardIntensity * 100).toInt()),
+                        value = cardIntensity, palette = palette,
+                        glassOnly = palette.card.effectiveMaterial != ThemeCardMaterial.GLASS,
+                    ) { cfg = cfg.copy(cardGlassIntensity = it) }
+                    ReferenceColorsRow(main = cfg.cardColor?.let { Color(it) } ?: palette.paper, palette = palette) { tone -> cfg = cfg.copy(cardColor = tone.toArgb()) }
+                }
+                // ---- 菜单组 / 工具栏组 ----
+                ThemeGroup(title = tr(R.string.user_theme_group_menu), palette = palette) {
+                    SurfaceOverrideControls(
+                        colorTitle = tr(R.string.user_theme_menu_color),
+                        material = cfg.menuMaterial.ifBlank { palette.card.effectiveMaterial.name.lowercase() },
+                        color = cfg.menuColor ?: cfg.cardColor,
+                        fallbackColor = palette.paper,
+                        intensity = cfg.menuGlassIntensity ?: cfg.glassIntensity,
+                        palette = palette,
+                        onMaterial = { cfg = cfg.copy(menuMaterial = it, menuGlassIntensity = cfg.menuGlassIntensity ?: cfg.glassIntensity) },
+                        onColor = { cfg = cfg.copy(menuColor = it) },
+                        onResetColor = { cfg = cfg.copy(menuColor = null) },
+                        onIntensity = { cfg = cfg.copy(menuGlassIntensity = it) },
+                    )
+                }
+                ThemeGroup(title = tr(R.string.user_theme_group_toolbar), palette = palette) {
+                    SurfaceOverrideControls(
+                        colorTitle = tr(R.string.user_theme_toolbar_color),
+                        material = cfg.toolbarMaterial.ifBlank { palette.card.effectiveMaterial.name.lowercase() },
+                        color = cfg.toolbarColor ?: cfg.cardColor,
+                        fallbackColor = palette.paper,
+                        intensity = cfg.toolbarGlassIntensity ?: cfg.glassIntensity,
+                        palette = palette,
+                        onMaterial = { cfg = cfg.copy(toolbarMaterial = it, toolbarGlassIntensity = cfg.toolbarGlassIntensity ?: cfg.glassIntensity) },
+                        onColor = { cfg = cfg.copy(toolbarColor = it) },
+                        onResetColor = { cfg = cfg.copy(toolbarColor = null) },
+                        onIntensity = { cfg = cfg.copy(toolbarGlassIntensity = it) },
+                    )
+                }
+                // ---- 按钮组 ----
+                ThemeGroup(title = tr(R.string.user_theme_buttons), palette = palette) {
+                    ThemeText(tr(R.string.user_theme_buttons_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        UserTheme.PRESETS.forEach { c ->
                             Box(
-                                modifier = Modifier.size(36.dp).clip(CircleShape).background(color)
-                                    .border(if (isChosen) 2.dp else 1.dp, if (isChosen) palette.accentDark else palette.border, CircleShape)
-                                    .clickable { cfg = cfg.copy(cardColor = android.graphics.Color.parseColor(hex)) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (isChosen) {
-                                    Icon(
-                                        Icons.Default.Check, contentDescription = hex,
-                                        tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
+                                Modifier.size(36.dp).clip(CircleShape).background(Color(c))
+                                    .border(if (cfg.accent == c) 3.dp else 1.dp, if (cfg.accent == c) palette.ink else palette.border, CircleShape)
+                                    .clickable { cfg = cfg.copy(accent = c) },
+                            )
                         }
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-                CustomFontColor(
-                    currentColorHex = chosenCardHex ?: "#1F1E1D",
-                    onColor = { hex -> cfg = cfg.copy(cardColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
-                )
-                if (cfg.cardColor != null) {
-                    TextButton(onClick = { cfg = cfg.copy(cardColor = null) }) { ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                }
-                Spacer(Modifier.height(16.dp))
-                SurfaceOverrideControls(
-                    title = tr(R.string.user_theme_menu_surface),
-                    material = cfg.menuMaterial.ifBlank { palette.card.effectiveMaterial.name.lowercase() },
-                    color = cfg.menuColor ?: cfg.cardColor,
-                    intensity = cfg.menuGlassIntensity ?: cfg.glassIntensity,
-                    palette = palette,
-                    onMaterial = { cfg = cfg.copy(menuMaterial = it, menuGlassIntensity = cfg.menuGlassIntensity ?: cfg.glassIntensity) },
-                    onColor = { cfg = cfg.copy(menuColor = it) },
-                    onResetColor = { cfg = cfg.copy(menuColor = null) },
-                    onIntensity = { cfg = cfg.copy(menuGlassIntensity = it) },
-                )
-                Spacer(Modifier.height(16.dp))
-                SurfaceOverrideControls(
-                    title = tr(R.string.user_theme_toolbar_surface),
-                    material = cfg.toolbarMaterial.ifBlank { palette.card.effectiveMaterial.name.lowercase() },
-                    color = cfg.toolbarColor ?: cfg.cardColor,
-                    intensity = cfg.toolbarGlassIntensity ?: cfg.glassIntensity,
-                    palette = palette,
-                    onMaterial = { cfg = cfg.copy(toolbarMaterial = it, toolbarGlassIntensity = cfg.toolbarGlassIntensity ?: cfg.glassIntensity) },
-                    onColor = { cfg = cfg.copy(toolbarColor = it) },
-                    onResetColor = { cfg = cfg.copy(toolbarColor = null) },
-                    onIntensity = { cfg = cfg.copy(toolbarGlassIntensity = it) },
-                )
-                Spacer(Modifier.height(12.dp))
-                ThemeText(tr(R.string.user_theme_buttons), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.user_theme_buttons_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    UserTheme.PRESETS.forEach { c ->
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape).background(Color(c))
-                                .border(if (cfg.accent == c) 3.dp else 0.dp, palette.ink, CircleShape)
-                                .clickable { cfg = cfg.copy(accent = c) },
-                        )
+                    // Any colour: hue and lightness.
+                    val hsl = remember(cfg.accent) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(cfg.accent, it) } }
+                    LabeledSlider(label = tr(R.string.user_theme_hue), value = hsl[0], valueRange = 0f..360f, palette = palette) { h ->
+                        cfg = cfg.copy(accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, hsl[1].coerceAtLeast(.35f), hsl[2])))
                     }
-                }
-                // Any colour: hue and lightness.
-                val hsl = remember(cfg.accent) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(cfg.accent, it) } }
-                ThemeText(tr(R.string.user_theme_hue), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Slider(value = hsl[0], valueRange = 0f..360f, onValueChange = { h ->
-                    cfg = cfg.copy(accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, hsl[1].coerceAtLeast(.35f), hsl[2])))
-                })
-                ThemeText(tr(R.string.user_theme_lightness), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Slider(value = hsl[2], valueRange = .2f..0.75f, onValueChange = { l ->
-                    cfg = cfg.copy(accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1], l)))
-                })
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    LabeledSlider(label = tr(R.string.user_theme_lightness), value = hsl[2], valueRange = .2f..0.75f, palette = palette) { l ->
+                        cfg = cfg.copy(accent = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hsl[0], hsl[1], l)))
+                    }
+                    // 2.5.6.7: the three reference tones under the button colour are choices now,
+                    // not just a readout — tapping one makes it the button colour.
                     val set = UserTheme.buttonSet(Color(cfg.accent), CangxiaPalettes.options.firstOrNull { it.key == cfg.base } ?: CangxiaPalettes.options.first())
-                    listOf(set.accent, set.accentDark, set.accentSoft).forEach { Box(Modifier.size(width = 40.dp, height = 22.dp).clip(RoundedCornerShape(6.dp)).background(it)) }
-                    ThemeText("#%06X".format(Color(cfg.accent).toArgb() and 0xFFFFFF), fontSize = 12.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+                    ReferenceColorsRow(
+                        tones = listOf(set.accent, set.accentDark, set.accentSoft),
+                        main = Color(cfg.accent), palette = palette,
+                    ) { tone -> cfg = cfg.copy(accent = tone.toArgb()) }
                 }
-                Spacer(Modifier.height(16.dp))
-                // 2.4.9.8 自定义主题字体: 同一套字体列表，单独开一层全屏选择器（LazyColumn 不能嵌进滚动列）。
-                ThemeText(tr(R.string.user_theme_font), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.user_theme_font_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { fontPickerOpen = true }) { ThemeText(tr(R.string.user_theme_font_choose), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                    ThemeText(fontChoiceLabel(cfg.fontFamily), fontFamily = previewFontFamily, fontSize = 14.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                }
-                if (cfg.fontFamily.isNotBlank() && cfg.fontFamily != "default") {
-                    TextButton(onClick = { cfg = cfg.copy(fontFamily = "") }) { ThemeText(tr(R.string.user_theme_font_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                }
-                Spacer(Modifier.height(12.dp))
-                // 2.4.9.8 自定义主题字色: 笔记同款 21 色色板 + 自由取色；不选（null）= 跟随基础墨色。
-                ThemeText(tr(R.string.user_theme_text_color), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                ThemeText(tr(R.string.user_theme_text_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(8.dp))
-                val chosenHex = cfg.textColor?.let { Color(it).toHexRgb() }
-                for ((rowIndex, rowColors) in FontColors.chunked(FONT_COLOR_ROW).withIndex()) {
-                    if (rowIndex > 0) Spacer(Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for ((hex, color) in rowColors) {
-                            val isChosen = chosenHex?.equals(hex, ignoreCase = true) == true
-                            Box(
-                                modifier = Modifier.size(36.dp).clip(CircleShape).background(color)
-                                    .border(if (isChosen) 2.dp else 1.dp, if (isChosen) palette.accentDark else palette.border, CircleShape)
-                                    .clickable { cfg = cfg.copy(textColor = android.graphics.Color.parseColor(hex)) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (isChosen) {
-                                    Icon(
-                                        Icons.Default.Check, contentDescription = hex,
-                                        tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
+                // ---- 字体组: 字体 / 字色 / 描边 ----
+                ThemeGroup(title = tr(R.string.user_theme_font), palette = palette, last = true) {
+                    ThemeText(tr(R.string.user_theme_font_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { fontPickerOpen = true }) { ThemeText(tr(R.string.user_theme_font_choose), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                        ThemeText(fontChoiceLabel(cfg.fontFamily), fontFamily = previewFontFamily, fontSize = 14.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-                CustomFontColor(
-                    currentColorHex = chosenHex ?: "#1F1E1D",
-                    onColor = { hex -> cfg = cfg.copy(textColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
-                )
-                if (cfg.textColor != null) {
-                    TextButton(onClick = { cfg = cfg.copy(textColor = null) }) { ThemeText(tr(R.string.user_theme_text_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                }
-                Spacer(Modifier.height(16.dp))
-                // 2.5.1.5 描边颜色自选: 只在主题字体与实际底色对比不足时才画(自动黑/白随底色,或这里选的颜色);
-                // 不改字体颜色本身,也不进笔记内(笔记内仍是 2.5.1.4 自动翻色)。从没选过 = 自动。
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ThemeText(tr(R.string.user_theme_outline), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                    ThemeText(tr(R.string.user_theme_outline_toggle), modifier = Modifier.padding(end = 8.dp), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                    Switch(checked = cfg.outlineEnabled, onCheckedChange = { cfg = cfg.copy(outlineEnabled = it) })
-                }
-                ThemeText(tr(R.string.user_theme_outline_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                    val outlinePresets = listOf(
-                        0xFF1F1E1D.toInt(), 0xFFFFFFFF.toInt(), 0xFFD64541.toInt(), 0xFFD97757.toInt(),
-                        0xFFD9A13D.toInt(), 0xFF3F7D5C.toInt(), 0xFF587397.toInt(), 0xFF7B5EA7.toInt(),
+                    if (cfg.fontFamily.isNotBlank() && cfg.fontFamily != "default") {
+                        TextButton(onClick = { cfg = cfg.copy(fontFamily = "") }) { ThemeText(tr(R.string.user_theme_font_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                    }
+                    ThemeText(tr(R.string.user_theme_text_color), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    ThemeText(tr(R.string.user_theme_text_color_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    val chosenHex = cfg.textColor?.let { Color(it).toHexRgb() }
+                    ColorSwatchGrid(selectedHex = chosenHex, palette = palette) { argb -> cfg = cfg.copy(textColor = argb) }
+                    CustomFontColor(
+                        currentColorHex = chosenHex ?: palette.ink.toHexRgb(),
+                        onColor = { hex -> cfg = cfg.copy(textColor = runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
                     )
-                    outlinePresets.forEach { c ->
-                        val isChosen = cfg.outlineColor != null && (cfg.outlineColor!! and 0xFFFFFF) == (c and 0xFFFFFF)
-                        Box(
-                            Modifier.size(34.dp).clip(CircleShape).background(Color(c))
-                                .border(if (isChosen) 3.dp else 0.dp, palette.ink, CircleShape)
-                                .clickable { cfg = cfg.copy(outlineColor = c) },
+                    if (cfg.textColor != null) {
+                        TextButton(onClick = { cfg = cfg.copy(textColor = null) }) { ThemeText(tr(R.string.user_theme_text_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                    }
+                    // 2.5.1.5 描边颜色自选 + 2.5.6.7 实时预览: the sample under the switch (and
+                    // every preview page above) follows the switch immediately — on draws the
+                    // outline, off draws none — instead of waiting for a save.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(tr(R.string.user_theme_outline), fontSize = 13.sp, modifier = Modifier.weight(1f), backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                        ThemeText(tr(R.string.user_theme_outline_toggle), modifier = Modifier.padding(end = 8.dp), backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                        Switch(checked = cfg.outlineEnabled, onCheckedChange = { cfg = cfg.copy(outlineEnabled = it) })
+                    }
+                    ThemeText(tr(R.string.user_theme_outline_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+                    Box(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(previewGrounds.first())
+                            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        ThemeText(
+                            tr(R.string.user_theme_sample_title), color = palette.ink, fontFamily = previewFontFamily, fontSize = 16.sp,
+                            backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor,
+                            outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
                         )
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        val outlinePresets = listOf(
+                            0xFF1F1E1D.toInt(), 0xFFFFFFFF.toInt(), 0xFFD64541.toInt(), 0xFFD97757.toInt(),
+                            0xFFD9A13D.toInt(), 0xFF3F7D5C.toInt(), 0xFF587397.toInt(), 0xFF7B5EA7.toInt(),
+                        )
+                        outlinePresets.forEach { c ->
+                            val isChosen = cfg.outlineColor != null && (cfg.outlineColor!! and 0xFFFFFF) == (c and 0xFFFFFF)
+                            Box(
+                                Modifier.size(36.dp).clip(CircleShape).background(Color(c))
+                                    .border(if (isChosen) 3.dp else 1.dp, if (isChosen) palette.ink else palette.border, CircleShape)
+                                    .clickable { cfg = cfg.copy(outlineColor = c) },
+                            )
+                        }
+                    }
+                    val outlineHsl = remember(cfg.outlineColor) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(cfg.outlineColor ?: 0xFF1F1E1D.toInt(), it) } }
+                    LabeledSlider(label = tr(R.string.user_theme_hue), value = outlineHsl[0], valueRange = 0f..360f, palette = palette) { h ->
+                        cfg = cfg.copy(outlineColor = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, outlineHsl[1].coerceAtLeast(.35f), outlineHsl[2])))
+                    }
+                    LabeledSlider(label = tr(R.string.user_theme_lightness), value = outlineHsl[2], valueRange = .2f..0.75f, palette = palette) { l ->
+                        cfg = cfg.copy(outlineColor = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(outlineHsl[0], outlineHsl[1], l)))
+                    }
+                    if (cfg.outlineColor != null) {
+                        TextButton(onClick = { cfg = cfg.copy(outlineColor = null) }) { ThemeText(tr(R.string.user_theme_outline_auto), backgroundForOutline = surface, chosenOutline = palette.outlineColor) }
+                    }
+                    ReferenceColorsRow(main = cfg.textColor?.let { Color(it) } ?: palette.ink, palette = palette) { tone -> cfg = cfg.copy(textColor = tone.toArgb()) }
                 }
-                val outlineHsl = remember(cfg.outlineColor) { FloatArray(3).also { androidx.core.graphics.ColorUtils.colorToHSL(cfg.outlineColor ?: 0xFF1F1E1D.toInt(), it) } }
-                ThemeText(tr(R.string.user_theme_hue), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Slider(value = outlineHsl[0], valueRange = 0f..360f, onValueChange = { h ->
-                    cfg = cfg.copy(outlineColor = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(h, outlineHsl[1].coerceAtLeast(.35f), outlineHsl[2])))
-                })
-                ThemeText(tr(R.string.user_theme_lightness), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-                Slider(value = outlineHsl[2], valueRange = .2f..0.75f, onValueChange = { l ->
-                    cfg = cfg.copy(outlineColor = androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(outlineHsl[0], outlineHsl[1], l)))
-                })
-                if (cfg.outlineColor != null) {
-                    TextButton(onClick = { cfg = cfg.copy(outlineColor = null) }) { ThemeText(tr(R.string.user_theme_outline_auto), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor) }
-                }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
     // 2.4.9.8: 同笔记 / 开屏那套字体选择器，单独一层全屏 Dialog；选中即存进 cfg，选系统默认存 ""（跟随基础）。
     if (fontPickerOpen) {
         Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            Box(Modifier.fillMaxSize().background(surface)) {
                 FontPicker(
                     currentFamily = cfg.fontFamily.ifBlank { "default" },
                     onFamily = { key -> cfg = cfg.copy(fontFamily = if (key == "default") "" else key); fontPickerOpen = false },
@@ -455,49 +554,169 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
             }
         }
     }
-
 }
 
+/**
+ * 2.5.6.7: one control group — a title, then rows at one uniform 10dp spacing (the colour rows'
+ * spacing, so every row in the editor breathes the same), with a divider above every group but
+ * the first and roomier padding around the group so the panel no longer feels cramped.
+ */
+@Composable
+private fun ThemeGroup(
+    title: String,
+    palette: CangxiaPaletteOption,
+    first: Boolean = false,
+    last: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    if (!first) {
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(1.dp).background(palette.border.copy(alpha = .8f)))
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = if (first) 10.dp else 16.dp, bottom = if (last) 28.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemeText(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+        content()
+    }
+}
 
+/** A slider with its label kept tight above it; [glassOnly] explains a strength slider that the current material ignores. */
+@Composable
+private fun LabeledSlider(
+    label: String,
+    value: Float,
+    palette: CangxiaPaletteOption,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    glassOnly: Boolean = false,
+    onValueChange: (Float) -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    Column {
+        ThemeText(label, fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+        Slider(value = value, onValueChange = onValueChange, valueRange = valueRange, enabled = !glassOnly)
+        if (glassOnly) {
+            ThemeText(tr(R.string.user_theme_intensity_glass_only), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+        }
+    }
+}
+
+/** The shared 21-colour swatch grid (three rows of seven, 10dp between rows and swatches). */
+@Composable
+private fun ColorSwatchGrid(selectedHex: String?, palette: CangxiaPaletteOption, onPick: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        for (rowColors in FontColors.chunked(FONT_COLOR_ROW)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((hex, color) in rowColors) {
+                    val isChosen = selectedHex?.equals(hex, ignoreCase = true) == true
+                    Box(
+                        modifier = Modifier.size(36.dp).clip(CircleShape).background(color)
+                            .border(if (isChosen) 2.dp else 1.dp, if (isChosen) palette.accentDark else palette.border, CircleShape)
+                            .clickable { onPick(android.graphics.Color.parseColor(hex)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isChosen) {
+                            Icon(
+                                Icons.Default.Check, contentDescription = hex,
+                                tint = if (color.luminance() > 0.5f) Color(0xFF1F1E1D) else Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 实色 / 毛玻璃 / 透明 chips, shared by the card, menu and toolbar groups. */
+@Composable
+private fun MaterialChips(material: String, palette: CangxiaPaletteOption, onPick: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            "solid" to R.string.user_theme_card_solid,
+            "glass" to R.string.user_theme_card_glass,
+            "transparent" to R.string.user_theme_card_transparent,
+        ).forEach { (key, labelRes) ->
+            val selected = material == key
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onPick(key) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                ThemeText(
+                    tr(labelRes), fontSize = 13.sp,
+                    color = if (selected) palette.card.onAccent ?: palette.ink else MaterialTheme.colorScheme.onSurface,
+                    backgroundForOutline = if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant,
+                    chosenOutline = palette.outlineColor,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 2.5.6.7 参考色: three reference tones of a group's colour at the bottom of the group, each one
+ * tappable to become the group's colour, with the current colour's hex beside them (the layout
+ * the button group already had, now in every group and actually selectable).
+ */
+@Composable
+private fun ReferenceColorsRow(
+    main: Color,
+    palette: CangxiaPaletteOption,
+    tones: List<Color> = referenceTones(main, palette.paper, palette.isDark),
+    onPick: (Color) -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ThemeText(tr(R.string.user_theme_reference_colors), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            tones.forEach { tone ->
+                val isCurrent = (tone.toArgb() and 0xFFFFFF) == (main.toArgb() and 0xFFFFFF)
+                Box(
+                    Modifier.size(width = 52.dp, height = 28.dp).clip(RoundedCornerShape(8.dp)).background(tone)
+                        .border(if (isCurrent) 2.dp else 1.dp, if (isCurrent) palette.accentDark else palette.border, RoundedCornerShape(8.dp))
+                        .clickable { onPick(tone) },
+                )
+            }
+            ThemeText(main.toHexRgb(), fontSize = 12.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+        }
+    }
+}
+
+/** Menu / toolbar controls: material, its own colour (labelled 菜单颜色 / 工具栏颜色）, strength, reference tones. */
 @Composable
 private fun SurfaceOverrideControls(
-    title: String,
+    colorTitle: String,
     material: String,
     color: Int?,
+    fallbackColor: Color,
     intensity: Float,
-    palette: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption,
+    palette: CangxiaPaletteOption,
     onMaterial: (String) -> Unit,
     onColor: (Int) -> Unit,
     onResetColor: () -> Unit,
     onIntensity: (Float) -> Unit,
 ) {
-    ThemeText(title, style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("solid" to R.string.user_theme_card_solid, "glass" to R.string.user_theme_card_glass, "transparent" to R.string.user_theme_card_transparent).forEach { (key, label) ->
-            val selected = material == key
-            Box(Modifier.clip(RoundedCornerShape(10.dp)).background(if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { onMaterial(key) }.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                ThemeText(tr(label), fontSize = 12.sp, color = if (selected) palette.card.onAccent ?: palette.ink else MaterialTheme.colorScheme.onSurface,
-                    backgroundForOutline = if (selected) palette.accent else MaterialTheme.colorScheme.surfaceVariant, chosenOutline = palette.outlineColor)
-            }
-        }
-    }
-    ThemeText(tr(R.string.user_theme_card_color), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+    val surface = MaterialTheme.colorScheme.surface
+    ThemeText(tr(R.string.user_theme_card_material), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
+    MaterialChips(material = material, palette = palette, onPick = onMaterial)
+    ThemeText(colorTitle, fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor)
     val selectedHex = color?.let { Color(it).toHexRgb() }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FontColors.forEach { (hex, swatch) ->
-            val selected = selectedHex?.equals(hex, ignoreCase = true) == true
-            Box(Modifier.size(30.dp).clip(CircleShape).background(swatch)
-                .border(if (selected) 2.dp else 1.dp, if (selected) palette.accentDark else palette.border, CircleShape)
-                .clickable { onColor(android.graphics.Color.parseColor(hex)) })
-        }
-    }
-    CustomFontColor(currentColorHex = selectedHex ?: "#1F1E1D", onColor = { hex ->
+    ColorSwatchGrid(selectedHex = selectedHex, palette = palette, onPick = onColor)
+    CustomFontColor(currentColorHex = selectedHex ?: fallbackColor.toHexRgb(), onColor = { hex ->
         runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()?.let(onColor)
     })
     if (color != null) TextButton(onClick = onResetColor) {
-        ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
+        ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor)
     }
-    ThemeText(tr(R.string.user_theme_glass_intensity, (intensity * 100).toInt()), fontSize = 13.sp, backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = palette.outlineColor)
-    Slider(value = intensity, onValueChange = onIntensity, valueRange = 0f..1f)
+    LabeledSlider(
+        label = tr(R.string.user_theme_glass_intensity, (intensity * 100).toInt()),
+        value = intensity, palette = palette,
+        glassOnly = material != "glass",
+        onValueChange = onIntensity,
+    )
+    ReferenceColorsRow(main = color?.let { Color(it) } ?: fallbackColor, palette = palette) { tone -> onColor(tone.toArgb()) }
 }

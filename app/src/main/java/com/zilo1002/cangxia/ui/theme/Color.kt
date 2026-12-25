@@ -55,6 +55,9 @@ data class CangxiaPaletteOption(
      *  null = the base paper. Consumed only through [themeCardSurfaceColor], so home cards,
      *  Moments, table rows and the editor preview all share the one field. */
     val cardColor: Color? = null,
+    /** 2.5.6.7 自定义主题卡片浓度: the card fill's own glass strength; null = follow [glassIntensity]
+     *  (the pre-2.5.6.7 behaviour, so saved themes render exactly as before until the slider moves). */
+    val cardGlassIntensity: Float? = null,
     /** Optional custom-theme menu styling; null values inherit the legacy card surface. */
     val menuSurface: ThemeSurfaceOverride? = null,
     /** Optional custom-theme toolbar styling; null values inherit the legacy card surface. */
@@ -456,11 +459,12 @@ fun iconOutlineColor(foreground: Color, background: Color, chosen: Color? = null
 fun iconNeedsOutline(foreground: Color, background: Color): Boolean = iconOutlineColor(foreground, background) != null
 
 /**
- * 2.5.1.5 毛玻璃浓度 (0..1, coerced): how translucent a GLASS card's fill is. Weak concentration
- * stays fairly present (.30); strong concentration approaches the backdrop (.75) — always leaving
- * some paper tone so lettering keeps a ground on busy pictures.
+ * 2.5.1.5 毛玻璃浓度 (0..1, coerced): how translucent a GLASS surface's fill is.
+ * 2.5.6.7: the range is widened (.12–.95, midpoint unchanged) — the old .30–.75 span made the
+ * menu/toolbar/card strength sliders barely visible, especially over a ground close to the fill.
+ * Even at full strength a little backdrop shows through, so the glass read never turns solid.
  */
-fun glassFillAlpha(intensity: Float): Float = .30f + .45f * intensity.coerceIn(0f, 1f)
+fun glassFillAlpha(intensity: Float): Float = .12f + .83f * intensity.coerceIn(0f, 1f)
 
 /** 2.5.1.5: backdrop blur radius in dp for [enabled] at [intensity] (0 when off). Real blur needs
  *  API 31+ (see Modifier.themeGlassBlur); below that the frosted wash in themeBackdrop is the
@@ -491,7 +495,10 @@ data class SharedThemeSurfaceStyle(
 fun sharedThemeSurfaceStyle(palette: CangxiaPaletteOption, override: ThemeSurfaceOverride? = null): SharedThemeSurfaceStyle {
     val material = override?.material ?: palette.card.effectiveMaterial
     val face = override?.color ?: palette.cardColor ?: palette.paper
-    val intensity = (override?.intensity ?: palette.glassIntensity).coerceIn(0f, 1f)
+    // 2.5.6.7: the card (no override) has its own strength; menu/toolbar overrides keep theirs
+    // and never inherit the card's — each surface's slider moves only its own surface.
+    val intensity = (if (override == null) palette.cardGlassIntensity else override.intensity)
+        ?.coerceIn(0f, 1f) ?: palette.glassIntensity.coerceIn(0f, 1f)
     val color = when (material) {
         ThemeCardMaterial.GLASS -> face.copy(alpha = glassFillAlpha(intensity))
         ThemeCardMaterial.TRANSPARENT -> Color.Transparent

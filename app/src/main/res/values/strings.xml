@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">Backed up to the folder</string>
     <string name="backup_auto">Auto-backup to a folder</string>
     <string name="backup_auto_hint">Once a week, when you open Cangxia, a backup is written to the folder you chose. Only the latest 5 automatic backups are kept.</string>
-    <string name="backup_contents_hint">A backup holds all letters, attachments, version history and downloaded global themes in one zip file.</string>
+    <string name="backup_contents_hint">A backup holds all letters, attachments, version history, downloaded global themes, your avatar and signature in one zip file.</string>
     <string name="backup_err_attachment">Invalid attachment information in the backup</string>
     <string name="backup_err_attachment_kind">The backup contains an unsupported attachment type</string>
     <string name="backup_err_duplicate_entry">The backup has duplicate file entries</string>
@@ -1541,6 +1541,20 @@
     <string name="moments_dynamic_background">Play cover video automatically</string>
     <string name="user_theme_menu_surface">Menu surface</string>
     <string name="user_theme_toolbar_surface">Toolbar surface</string>
+    <string name="user_theme_group_background">Background</string>
+    <string name="user_theme_group_card">Card</string>
+    <string name="user_theme_group_menu">Menu</string>
+    <string name="user_theme_group_toolbar">Toolbar</string>
+    <string name="user_theme_background_color">Background colour</string>
+    <string name="user_theme_background_color_hint">The colour showing wherever no background picture covers it; a picture is laid over it at the transparency above. Not set = follow the base theme.</string>
+    <string name="user_theme_background_follow_base">Follow base background</string>
+    <string name="user_theme_menu_color">Menu colour</string>
+    <string name="user_theme_toolbar_color">Toolbar colour</string>
+    <string name="user_theme_reference_colors">Reference colours — tap to use</string>
+    <string name="user_theme_intensity_glass_only">Strength only affects the frosted-glass material; on solid or transparent it changes nothing.</string>
+    <string name="user_theme_preview_home">Home preview</string>
+    <string name="user_theme_preview_menu">Menu preview</string>
+    <string name="user_theme_preview_toolbar">Toolbar preview</string>
     <string name="moments_play_audio">Play sound</string>
     <string name="moments_mute_audio">Mute</string>
     <string name="moments_no_audio">No audio track</string>

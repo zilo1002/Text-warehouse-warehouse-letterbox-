@@ -727,10 +727,10 @@ class SplashAndThemeSettingsTest {
     @Test
     fun glassStrengthAndCardMaterialsMapToFillBlurAndWash() {
         // Concentration 0..1 (coerced): glass-card fill alpha, backdrop blur radius and frosted wash.
-        assertEquals(.30f, glassFillAlpha(0f), .001f)
-        assertEquals(.75f, glassFillAlpha(1f), .001f)
-        assertEquals(.75f, glassFillAlpha(9f), .001f)
-        assertEquals(.30f, glassFillAlpha(-1f), .001f)
+        assertEquals(.12f, glassFillAlpha(0f), .001f)
+        assertEquals(.95f, glassFillAlpha(1f), .001f)
+        assertEquals(.95f, glassFillAlpha(9f), .001f)
+        assertEquals(.12f, glassFillAlpha(-1f), .001f)
         assertEquals(0f, glassBlurRadiusDp(false, 1f), .001f)
         assertEquals(2f, glassBlurRadiusDp(true, 0f), .001f)
         assertEquals(18f, glassBlurRadiusDp(true, 1f), .001f)
@@ -741,7 +741,7 @@ class SplashAndThemeSettingsTest {
         val base = UserTheme.palette(UserThemeConfig(base = "warm"))
         assertEquals(base.paper, themeCardSurfaceColor(base.copy(card = base.card.copy(material = ThemeCardMaterial.SOLID))))
         val glass = themeCardSurfaceColor(base.copy(glassIntensity = 1f, card = base.card.copy(material = ThemeCardMaterial.GLASS)))
-        assertEquals(.75f, glass.alpha, .001f)
+        assertEquals(.95f, glass.alpha, .001f)
         assertEquals(Color.Transparent, themeCardSurfaceColor(base.copy(card = base.card.copy(material = ThemeCardMaterial.TRANSPARENT))))
     }
 
@@ -901,7 +901,7 @@ class SplashAndThemeSettingsTest {
         assertEquals(solid.paper, themeCardSurfaceColor(solid))
         val glass = UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "glass", glassIntensity = 1f))
         assertEquals(ThemeCardMaterial.GLASS, glass.card.material)
-        assertEquals(.75f, themeCardSurfaceColor(glass).alpha, .001f)
+        assertEquals(.95f, themeCardSurfaceColor(glass).alpha, .001f)
         val clear = UserTheme.palette(UserThemeConfig(base = "warm", cardMaterial = "transparent"))
         assertEquals(ThemeCardMaterial.TRANSPARENT, clear.card.material)
         assertEquals(Color.Transparent, themeCardSurfaceColor(clear))

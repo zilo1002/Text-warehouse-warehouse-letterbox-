@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">フォルダにバックアップしました</string>
     <string name="backup_auto">フォルダへ自動バックアップ</string>
     <string name="backup_auto_hint">週に 1 回、Cangxia を開いたときに選んだフォルダへ自動でバックアップします。自動バックアップは最新の 5 件だけを残します。</string>
-    <string name="backup_contents_hint">バックアップにはすべての記録・添付ファイル・履歴とダウンロード済みの全体テーマが含まれ、1 つの zip ファイルとして保存されます。</string>
+    <string name="backup_contents_hint">バックアップにはすべての記録・添付ファイル・履歴、ダウンロード済みの全体テーマ、アイコンと署名が含まれ、1 つの zip ファイルとして保存されます。</string>
     <string name="backup_err_attachment">バックアップ内の添付ファイル情報が正しくありません</string>
     <string name="backup_err_attachment_kind">バックアップに対応していない種類の添付ファイルがあります</string>
     <string name="backup_err_duplicate_entry">バックアップに重複したファイルがあります</string>
@@ -1522,6 +1522,20 @@
     <string name="moments_dynamic_background">カバー動画を自動再生</string>
     <string name="user_theme_menu_surface">メニューの背景</string>
     <string name="user_theme_toolbar_surface">ツールバーの背景</string>
+    <string name="user_theme_group_background">背景</string>
+    <string name="user_theme_group_card">カード</string>
+    <string name="user_theme_group_menu">メニュー</string>
+    <string name="user_theme_group_toolbar">ツールバー</string>
+    <string name="user_theme_background_color">背景色</string>
+    <string name="user_theme_background_color_hint">背景画像に覆われていない部分の色です。画像は上の透明度でこの色の上に重なります。未設定 = 基本テーマに従います。</string>
+    <string name="user_theme_background_follow_base">基本の背景に従う</string>
+    <string name="user_theme_menu_color">メニューの色</string>
+    <string name="user_theme_toolbar_color">ツールバーの色</string>
+    <string name="user_theme_reference_colors">参考色（タップで使用）</string>
+    <string name="user_theme_intensity_glass_only">濃度はすりガラス素材のときだけ効きます。単色・透明では色は変わりません。</string>
+    <string name="user_theme_preview_home">ホームプレビュー</string>
+    <string name="user_theme_preview_menu">メニュープレビュー</string>
+    <string name="user_theme_preview_toolbar">ツールバープレビュー</string>
     <string name="moments_play_audio">音声を再生</string>
     <string name="moments_mute_audio">ミュート</string>
     <string name="moments_no_audio">音声トラックなし</string>

@@ -202,6 +202,24 @@ object BackupManager {
                             .put("activeSavedId", UserTheme.activeSavedId ?: ""))
                     }
                 }
+                // 2.5.6.7: the writer's avatar and signature travel with the local backup too —
+                // they live only in preferences + a media file, so without this a restore on a
+                // new phone brought back every letter but lost who wrote them. Older versions
+                // ignore the extra key/entry.
+                run {
+                    val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+                    val signature = prefs.getString("author_signature", "") ?: ""
+                    val avatarName = prefs.getString("profile_avatar_media", null)?.takeIf { it.isNotBlank() }
+                    val avatarFile = avatarName?.let { MediaFiles.file(context, it.substringAfterLast('/')) }
+                    var avatarEntry = ""
+                    if (avatarName != null && avatarFile?.isFile == true) {
+                        avatarEntry = "profile/${avatarName.substringAfterLast('/')}"
+                        zip.putNextEntry(ZipEntry(avatarEntry))
+                        avatarFile.inputStream().use { it.copyTo(zip) }
+                        zip.closeEntry()
+                    }
+                    manifest.put("profile", JSONObject().put("signature", signature).put("avatarEntry", avatarEntry))
+                }
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -237,6 +255,7 @@ object BackupManager {
         val fontFiles = mutableMapOf<String, File>()
         val themeFiles = mutableMapOf<String, File>()
         val userThemeFiles = mutableMapOf<String, File>()
+        val profileFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
         val installedPaths = mutableMapOf<String, String>()
         fun installMediaOrNull(entryName: String, originalName: String): String? {
@@ -277,6 +296,10 @@ object BackupManager {
                             val out = File(tempDir, UUID.randomUUID().toString())
                             out.outputStream().use { zip.copyTo(it) }
                             userThemeFiles[name] = out
+                        } else if (!entry.isDirectory && name.matches(PROFILE_ENTRY)) {
+                            val out = File(tempDir, UUID.randomUUID().toString())
+                            out.outputStream().use { zip.copyTo(it) }
+                            profileFiles[name] = out
                         }
                         zip.closeEntry()
                         entry = zip.nextEntry
@@ -425,6 +448,37 @@ object BackupManager {
                     userThemeFiles[entry]?.takeIf { it.isFile }?.readBytes()
                 }
             }
+            // 2.5.6.7: avatar + signature come back with the backup (best effort, like themes).
+            // A backup that carries a profile replaces both — including clearing them when the
+            // backed-up profile had none; older backups without the key leave the current
+            // avatar and signature untouched.
+            runCatching {
+                val profile = manifest.optJSONObject("profile")
+                if (profile != null) {
+                    val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+                    val oldAvatar = prefs.getString("profile_avatar_media", null)
+                    val entry = profile.optString("avatarEntry")
+                    var newAvatar: String? = null
+                    var avatarResolved = entry.isBlank()
+                    if (entry.isNotBlank()) {
+                        profileFiles[entry]?.takeIf { it.isFile }?.let { temp ->
+                            val ext = entry.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
+                            val stored = "profile_avatar_${UUID.randomUUID()}" + if (ext.isNotBlank()) ".$ext" else ""
+                            temp.copyTo(MediaFiles.file(context, stored), overwrite = false)
+                            newAvatar = stored
+                            avatarResolved = true
+                        }
+                    }
+                    val edit = prefs.edit().putString("author_signature", profile.optString("signature").take(24))
+                    if (avatarResolved) {
+                        if (newAvatar != null) edit.putString("profile_avatar_media", newAvatar) else edit.remove("profile_avatar_media")
+                    }
+                    edit.apply()
+                    if (avatarResolved && !oldAvatar.isNullOrBlank() && oldAvatar != newAvatar) {
+                        runCatching { MediaFiles.delete(context, oldAvatar.substringAfterLast('/')) }
+                    }
+                }
+            }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.
@@ -570,6 +624,14 @@ object BackupManager {
             val entry = currentUserTheme.optString("imageEntry")
             require(entry.isBlank() || (entry.matches(USER_THEME_ENTRY) && entry in entries)) { tr(R.string.backup_err_user_theme_pack) }
         }
+        // 2.5.6.7: an older backup has no profile key and validates exactly as before; when
+        // present, the signature must be sane and the avatar entry really in the archive.
+        val profile = manifest.optJSONObject("profile")
+        if (profile != null) {
+            require(profile.optString("signature").length <= 200) { tr(R.string.backup_err_note_format) }
+            val entry = profile.optString("avatarEntry")
+            require(entry.isBlank() || (entry.matches(PROFILE_ENTRY) && entry in entries)) { tr(R.string.backup_err_media_missing) }
+        }
         return manifest
     }
 
@@ -602,6 +664,7 @@ object BackupManager {
     private val USER_FONT_ENTRY = Regex("fonts/[A-Za-z0-9_.-]{1,180}")
     private val GLOBAL_THEME_ENTRY = Regex("global_themes/[A-Za-z0-9_.-]{1,180}")
     private val USER_THEME_ENTRY = Regex("user_theme_media/[A-Za-z0-9_.-]{1,180}")
+    private val PROFILE_ENTRY = Regex("profile/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "gif", "sticker")
 

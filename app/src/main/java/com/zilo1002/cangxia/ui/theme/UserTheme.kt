@@ -58,6 +58,12 @@ data class UserThemeConfig(
     /** 2.5.1.8: 卡片颜色 (ARGB) chosen for this theme; null (absent) = follow the base paper.
      *  Only written when actually picked, so old archives keep rendering exactly as before. */
     val cardColor: Int? = null,
+    /** 2.5.6.7: 背景颜色 (ARGB) chosen for this theme; null (absent) = follow the base background.
+     *  The background picture is laid over it at [transparency], exactly as over the base colour. */
+    val backgroundColor: Int? = null,
+    /** 2.5.6.7: 卡片浓度 — the card fill's own glass strength; null (absent) = follow
+     *  [glassIntensity], so themes saved before the card got its own slider render unchanged. */
+    val cardGlassIntensity: Float? = null,
     /** 2.5.2.1: menu and editor toolbar overrides are independent from cards and each other. */
     val menuMaterial: String = "",
     val menuColor: Int? = null,
@@ -72,6 +78,8 @@ data class UserThemeConfig(
         .apply { if (outlineColor != null) put("outlineColor", outlineColor) }
         .put("outlineEnabled", outlineEnabled)
         .apply { if (cardColor != null) put("cardColor", cardColor) }
+        .apply { if (backgroundColor != null) put("backgroundColor", backgroundColor) }
+        .apply { if (cardGlassIntensity != null) put("cardGlassIntensity", cardGlassIntensity.toDouble()) }
         .put("menuMaterial", menuMaterial).put("toolbarMaterial", toolbarMaterial)
         .apply { if (menuColor != null) put("menuColor", menuColor) }
         .apply { if (toolbarColor != null) put("toolbarColor", toolbarColor) }
@@ -102,6 +110,8 @@ data class UserThemeConfig(
                 outlineColor = if (!o.has("outlineColor") || o.isNull("outlineColor")) null else o.optInt("outlineColor"),
                 outlineEnabled = o.optBoolean("outlineEnabled", true),
                 cardColor = if (!o.has("cardColor") || o.isNull("cardColor")) null else o.optInt("cardColor"),
+                backgroundColor = if (!o.has("backgroundColor") || o.isNull("backgroundColor")) null else o.optInt("backgroundColor"),
+                cardGlassIntensity = if (!o.has("cardGlassIntensity") || o.isNull("cardGlassIntensity")) null else o.optDouble("cardGlassIntensity", .5).toFloat().coerceIn(0f, 1f),
                 menuMaterial = o.optString("menuMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
                 menuColor = if (!o.has("menuColor") || o.isNull("menuColor")) null else o.optInt("menuColor"),
                 menuGlassIntensity = if (!o.has("menuGlassIntensity") || o.isNull("menuGlassIntensity")) null else o.optDouble("menuGlassIntensity", .5).toFloat().coerceIn(0f, 1f),
@@ -180,6 +190,22 @@ fun withoutSavedTheme(existing: List<SavedUserTheme>, id: String): List<SavedUse
 
 /** The group of button colours made from one colour. */
 data class ButtonColorSet(val accent: Color, val accentDark: Color, val accentSoft: Color, val onAccent: Color)
+
+/**
+ * 2.5.6.7 参考色: the three reference tones shown under every custom-theme colour group —
+ * the colour itself, a deeper tone (mixed toward black) and a softer tone (mixed toward the
+ * theme paper) — the same derivation the button group has always shown. Every tone is a real
+ * choice: tapping one sets that group's colour to it.
+ */
+fun referenceTones(main: Color, paper: Color, isDark: Boolean = false): List<Color> {
+    fun mix(a: Color, b: Color, t: Float) = Color(a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t, 1f)
+    val solid = main.copy(alpha = 1f)
+    return listOf(
+        solid,
+        if (isDark) mix(solid, Color.White, .18f) else mix(solid, Color.Black, .35f),
+        mix(paper.copy(alpha = 1f), solid, if (isDark) .32f else .28f),
+    )
+}
 
 object UserTheme {
     const val KEY = "user"
@@ -293,6 +319,7 @@ object UserTheme {
         val material = explicitMaterial ?: base.card.effectiveMaterial
         return base.copy(
             key = KEY, nameRes = R.string.palette_user,
+            background = cfg.backgroundColor?.let { Color(it) } ?: base.background,
             ink = chosenInk ?: base.ink,
             themeFontKey = cfg.fontFamily.takeIf { it.isNotBlank() && it != "default" } ?: "",
             themeTextColor = chosenInk,
@@ -301,6 +328,7 @@ object UserTheme {
             outlineColor = cfg.outlineColor?.let { Color(it) },
             outlineEnabled = cfg.outlineEnabled,
             cardColor = cfg.cardColor?.let { Color(it) },
+            cardGlassIntensity = cfg.cardGlassIntensity?.coerceIn(0f, 1f),
             menuSurface = ThemeSurfaceOverride(
                 material = cfg.menuMaterial.takeIf { it.isNotBlank() }?.let { ThemeCardMaterial.valueOf(it.uppercase()) },
                 color = cfg.menuColor?.let { Color(it) }, intensity = cfg.menuGlassIntensity,

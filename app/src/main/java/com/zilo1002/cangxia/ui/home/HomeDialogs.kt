@@ -221,7 +221,7 @@ internal fun SettingsDialog(
                     ThemeText(tr(R.string.palette_group_custom), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
                     Spacer(Modifier.height(4.dp))
                     // 2.2.9 自定义主题: the writer's own theme first (choose it, or open its editor).
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         val user = CangxiaPalettes.userPalette
                         RadioButton(selected = selectedPalette == com.zilo1002.cangxia.ui.theme.UserTheme.KEY, enabled = user != null,
                             onClick = {
@@ -237,7 +237,7 @@ internal fun SettingsDialog(
                     // 2.5.5.7: 选择器里也能直接「另存」当前「我的主题」整套存成独立副本（自定义主题N），
                     // 不用进编辑器去找按钮；存下后副本立刻出现在下面的列表里，点圆圈即可选用。
                     // 2.5.5.8: 另存按钮单独一行、提示小字在它下面，不再和按钮挤在同一行。
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         if (UserTheme.config != null) {
                             androidx.compose.material3.TextButton(onClick = {
                                 val created = UserTheme.saveAs(context, UserTheme.config!!)
@@ -253,7 +253,7 @@ internal fun SettingsDialog(
                     UserTheme.savedThemes.forEach { saved ->
                         var rowMenu by remember(saved.id) { mutableStateOf(false) }
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onApplySavedTheme(saved.id) }.padding(vertical = 2.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { onApplySavedTheme(saved.id) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val isActive = selectedPalette == UserTheme.KEY && UserTheme.activeSavedId == saved.id
@@ -364,7 +364,7 @@ internal fun SettingsDialog(
                     val tf = com.zilo1002.cangxia.util.NoteTimeFormat
                     com.zilo1002.cangxia.util.NoteDateStyle.entries.forEach { st ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { tf.set(timeContext, newStyle = st) }.padding(vertical = 2.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { tf.set(timeContext, newStyle = st) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             RadioButton(selected = tf.style == st, onClick = { tf.set(timeContext, newStyle = st) })
@@ -497,7 +497,7 @@ private fun PaletteChoiceGroup(
     val context = androidx.compose.ui.platform.LocalContext.current
     val downloadedKeys = CangxiaPalettes.downloadedGlobalThemes
     ThemeText(tr(titleRes), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(6.dp))
     palettes.chunked(2).forEach { pair ->
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pair.forEach { palette ->
@@ -544,7 +544,6 @@ private fun PaletteChoiceGroup(
             }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.height(2.dp))
     }
 }
 
@@ -695,7 +694,7 @@ internal fun ExportBackupDialog(
                             Row(
                                 Modifier.fillMaxWidth().clickable {
                                     selected = if (checked) selected - note.id else selected + note.id
-                                }.padding(vertical = 4.dp),
+                                }.padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(checked = checked, onCheckedChange = { on ->
@@ -808,7 +807,7 @@ internal fun BatchTagsDialog(existingTags: List<String>, onDismiss: () -> Unit, 
         title = { ThemeText(tr(R.string.bulk_add_tags), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { Column(Modifier.fillMaxWidth()) {
             OutlinedTextField(value = input, onValueChange = { input = it }, label = { ThemeText(tr(R.string.m2_tag_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) }, modifier = Modifier.fillMaxWidth())
-            LazyColumn(Modifier.heightIn(max = 280.dp)) { items(options) { tag -> Row(Modifier.fillMaxWidth().clickable { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = tag in selected, onCheckedChange = { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }); ThemeText("#$tag", backgroundForOutline = MaterialTheme.colorScheme.surface) } } }
+            LazyColumn(Modifier.heightIn(max = 280.dp)) { items(options) { tag -> Row(Modifier.fillMaxWidth().clickable { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = tag in selected, onCheckedChange = { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }); ThemeText("#$tag", backgroundForOutline = MaterialTheme.colorScheme.surface) } } }
         } },
         confirmButton = { TextButton(onClick = { onApply(selected.toList()) }, enabled = selected.isNotEmpty()) { ThemeText(tr(R.string.save), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },

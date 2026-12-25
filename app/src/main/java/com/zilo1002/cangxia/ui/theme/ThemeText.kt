@@ -139,6 +139,10 @@ fun ThemeText(
     backgroundForOutline: Color? = null,
     backgroundsForOutline: List<Color> = emptyList(),
     chosenOutline: Color? = null,
+    // 2.5.6.7: the custom-theme editor previews an unsaved config — its outline switch must
+    // show live (on = outline visible, off = none) instead of following the saved theme.
+    outlineEnabledOverride: Boolean? = null,
+    forceOutline: Boolean = false,
 ) {
     ThemeTextCore(
         text = AnnotatedString(text),
@@ -146,7 +150,7 @@ fun ThemeText(
         fontFamily = fontFamily, fontStyle = fontStyle, letterSpacing = letterSpacing,
         textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
         overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
-        style = style, backgroundForOutline = backgroundForOutline, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline,
+        style = style, backgroundForOutline = backgroundForOutline, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline, outlineEnabledOverride = outlineEnabledOverride, forceOutline = forceOutline,
     )
 }
 
@@ -171,6 +175,10 @@ fun ThemeText(
     backgroundForOutline: Color? = null,
     backgroundsForOutline: List<Color> = emptyList(),
     chosenOutline: Color? = null,
+    // 2.5.6.7: the custom-theme editor previews an unsaved config — its outline switch must
+    // show live (on = outline visible, off = none) instead of following the saved theme.
+    outlineEnabledOverride: Boolean? = null,
+    forceOutline: Boolean = false,
 ) {
     ThemeTextCore(
         text = text,
@@ -178,7 +186,7 @@ fun ThemeText(
         fontFamily = fontFamily, fontStyle = fontStyle, letterSpacing = letterSpacing,
         textDecoration = textDecoration, textAlign = textAlign, lineHeight = lineHeight,
         overflow = overflow, softWrap = softWrap, maxLines = maxLines, minLines = minLines,
-        style = style, backgroundForOutline = backgroundForOutline, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline,
+        style = style, backgroundForOutline = backgroundForOutline, backgroundsForOutline = backgroundsForOutline, chosenOutline = chosenOutline, outlineEnabledOverride = outlineEnabledOverride, forceOutline = forceOutline,
     )
 }
 
@@ -203,6 +211,8 @@ private fun ThemeTextCore(
     backgroundForOutline: Color?,
     backgroundsForOutline: List<Color>,
     chosenOutline: Color?,
+    outlineEnabledOverride: Boolean?,
+    forceOutline: Boolean,
 ) {
     // The fill colour this text would wear on its own: explicit colour, else the style's, else
     // the ambient LocalContentColor (2.5.1.6 — many Material texts rely on that ambient colour,
@@ -217,9 +227,15 @@ private fun ThemeTextCore(
     // 2.5.1.6: several actual grounds can sit under one line of text (picture extremes over a
     // backdrop, a card fill over each of them) — an outline is drawn when ANY ground fails.
     val grounds = listOfNotNull(backgroundForOutline) + backgroundsForOutline
-    val outline = if (CangxiaPalettes.current.outlineEnabled && grounds.isNotEmpty()) {
+    val outlineEnabled = outlineEnabledOverride ?: CangxiaPalettes.current.outlineEnabled
+    val outline = if (!outlineEnabled || grounds.isEmpty()) null else {
         themeTextOutlineColorMulti(fillColor, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor)
-    } else null
+            // 2.5.6.7 forceOutline (editor preview only): the switch being on must be visible
+            // even when the ink already reads fine — automatic dark/light by the first ground.
+            ?: if (forceOutline) (chosenOutline ?: CangxiaPalettes.current.outlineColor)?.copy(alpha = 1f)
+                ?: if (contrastRatio(Color(0xFF1F1E1D), grounds.first().copy(alpha = 1f)) >= contrastRatio(Color(0xFFFBFAF6), grounds.first().copy(alpha = 1f))) Color(0xFF1F1E1D) else Color(0xFFFBFAF6)
+            else null
+    }
     if (outline == null) {
         Text(
             text = text, modifier = modifier, color = color, fontSize = fontSize,

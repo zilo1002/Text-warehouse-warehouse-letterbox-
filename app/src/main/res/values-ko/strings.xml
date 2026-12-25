@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">폴더에 백업했습니다</string>
     <string name="backup_auto">폴더에 자동 백업</string>
     <string name="backup_auto_hint">일주일에 한 번 Cangxia를 열 때 선택한 폴더에 자동 백업합니다. 자동 백업은 최근 5개만 보관합니다.</string>
-    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전과 다운로드한 전체 테마가 하나의 zip 파일로 들어 있습니다.</string>
+    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전, 다운로드한 전체 테마, 프로필 사진과 서명이 하나의 zip 파일로 들어 있습니다.</string>
     <string name="backup_err_attachment">백업의 첨부 파일 정보가 올바르지 않습니다</string>
     <string name="backup_err_attachment_kind">백업에 지원하지 않는 첨부 파일 형식이 있습니다</string>
     <string name="backup_err_duplicate_entry">백업에 중복된 파일 항목이 있습니다</string>
@@ -1522,6 +1522,20 @@
     <string name="moments_dynamic_background">커버 동영상 자동 재생</string>
     <string name="user_theme_menu_surface">메뉴 표면</string>
     <string name="user_theme_toolbar_surface">도구 모음 표면</string>
+    <string name="user_theme_group_background">배경</string>
+    <string name="user_theme_group_card">카드</string>
+    <string name="user_theme_group_menu">메뉴</string>
+    <string name="user_theme_group_toolbar">도구 모음</string>
+    <string name="user_theme_background_color">배경 색상</string>
+    <string name="user_theme_background_color_hint">배경 사진에 가려지지 않은 부분의 색입니다. 사진은 위 투명도로 이 색 위에 겹쳐집니다. 선택 안 함 = 기본 테마를 따릅니다.</string>
+    <string name="user_theme_background_follow_base">기본 배경 따르기</string>
+    <string name="user_theme_menu_color">메뉴 색상</string>
+    <string name="user_theme_toolbar_color">도구 모음 색상</string>
+    <string name="user_theme_reference_colors">참고 색상(눌러서 사용)</string>
+    <string name="user_theme_intensity_glass_only">농도는 반투명 유리 재질에서만 적용됩니다. 단색·투명에서는 색이 바뀌지 않습니다.</string>
+    <string name="user_theme_preview_home">홈 미리보기</string>
+    <string name="user_theme_preview_menu">메뉴 미리보기</string>
+    <string name="user_theme_preview_toolbar">도구 모음 미리보기</string>
     <string name="moments_play_audio">소리 재생</string>
     <string name="moments_mute_audio">음소거</string>
     <string name="moments_no_audio">오디오 트랙 없음</string>

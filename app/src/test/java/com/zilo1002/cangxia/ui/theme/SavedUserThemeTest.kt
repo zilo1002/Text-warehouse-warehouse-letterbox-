@@ -30,6 +30,8 @@ class SavedUserThemeTest {
         outlineColor = 0xFF123456.toInt(),
         outlineEnabled = false,
         cardColor = 0xFF203040.toInt(),
+        backgroundColor = 0xFFDEBC89.toInt(),
+        cardGlassIntensity = .65f,
         menuMaterial = "solid",
         menuColor = 0xFF405060.toInt(),
         menuGlassIntensity = .3f,
@@ -140,5 +142,17 @@ class SavedUserThemeTest {
         assertEquals("自定义主题9", json.optString("name"))
         assertEquals(fullConfig(), UserThemeConfig.parse(json.optJSONObject("config")?.toString()))
         assertEquals(entry, SavedUserTheme.fromJson(json))
+    }
+
+    @Test
+    fun referenceTonesAreMainDeepAndSoft() {
+        // 2.5.6.7 参考色: 本色 / 深一档 / 柔一档, every tone opaque and tappable as a colour choice.
+        val main = androidx.compose.ui.graphics.Color(0xFFDEBC89)
+        val tones = referenceTones(main, androidx.compose.ui.graphics.Color(0xFFFBFAF6))
+        assertEquals(3, tones.size)
+        assertEquals(main, tones[0])
+        assertTrue(tones[1].red < main.red && tones[1].green < main.green)
+        assertTrue(tones[2].red > main.red)
+        assertTrue(tones.all { it.alpha == 1f })
     }
 }

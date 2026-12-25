@@ -319,4 +319,35 @@ class BackupManagerRoundTripTest {
         assertEquals("", actual.weatherText)
         assertEquals(0.0, actual.weatherTempC, 0.0)
     }
+
+    @Test
+    fun avatarAndSignatureSurviveBackupRoundTrip() = runBlocking {
+        // 2.5.6.7: 头像和署名进本地备份, 恢复到新设备后一起回来。
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        val avatarBytes = byteArrayOf(21, 22, 23, 24, 25)
+        val avatarPath = MediaFiles.saveBytes(context, avatarBytes, "jpg").also(createdMedia::add)
+        try {
+            prefs.edit().putString("author_signature", "小仓").putString("profile_avatar_media", avatarPath).commit()
+            sourceDb.noteDao().insert(Note(id = 90, title = "头像备份", body = "备份头像和署名", createdAt = 1000L, updatedAt = 1001L))
+            val archive = File(workDir, "profile-backup.cangxia")
+            BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+            ZipFile(archive).use { zip ->
+                val manifest = JSONObject(zip.getInputStream(zip.getEntry("manifest.json")).readBytes().toString(Charsets.UTF_8))
+                val profile = manifest.getJSONObject("profile")
+                assertEquals("小仓", profile.getString("signature"))
+                assertTrue(profile.getString("avatarEntry").startsWith("profile/"))
+                assertNotNull(zip.getEntry(profile.getString("avatarEntry")))
+            }
+            // Simulate a fresh device: no signature, no avatar.
+            prefs.edit().remove("author_signature").remove("profile_avatar_media").commit()
+            assertEquals(1, BackupManager.restore(context, restoredDb, Uri.fromFile(archive)).imported)
+            assertEquals("小仓", prefs.getString("author_signature", null))
+            val restoredAvatar = prefs.getString("profile_avatar_media", null)
+            assertNotNull(restoredAvatar)
+            createdMedia += restoredAvatar!!
+            assertArrayEquals(avatarBytes, MediaFiles.file(context, restoredAvatar).readBytes())
+        } finally {
+            prefs.edit().remove("author_signature").remove("profile_avatar_media").commit()
+        }
+    }
 }
