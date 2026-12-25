@@ -540,13 +540,13 @@ private fun MomentsItem(
                 }
             }
             if (sending) {
-                Text(tr(R.string.comment_sending), color = metaMuted, fontSize = 12.sp)
+                ThemeText(tr(R.string.comment_sending), color = metaMuted, fontSize = 12.sp)
             }
             if (pickedUri != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     UriMediaPreview(uri = pickedUri!!, onClick = { openUriMedia(context, pickedUri!!) })
                     Spacer(Modifier.size(10.dp))
-                    TextButton(onClick = { pickedUri = null }) { Text(tr(R.string.remove), color = metaMuted, fontSize = 12.sp) }
+                    TextButton(onClick = { pickedUri = null }) { ThemeText(tr(R.string.remove), color = metaMuted, fontSize = 12.sp) }
                 }
             }
         }
@@ -642,18 +642,18 @@ private fun MomentsProfileHeader(
                 containerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
             ) {
                 DropdownMenuItem(
-                    text = { Text(tr(R.string.moments_change_cover)) },
+                    text = { ThemeText(tr(R.string.moments_change_cover), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current)) },
                     leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null) },
                     onClick = { coverSettingsExpanded = false; onChangeCover() },
                 )
                 DropdownMenuItem(
-                    text = { Text(tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio)) },
+                    text = { ThemeText(tr(if (audioEnabled) R.string.moments_mute_audio else R.string.moments_play_audio), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current)) },
                     leadingIcon = { Icon(if (audioEnabled) Icons.Default.VolumeOff else Icons.Default.VolumeUp, contentDescription = null) },
                     enabled = hasAudioTrack == true && isCoverVideoPlaying,
                     onClick = { onToggleAudio() },
                 )
                 DropdownMenuItem(
-                    text = { Text(tr(R.string.moments_dynamic_background)) },
+                    text = { ThemeText(tr(R.string.moments_dynamic_background), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current)) },
                     trailingIcon = {
                         Switch(
                             checked = dynamicBackgroundEnabled,

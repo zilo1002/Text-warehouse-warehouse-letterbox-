@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -86,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -214,7 +216,17 @@ object SplashStore {
     fun save(context: Context, cfg: SplashConfig) {
         context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit().putString(PREF, cfg.encode()).apply()
         dir(context).listFiles().orEmpty().filter { it.name != cfg.file }.forEach { it.delete() }
+        coverDir(context).listFiles().orEmpty().filter { it.name != coverCacheName(cfg.file) }.forEach { it.delete() }
     }
+
+    /** Cache file name for a splash video's decoded opening frame. The splash file name is
+     *  timestamp-unique at import, so the cover can never belong to a different video. */
+    fun coverCacheName(fileName: String): String =
+        fileName.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".cover.jpg"
+
+    fun coverDir(context: Context): File = File(context.filesDir, "splash-cover").apply { mkdirs() }
+
+    fun coverFile(context: Context, fileName: String): File = File(coverDir(context), coverCacheName(fileName))
 
     private const val MEDIA_ASPECT_PREF = "media_aspect"
     private const val MEDIA_ASPECT_KEY_PREF = "media_aspect_key"
@@ -422,6 +434,24 @@ const val SPLASH_VIDEO_PREPARE_TIMEOUT_MS = 10_000L
 
 fun splashVideoWatchdogMs(): Long = SPLASH_VIDEO_PREPARE_TIMEOUT_MS
 
+/** First frame via the persistent cover cache when present; a retriever decode on a miss
+ *  writes the cache so the next cold start paints the cover immediately instead of sitting
+ *  on the black canvas while MediaMetadataRetriever seeks/decodes. */
+internal fun splashFirstFrameCached(context: Context, file: File, type: String): ImageBitmap? {
+    if (type != "video") return splashFirstFrame(file, type)
+    val cache = SplashStore.coverFile(context, file.name)
+    if (cache.isFile) {
+        com.zilo1002.cangxia.ui.theme.UserTheme.decode(cache)?.let { return it }
+    }
+    val decoded = splashFirstFrame(file, type) ?: return null
+    runCatching {
+        cache.outputStream().use { out ->
+            decoded.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out)
+        }
+    }
+    return decoded
+}
+
 internal object SplashPreload {
     private var cachedKey: String? = null
     private var cachedFrame: ImageBitmap? = null
@@ -441,7 +471,7 @@ internal object SplashPreload {
             finished = false
         }
         Thread {
-            val decoded = runCatching { splashFirstFrame(file, cfg.type) }.getOrNull()
+            val decoded = runCatching { splashFirstFrameCached(context, file, cfg.type) }.getOrNull()
             synchronized(this) { if (cachedKey == k) { cachedFrame = decoded; finished = true } }
         }.start()
     }
@@ -913,7 +943,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
             // This branch previously left picture null forever in that case: black surface only.
             if (value == null && SplashPreload.isFinished(file, cfg.type)) {
                 value = withContext(Dispatchers.IO) {
-                    splashFirstFrame(file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
+                    splashFirstFrameCached(context, file, cfg.type).also { SplashPreload.store(file, cfg.type, it) }
                 }
             }
             coverSettled = true
@@ -923,6 +953,11 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
             }
         }
     }
+    val coverAlpha by animateFloatAsState(
+        targetValue = if (picture != null && !videoReady) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "splashCoverAlpha",
+    )
     // 2.5.5.11 (video path only): the splash clock - and the text reveal with it - starts when the
     // video's first frame actually renders, not at composition. Prepare latency no longer eats the
     // showing time; the seconds before readiness pass under the cover frame. The image path keeps
@@ -1016,9 +1051,9 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                         }
                     }
                     // Until the first frame renders (or the player fails, leaving the cover up as a still), the decoded opening frame covers the preparing surface.
-                    if (!videoReady) picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
+                    picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize().alpha(coverAlpha), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
                 }
-            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
+            } else picture?.let { SplashAdaptiveImage(it, cfg.scale, cfg.bgColor, Modifier.fillMaxSize().alpha(coverAlpha), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = mediaAspect) }
             ThemeText(
                 tr(R.string.splash_skip), color = Color.White, fontSize = 13.sp,
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp)

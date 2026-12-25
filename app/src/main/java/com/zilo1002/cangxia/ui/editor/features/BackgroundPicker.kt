@@ -181,7 +181,7 @@ fun catThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Boole
     if (palette.pattern == ThemePattern.CATS &&
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
     ) {
-        (if (panel) palette.paper else palette.background) to palette.ink
+        (if (panel) palette.paper else palette.background) to palette.baseInk
     } else null
 
 // 2.4.9.7 方案 A: 纸笺极简 + 默认纸 -> 纸白底 + 墨色字（编辑页用纸色、阅读页用底色，纸笺极简两者同为 #FBF8F1）。
@@ -193,7 +193,7 @@ fun globalThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Bo
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
     ) {
         // 2.5.5.8 夜雪松金：奶油信纸上正文按设计稿用酒红（编辑与阅读同字色）。
-        palette.paper to (if (palette.isChristmasB) com.zilo1002.cangxia.ui.theme.ChristmasWineInk else palette.ink)
+        palette.paper to (if (palette.isChristmasB) com.zilo1002.cangxia.ui.theme.ChristmasWineInk else palette.baseInk)
     } else null
 
 // 2.5.5.2 场景系列主题 + 默认纸: 深海灯塔信的编辑/阅读都落深靛底 + 奶油字（对应效果图深底纸面），
@@ -202,14 +202,14 @@ fun sceneThemePaperColors(key: String, palette: CangxiaPaletteOption, panel: Boo
     if (palette.pattern in setOf(ThemePattern.LIGHTHOUSE, ThemePattern.SUNSET) &&
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
     ) {
-        (if (palette.pattern == ThemePattern.LIGHTHOUSE) palette.background else palette.paper) to palette.ink
+        (if (palette.pattern == ThemePattern.LIGHTHOUSE) palette.background else palette.paper) to palette.baseInk
     } else null
 
 fun paperMinimalPaperColors(key: String, palette: CangxiaPaletteOption, panel: Boolean): Pair<Color, Color>? =
     if (palette.isPaperMinimal &&
         com.zilo1002.cangxia.data.PaperWriting.resolveKey(key) in setOf("paper", "")
     ) {
-        (if (panel) palette.paper else palette.background) to palette.ink
+        (if (panel) palette.paper else palette.background) to palette.baseInk
     } else null
 
 /**

@@ -183,9 +183,9 @@ internal fun CreatedDatePickerDialog(
                     onDatePicked(LocalDateTime.of(selectedDate, localTime).atZone(localZone).toInstant().toEpochMilli())
                 }
                 onDismiss()
-            }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) } },
     ) { DatePicker(state = datePickerState) }
 }
 
@@ -248,6 +248,7 @@ private fun TimeWheel(
                     fontSize = if (isSelected) 18.sp else 15.sp,
                     color = if (isSelected) CangxiaInk else CangxiaMuted,
                     backgroundForOutline = MaterialTheme.colorScheme.surface,
+                    forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY,
                 )
             }
         }
@@ -277,16 +278,16 @@ internal fun CreatedTimeDialog(
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.record_time), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { ThemeText(tr(R.string.record_time), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ThemeText(tr(R.string.record_time_hint), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                ThemeText(tr(R.string.record_time_hint), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TimeWheel(values = 0..23, selected = wheelHour, onSelected = { wheelHour = it; pushWheel() })
-                    ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
                     TimeWheel(values = 0..59, selected = wheelMinute, onSelected = { wheelMinute = it; pushWheel() })
-                    ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    ThemeText(text = ":", fontSize = 20.sp, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
                     TimeWheel(values = 0..59, selected = wheelSecond, onSelected = { wheelSecond = it; pushWheel() })
                 }
                 Spacer(Modifier.height(8.dp))
@@ -296,17 +297,17 @@ internal fun CreatedTimeDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     isError = timeInputError,
-                    placeholder = { ThemeText(tr(R.string.record_time_placeholder), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                    placeholder = { ThemeText(tr(R.string.record_time_placeholder), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
                 )
-                if (timeInputError) ThemeText(tr(R.string.record_time_invalid), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                if (timeInputError) ThemeText(tr(R.string.record_time_invalid), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 onConfirm()
-            }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+            }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
+        dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) } },
     )
 }
 

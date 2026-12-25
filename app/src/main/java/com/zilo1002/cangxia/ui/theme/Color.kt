@@ -39,8 +39,12 @@ data class CangxiaPaletteOption(
     val card: ThemeCardStyle = ThemeCardStyle(),
     /** 2.4.9.8 自定义主题: font key chosen for this theme ("" = follow the built-in typography; only "user" sets it). */
     val themeFontKey: String = "",
-    /** 2.4.9.8 自定义主题: text colour chosen for this theme (null = follow [ink] of the base; also stored into [ink]). */
+    /** 2.4.9.8 自定义主题: text colour chosen for this theme (null = follow [ink] of the base; also stored into [ink]).
+     *  Interface text only — editor/reader note content must never take this colour. */
     val themeTextColor: Color? = null,
+    /** The base palette's own ink, preserved when a custom theme stores its chosen interface
+     *  colour into [ink]. Note paper/content fallbacks use this, never [themeTextColor]. */
+    val baseInk: Color = ink,
     /** 2.5.1.5 自定义主题: 毛玻璃背景开关 (only a saved custom theme sets it; built-ins stay false). */
     val glassEnabled: Boolean = false,
     /** 2.5.1.5 自定义主题: 毛玻璃浓度 0..1 — drives the backdrop blur radius, the frosted wash over the
@@ -586,12 +590,19 @@ fun themeTextOutlineWidthDp(fontSizeSp: Float): Float =
     (fontSizeSp.coerceIn(8f, 32f) * .07f).coerceIn(.7f, 1.6f)
 
 /**
- * 2.5.1.5 主页卡片内容字（纠正口径:跟阅读模式、不跟主题；上一「卡片跟主题」方向作废）:
- * 卡片标题/正文预览是笔记内容预览,字体取该篇笔记自身存的阅读字体键——"default"只解析为
- * 系统默认字体,绝不回落到主题字体(themeFontKey)。调用方用 rememberFontFamily 拿到家族+字重,
- * 再套在卡片原有的字号层级上(卡片不照搬阅读页字号,字号 kb 仍是卡片排版)。
+ * 笔记内容字体边界:主题字体只管界面/系统文字,绝不进入编辑、阅读或卡片里的笔记内容。
+ * 笔记文字只认编辑里为该篇保存的字体键;没选过（空白或 "default"）就保持系统默认字体,
+ * 不回落到主题字体(themeFontKey)。
  */
-fun readingCardFontKey(noteFontKey: String): String = noteFontKey.ifBlank { "default" }
+fun noteContentFontKey(noteFontKey: String): String = noteFontKey.ifBlank { "default" }
+
+/**
+ * 2.5.1.5 主页卡片内容字（纠正口径:跟阅读模式、不跟主题；上一「卡片跟主题」方向作废）:
+ * 卡片标题/正文预览是笔记内容预览,字体取该篇笔记自身存的阅读字体键。调用方用
+ * rememberFontFamily 拿到家族+字重,再套在卡片原有的字号层级上(卡片不照搬阅读页字号,
+ * 字号 kb 仍是卡片排版)。
+ */
+fun readingCardFontKey(noteFontKey: String): String = noteContentFontKey(noteFontKey)
 
 /**
  * 2.5.1.5: 主页卡片内容字的有效色,镜像阅读页普通笔记的取色,但排除两层主题兜底——
@@ -624,8 +635,8 @@ fun readingCardTextColor(fontColorHex: String, paperTextColor: Color, readingGro
  * 2.5.5.2: card content ink resolved against the card face actually shown (not the note's own
  * paper). The note's selected reading colour is kept whenever it reads on that face (a shallow
  * face keeps the original dark ink; a colour the writer picked stays). Only when it cannot be
- * read does it fall back to [themeInk] — the palette ink, i.e. the colour of the card's time/meta
- * line — and only if that also fails does readableInk choose a readable side.
+ * read does it fall back to [themeInk] — callers pass the palette's base ink (never the custom
+ * theme's chosen interface colour) — and only if that also fails does readableInk choose a side.
  */
 fun cardContentInkOnGround(fontColorHex: String, paperTextColor: Color, displayedGround: Color, themeInk: Color): Color {
     val ground = displayedGround.copy(alpha = 1f)
@@ -669,7 +680,7 @@ fun homeCardColors(
     return HomeCardColors(
         surface = surface,
         contentInk = photoText ?: if (themed) {
-            cardContentInkOnGround(fontColorHex, paperText, opaqueOver(surface, palette.background), palette.ink)
+            cardContentInkOnGround(fontColorHex, paperText, opaqueOver(surface, palette.background), palette.baseInk)
         } else {
             readingCardTextColor(fontColorHex, paperText, noteSurface)
         },

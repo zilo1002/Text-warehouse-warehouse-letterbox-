@@ -1235,11 +1235,11 @@
     <string name="user_theme_hue">Hue</string>
     <string name="user_theme_lightness">Lightness</string>
     <string name="user_theme_font">Font</string>
-    <string name="user_theme_font_hint">The theme font applies to interface text. A note\'s own font choice still wins.</string>
+    <string name="user_theme_font_hint">The theme font applies only to interface text. Note text uses only the font chosen in the editor; Default stays the system default.</string>
     <string name="user_theme_font_choose">Choose font</string>
     <string name="user_theme_font_follow_base">Follow base theme</string>
     <string name="user_theme_text_color">Text colour</string>
-    <string name="user_theme_text_color_hint">Interface text colour. Outside notes it is shown exactly as picked; if it is hard to read on the actual ground, a fine outline is drawn instead of flipping the colour. Your saved choice does not change.</string>
+    <string name="user_theme_text_color_hint">Interface text colour only. It never changes note text in the editor or reader — that uses only the colour chosen in the editor. Outside notes it is shown exactly as picked; if hard to read on the actual ground, a fine outline is drawn instead of flipping it.</string>
     <string name="user_theme_text_follow_base">Follow base ink</string>
     <string name="user_theme_glass">Frosted glass</string>
     <string name="user_theme_glass_hint">Frosted background softens the backdrop and picture; higher strength is dreamier. Glass cards use the same strength.</string>
@@ -1255,7 +1255,7 @@
     <string name="user_theme_card_follow_base">Follow base paper</string>
     <string name="user_theme_outline">Outline colour</string>
     <string name="user_theme_outline_toggle">Outline</string>
-    <string name="user_theme_outline_hint">An outline is drawn only when theme text is hard to read on its actual ground; unpicked means automatic dark/light by ground. Text inside notes is unaffected.</string>
+    <string name="user_theme_outline_hint">On: all interface text is outlined. Off: none. Unpicked colour means automatic dark/light by ground. Note text in the editor/reader is never outlined — it has its own text settings.</string>
     <string name="user_theme_outline_auto">Automatic (by ground)</string>
     <!-- 2.3.0 -->
     <string name="export_menu">Export</string>

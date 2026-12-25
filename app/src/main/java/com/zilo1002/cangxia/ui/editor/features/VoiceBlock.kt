@@ -582,11 +582,12 @@ fun VoicePlayer(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!file.exists()) {
-            Text(
+            ThemeText(
                 text = stringResource(R.string.m2_voice_missing),
                 fontSize = 14.sp,
                 color = CangxiaMuted,
                 modifier = Modifier.weight(1f),
+                backgroundForOutline = CangxiaPaper,
             )
             // Same width as the play button, so the delete button lines up.
             Spacer(modifier = Modifier.size(48.dp))
@@ -654,25 +655,28 @@ fun VoicePlayer(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row {
-                    Text(
+                    ThemeText(
                         text = formatMmSs(positionMs / 1000),
                         fontSize = 12.sp,
                         color = CangxiaMuted,
+                        backgroundForOutline = CangxiaPaper,
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(text = "/", fontSize = 12.sp, color = CangxiaMuted)
+                    ThemeText(text = "/", fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
+                    ThemeText(
                         text = formatMmSs(if (durationSec > 0) durationSec else (durationMs + 999) / 1000),
                         fontSize = 12.sp,
                         color = CangxiaMuted,
+                        backgroundForOutline = CangxiaPaper,
                     )
                     if (failed) {
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(
+                        ThemeText(
                             text = stringResource(R.string.voice_play_failed),
                             fontSize = 12.sp,
                             color = CangxiaAccentDark,
+                            backgroundForOutline = CangxiaPaper,
                         )
                     }
                 }

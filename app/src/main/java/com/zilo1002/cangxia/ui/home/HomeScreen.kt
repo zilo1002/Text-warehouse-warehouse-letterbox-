@@ -1361,7 +1361,7 @@ fun HomeScreen(
                                 ) {
                                     OutlinedThemeIcon(icon, contentDescription = stringResource(labelRes), tint = if (selected) palette.paper else palette.paper.copy(alpha = .58f), background = palette.ink, modifier = Modifier.size(22.dp))
                                     // 2.4.9.8: 标签是文字，胶囊底色（palette.ink）上看不清时自动翻色；图标走细描边、原色不变。
-                                    Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = readableInk(if (selected) palette.paper else palette.paper.copy(alpha = .58f), palette.ink), maxLines = 1)
+                                    ThemeText(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = readableInk(if (selected) palette.paper else palette.paper.copy(alpha = .58f), palette.ink), maxLines = 1, backgroundForOutline = palette.ink)
                                 }
                             }
                         }
@@ -1398,7 +1398,7 @@ fun HomeScreen(
                                 }.padding(horizontal = 16.dp, vertical = 4.dp),
                             ) {
                                 com.zilo1002.cangxia.ui.theme.ChristmasNavIcon(kind)
-                                Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = tintColor, maxLines = 1)
+                                ThemeText(stringResource(labelRes), style = MaterialTheme.typography.labelSmall, color = tintColor, maxLines = 1, backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))
                                 Box(Modifier.padding(top = 3.dp).size(width = 18.dp, height = 2.5.dp).background(if (selected) palette.accent else Color.Transparent, RoundedCornerShape(2.dp)))
                             }
                         }

@@ -165,10 +165,11 @@ fun PhotoBlock(
                 modifier = if (fullScreen) Modifier.fillMaxSize().background(CangxiaPaper) else Modifier.fillMaxWidth().height(180.dp).background(CangxiaPaper),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                ThemeText(
                     text = if (missing) tr(R.string.image_missing) else tr(R.string.loading),
                     fontSize = 14.sp,
                     color = CangxiaMuted,
+                    backgroundForOutline = CangxiaPaper,
                 )
             }
         }
@@ -237,7 +238,7 @@ fun VideoBlock(
                     .background(CangxiaPaper),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = tr(R.string.video_missing), fontSize = 14.sp, color = CangxiaMuted)
+                ThemeText(text = tr(R.string.video_missing), fontSize = 14.sp, color = CangxiaMuted, backgroundForOutline = CangxiaPaper)
             }
         } else {
             Box(sizeModifier.background(if (fullScreen) androidx.compose.ui.graphics.Color.Black else CangxiaBorder)) {

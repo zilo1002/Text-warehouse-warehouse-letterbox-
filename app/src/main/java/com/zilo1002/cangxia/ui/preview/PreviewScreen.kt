@@ -659,13 +659,10 @@ fun PreviewScreen(
     // Same rule as the editor: on a dark background the default ink is
     // unreadable, so fall back to the background's light text colour
     // unless the user picked a font colour.
-    // 2.4.9.8 自定义主题层: 与编辑器同一口径——没自选过字色（哨兵）时主题自选字色优先于背景自带色，
-    // 笔记显式选过的颜色优先；只改显示，保存的 fontColorHex 不被改写。
-    val themeTextColor = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeTextColor
+    // 与编辑器同一口径：主题字体颜色只管界面文字，阅读里的笔记字色只认编辑里保存的颜色；
+    // 没选过（哨兵）就用纸面自带字色，绝不回落到主题字体颜色。
     val chosenTextColor =
-        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) && themeTextColor != null) {
-            themeTextColor
-        } else if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
+        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
             backgroundTextColor != CangxiaNoteInk
         ) {
             backgroundTextColor
@@ -686,11 +683,10 @@ fun PreviewScreen(
     } else {
         CangxiaMuted
     }
-    // 2.4.9.8: 与编辑器同一口径——笔记没自选字体时用自定义主题字体；笔记自选字体优先。
+    // 与编辑器同一口径：主题字体只管界面文字，阅读里的笔记内容只用编辑里保存的字体；
+    // 没选过就保持系统默认，不回落到主题字体。
     val noteFontKey = current?.fontFamily ?: "default"
-    val effectiveFontKey = if (noteFontKey == "default") {
-        com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeFontKey.ifBlank { "default" }
-    } else noteFontKey
+    val effectiveFontKey = com.zilo1002.cangxia.ui.theme.noteContentFontKey(noteFontKey)
     val (textFontFamily, textFontWeight) = rememberFontFamily(effectiveFontKey)
     val lineAlign = remember(current?.textAlign) { com.zilo1002.cangxia.data.LineAlign.parse(current?.textAlign) }
     val paraSpec = remember(current?.paraStyle) { com.zilo1002.cangxia.data.ParaStyle.parse(current?.paraStyle) }
@@ -748,9 +744,9 @@ fun PreviewScreen(
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(revisions, key = { it.id }) { revision ->
                         Column(Modifier.fillMaxWidth().clickable { selectedRevision = revision; showHistoryDialog = false }.padding(vertical = 10.dp)) {
-                            ThemeText(revision.title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            ThemeText(revision.title.ifBlank { tr(R.string.untitled_short) }, style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface, outlineEnabledOverride = false)
                             ThemeText(formatDateTime(revision.savedAt), style = MaterialTheme.typography.labelSmall, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                            ThemeText(revision.body.take(100), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            ThemeText(revision.body.take(100), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface, outlineEnabledOverride = false)
                         }
                     }
                 }
@@ -761,11 +757,11 @@ fun PreviewScreen(
     selectedRevision?.let { revision ->
         AlertDialog(
             onDismissRequest = { selectedRevision = null },
-            title = { ThemeText(revision.title.ifBlank { tr(R.string.untitled_version) }, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { ThemeText(revision.title.ifBlank { tr(R.string.untitled_version) }, backgroundForOutline = MaterialTheme.colorScheme.surface, outlineEnabledOverride = false) },
             text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 ThemeText(tr(R.string.history_saved_at, formatDateTime(revision.savedAt)), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
-                ThemeText(revision.body, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                ThemeText(revision.body, color = CangxiaInk, backgroundForOutline = MaterialTheme.colorScheme.surface, outlineEnabledOverride = false)
             } },
             confirmButton = { TextButton(onClick = {
                 scope.launch {
@@ -972,6 +968,8 @@ fun PreviewScreen(
                     ) {
                         Text(
                             text = "#$tag",
+                            fontFamily = textFontFamily,
+                            fontWeight = textFontWeight,
                             fontSize = 14.sp,
                             color = effectiveTextColor,
                         )

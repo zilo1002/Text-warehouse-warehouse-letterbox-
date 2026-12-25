@@ -7,7 +7,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.isSpecified
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
-import com.zilo1002.cangxia.ui.theme.themeTextOutlineColorMulti
+import com.zilo1002.cangxia.ui.theme.resolveThemeOutlineColor
 import com.zilo1002.cangxia.ui.theme.themeTextOutlineWidthDp
 
 import com.zilo1002.cangxia.util.tr
@@ -148,7 +148,13 @@ private fun LegalText(text: String, style: TextStyle, onEmail: () -> Unit) {
     // 2.5.1.6: legal body stays a tappable ClickableText; when its ink cannot be read on the
     // page background a fine stroked underlay in the outline colour sits beneath the same glyphs
     // (fill unchanged, click handling untouched), exactly as ThemeText does for plain labels.
-    val outline = themeTextOutlineColorMulti(style.color, listOf(CangxiaBackground), CangxiaPalettes.current.outlineColor)
+    val palette = CangxiaPalettes.current
+    val outline = resolveThemeOutlineColor(
+        fill = style.color, grounds = listOf(CangxiaBackground),
+        chosenOutline = palette.outlineColor,
+        enabled = palette.outlineEnabled,
+        always = palette.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY,
+    )
     @Suppress("DEPRECATION")
     if (outline == null) {
         ClickableText(text = annotated, style = style, onClick = { offset ->

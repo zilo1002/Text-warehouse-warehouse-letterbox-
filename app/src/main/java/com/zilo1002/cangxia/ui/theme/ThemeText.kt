@@ -53,7 +53,13 @@ fun ThemeOutlinedTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val style = MaterialTheme.typography.bodyLarge.copy(color = ink)
     val grounds = listOf(background) + backgroundsForOutline
-    val outline = if (CangxiaPalettes.current.outlineEnabled) themeTextOutlineColorMulti(ink, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor) else null
+    val palette = CangxiaPalettes.current
+    val outline = resolveThemeOutlineColor(
+        fill = ink, grounds = grounds,
+        chosenOutline = chosenOutline ?: palette.outlineColor,
+        enabled = palette.outlineEnabled,
+        always = palette.key == UserTheme.KEY,
+    )
     val strokeWidthPx = with(LocalDensity.current) { themeTextOutlineWidthDp(style.fontSize.value).dp.toPx() }
     val colors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = ink,
@@ -108,15 +114,38 @@ fun ThemeOutlinedTextField(
 }
 
 /**
- * 2.5.1.5: text for surfaces OUTSIDE notes (home title, timeline/group headers, theme preview
- * and dialog sample card — NOT home-card title/preview content, which mirrors each note's
- * reading settings per the corrected 2.5.1.5 direction), wearing the theme ink exactly as chosen. When that ink cannot be read on its actual
- * ground ([backgroundForOutline], judged at the shared contrast threshold), a fine outline in
- * [chosenOutline] — or the automatic dark-on-light / light-on-dark colour when none was picked —
- * is drawn under the same glyphs: the stroke layer first, the 本色 fill over it, so the letters
- * keep their colour and weight and only gain a thin edge. With enough contrast there is no
- * outline at all, exactly as before. The saved theme colour is never rewritten here, and note
- * content does not use this — inside notes the 2.5.1.4 dark/light flip still applies.
+ * The one outline decision shared by [ThemeText], [ThemeOutlinedTextField] and the legal
+ * page's clickable body. [always] (a custom theme with its outline switch on, or the theme
+ * editor previewing that switch) outlines every interface glyph in the chosen colour — or
+ * the automatic dark/light by ground when none was picked — regardless of contrast: the
+ * writer's rule is that everything except editor note content is outlined. Built-in themes
+ * keep the older readability-only behaviour. Disabled always means no outline.
+ */
+internal fun resolveThemeOutlineColor(
+    fill: Color,
+    grounds: List<Color>,
+    chosenOutline: Color?,
+    enabled: Boolean,
+    always: Boolean,
+): Color? {
+    if (!enabled || grounds.isEmpty()) return null
+    if (!always) return themeTextOutlineColorMulti(fill, grounds, chosenOutline)
+    chosenOutline?.let { return it.copy(alpha = 1f) }
+    val ground = grounds.first().copy(alpha = 1f)
+    return if (contrastRatio(Color(0xFF1F1E1D), ground) >= contrastRatio(Color(0xFFFBFAF6), ground)) {
+        Color(0xFF1F1E1D)
+    } else {
+        Color(0xFFFBFAF6)
+    }
+}
+
+/**
+ * Interface text — everything OUTSIDE editor note content (menus, dialogs, settings,
+ * toolbars, date/time controls, home chrome). Note title/body/preview content must not use
+ * this for its glyphs: the editor has its own font/colour settings, so theme font, theme
+ * text colour and theme outline all stop at the note's edge. On a custom theme with the
+ * outline switch on, every glyph here is outlined; off means none. Callers that show note
+ * content snippets pass outlineEnabledOverride = false.
  */
 @Composable
 fun ThemeText(
@@ -224,18 +253,20 @@ private fun ThemeTextCore(
         style.color != Color.Unspecified -> style.color
         else -> LocalContentColor.current
     }
-    // 2.5.1.6: several actual grounds can sit under one line of text (picture extremes over a
-    // backdrop, a card fill over each of them) — an outline is drawn when ANY ground fails.
-    val grounds = listOfNotNull(backgroundForOutline) + backgroundsForOutline
-    val outlineEnabled = outlineEnabledOverride ?: CangxiaPalettes.current.outlineEnabled
-    val outline = if (!outlineEnabled || grounds.isEmpty()) null else {
-        themeTextOutlineColorMulti(fillColor, grounds, chosenOutline ?: CangxiaPalettes.current.outlineColor)
-            // 2.5.6.7 forceOutline (editor preview only): the switch being on must be visible
-            // even when the ink already reads fine — automatic dark/light by the first ground.
-            ?: if (forceOutline) (chosenOutline ?: CangxiaPalettes.current.outlineColor)?.copy(alpha = 1f)
-                ?: if (contrastRatio(Color(0xFF1F1E1D), grounds.first().copy(alpha = 1f)) >= contrastRatio(Color(0xFFFBFAF6), grounds.first().copy(alpha = 1f))) Color(0xFF1F1E1D) else Color(0xFFFBFAF6)
-            else null
-    }
+    // Several actual grounds can sit under one line of text (picture extremes over a
+    // backdrop, a card fill over each of them). No ground supplied falls back to the
+    // Material surface, which is where dialog/sheet labels without an explicit ground sit.
+    val grounds = (listOfNotNull(backgroundForOutline) + backgroundsForOutline)
+        .ifEmpty { listOf(MaterialTheme.colorScheme.surface) }
+    val palette = CangxiaPalettes.current
+    val outline = resolveThemeOutlineColor(
+        fill = fillColor, grounds = grounds,
+        chosenOutline = chosenOutline ?: palette.outlineColor,
+        enabled = outlineEnabledOverride ?: palette.outlineEnabled,
+        // Custom theme (the only place the outline switch lives) or its editor preview:
+        // switch on = all interface text outlined, not only unreadable text.
+        always = forceOutline || outlineEnabledOverride != null || palette.key == UserTheme.KEY,
+    )
     if (outline == null) {
         Text(
             text = text, modifier = modifier, color = color, fontSize = fontSize,

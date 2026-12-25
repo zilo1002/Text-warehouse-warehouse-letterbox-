@@ -1227,11 +1227,11 @@
     <string name="user_theme_hue">色相</string>
     <string name="user_theme_lightness">明暗</string>
     <string name="user_theme_font">字體</string>
-    <string name="user_theme_font_hint">主題字體會套用到介面文字；筆記自己選過的字體優先。</string>
+    <string name="user_theme_font_hint">主題字體只套用到介面文字；筆記文字只用編輯裡選的字體，選「預設」就是系統預設字體。</string>
     <string name="user_theme_font_choose">選擇字體</string>
     <string name="user_theme_font_follow_base">跟隨基礎配色</string>
     <string name="user_theme_text_color">字體顏色</string>
-    <string name="user_theme_text_color_hint">介面文字的顏色。筆記外按選的顏色原樣顯示；若在實際底色上看不清，會加一圈細描邊而不是翻色；已儲存的選擇不會被改。</string>
+    <string name="user_theme_text_color_hint">只管介面文字顏色，不管編輯和閱讀裡的筆記字色——筆記只用編輯裡選的顏色。介面文字按選的顏色原樣顯示；若在實際底色上看不清，會加一圈細描邊而不是翻色。</string>
     <string name="user_theme_text_follow_base">跟隨基礎墨色</string>
     <string name="user_theme_glass">玻璃效果</string>
     <string name="user_theme_glass_hint">背景毛玻璃會柔化背景與圖片；濃度越高越朦朧。卡片選毛玻璃時同樣用這個濃度。</string>
@@ -1247,7 +1247,7 @@
     <string name="user_theme_card_follow_base">跟隨基礎紙色</string>
     <string name="user_theme_outline">描邊顏色</string>
     <string name="user_theme_outline_toggle">描邊</string>
-    <string name="user_theme_outline_hint">只有主題字體在實際底色上看不清時才描邊；不選會自動深淺隨底色。不影響筆記內文字。</string>
+    <string name="user_theme_outline_hint">打開：所有介面文字都描邊；關閉：都不描。不選顏色會自動深淺隨底色。編輯和閱讀裡的筆記文字不描邊，它有自己的文字設定。</string>
     <string name="user_theme_outline_auto">自動（按底色）</string>
     <!-- 2.3.0 -->
     <string name="export_menu">匯出</string>

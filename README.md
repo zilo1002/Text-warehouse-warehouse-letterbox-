@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.5.6.7-blue)
+![Version](https://img.shields.io/badge/Version-2.5.6.8-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -104,6 +104,11 @@
 - **字体：** 内置与云端字体均为 SIL OFL 1.1 或 Apache 2.0，清单与许可说明见 [FONTS.md](FONTS.md)
 
 ## 📜 版本历史
+
+### [2.5.6.8] — 2026-12-26
+
+- 主题与编辑的文字设置彻底分开：主题字体、主题字体颜色和主题描边只管界面文字；编辑和阅读里的笔记只认编辑里选的字体和字色，选「默认」就是系统默认。自定义主题描边打开时所有界面文字都描边，关闭时都不描，笔记内容永不描边。
+- 修复视频开屏开头黑几帧再跳出画面的问题：首帧封面缓存后冷启动直接显示，封面出现和切到正式播放都淡入淡出。
 
 ### [2.5.6.7] — 2026-12-26
 

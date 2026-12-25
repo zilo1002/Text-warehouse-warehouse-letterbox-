@@ -71,6 +71,7 @@ import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
 import com.zilo1002.cangxia.ui.theme.glassWashAlpha
 import com.zilo1002.cangxia.ui.theme.opaqueOver
+import com.zilo1002.cangxia.ui.theme.readableInk
 import com.zilo1002.cangxia.ui.theme.referenceTones
 import com.zilo1002.cangxia.ui.theme.themeBackdrop
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
@@ -145,8 +146,12 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     // 2.5.1.4: 预览与首页同口径——主题字体在笔记外不再按背景/纸色翻色，预览里选中色原样显示，
     // 哪怕白字落在浅底上看不清（用户新取舍）；保存值不受影响。
     val previewInkOnBackground = palette.ink
-    val previewInkOnPaper = palette.ink
+    // 样例笔记是笔记内容，不是界面文字：字体和字色都不跟主题走，只按笔记默认墨色再做可读翻色。
+    val previewNoteInk = Color(0xFF1F1E1D)
+    val previewNoteMuted = Color(0xFF6B6259)
     val (previewFontFamily, _) = rememberFontFamily(palette.themeFontKey.ifBlank { "default" })
+    // 主题字体只管界面文字；预览里的样例笔记不是界面文字，保持编辑默认字体，不跟主题走。
+    val (previewNoteFontFamily, _) = rememberFontFamily("default")
     // 2.5.1.5: 预览实际底色与首页一致——毛玻璃开关时先把纸色洗在底色上，再叠背景图平均色(按透明度)；
     // 样例卡底色按所选卡片材质取，描边只按实际可见底判定，选中色本身不翻。
     // 2.5.1.6: the preview title is judged against EVERY ground it can cross — the picture's
@@ -258,8 +263,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                     .padding(horizontal = (18 * scale).dp, vertical = (14 * scale).dp),
                                 verticalArrangement = Arrangement.spacedBy((6 * scale).dp),
                             ) {
-                                ThemeText(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = (16 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
-                                ThemeText(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = (13 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText(tr(R.string.user_theme_sample_title), color = readableInk(previewNoteInk, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (16 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = false)
+                                ThemeText(tr(R.string.user_theme_sample_body), color = readableInk(previewNoteMuted, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (13 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = false)
                             }
                             Row(
                                 Modifier.fillMaxWidth().background(previewToolbarSurface)
@@ -267,13 +272,13 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                ThemeText("B", color = previewInkOnBackground, fontWeight = FontWeight.Bold, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
-                                ThemeText("I", color = previewInkOnBackground, fontStyle = FontStyle.Italic, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText("B", color = previewInkOnBackground, fontFamily = previewFontFamily, fontWeight = FontWeight.Bold, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText("I", color = previewInkOnBackground, fontFamily = previewFontFamily, fontStyle = FontStyle.Italic, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
                                 Icon(Icons.Outlined.Palette, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
                                 Icon(Icons.Default.Image, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
                                 Icon(Icons.Default.Mic, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
                                 ThemeText(
-                                    tr(R.string.save), color = palette.card.onAccent ?: palette.ink, fontSize = (13 * scale).sp,
+                                    tr(R.string.save), color = palette.card.onAccent ?: palette.ink, fontFamily = previewFontFamily, fontSize = (13 * scale).sp,
                                     backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
                                     outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
                                     modifier = Modifier.clip(RoundedCornerShape((14 * scale).dp)).background(palette.accent)
@@ -286,7 +291,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         Column(Modifier.padding((14 * scale).dp), verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
                             ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = (18 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true, maxLines = 1)
                             ThemeText(
-                                tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontSize = (12 * scale).sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
+                                tr(R.string.user_theme_chip), color = palette.card.onAccent ?: palette.ink, fontFamily = previewFontFamily, fontSize = (12 * scale).sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
                                 outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
                                 modifier = Modifier.clip(RoundedCornerShape((12 * scale).dp)).background(palette.accent).padding(horizontal = (10 * scale).dp, vertical = (4 * scale).dp),
                             )
@@ -295,8 +300,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                     .padding((12 * scale).dp),
                                 verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
                             ) {
-                                ThemeText(tr(R.string.user_theme_sample_title), color = previewInkOnPaper, fontFamily = previewFontFamily, fontSize = (15 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
-                                ThemeText(tr(R.string.user_theme_sample_body), color = palette.muted, fontFamily = previewFontFamily, fontSize = (12 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                                ThemeText(tr(R.string.user_theme_sample_title), color = readableInk(previewNoteInk, opaqueOver(previewCardSurface, previewGrounds.first())), fontFamily = previewNoteFontFamily, fontSize = (15 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = false)
+                                ThemeText(tr(R.string.user_theme_sample_body), color = readableInk(previewNoteMuted, opaqueOver(previewCardSurface, previewGrounds.first())), fontFamily = previewNoteFontFamily, fontSize = (12 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor, outlineEnabledOverride = false)
                             }
                         }
                         Box(

@@ -1231,13 +1231,10 @@ fun EditorScreen(
     // On a dark background the default ink is unreadable, so fall back to
     // the background's own light text colour — unless the user picked a
     // font colour, in which case their choice stands.
-    // 2.4.9.8 自定义主题层: 笔记没自选过字色（哨兵 "#1F1E1D"）时先用主题自选字色，再落到背景自带色；
-    // 笔记显式选过的非哨兵颜色始终优先。只改显示选择，保存的 fontColorHex 不被改写。
-    val themeTextColor = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeTextColor
+    // 主题字体颜色只管界面文字，不管编辑里的笔记字色：笔记只认编辑里选的颜色；
+    // 没选过（哨兵 "#1F1E1D"）就用纸面自带字色，绝不回落到主题字体颜色。
     val chosenTextColor =
-        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) && themeTextColor != null) {
-            themeTextColor
-        } else if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
+        if (fontColorHex.equals("#1F1E1D", ignoreCase = true) &&
             backgroundTextColor != CangxiaNoteInk
         ) {
             backgroundTextColor
@@ -1254,10 +1251,8 @@ fun EditorScreen(
     } else {
         CangxiaMuted
     }
-    // 2.4.9.8: 笔记没自选字体（"default"）时用自定义主题字体，为空回系统默认；笔记自选字体优先。
-    val effectiveFontKey = if (fontFamily == "default") {
-        com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.themeFontKey.ifBlank { "default" }
-    } else fontFamily
+    // 主题字体只管界面文字；编辑里的标题/正文只用编辑字体设置，没选过就保持系统默认。
+    val effectiveFontKey = com.zilo1002.cangxia.ui.theme.noteContentFontKey(fontFamily)
     val (textFontFamily, textFontWeight) = rememberFontFamily(effectiveFontKey)
     val lineAlign = remember(textAlign) { LineAlign.parse(textAlign) }
     val textAlignment = textAlignOf(lineAlign.base)
@@ -1444,7 +1439,7 @@ fun EditorScreen(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                     modifier = Modifier.defaultMinSize(minWidth = 1.dp),
                 ) {
-                    ThemeText(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
+                    ThemeText(formatDate(createdAt), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaInk, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground, forceOutline = CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
                 }
                 TextButton(
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
@@ -1457,7 +1452,7 @@ fun EditorScreen(
                 }) {
                     // 2.3.0: in the 12-hour clock when 主题 → 时间显示 says so (the edit box keeps HH:mm).
                     ThemeText(java.time.Instant.ofEpochMilli(createdAt).atZone(localZone).toLocalTime()
-                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternForSeconds(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaAccentDark, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground)
+                        .format(DateTimeFormatter.ofPattern(com.zilo1002.cangxia.util.NoteTimeFormat.timePatternForSeconds(com.zilo1002.cangxia.util.NoteTimeFormat.hour12, Locale.getDefault()), Locale.getDefault())), style = MaterialTheme.typography.labelMedium, color = if (hasPhoto) chromeColor else CangxiaInk, backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground, forceOutline = CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
                 }
                 if (draftSaved) {
                     ThemeText(
@@ -1490,7 +1485,10 @@ fun EditorScreen(
                 placeholder = {
                     Text(
                         text = templateTitleHint ?: stringResource(R.string.editor_title_hint),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontFamily = if ((paperMinimalFollow || sceneRuleRgb != null) && effectiveFontKey == "default") FontFamily.Serif else textFontFamily,
+                            fontWeight = textFontWeight,
+                        ),
                         color = hintColor,
                     )
                 },
@@ -1637,7 +1635,10 @@ fun EditorScreen(
                         placeholder = {
                             Text(
                                 text = stringResource(R.string.editor_body_hint),
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontFamily = textFontFamily,
+                                    fontWeight = textFontWeight,
+                                ),
                                 color = hintColor,
                             )
                         },
@@ -1724,7 +1725,7 @@ fun EditorScreen(
                                         },
                                         // 2.2.6: 「写点什么…」 only while line 1 is truly empty — a picture put on line 1 fills it.
                                         placeholder = if (segmentIndex == 0 && shownText.isEmpty() && com.zilo1002.cangxia.data.PlaceholderRules.showsBodyHint(bodyState.text)) {
-                                            { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge, color = hintColor) }
+                                            { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = textFontFamily, fontWeight = textFontWeight), color = hintColor) }
                                         } else null,
                                         textStyle = paperStyle(MaterialTheme.typography.bodyLarge.copy(
                                             color = effectiveTextColor,

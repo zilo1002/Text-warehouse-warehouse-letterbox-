@@ -19,6 +19,7 @@ import com.zilo1002.cangxia.ui.theme.themeBackdropInk
 import com.zilo1002.cangxia.ui.theme.glassBlurRadiusDp
 import com.zilo1002.cangxia.ui.theme.glassFillAlpha
 import com.zilo1002.cangxia.ui.theme.glassWashAlpha
+import com.zilo1002.cangxia.ui.theme.noteContentFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardFontKey
 import com.zilo1002.cangxia.ui.theme.readingCardTextColor
 import com.zilo1002.cangxia.ui.theme.themeCardSurfaceColor
@@ -28,6 +29,7 @@ import com.zilo1002.cangxia.ui.theme.themeTextOutlineColorMulti
 import com.zilo1002.cangxia.ui.theme.extremeColorsOfPixels
 import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
 import com.zilo1002.cangxia.ui.theme.themeTextOutlineColor
+import com.zilo1002.cangxia.ui.theme.resolveThemeOutlineColor
 import com.zilo1002.cangxia.ui.theme.themeTextOutlineWidthDp
 import com.zilo1002.cangxia.ui.theme.ThemeCardMaterial
 import com.zilo1002.cangxia.ui.theme.ThemeCardStyle
@@ -507,6 +509,16 @@ class SplashAndThemeSettingsTest {
         assertEquals("notoSerifSc", palette.themeFontKey)
         assertEquals(Color(0xFF123456), palette.themeTextColor)
         assertEquals(Color(0xFF123456), palette.ink)
+        // 笔记纸面/内容回退保留基础墨色，选中的界面字色不渗进编辑。
+        assertEquals(night.ink, palette.baseInk)
+        val catCustom = UserTheme.palette(UserThemeConfig(base = "cat_day", textColor = 0xFFFFFFFF.toInt()))
+        val catDay = CangxiaPalettes.options.first { it.key == "cat_day" }
+        assertEquals(catDay.background to catDay.ink,
+            com.zilo1002.cangxia.ui.editor.features.catThemePaperColors("paper", catCustom, panel = false))
+        val sceneCustom = UserTheme.palette(UserThemeConfig(base = "lighthouse_letter", textColor = 0xFF123456.toInt()))
+        val lighthouse = CangxiaPalettes.options.first { it.key == "lighthouse_letter" }
+        assertEquals(lighthouse.background to lighthouse.ink,
+            com.zilo1002.cangxia.ui.editor.features.sceneThemePaperColors("paper", sceneCustom, panel = false))
 
         // Following the base: no chosen colour means the base ink; a stored "default" font follows too.
         val warm = CangxiaPalettes.options.first { it.key == "warm" }
@@ -768,6 +780,32 @@ class SplashAndThemeSettingsTest {
     }
 
     @Test
+    fun themeFontOnlyManagesInterfaceTextNeverEditorOrReaderNoteText() {
+        // 主题字体只管界面/系统文字。编辑与阅读里的笔记内容只认编辑里保存的字体键；
+        // 没选过（空白/default）保持系统默认，绝不回落到 themeFontKey。
+        assertEquals("default", noteContentFontKey(""))
+        assertEquals("default", noteContentFontKey("default"))
+        assertEquals("serif", noteContentFontKey("serif"))
+        assertEquals("user:abc", noteContentFontKey("user:abc"))
+        val editor = File("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt").readText()
+        val reader = File("src/main/java/com/zilo1002/cangxia/ui/preview/PreviewScreen.kt").readText()
+        assertTrue(editor.contains("noteContentFontKey(fontFamily)"))
+        assertTrue(reader.contains("noteContentFontKey(noteFontKey)"))
+        assertFalse(editor.contains(".themeFontKey"))
+        assertFalse(reader.contains(".themeFontKey"))
+        // 主题字体颜色同理：编辑/阅读笔记字色只认编辑设置，代码里不再读 themeTextColor。
+        assertFalse(editor.contains(".themeTextColor"))
+        assertFalse(reader.contains(".themeTextColor"))
+        // 编辑里的时间设置是界面控件：用主题墨色，并跟随自定义主题的描边开关。
+        assertEquals(2, Regex("forceOutline = CangxiaPalettes.current.key").findAll(editor).count())
+        val timeDialog = File("src/main/java/com/zilo1002/cangxia/ui/editor/EditorDialogs.kt").readText()
+        assertTrue(timeDialog.contains("forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key"))
+        // 主题预览里的样例笔记同样不是界面文字，不跟候选主题字体走。
+        val dialog = File("src/main/java/com/zilo1002/cangxia/ui/home/UserThemeDialog.kt").readText()
+        assertEquals(4, Regex("fontFamily = previewNoteFontFamily").findAll(dialog).count())
+    }
+
+    @Test
     fun homeCardContentMirrorsReadingFontAndColourNeverTheme() {
         // 2.5.1.5 corrected direction: home per-note card title/preview copy that note's reading
         // font/colour. Blank reading font means the system default — never the theme font.
@@ -958,6 +996,39 @@ class SplashAndThemeSettingsTest {
         assertEquals(1000 to 750, splashCoverScaledDims(4000, 3000, 1000))
         assertEquals(0 to 1080, splashCoverScaledDims(0, 1080))
         assertEquals(1080 to 0, splashCoverScaledDims(1080, 0))
+    }
+
+    @Test
+    fun customThemeOutlineCoversAllInterfaceTextExceptNoteContent() {
+        // Writer's rule: outline on = every interface glyph outlined (even readable ink),
+        // off = none; editor/reader note content is exempt via outlineEnabledOverride=false
+        // at its call sites. Built-in themes keep readability-only outlines.
+        val light = Color(0xFFFBF8F1)
+        val darkInk = Color(0xFF232323)
+        assertEquals(Color(0xFF1F1E1D),
+            resolveThemeOutlineColor(darkInk, listOf(light), null, enabled = true, always = true))
+        assertEquals(Color(0xFFD64541),
+            resolveThemeOutlineColor(darkInk, listOf(light), Color(0xFFD64541), enabled = true, always = true))
+        assertEquals(null,
+            resolveThemeOutlineColor(darkInk, listOf(light), null, enabled = false, always = true))
+        assertEquals(null,
+            resolveThemeOutlineColor(darkInk, listOf(light), null, enabled = true, always = false))
+        val reader = File("src/main/java/com/zilo1002/cangxia/ui/preview/PreviewScreen.kt").readText()
+        assertEquals(4, Regex("outlineEnabledOverride = false").findAll(reader).count())
+        val dialog = File("src/main/java/com/zilo1002/cangxia/ui/home/UserThemeDialog.kt").readText()
+        assertEquals(4, dialog.lines().count { "previewNoteFontFamily" in it && "outlineEnabledOverride = false" in it })
+    }
+
+    @Test
+    fun splashVideoCoverCacheNameIsStableAndSafe() {
+        // Recorded launch: ~8 black frames while the retriever decoded the cover on cold
+        // start, then the picture popped in. The decoded cover is now cached as a JPEG keyed
+        // by the timestamp-unique splash file name, and the cover fades in/out at hand-over.
+        assertEquals("splash_123.mp4.cover.jpg", SplashStore.coverCacheName("splash_123.mp4"))
+        assertEquals("a_b_c.mp4.cover.jpg", SplashStore.coverCacheName("a/b c.mp4"))
+        val splash = File("src/main/java/com/zilo1002/cangxia/ui/splash/Splash.kt").readText()
+        assertTrue(splash.contains("splashFirstFrameCached(context, file, cfg.type)"))
+        assertTrue(splash.contains("Modifier.fillMaxSize().alpha(coverAlpha)"))
     }
 
     @Test
