@@ -154,6 +154,7 @@ private fun LegalText(text: String, style: TextStyle, onEmail: () -> Unit) {
         chosenOutline = palette.outlineColor,
         enabled = palette.outlineEnabled,
         always = palette.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY,
+        autoCandidates = listOf(palette.accent, palette.accentDark),
     )
     @Suppress("DEPRECATION")
     if (outline == null) {

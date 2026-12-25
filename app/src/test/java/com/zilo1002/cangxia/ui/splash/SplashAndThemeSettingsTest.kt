@@ -1005,8 +1005,13 @@ class SplashAndThemeSettingsTest {
         // at its call sites. Built-in themes keep readability-only outlines.
         val light = Color(0xFFFBF8F1)
         val darkInk = Color(0xFF232323)
-        assertEquals(Color(0xFF1F1E1D),
-            resolveThemeOutlineColor(darkInk, listOf(light), null, enabled = true, always = true))
+        // Automatic outline on readable dark ink / light ground must contrast with BOTH —
+        // near-black would be drawn invisibly and read as "system text has no outline".
+        val auto = resolveThemeOutlineColor(darkInk, listOf(light), null, enabled = true, always = true,
+            autoCandidates = listOf(Color(0xFF356B57)))!!
+        assertEquals(Color(0xFF356B57), auto)
+        assertTrue(contrastRatio(auto, darkInk) > 2f)
+        assertTrue(contrastRatio(auto, light) > 2f)
         assertEquals(Color(0xFFD64541),
             resolveThemeOutlineColor(darkInk, listOf(light), Color(0xFFD64541), enabled = true, always = true))
         assertEquals(null,

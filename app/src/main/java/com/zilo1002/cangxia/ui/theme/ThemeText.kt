@@ -59,6 +59,7 @@ fun ThemeOutlinedTextField(
         chosenOutline = chosenOutline ?: palette.outlineColor,
         enabled = palette.outlineEnabled,
         always = palette.key == UserTheme.KEY,
+        autoCandidates = listOf(palette.accent, palette.accentDark),
     )
     val strokeWidthPx = with(LocalDensity.current) { themeTextOutlineWidthDp(style.fontSize.value).dp.toPx() }
     val colors = OutlinedTextFieldDefaults.colors(
@@ -116,10 +117,13 @@ fun ThemeOutlinedTextField(
 /**
  * The one outline decision shared by [ThemeText], [ThemeOutlinedTextField] and the legal
  * page's clickable body. [always] (a custom theme with its outline switch on, or the theme
- * editor previewing that switch) outlines every interface glyph in the chosen colour — or
- * the automatic dark/light by ground when none was picked — regardless of contrast: the
- * writer's rule is that everything except editor note content is outlined. Built-in themes
- * keep the older readability-only behaviour. Disabled always means no outline.
+ * editor previewing that switch) outlines every interface glyph in the chosen colour —
+ * regardless of contrast: the writer's rule is that everything except editor note content
+ * is outlined. With no colour picked, the automatic outline must be VISIBLE against both
+ * the glyph fill and its ground: dark text on a light ground outlined in near-black (the
+ * old by-ground automatic) is drawn but cannot be seen, which reads as "no outline".
+ * So the automatic pick is whichever candidate (theme accents first) contrasts most with
+ * both. Built-in themes keep readability-only outlines. Disabled always means none.
  */
 internal fun resolveThemeOutlineColor(
     fill: Color,
@@ -127,15 +131,22 @@ internal fun resolveThemeOutlineColor(
     chosenOutline: Color?,
     enabled: Boolean,
     always: Boolean,
+    autoCandidates: List<Color> = emptyList(),
 ): Color? {
     if (!enabled || grounds.isEmpty()) return null
     if (!always) return themeTextOutlineColorMulti(fill, grounds, chosenOutline)
     chosenOutline?.let { return it.copy(alpha = 1f) }
-    val ground = grounds.first().copy(alpha = 1f)
-    return if (contrastRatio(Color(0xFF1F1E1D), ground) >= contrastRatio(Color(0xFFFBFAF6), ground)) {
-        Color(0xFF1F1E1D)
-    } else {
-        Color(0xFFFBFAF6)
+    val opaqueFill = fill.copy(alpha = 1f)
+    val opaqueGrounds = grounds.map { it.copy(alpha = 1f) }
+    val candidates = (autoCandidates + listOf(
+        Color(0xFFB7791F), Color(0xFF356B57), Color(0xFFA63D40),
+        Color(0xFF1F1E1D), Color(0xFFFBFAF6),
+    )).map { it.copy(alpha = 1f) }.distinct()
+    return candidates.maxByOrNull { candidate ->
+        minOf(
+            contrastRatio(candidate, opaqueFill),
+            opaqueGrounds.minOf { contrastRatio(candidate, it) },
+        )
     }
 }
 
@@ -266,6 +277,7 @@ private fun ThemeTextCore(
         // Custom theme (the only place the outline switch lives) or its editor preview:
         // switch on = all interface text outlined, not only unreadable text.
         always = forceOutline || outlineEnabledOverride != null || palette.key == UserTheme.KEY,
+        autoCandidates = listOf(palette.accent, palette.accentDark),
     )
     if (outline == null) {
         Text(

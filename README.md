@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.5.6.8-blue)
+![Version](https://img.shields.io/badge/Version-2.5.6.9-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -104,6 +104,10 @@
 - **字体：** 内置与云端字体均为 SIL OFL 1.1 或 Apache 2.0，清单与许可说明见 [FONTS.md](FONTS.md)
 
 ## 📜 版本历史
+
+### [2.5.6.9] — 2026-12-26
+
+- 修复描边自动颜色看不见的问题：深色界面字在浅底上时，自动描边改选与字色和底色都拉开对比的颜色（优先主题强调色），编辑里的系统字（顶栏、日期时间、工具栏等）描边真正看得见；自己选了描边颜色时仍按选的颜色。
 
 ### [2.5.6.8] — 2026-12-26
 
