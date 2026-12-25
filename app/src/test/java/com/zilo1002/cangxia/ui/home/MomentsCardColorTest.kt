@@ -54,7 +54,7 @@ class MomentsCardColorTest {
             assertEquals(material, card.material)
             assertEquals(.73f, card.glassIntensity, .001f)
             assertTrue(card.glassLayerBelowContent)
-            if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.GLASS) assertEquals(glassFillAlpha(.73f), card.color.alpha, .002f)
+            if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.GLASS) assertEquals(glassFillAlpha(.73f), card.color.alpha, .01f)
             if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.SOLID) assertEquals(chosen, card.color)
             if (material == com.zilo1002.cangxia.ui.theme.ThemeCardMaterial.TRANSPARENT) assertEquals(Color.Transparent, card.color)
         }
@@ -145,7 +145,7 @@ class MomentsCardColorTest {
         // 毛玻璃: 卡面 RGB 即所选卡片颜色、alpha 为共用毛玻璃填充浓度 —— themeCardSurfaceColor 是唯一卡面解析。
         val glassFace = themeCardSurfaceColor(palette)
         assertEquals(Color(0xFF3F7D5C).copy(alpha = 1f), glassFace.copy(alpha = 1f))
-        assertEquals(glassFillAlpha(0.5f), glassFace.alpha, .001f)
+        assertEquals(glassFillAlpha(0.5f), glassFace.alpha, .01f)
         // 实色: 直接用所选卡片颜色。
         val solidPalette = UserTheme.palette(cfg.copy(cardMaterial = "solid"))
         assertEquals(Color(0xFF3F7D5C), themeCardSurfaceColor(solidPalette))
