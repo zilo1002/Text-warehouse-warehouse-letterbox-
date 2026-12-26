@@ -77,7 +77,7 @@ class ImportanceEverywhereTest {
         assertTrue(splash.contains("SplashPreload.peek(file, cfg.type)"))
         val main = src("src/main/java/com/zilo1002/cangxia/MainActivity.kt")
         assertTrue(main.contains("coldSplashShowing"))
-        assertTrue(main.contains("SplashPreload.start(applicationContext, splashCfg)"))
+        assertTrue(main.contains("SplashPreload.preloadSync(applicationContext, splashCfg)"))
         assertTrue(main.contains("window.setBackgroundDrawable"))
         val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
         assertTrue(home.contains("preloadedMomentsCoverBitmap by produceState"))
