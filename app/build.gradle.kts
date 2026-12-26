@@ -67,6 +67,10 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
             it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
+            // Robolectric downloads its android-all jar at test runtime; repo1.maven.org
+            // rate-limited CI with HTTP 429 (2026-12-26, 304 tests failed to initialise),
+            // so fetch from Google's Maven Central mirror instead.
+            it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
             it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
         }
     }
