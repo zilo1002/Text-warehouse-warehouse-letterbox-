@@ -17,7 +17,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -474,6 +473,35 @@ internal object SplashPreload {
             val decoded = runCatching { splashFirstFrameCached(context, file, cfg.type) }.getOrNull()
             synchronized(this) { if (cachedKey == k) { cachedFrame = decoded; finished = true } }
         }.start()
+    }
+
+    /**
+     * Cold-start preload that must land before the first Compose frame: an image splash
+     * (capped-size decode) or a video whose cover JPEG is already cached decodes
+     * synchronously here, so the overlay's first frame is the picture itself — never a
+     * bare canvas-colour "background frame" while a background thread catches up
+     * (recorded 2026-12-26: one solid rust-red frame, then the picture fading in over
+     * it). A video with no cover cache yet still decodes async via [start]; that first
+     * start generates the cache.
+     */
+    fun preloadSync(context: Context, cfg: SplashConfig) {
+        if (!cfg.enabled || cfg.file.isEmpty()) return
+        val file = File(SplashStore.dir(context), cfg.file)
+        if (!file.isFile) return
+        val fast = cfg.type != "video" || SplashStore.coverFile(context, file.name).isFile
+        if (!fast) {
+            start(context, cfg)
+            return
+        }
+        val k = key(file, cfg.type)
+        synchronized(this) {
+            if (cachedKey == k && finished) return
+            cachedKey = k
+            cachedFrame = null
+            finished = false
+        }
+        val decoded = runCatching { splashFirstFrameCached(context, file, cfg.type) }.getOrNull()
+        synchronized(this) { if (cachedKey == k) { cachedFrame = decoded; finished = true } }
     }
 
     fun peek(file: File, type: String): ImageBitmap? = synchronized(this) {
@@ -953,11 +981,17 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
             }
         }
     }
-    val coverAlpha by animateFloatAsState(
-        targetValue = if (picture != null && !videoReady) 1f else 0f,
-        animationSpec = tween(durationMillis = 160),
-        label = "splashCoverAlpha",
-    )
+    // The cover appears at full opacity the moment it exists: fading it in over the
+    // canvas colour tinted the picture with that colour for several frames (the
+    // recorded rust-red wash). Only the cover-to-live-video hand-over fades out.
+    val coverAlphaAnim = remember { Animatable(if (picture != null) 1f else 0f) }
+    LaunchedEffect(picture != null, videoReady) {
+        when {
+            videoReady -> coverAlphaAnim.animateTo(0f, tween(durationMillis = 160))
+            picture != null -> coverAlphaAnim.snapTo(1f)
+        }
+    }
+    val coverAlpha = coverAlphaAnim.value
     // 2.5.5.11 (video path only): the splash clock - and the text reveal with it - starts when the
     // video's first frame actually renders, not at composition. Prepare latency no longer eats the
     // showing time; the seconds before readiness pass under the cover frame. The image path keeps

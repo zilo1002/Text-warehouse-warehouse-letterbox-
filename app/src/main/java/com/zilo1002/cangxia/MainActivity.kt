@@ -134,15 +134,16 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
         // 2.2.9 自定义主题: read first, so "user" can be selected.
         com.zilo1002.cangxia.ui.theme.UserTheme.load(applicationContext)
-        // 2.5.2.7: start the splash first-frame decode now (background thread) and paint the window
-        // with the splash canvas colour synchronously, before any Compose frame exists.
+        // Splash first frame: decode synchronously when fast (image / cached video cover)
+        // so the first frame is the picture, not a canvas-colour background frame; paint
+        // the window with the canvas colour for any gap the system launch window leaves.
         if (savedInstanceState == null) {
             val splashCfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
             val splashFile = java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), splashCfg.file)
             if (splashCfg.enabled && splashCfg.file.isNotEmpty() && splashFile.isFile) {
                 coldSplashConfig = splashCfg
                 coldSplashShowing = true
-                com.zilo1002.cangxia.ui.splash.SplashPreload.start(applicationContext, splashCfg)
+                com.zilo1002.cangxia.ui.splash.SplashPreload.preloadSync(applicationContext, splashCfg)
                 val canvasArgb = runCatching { android.graphics.Color.parseColor(splashCfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK)
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasArgb))
             }

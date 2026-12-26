@@ -1034,6 +1034,12 @@ class SplashAndThemeSettingsTest {
         val splash = File("src/main/java/com/zilo1002/cangxia/ui/splash/Splash.kt").readText()
         assertTrue(splash.contains("splashFirstFrameCached(context, file, cfg.type)"))
         assertTrue(splash.contains("Modifier.fillMaxSize().alpha(coverAlpha)"))
+        // No background frame: fast covers decode synchronously before the first frame
+        // and the cover snaps in opaque instead of fading over the canvas colour.
+        assertTrue(splash.contains("fun preloadSync(context: Context, cfg: SplashConfig)"))
+        assertTrue(splash.contains("coverAlphaAnim.snapTo(1f)"))
+        val main = File("src/main/java/com/zilo1002/cangxia/MainActivity.kt").readText()
+        assertTrue(main.contains("SplashPreload.preloadSync(applicationContext, splashCfg)"))
     }
 
     @Test
