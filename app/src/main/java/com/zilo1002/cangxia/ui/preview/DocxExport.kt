@@ -228,7 +228,11 @@ object DocxExport {
     }
 
     /** Display width of [text] for plain-text table grids (wide CJK chars count double). */
-    private fun textWidth(text: String): Int = text.sumOf { ch: Char -> if (ch.code > 0x2E7F) 2 else 1 }
+    private fun textWidth(text: String): Int {
+        var width = 0
+        for (ch in text) width += if (ch.code > 0x2E7F) 2 else 1
+        return width
+    }
 
     private fun padTo(text: String, width: Int): String =
         text + " ".repeat((width - textWidth(text)).coerceAtLeast(0))
