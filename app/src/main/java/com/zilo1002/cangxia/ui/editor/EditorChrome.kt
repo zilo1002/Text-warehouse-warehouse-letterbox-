@@ -262,13 +262,11 @@ internal fun EditorTopBar(
  */
 @Composable
 private fun Modifier.toolbarBottomPadding(): Modifier {
-    val density = LocalDensity.current
-    val imeBottom = WindowInsets.ime.getBottom(density)
-    val navBottom = WindowInsets.navigationBars.getBottom(density)
-    // 贴着输入法 (Jin, 2.5.7.5 feedback): track the IME inset directly, frame by frame —
-    // no tween, the bar never lags a beat behind the keyboard. A one-frame snap at keyboard
-    // exit on some OEMs is the accepted trade-off.
-    return this.padding(bottom = with(density) { maxOf(imeBottom, navBottom).toDp() })
+    // SystemBarsFrame already pads the whole editor by systemBars ∪ ime, so the
+    // toolbar sits exactly on top of the keyboard with no extra padding. Padding
+    // the IME height again here double-counted it: the bar floated a keyboard
+    // height too high and squeezed the content (Jin, 2.5.7.6 video).
+    return this
 }
 
 @Composable
