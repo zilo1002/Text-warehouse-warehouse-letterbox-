@@ -603,6 +603,7 @@ private fun globalMenuCurrentTrail(palette: CangxiaPaletteOption, current: Boole
  */
 @Composable
 internal fun SelectionActionCapsule(
+    modifier: Modifier = Modifier,
     onBulkTags: () -> Unit,
     onBulkLock: () -> Unit,
     onMoveSelected: () -> Unit,
@@ -617,6 +618,7 @@ internal fun SelectionActionCapsule(
         else -> palette.ink
     }
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(50.dp),
         color = when {
             neo -> NeoOutline
@@ -624,11 +626,14 @@ internal fun SelectionActionCapsule(
             else -> palette.paper
         },
         border = if (neo || plush) null else androidx.compose.foundation.BorderStroke(1.dp, palette.border),
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
     ) {
+        // Same height as the + button beside it; icons spread evenly across the capsule
+        // so it reads as one long bar, not four buttons bunched at the left.
         Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
         ) {
             IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = tint) }
             IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = tint) }

@@ -1272,13 +1272,16 @@ fun HomeScreen(
             ) {
             if (selectionCapsule) {
                 SelectionActionCapsule(
+                    modifier = Modifier.weight(1f),
                     onBulkTags = { if (selectedNoteIds.isNotEmpty()) bulkTagsOpen = true },
                     onBulkLock = { if (selectedNoteIds.isNotEmpty()) bulkLockOpen = true },
                     onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
                     onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
                 )
+                Spacer(Modifier.size(12.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.weight(1f))
             Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
                 androidx.compose.material3.Surface(
                     shape = when {
