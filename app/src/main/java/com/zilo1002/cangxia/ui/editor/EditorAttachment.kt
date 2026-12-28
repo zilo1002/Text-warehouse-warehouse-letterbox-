@@ -101,6 +101,12 @@ internal fun EditorAttachmentBlock(
     onTableChange: (String) -> Unit = {},
     onTableLayerChange: (Int) -> Unit = {},
     tableTextColor: Color = Color.Unspecified,
+    /** Floating 表格工具 in the editor: controlled selection + active-table tracking. */
+    tableSelection: com.zilo1002.cangxia.ui.editor.features.TableCellRange? = null,
+    onTableSelectionChange: ((com.zilo1002.cangxia.ui.editor.features.TableCellRange) -> Unit)? = null,
+    onTableActivate: () -> Unit = {},
+    tableActive: Boolean = false,
+    onTableOpenTools: () -> Unit = {},
 ) {
     when (item.kind) {
         "voice" -> VoicePlayer(
@@ -147,6 +153,14 @@ internal fun EditorAttachmentBlock(
                 onChange = { onTableChange(it.encode()) },
                 onDelete = onDelete,
                 onLayerChange = onTableLayerChange,
+                selection = tableSelection,
+                onSelectionChange = onTableSelectionChange,
+                onActivate = onTableActivate,
+                // Selected table shows a floating bar under itself; no inline bar/panel.
+                inlineTools = false,
+                isActive = tableActive,
+                onOpenTools = onTableOpenTools,
+                onPositioned = onPositioned,
             )
         }
         "drawing" -> MovableBlock(

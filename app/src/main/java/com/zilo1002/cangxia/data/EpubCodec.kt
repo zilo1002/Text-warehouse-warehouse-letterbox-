@@ -328,12 +328,39 @@ object EpubCodec {
                 if (ch.images.any { it.first == name }) body.append("""<p><img src="images/${escAttr(name)}" alt=""/></p>""")
             } else if (p.startsWith(TABLE_PREFIX)) {
                 NoteTableData.decode(p.removePrefix(TABLE_PREFIX))?.let { table ->
-                    body.append("<table>")
+                    // Real table with the table's own border/fill/spans; an empty table
+                    // still shows as a bordered grid (NONE border falls back to solid here
+                    // so an exported empty table never vanishes).
+                    val borderStyle = when (table.borderStyle) {
+                        TableBorderStyle.NONE -> "solid"
+                        TableBorderStyle.SOLID -> "solid"
+                        TableBorderStyle.DASHED -> "dashed"
+                        TableBorderStyle.DOTTED -> "dotted"
+                        TableBorderStyle.DOUBLE -> "double"
+                    }
+                    val borderColor = table.borderColorHex?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")) } ?: "#999999"
+                    val border = "${table.borderWidthDp}px $borderStyle $borderColor"
+                    body.append("<table style=\"border-collapse:collapse;border:$border;\">")
                     for (r in 0 until table.rows) {
                         body.append("<tr>")
-                        for (c in 0 until table.cols) {
-                            val cell = table.cellAt(r, c)
-                            if (cell != null) body.append("<td>").append(esc(cell.text)).append("</td>")
+                        var c = 0
+                        while (c < table.cols) {
+                            val anchor = table.anchorOf(r, c)
+                            val cell = if (anchor != null && anchor.first == r && anchor.second == c) table.cellAt(r, c) else null
+                            if (cell == null) {
+                                c++
+                                continue
+                            }
+                            val fill = cell.fillColorHex?.takeIf { it.matches(Regex("#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?")) }
+                            body.append("<td")
+                            if (cell.colSpan > 1) body.append(" colspan=\"${cell.colSpan}\"")
+                            if (cell.rowSpan > 1) body.append(" rowspan=\"${cell.rowSpan}\"")
+                            body.append(" style=\"border:$border;padding:4px 6px;")
+                            if (fill != null) body.append("background:$fill;")
+                            body.append("\">")
+                            body.append(esc(cell.text).replace("\n", "<br/>").ifEmpty { "&#160;" })
+                            body.append("</td>")
+                            c += cell.colSpan.coerceAtLeast(1)
                         }
                         body.append("</tr>")
                     }

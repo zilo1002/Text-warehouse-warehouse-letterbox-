@@ -2236,7 +2236,7 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
     val estimatedContent = blocks.sumOf { block ->
         when (block) {
             is ShareCardBlock.Text -> (richLayouts[block]?.height ?: 0).toFloat()
-            is ShareCardBlock.Media -> shareCardMediaHeight(block.attachment.kind)
+            is ShareCardBlock.Media -> shareCardMediaHeightFor(block.attachment)
             is ShareCardBlock.MissingMedia -> SHARE_CARD_MISSING_MEDIA_HEIGHT
         }.toDouble()
     }.toFloat()
@@ -2310,6 +2310,13 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
         val label = attachmentLabel(attachment)
         canvas.drawText(label, margin, y + mediaLabelPaint.textSize, mediaLabelPaint)
         y += mediaLabelPaint.textSize + 10f
+        val table = decodeTableAttachment(attachment)
+        if (table != null) {
+            // 2.5.7.6: a table draws as a real grid (fill, borders, cell text), not a fallback tile.
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = cardInk; textSize = 30f; typeface = face }
+            y += drawTableRows(canvas, table, margin, y, 880f, cardInk, paint, 0 until table.rows.coerceAtLeast(1)) + 24f
+            return
+        }
         val visual = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(attachment.kind, attachment.path) in listOf("photo", "drawing", "video", "gif")
         val tileHeight = if (visual) 220f else 112f
         val tile = RectF(margin, y, 980f, y + tileHeight)
@@ -2385,7 +2392,7 @@ internal fun renderNoteCardImage(context: Context, note: Note, attachments: List
                 }
             }
             is ShareCardBlock.Media -> {
-                val needed = shareCardMediaHeight(block.attachment.kind)
+                val needed = shareCardMediaHeightFor(block.attachment)
                 if (needed + (if (overflowExpected) SHARE_CARD_ELLIPSIS_RESERVE else 0f) > available) {
                     truncated = true
                     break
@@ -2673,6 +2680,18 @@ private fun drawNotePdf(
             if (y + 42f > pageHeight - margin) advance()
             canvas.drawText(attachmentLabel(attachment), columnLeft(), y + mediaPaint.textSize, mediaPaint)
             y += mediaPaint.textSize + 8f
+            val table = decodeTableAttachment(attachment)
+            if (table != null) {
+                // 2.5.7.6: real grid in the reading PDF too, row by row across pages.
+                val paint = Paint(bodyPaint)
+                val rowHeights = tableRowHeights(table, contentWidth, paint)
+                for (r in rowHeights.indices) {
+                    if (y + rowHeights[r] > pageHeight - margin) advance()
+                    y += drawTableRows(canvas, table, columnLeft(), y, contentWidth, pdfInk, paint, r..r)
+                }
+                y += 14f
+                return
+            }
             val bitmap = loadPdfAttachmentBitmap(context, attachment)
             // 1.6.6: the picture's own layout (width, alignment, frame, caption); BLEED = full content width here.
             val layout = if (attachment.kind == "photo" || attachment.kind == "video" || attachment.kind == "gif" || com.zilo1002.cangxia.data.MediaKinds.isGifPath(attachment.path)) MediaLayout.parse(attachment.extra) else MediaLayout.DEFAULT
@@ -2807,7 +2826,115 @@ private fun attachmentLabel(attachment: Attachment): String = when (com.zilo1002
     "video" -> tr(R.string.kind_video)
     "voice" -> tr(R.string.kind_voice)
     "sticker" -> tr(R.string.kind_sticker)
+    "table" -> tr(R.string.kind_table)
     else -> tr(R.string.kind_media)
+}
+
+/** The decoded table of a kind="table" attachment, else null. */
+private fun decodeTableAttachment(attachment: Attachment): com.zilo1002.cangxia.data.NoteTableData? =
+    if (attachment.kind == "table") {
+        com.zilo1002.cangxia.data.NoteTableData.decode(InlineMediaAnchors.semanticExtra(attachment.extra))
+    } else null
+
+/** Share-card height for [attachment]: tables size by their grid, other media as before. */
+private fun shareCardMediaHeightFor(attachment: Attachment): Float {
+    val table = decodeTableAttachment(attachment) ?: return shareCardMediaHeight(attachment.kind)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 30f }
+    // Label line (24 + 10) + grid + trailing gap (24), matching drawMedia.
+    return 34f + tableRowHeights(table, 880f, paint).sum() + 24f
+}
+
+/** Row heights for [table] drawn [width] wide with cell text in [paint]. */
+private fun tableRowHeights(
+    table: com.zilo1002.cangxia.data.NoteTableData,
+    width: Float,
+    paint: Paint,
+): List<Float> {
+    val cols = table.cols.coerceAtLeast(1)
+    val colW = width / cols
+    val lineH = paint.textSize * 1.25f
+    return (0 until table.rows.coerceAtLeast(1)).map { r ->
+        var lines = 1
+        var c = 0
+        while (c < cols) {
+            val anchor = table.anchorOf(r, c)
+            val cell = if (anchor != null && anchor.first == r && anchor.second == c) table.cellAt(r, c) else null
+            if (cell != null && cell.text.isNotEmpty()) {
+                val cellW = colW * cell.colSpan.coerceAtLeast(1) - 16f
+                lines = maxOf(lines, wrapPdfText(cell.text, paint, cellW.coerceAtLeast(20f)).size)
+            }
+            c += (cell?.colSpan ?: 1).coerceAtLeast(1)
+        }
+        maxOf(lineH + 18f, lines * lineH + 18f)
+    }
+}
+
+/**
+ * Draws [rows] of [table] as a grid at ([left], [top]), [width] wide: fill shading,
+ * borders in the table's style/width/colour (NONE falls back to a visible line so an
+ * empty table still shows), cell text in [paint]. Returns the height drawn.
+ */
+private fun drawTableRows(
+    canvas: android.graphics.Canvas,
+    table: com.zilo1002.cangxia.data.NoteTableData,
+    left: Float,
+    top: Float,
+    width: Float,
+    ink: Int,
+    paint: Paint,
+    rows: IntRange,
+): Float {
+    val cols = table.cols.coerceAtLeast(1)
+    val colW = width / cols
+    val heights = tableRowHeights(table, width, paint)
+    val borderColor = table.borderColorHex?.let {
+        runCatching { android.graphics.Color.parseColor(it) }.getOrNull()
+    } ?: android.graphics.Color.rgb(153, 153, 153)
+    val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = borderColor
+        strokeWidth = (table.borderWidthDp * width / 360f).coerceIn(1f, 8f)
+        pathEffect = when (table.borderStyle) {
+            com.zilo1002.cangxia.data.TableBorderStyle.DASHED ->
+                android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
+            com.zilo1002.cangxia.data.TableBorderStyle.DOTTED ->
+                android.graphics.DashPathEffect(floatArrayOf(2f, 9f), 0f)
+            else -> null
+        }
+    }
+    val textPaint = Paint(paint).apply { color = ink }
+    val lineH = paint.textSize * 1.25f
+    var y = top
+    for (r in rows) {
+        val rowH = heights.getOrElse(r) { lineH + 18f }
+        var c = 0
+        while (c < cols) {
+            val anchor = table.anchorOf(r, c)
+            val cell = if (anchor != null && anchor.first == r && anchor.second == c) table.cellAt(r, c) else null
+            val span = (cell?.colSpan ?: 1).coerceAtLeast(1)
+            val cellLeft = left + c * colW
+            val cellRight = left + (c + span) * colW
+            val rect = RectF(cellLeft, y, cellRight, y + rowH)
+            cell?.fillColorHex?.let { hex ->
+                runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()?.let { fill ->
+                    canvas.drawRect(rect, Paint().apply { color = fill })
+                }
+            }
+            canvas.drawRect(rect, borderPaint)
+            if (table.borderStyle == com.zilo1002.cangxia.data.TableBorderStyle.DOUBLE) {
+                canvas.drawRect(RectF(rect.left + 4f, rect.top + 4f, rect.right - 4f, rect.bottom - 4f), borderPaint)
+            }
+            if (cell != null && cell.text.isNotEmpty()) {
+                val lines = wrapPdfText(cell.text, textPaint, (rect.width() - 16f).coerceAtLeast(20f))
+                lines.forEachIndexed { i, line ->
+                    canvas.drawText(line, rect.left + 8f, y + 9f + textPaint.textSize + i * lineH, textPaint)
+                }
+            }
+            c += span
+        }
+        y += rowH
+    }
+    return y - top
 }
 
 private fun loadPdfAttachmentBitmap(context: Context, attachment: Attachment): Bitmap? {

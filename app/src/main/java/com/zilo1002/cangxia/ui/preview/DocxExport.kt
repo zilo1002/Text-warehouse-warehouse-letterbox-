@@ -10,6 +10,8 @@ import com.zilo1002.cangxia.data.Attachment
 import com.zilo1002.cangxia.data.InlineMediaAnchors
 import com.zilo1002.cangxia.data.MediaFiles
 import com.zilo1002.cangxia.data.Note
+import com.zilo1002.cangxia.data.NoteTableData
+import com.zilo1002.cangxia.data.TableBorderStyle
 import com.zilo1002.cangxia.util.tr
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -40,6 +42,8 @@ object DocxExport {
          *  plays it; pictures stay re-encoded png/jpeg stills. */
         data class Picture(val bytes: ByteArray, val png: Boolean, val widthPx: Int, val heightPx: Int, val gif: Boolean = false) : Block()
         object Divider : Block()
+        /** 2.5.7.6: an editor table, exported as a real Word table (fill, borders, spans). */
+        data class Table(val table: NoteTableData) : Block()
     }
 
     /** Picture size in EMU and whether it is large (its own page), for a picture [w] × [h] px. */
@@ -71,10 +75,8 @@ object DocxExport {
                         "gif" -> (gifPicture(context, a.path) ?: picture(context, a.path))?.let { out += it }
                         "video" -> out += Block.Para(tr(R.string.docx_video))
                         "voice" -> out += Block.Para(tr(R.string.docx_voice))
-                        "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(InlineMediaAnchors.semanticExtra(a.extra))?.let { table ->
-                            for (r in 0 until table.rows) {
-                                out += Block.Para((0 until table.cols).joinToString(" | ") { c -> table.cellAt(r, c)?.text.orEmpty() })
-                            }
+                        "table" -> NoteTableData.decode(InlineMediaAnchors.semanticExtra(a.extra))?.let { table ->
+                            out += Block.Table(table)
                         }
                     }
                 }
@@ -151,6 +153,119 @@ object DocxExport {
         return "<w:r>$rPr<w:t xml:space=\"preserve\">${xml(text)}</w:t></w:r>"
     }
 
+    /** "#RRGGBB" / "#AARRGGBB" -> "RRGGBB" for w:shd / w:color, null when unusable. */
+    private fun hex6(hex: String?): String? {
+        val h = hex?.trim()?.removePrefix("#")?.uppercase() ?: return null
+        val rgb = when (h.length) { 6 -> h; 8 -> h.substring(2); else -> return null }
+        return rgb.takeIf { it.all { c -> c in '0'..'9' || c in 'A'..'F' } }
+    }
+
+    /**
+     * A real Word table: grid + cell borders from the table border (style/width/colour),
+     * fill shading, gridSpan for colSpan, vMerge for rowSpan-covered cells. An empty table
+     * still renders as a bordered grid (borders fall back to a visible single line when the
+     * table border is NONE, so an exported empty table never vanishes).
+     */
+    fun tableXml(table: NoteTableData): String {
+        val cols = table.cols.coerceAtLeast(1)
+        val rows = table.rows.coerceAtLeast(1)
+        val borderVal = when (table.borderStyle) {
+            TableBorderStyle.NONE -> "single"
+            TableBorderStyle.SOLID -> "single"
+            TableBorderStyle.DASHED -> "dashed"
+            TableBorderStyle.DOTTED -> "dotted"
+            TableBorderStyle.DOUBLE -> "double"
+        }
+        // w:sz is eighths of a point; 1dp ~ 0.75pt = 6 eighths.
+        val borderSz = (table.borderWidthDp * 6f).toInt().coerceIn(2, 96)
+        val borderColor = hex6(table.borderColorHex) ?: "999999"
+        fun borderEdge(edge: String) =
+            "<w:$edge w:val=\"$borderVal\" w:sz=\"$borderSz\" w:space=\"0\" w:color=\"$borderColor\"/>"
+        val borders = listOf("top", "left", "bottom", "right", "insideH", "insideV").joinToString("") { borderEdge(it) }
+        val colW = 9026 / cols
+        return buildString {
+            append("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblBorders>")
+            append(borders)
+            append("</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>")
+            repeat(cols) { append("<w:gridCol w:w=\"$colW\"/>") }
+            append("</w:tblGrid>")
+            for (r in 0 until rows) {
+                append("<w:tr>")
+                var c = 0
+                while (c < cols) {
+                    val anchor = table.anchorOf(r, c)
+                    val cell = anchor?.let { table.cellAt(it.first, it.second) }
+                    val isAnchorHere = anchor != null && anchor.first == r && anchor.second == c
+                    val spanCols = if (isAnchorHere) (cell?.colSpan ?: 1).coerceIn(1, cols - c) else 1
+                    append("<w:tc><w:tcPr><w:tcW w:w=\"${colW * spanCols}\" w:type=\"dxa\"/>")
+                    if (spanCols > 1) append("<w:gridSpan w:val=\"$spanCols\"/>")
+                    if (!isAnchorHere) {
+                        // Covered by a rowSpan above: vertical merge continuation.
+                        append("<w:vMerge/>")
+                    } else if ((cell?.rowSpan ?: 1) > 1) {
+                        append("<w:vMerge w:val=\"restart\"/>")
+                    }
+                    hex6(cell?.fillColorHex)?.let { fill ->
+                        append("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"$fill\"/>")
+                    }
+                    append("<w:tcBorders>").append(borders).append("</w:tcBorders></w:tcPr>")
+                    if (isAnchorHere && cell != null && cell.text.isNotEmpty()) {
+                        cell.text.split('\n').forEach { line ->
+                            append("<w:p><w:pPr><w:keepLines/><w:spacing w:after=\"0\"/></w:pPr>")
+                            if (line.isNotEmpty()) append(run(line, false, 24))
+                            append("</w:p>")
+                        }
+                    } else {
+                        append("<w:p><w:pPr><w:keepLines/><w:spacing w:after=\"0\"/></w:pPr></w:p>")
+                    }
+                    append("</w:tc>")
+                    c += spanCols
+                }
+                append("</w:tr>")
+            }
+            append("</w:tbl>")
+        }
+    }
+
+    /** Display width of [text] for plain-text table grids (wide CJK chars count double). */
+    private fun textWidth(text: String): Int = text.sumOf { ch -> if (ch.code > 0x2E7F) 2 else 1 }
+
+    private fun padTo(text: String, width: Int): String =
+        text + " ".repeat((width - textWidth(text)).coerceAtLeast(0))
+
+    /**
+     * The table as plain-text grid lines (TXT / text-layer PDF): ASCII borders so every
+     * viewer font shows them, column widths from the widest cell line, multi-line cells
+     * kept, covered cells blank. An empty table still yields a visible grid.
+     */
+    internal fun tableTextLines(table: NoteTableData): List<String> {
+        val cols = table.cols.coerceAtLeast(1)
+        val rows = table.rows.coerceAtLeast(1)
+        val cellLines: List<List<List<String>>> = (0 until rows).map { r ->
+            (0 until cols).map { c ->
+                val anchor = table.anchorOf(r, c)
+                val cell = if (anchor != null && anchor.first == r && anchor.second == c) table.cellAt(r, c) else null
+                (cell?.text ?: "").split('\n')
+            }
+        }
+        val widths = (0 until cols).map { c ->
+            cellLines.maxOf { row -> row[c].maxOf { textWidth(it) } }.coerceIn(3, 40)
+        }
+        fun borderLine() = "+" + widths.joinToString("+") { "-".repeat(it + 2) } + "+"
+        val out = mutableListOf<String>()
+        out += borderLine()
+        for (r in 0 until rows) {
+            val height = cellLines[r].maxOf { it.size }.coerceAtLeast(1)
+            for (i in 0 until height) {
+                out += "|" + (0 until cols).joinToString("|") { c ->
+                    " " + padTo(cellLines[r][c].getOrElse(i) { "" }.take(60), widths[c]) + " "
+                } + "|"
+            }
+            out += borderLine()
+        }
+        return out
+    }
+
     /** document.xml for [blocks]; pictures are r:id "rIdImg<n>" in order. */
     fun documentXml(blocks: List<Block>): String {
         val body = StringBuilder()
@@ -177,6 +292,12 @@ object DocxExport {
                         b.text.isNotEmpty() -> body.append(run(b.text, b.bold, 24))
                     }
                     body.append("</w:p>")
+                }
+                is Block.Table -> {
+                    if (pageBreak) body.append("<w:p><w:pPr><w:pageBreakBefore/></w:pPr></w:p>")
+                    body.append(tableXml(b.table))
+                    // Word wants a paragraph after a table.
+                    body.append("<w:p><w:pPr><w:spacing w:after=\"80\"/></w:pPr></w:p>")
                 }
                 is Block.Divider -> body.append("<w:p><w:pPr>${if (pageBreak) "<w:pageBreakBefore/>" else ""}<w:pBdr><w:bottom w:val=\"single\" w:sz=\"6\" w:space=\"1\" w:color=\"999999\"/></w:pBdr></w:pPr></w:p>")
                 is Block.Picture -> {

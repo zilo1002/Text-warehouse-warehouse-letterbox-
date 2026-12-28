@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.zilo1002.cangxia.data.NoteTableCell
+import com.zilo1002.cangxia.data.NoteTableData
+import com.zilo1002.cangxia.data.TableBorderStyle
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
@@ -89,5 +92,40 @@ private fun gifBytes(magic: String, w: Int, h: Int): ByteArray {
         assertTrue(entries.getValue("word/media/image1.gif").contentEquals(gif))
         assertTrue(String(entries.getValue("[Content_Types].xml"), Charsets.UTF_8).contains("image/gif"))
         assertTrue(DocxExport.documentXml(gifBlocks).contains("r:embed=\"rIdImg1\""))
+    }
+
+    @Test
+    fun tableExportsAsRealWordTableWithFillBordersAndSpans() {
+        val table = NoteTableData(
+            rows = 2, cols = 2,
+            cells = listOf(
+                listOf(NoteTableCell("甲", fillColorHex = "#FFE4B5", colSpan = 2), null),
+                listOf(NoteTableCell("乙", rowSpan = 1), NoteTableCell("")),
+            ),
+            borderStyle = TableBorderStyle.DASHED, borderWidthDp = 2f, borderColorHex = "#356B57",
+        )
+        val xml = DocxExport.documentXml(listOf(DocxExport.Block.Para("前"), DocxExport.Block.Table(table), DocxExport.Block.Para("后")))
+        assertTrue(xml.contains("<w:tbl>"))
+        assertTrue(xml.contains("<w:gridSpan w:val=\"2\"/>"))
+        assertTrue(xml.contains("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"FFE4B5\"/>"))
+        assertTrue(xml.contains("w:val=\"dashed\""))
+        assertTrue(xml.contains("w:color=\"356B57\""))
+        assertTrue(xml.contains("甲"))
+        assertTrue(xml.contains("乙"))
+    }
+
+    @Test
+    fun emptyTableStillShowsAsBorderedGridEverywhere() {
+        val empty = NoteTableData.empty(2, 3)
+        val xml = DocxExport.tableXml(empty)
+        assertEquals(2, Regex("<w:tr>").findAll(xml).count())
+        assertEquals(6, Regex("<w:tc>").findAll(xml).count())
+        assertTrue(xml.contains("<w:tblBorders>"))
+        val lines = DocxExport.tableTextLines(empty)
+        assertEquals(5, lines.size)
+        assertTrue(lines.all { it.startsWith("+") || it.startsWith("|") })
+        val filled = DocxExport.tableTextLines(NoteTableData.fromRows(listOf(listOf("甲", "b"), listOf("", "乙乙"))))
+        assertTrue(filled.any { it.contains("甲") && it.contains("b") })
+        assertTrue(filled.any { it.contains("乙乙") })
     }
 }

@@ -314,6 +314,12 @@ fun EditorScreen(
     var drawMode by remember { mutableStateOf("sticker") }
     // 2.5.7.5: the sticker being doodled on (double-tap a 表情/贴纸 to draw over it).
     var doodleSticker by remember { mutableStateOf<PlacedSticker?>(null) }
+    // Floating 表格工具 bar under the selected table: acts on the tapped table,
+    // selection kept per table anchor so grid and sheet always agree.
+    var activeTableKey by remember { mutableStateOf<String?>(null) }
+    val tableSelections = remember { androidx.compose.runtime.mutableStateMapOf<String, com.zilo1002.cangxia.ui.editor.features.TableCellRange>() }
+    var tableToolsOpen by remember { mutableStateOf(false) }
+    var tableEditing by remember { mutableStateOf(false) }
     val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
@@ -1492,6 +1498,19 @@ fun EditorScreen(
                     inside = { stickerHit.windowBounds() },
                     onClose = { selectedSticker = null },
                 )
+                // Tapping away from the selected table hides its floating 表格工具 bar.
+                // Bounds stretch below the grid to cover the floating bar itself.
+                .closeMediaToolbarOnOutsideTouch(
+                    active = activeTableKey != null,
+                    inside = {
+                        activeTableKey?.let { key ->
+                            attachments.firstOrNull { it.anchorId == key }?.mediaKey
+                        }?.let { mediaCoordinates[it] }?.windowBoundsOrNull()?.let { b ->
+                            androidx.compose.ui.geometry.Rect(b.left, b.top, b.right, b.bottom + 180f)
+                        }
+                    },
+                    onClose = { activeTableKey = null; tableToolsOpen = false },
+                )
                 .padding(padding)
                 .onGloballyPositioned { layoutRefs[2] = it }
                 .verticalScroll(editorScroll)
@@ -1853,6 +1872,13 @@ fun EditorScreen(
                                     },
                                     onTableLayerChange = { delta -> item.anchorId?.let { moveTableLayer(it, delta) } },
                                     tableTextColor = effectiveTextColor,
+                                    tableSelection = item.anchorId?.let { tableSelections[it] },
+                                    onTableSelectionChange = { range ->
+                                        item.anchorId?.let { activeTableKey = it; tableSelections[it] = range }
+                                    },
+                                    onTableActivate = { activeTableKey = item.anchorId },
+                                    tableActive = activeTableKey != null && activeTableKey == item.anchorId,
+                                    onTableOpenTools = { activeTableKey = item.anchorId; tableToolsOpen = true },
                                 )
                         }
                         var segmentIndex = 0
@@ -1964,6 +1990,20 @@ fun EditorScreen(
                         onSelect = { selectedMedia = item.mediaKey },
                         onDeselect = { selectedMedia = null },
                         onPositioned = { mediaCoordinates[item.mediaKey] = it },
+                        onTableChange = { encoded ->
+                            attachments.getOrNull(index)?.let { current ->
+                                attachments[index] = current.copy(extra = encoded)
+                            }
+                        },
+                        onTableLayerChange = { delta -> item.anchorId?.let { moveTableLayer(it, delta) } },
+                        tableTextColor = effectiveTextColor,
+                        tableSelection = item.anchorId?.let { tableSelections[it] },
+                        onTableSelectionChange = { range ->
+                            item.anchorId?.let { activeTableKey = it; tableSelections[it] = range }
+                        },
+                        onTableActivate = { activeTableKey = item.anchorId },
+                        tableActive = activeTableKey != null && activeTableKey == item.anchorId,
+                        onTableOpenTools = { activeTableKey = item.anchorId; tableToolsOpen = true },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -1989,6 +2029,68 @@ fun EditorScreen(
                     .background(if (hasPhoto) Color.Transparent else pageBackground.copy(alpha = .85f))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             backgroundForOutline = if (hasPhoto) photoColors?.scrim ?: pageBackground else pageBackground.copy(alpha = .85f),)
+        }
+        // Floating 表格工具 bar lives under the selected table itself (TableBlockView
+        // overlay); here only its operations sheet + cell edit dialog are hosted.
+        val activeTable = attachments.firstOrNull { it.kind == "table" && it.anchorId == activeTableKey }
+        if (activeTable != null && panel == null) {
+            val activeData = com.zilo1002.cangxia.data.NoteTableData.decode(activeTable.extra)
+            val activeRange = activeTable.anchorId?.let { tableSelections[it] }
+                ?: com.zilo1002.cangxia.ui.editor.features.TableCellRange(0 to 0, 0 to 0)
+            if (tableToolsOpen && activeData != null) {
+                val activeIndex = attachments.indexOfFirst { it.anchorId == activeTable.anchorId }
+                com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(
+                    onDismissRequest = { tableToolsOpen = false },
+                    sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                    ) {
+                        ThemeText(
+                            tr(R.string.table_tools) + "  ·  " + tr(R.string.table_selected_count, activeRange.count(activeData.rows, activeData.cols)),
+                            style = MaterialTheme.typography.titleMedium,
+                            backgroundForOutline = MaterialTheme.colorScheme.surface,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        com.zilo1002.cangxia.ui.editor.features.TableToolsPanel(
+                            data = activeData,
+                            range = activeRange,
+                            onRangeChange = { range ->
+                                activeTable.anchorId?.let { tableSelections[it] = range }
+                            },
+                            onChange = { table ->
+                                attachments.getOrNull(activeIndex)?.let { current ->
+                                    attachments[activeIndex] = current.copy(extra = table.encode())
+                                }
+                            },
+                            onDelete = {
+                                if (activeIndex >= 0) removeAttachment(activeIndex)
+                                tableToolsOpen = false
+                            },
+                            onLayerChange = { delta -> activeTable.anchorId?.let { moveTableLayer(it, delta) } },
+                            onEditCell = { tableEditing = true },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
+            }
+            if (tableEditing && activeData != null) {
+                val activeIndex = attachments.indexOfFirst { it.anchorId == activeTable.anchorId }
+                val anchor = activeData.anchorOf(
+                    minOf(activeRange.start.first, activeRange.end.first).coerceIn(0, activeData.rows - 1),
+                    minOf(activeRange.start.second, activeRange.end.second).coerceIn(0, activeData.cols - 1),
+                ) ?: (0 to 0)
+                com.zilo1002.cangxia.ui.editor.features.TableCellEditDialog(
+                    data = activeData,
+                    anchor = anchor,
+                    onChange = { table ->
+                        attachments.getOrNull(activeIndex)?.let { current ->
+                            attachments[activeIndex] = current.copy(extra = table.encode())
+                        }
+                    },
+                    onDismiss = { tableEditing = false },
+                )
+            }
         }
         }
     }
@@ -2207,6 +2309,8 @@ fun EditorScreen(
         "table" -> com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = { sheet = null }) {
             var tableRows by remember { mutableStateOf(3) }
             var tableCols by remember { mutableStateOf(3) }
+            var customRows by remember { mutableStateOf("") }
+            var customCols by remember { mutableStateOf("") }
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 ThemeText(tr(R.string.table_insert), style = MaterialTheme.typography.titleMedium, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
@@ -2221,6 +2325,17 @@ fun EditorScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                     }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = customRows,
+                        onValueChange = { v ->
+                            customRows = v.filter { it.isDigit() }.take(3)
+                            customRows.toIntOrNull()?.let { tableRows = it.coerceIn(1, 100) }
+                        },
+                        placeholder = { ThemeText(tr(R.string.table_custom), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        modifier = Modifier.width(84.dp),
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2234,6 +2349,17 @@ fun EditorScreen(
                         )
                         Spacer(Modifier.width(6.dp))
                     }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = customCols,
+                        onValueChange = { v ->
+                            customCols = v.filter { it.isDigit() }.take(2)
+                            customCols.toIntOrNull()?.let { tableCols = it.coerceIn(1, 30) }
+                        },
+                        placeholder = { ThemeText(tr(R.string.table_custom), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        modifier = Modifier.width(84.dp),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
                 androidx.compose.material3.Button(

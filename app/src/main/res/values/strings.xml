@@ -301,6 +301,7 @@
     <string name="kind_gif">GIF</string>
     <string name="kind_photo">Photo</string>
     <string name="kind_sticker">Sticker</string>
+    <string name="kind_table">Table</string>
     <string name="kind_video">Video</string>
     <string name="kind_voice">Voice</string>
     <string name="legal_privacy_asset">legal/privacy.en.md</string>
@@ -1588,6 +1589,7 @@
     <string name="table_insert">Insert table</string>
     <string name="table_rows">Rows</string>
     <string name="table_cols">Columns</string>
+    <string name="table_custom">Custom</string>
     <string name="table_edit_cell">Edit cell</string>
     <string name="table_insert_row_above">Row above</string>
     <string name="table_insert_row_below">Row below</string>

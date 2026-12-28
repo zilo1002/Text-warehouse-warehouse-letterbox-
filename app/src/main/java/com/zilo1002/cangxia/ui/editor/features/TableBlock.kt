@@ -14,9 +14,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -28,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,10 +48,15 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.data.NoteTableData
@@ -81,6 +93,16 @@ internal fun tableHexColor(hex: String?): Color? {
  * (never theme font/colour/outline); the action panel is interface chrome and uses ThemeText.
  * [onLayerChange]: -2 置于底层， -1 下移一层， +1 上移一层， +2 置于顶层 (move among body blocks).
  */
+/** Rectangular cell selection (start..end, either corner order), lifted to the editor so the
+ *  floating 表格工具 entry and its sheet act on the same selection the grid shows. */
+data class TableCellRange(val start: Pair<Int, Int>, val end: Pair<Int, Int>) {
+    fun count(rows: Int, cols: Int): Int {
+        val r = (maxOf(start.first, end.first).coerceIn(0, rows - 1) - minOf(start.first, end.first).coerceIn(0, rows - 1) + 1)
+        val c = (maxOf(start.second, end.second).coerceIn(0, cols - 1) - minOf(start.second, end.second).coerceIn(0, cols - 1) + 1)
+        return r * c
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TableBlockView(
@@ -90,19 +112,45 @@ fun TableBlockView(
     onChange: (NoteTableData) -> Unit,
     onDelete: () -> Unit,
     onLayerChange: (Int) -> Unit,
+    /** Controlled selection from the editor (floating tools); null = keep it internal. */
+    selection: TableCellRange? = null,
+    onSelectionChange: ((TableCellRange) -> Unit)? = null,
+    /** Tapped / long-pressed: this table becomes the floating tools' active table. */
+    onActivate: () -> Unit = {},
+    /** Inline bar+panel under the grid. The editor turns this off: the bar floats under the table. */
+    inlineTools: Boolean = true,
+    /** This table is the selected one: show the floating 表格工具 bar under the grid. */
+    isActive: Boolean = false,
+    /** Floating bar tapped: open the full operations panel (editor bottom sheet). */
+    onOpenTools: () -> Unit = {},
+    onPositioned: (LayoutCoordinates) -> Unit = {},
 ) {
     // Selection is a rectangle (start..end, either corner order). It lives in plain
     // remember state keyed by nothing, so it survives onChange handing back a new
     // NoteTableData identity after every operation; coordinates are clamped to the
     // current grid when read.
-    var selStart by remember { mutableStateOf(0 to 0) }
-    var selEnd by remember { mutableStateOf(0 to 0) }
+    var internalSelStart by remember { mutableStateOf(0 to 0) }
+    var internalSelEnd by remember { mutableStateOf(0 to 0) }
+    val selStart = selection?.start ?: internalSelStart
+    val selEnd = selection?.end ?: internalSelEnd
+    fun setSelection(start: Pair<Int, Int>, end: Pair<Int, Int>) {
+        internalSelStart = start
+        internalSelEnd = end
+        onSelectionChange?.invoke(TableCellRange(start, end))
+    }
     var panelOpen by remember { mutableStateOf(true) }
     var editing by remember { mutableStateOf(false) }
     var lastTapAt by remember { mutableStateOf(0L) }
     var lastTapCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     // Rendered cell bounds in grid coordinates, for tap / long-press-drag hit testing.
     val cellRects = remember { mutableStateMapOf<Pair<Int, Int>, Rect>() }
+    // Floating bar Y (px from grid top): below the grid normally; for a table taller than
+    // the viewport it pins to the bottom edge of the visible part instead of burying itself.
+    var barOffsetY by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val screenHeightPx = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     var gridCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     val r1 = minOf(selStart.first, selEnd.first).coerceIn(0, data.rows - 1)
@@ -123,15 +171,27 @@ fun TableBlockView(
         }?.key
 
     Column(Modifier.fillMaxWidth()) {
+      Box(Modifier.fillMaxWidth().zIndex(if (isActive) 10f else 0f)) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { gridCoords = it }
+                .onGloballyPositioned { coords ->
+                    gridCoords = coords
+                    onPositioned(coords)
+                    val visibleBottom = screenHeightPx - imeBottomPx - navBottomPx -
+                        with(density) { 72.dp.toPx() }
+                    val target = minOf(
+                        coords.size.height.toFloat(),
+                        visibleBottom - coords.positionInWindow().y - with(density) { 48.dp.toPx() },
+                    ).coerceAtLeast(0f)
+                    if (kotlin.math.abs(target - barOffsetY) > 1f) barOffsetY = target
+                }
                 .then(
                     if (!editable) Modifier
                     else Modifier
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
+                                onActivate()
                                 val hit = hitCell(offset) ?: return@detectTapGestures
                                 val anchor = currentData.anchorOf(hit.first, hit.second) ?: hit
                                 val now = System.currentTimeMillis()
@@ -139,8 +199,7 @@ fun TableBlockView(
                                 if (anchor == lastTapCell && now - lastTapAt < 400L && curStart == curEnd) {
                                     editing = true
                                 } else {
-                                    selStart = hit
-                                    selEnd = hit
+                                    setSelection(hit, hit)
                                 }
                                 lastTapAt = now
                                 lastTapCell = anchor
@@ -151,12 +210,13 @@ fun TableBlockView(
                             // (plain drag would fight the editor's scroll).
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { offset ->
-                                    hitCell(offset)?.let { selStart = it; selEnd = it }
+                                    onActivate()
+                                    hitCell(offset)?.let { setSelection(it, it) }
                                     panelOpen = true
                                 },
                                 onDrag = { change, _ ->
                                     change.consume()
-                                    hitCell(change.position)?.let { selEnd = it }
+                                    hitCell(change.position)?.let { setSelection(currentSelection.first, it) }
                                 },
                             )
                         },
@@ -215,8 +275,44 @@ fun TableBlockView(
                 }
             }
         }
+        if (editable && isActive) {
+            // Floating under the selected table: overlay, pushes nothing down.
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = CangxiaAccentSoft,
+                border = androidx.compose.foundation.BorderStroke(1.dp, CangxiaAccent),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset { IntOffset(0, barOffsetY.toInt() + with(density) { 6.dp.roundToPx() }) }
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onActivate(); onOpenTools() },
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    ThemeText(
+                        tr(R.string.table_tools) + "  ·  " + tr(R.string.table_selected_count, selectedCount),
+                        color = CangxiaInk,
+                        fontSize = 13.sp,
+                        backgroundForOutline = CangxiaAccentSoft,
+                        chosenOutline = CangxiaPalettes.current.outlineColor,
+                    )
+                    ThemeText(
+                        "▾",
+                        color = CangxiaInk,
+                        fontSize = 14.sp,
+                        backgroundForOutline = CangxiaAccentSoft,
+                        chosenOutline = CangxiaPalettes.current.outlineColor,
+                    )
+                }
+            }
+        }
+      }
 
-        if (editable) {
+        if (editable && inlineTools) {
             Spacer(Modifier.height(6.dp))
             // Always-visible entry right under the grid: the tools are never hidden
             // behind "tap a cell first and hope a panel appears".
@@ -250,116 +346,190 @@ fun TableBlockView(
             }
             if (panelOpen) {
                 Spacer(Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = themeMenuSurfaceColor(CangxiaPalettes.current),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CangxiaBorder),
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TablePanelLabel(tr(R.string.table_select_hint))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TableChip(tr(R.string.table_edit_cell)) { editing = true }
-                            TableChip(tr(R.string.table_insert_row_above)) { onChange(data.insertRowAtIndex(r1)) }
-                            TableChip(tr(R.string.table_insert_row_below)) { onChange(data.insertRowAtIndex(r2 + 1)) }
-                            TableChip(tr(R.string.table_insert_col_left)) { onChange(data.insertColAtIndex(c1)) }
-                            TableChip(tr(R.string.table_insert_col_right)) { onChange(data.insertColAtIndex(c2 + 1)) }
-                            TableChip(tr(R.string.table_delete_row), enabled = data.rows > 1) {
-                                onChange(data.deleteRows(r1, r2))
-                                selStart = r1.coerceAtMost(data.rows - 2).coerceAtLeast(0) to c1
-                                selEnd = selStart
-                            }
-                            TableChip(tr(R.string.table_delete_col), enabled = data.cols > 1) {
-                                onChange(data.deleteCols(c1, c2))
-                                selStart = r1 to c1.coerceAtMost(data.cols - 2).coerceAtLeast(0)
-                                selEnd = selStart
-                            }
-                            TableChip(tr(R.string.table_split_cell)) { onChange(data.splitCell(selAnchor.first, selAnchor.second)) }
-                        }
-                        TablePanelLabel(tr(R.string.table_fill_color))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TableChip(tr(R.string.table_fill_none), selected = selCell?.fillColorHex == null) {
-                                onChange(data.setFillForRange(r1, c1, r2, c2, null))
-                            }
-                            TABLE_FILL_SWATCHES.forEach { hex ->
-                                TableSwatch(hex, selected = selCell?.fillColorHex.equals(hex, ignoreCase = true)) {
-                                    onChange(data.setFillForRange(r1, c1, r2, c2, hex))
-                                }
-                            }
-                        }
-                        TablePanelLabel(tr(R.string.table_border_style))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(
-                                TableBorderStyle.NONE to R.string.table_border_none,
-                                TableBorderStyle.SOLID to R.string.table_border_solid,
-                                TableBorderStyle.DASHED to R.string.table_border_dashed,
-                                TableBorderStyle.DOTTED to R.string.table_border_dotted,
-                                TableBorderStyle.DOUBLE to R.string.table_border_double,
-                            ).forEach { (style, label) ->
-                                TableChip(tr(label), selected = data.borderStyle == style) {
-                                    onChange(data.setBorder(style = style))
-                                }
-                            }
-                        }
-                        TablePanelLabel(tr(R.string.table_border_width))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            NoteTableData.WIDTH_CHOICES.forEach { w ->
-                                TableChip(
-                                    if (w % 1f == 0f) w.toInt().toString() else w.toString(),
-                                    selected = data.borderWidthDp == w,
-                                ) { onChange(data.setBorder(widthDp = w)) }
-                            }
-                        }
-                        TablePanelLabel(tr(R.string.table_border_color))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TABLE_BORDER_SWATCHES.forEach { hex ->
-                                TableSwatch(hex, selected = data.borderColorHex.equals(hex, ignoreCase = true)) {
-                                    onChange(data.setBorder(colorHex = hex))
-                                }
-                            }
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TableChip(tr(R.string.table_layer_up)) { onLayerChange(1) }
-                            TableChip(tr(R.string.table_layer_down)) { onLayerChange(-1) }
-                            TableChip(tr(R.string.table_layer_top)) { onLayerChange(2) }
-                            TableChip(tr(R.string.table_layer_bottom)) { onLayerChange(-2) }
-                            TableChip(tr(R.string.table_delete), danger = true) { onDelete() }
-                        }
-                    }
-                }
+                TableToolsPanel(
+                    data = data,
+                    range = TableCellRange(selStart, selEnd),
+                    onRangeChange = { setSelection(it.start, it.end) },
+                    onChange = onChange,
+                    onDelete = onDelete,
+                    onLayerChange = onLayerChange,
+                    onEditCell = { editing = true },
+                )
             }
         }
     }
 
     if (editing) {
-        var draft by remember(selAnchor, data) { mutableStateOf(data.cellAt(selAnchor.first, selAnchor.second)?.text ?: "") }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            containerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
-            title = { ThemeText(tr(R.string.table_edit_cell), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
-            text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = { ThemeText(tr(R.string.table_cell_hint), color = CangxiaMuted, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onChange(data.setCellText(selAnchor.first, selAnchor.second, draft))
-                    editing = false
-                }) { ThemeText(tr(R.string.save), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }
-            },
-            dismissButton = {
-                TextButton(onClick = { editing = false }) {
-                    ThemeText(tr(R.string.cancel), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor)
-                }
-            },
-        )
+        TableCellEditDialog(data, selAnchor, onChange) { editing = false }
     }
+
+}
+
+
+/**
+ * The full table operations panel: edit cell, insert/delete rows/cols around the selection,
+ * split, fill colour (whole selection), border style/width/colour, layer moves, delete table.
+ * Rendered inline under the grid or in the editor's floating-tools bottom sheet.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TableToolsPanel(
+    data: NoteTableData,
+    range: TableCellRange,
+    onRangeChange: (TableCellRange) -> Unit,
+    onChange: (NoteTableData) -> Unit,
+    onDelete: () -> Unit,
+    onLayerChange: (Int) -> Unit,
+    onEditCell: () -> Unit,
+) {
+    val r1 = minOf(range.start.first, range.end.first).coerceIn(0, data.rows - 1)
+    val r2 = maxOf(range.start.first, range.end.first).coerceIn(0, data.rows - 1)
+    val c1 = minOf(range.start.second, range.end.second).coerceIn(0, data.cols - 1)
+    val c2 = maxOf(range.start.second, range.end.second).coerceIn(0, data.cols - 1)
+    val selAnchor = data.anchorOf(r1, c1) ?: (r1 to c1)
+    val selCell = data.cellAt(selAnchor.first, selAnchor.second)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = themeMenuSurfaceColor(CangxiaPalettes.current),
+        border = androidx.compose.foundation.BorderStroke(1.dp, CangxiaBorder),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          // Jin: 功能不用非在一页显示，可以左右切换 — three swipeable pages.
+          val pagerState = rememberPagerState(pageCount = { 3 })
+          HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+            if (page == 0) {
+            TablePanelLabel(tr(R.string.table_select_hint))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TableChip(tr(R.string.table_edit_cell)) { onEditCell() }
+                TableChip(tr(R.string.table_insert_row_above)) { onChange(data.insertRowAtIndex(r1)) }
+                TableChip(tr(R.string.table_insert_row_below)) { onChange(data.insertRowAtIndex(r2 + 1)) }
+                TableChip(tr(R.string.table_insert_col_left)) { onChange(data.insertColAtIndex(c1)) }
+                TableChip(tr(R.string.table_insert_col_right)) { onChange(data.insertColAtIndex(c2 + 1)) }
+                TableChip(tr(R.string.table_delete_row), enabled = data.rows > 1) {
+                    onChange(data.deleteRows(r1, r2))
+                    val nr = r1.coerceAtMost(data.rows - 2).coerceAtLeast(0)
+                    onRangeChange(TableCellRange(nr to c1, nr to c1))
+                }
+                TableChip(tr(R.string.table_delete_col), enabled = data.cols > 1) {
+                    onChange(data.deleteCols(c1, c2))
+                    val nc = c1.coerceAtMost(data.cols - 2).coerceAtLeast(0)
+                    onRangeChange(TableCellRange(r1 to nc, r1 to nc))
+                }
+                TableChip(tr(R.string.table_split_cell)) { onChange(data.splitCell(selAnchor.first, selAnchor.second)) }
+            }
+            TablePanelLabel(tr(R.string.table_fill_color))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TableChip(tr(R.string.table_fill_none), selected = selCell?.fillColorHex == null) {
+                    onChange(data.setFillForRange(r1, c1, r2, c2, null))
+                }
+                TABLE_FILL_SWATCHES.forEach { hex ->
+                    TableSwatch(hex, selected = selCell?.fillColorHex.equals(hex, ignoreCase = true)) {
+                        onChange(data.setFillForRange(r1, c1, r2, c2, hex))
+                    }
+                }
+            }
+            }
+            if (page == 1) {
+            TablePanelLabel(tr(R.string.table_border_style))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    TableBorderStyle.NONE to R.string.table_border_none,
+                    TableBorderStyle.SOLID to R.string.table_border_solid,
+                    TableBorderStyle.DASHED to R.string.table_border_dashed,
+                    TableBorderStyle.DOTTED to R.string.table_border_dotted,
+                    TableBorderStyle.DOUBLE to R.string.table_border_double,
+                ).forEach { (style, label) ->
+                    TableChip(tr(label), selected = data.borderStyle == style) {
+                        onChange(data.setBorder(style = style))
+                    }
+                }
+            }
+            TablePanelLabel(tr(R.string.table_border_width))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                NoteTableData.WIDTH_CHOICES.forEach { w ->
+                    TableChip(
+                        if (w % 1f == 0f) w.toInt().toString() else w.toString(),
+                        selected = data.borderWidthDp == w,
+                    ) { onChange(data.setBorder(widthDp = w)) }
+                }
+            }
+            TablePanelLabel(tr(R.string.table_border_color))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TABLE_BORDER_SWATCHES.forEach { hex ->
+                    TableSwatch(hex, selected = data.borderColorHex.equals(hex, ignoreCase = true)) {
+                        onChange(data.setBorder(colorHex = hex))
+                    }
+                }
+            }
+            }
+            if (page == 2) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TableChip(tr(R.string.table_layer_up)) { onLayerChange(1) }
+                TableChip(tr(R.string.table_layer_down)) { onLayerChange(-1) }
+                TableChip(tr(R.string.table_layer_top)) { onLayerChange(2) }
+                TableChip(tr(R.string.table_layer_bottom)) { onLayerChange(-2) }
+                TableChip(tr(R.string.table_delete), danger = true) { onDelete() }
+            }
+            }
+            }
+          }
+          Row(
+              Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.Center,
+              verticalAlignment = Alignment.CenterVertically,
+          ) {
+              repeat(3) { i ->
+                  Box(
+                      Modifier.padding(horizontal = 3.dp).size(if (pagerState.currentPage == i) 8.dp else 6.dp)
+                          .clip(CircleShape)
+                          .background(if (pagerState.currentPage == i) CangxiaAccent else CangxiaBorder),
+                  )
+              }
+          }
+        }
+    }
+}
+
+/** Edit one cell's text (the selection anchor). */
+@Composable
+fun TableCellEditDialog(
+    data: NoteTableData,
+    anchor: Pair<Int, Int>,
+    onChange: (NoteTableData) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by remember(anchor, data) { mutableStateOf(data.cellAt(anchor.first, anchor.second)?.text ?: "") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
+        title = { ThemeText(tr(R.string.table_edit_cell), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+        text = {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = { ThemeText(tr(R.string.table_cell_hint), color = CangxiaMuted, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onChange(data.setCellText(anchor.first, anchor.second, draft))
+                onDismiss()
+            }) { ThemeText(tr(R.string.save), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                ThemeText(tr(R.string.cancel), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor)
+            }
+        },
+    )
 }
 
 @Composable

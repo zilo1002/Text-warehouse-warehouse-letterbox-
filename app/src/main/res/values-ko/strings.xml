@@ -300,6 +300,7 @@
     <string name="kind_gif">GIF</string>
     <string name="kind_photo">사진</string>
     <string name="kind_sticker">스티커</string>
+    <string name="kind_table">표</string>
     <string name="kind_video">동영상</string>
     <string name="kind_voice">음성</string>
     <string name="legal_privacy_asset">legal/privacy.ko.md</string>
@@ -1581,6 +1582,7 @@
     <string name="table_insert">표 삽입</string>
     <string name="table_rows">행 수</string>
     <string name="table_cols">열 수</string>
+    <string name="table_custom">사용자 지정</string>
     <string name="table_edit_cell">셀 편집</string>
     <string name="table_insert_row_above">위에 행 삽입</string>
     <string name="table_insert_row_below">아래에 행 삽입</string>

@@ -66,6 +66,9 @@ object BookExport {
                     paragraphs += EpubCodec.IMG_PREFIX + name
                 }
                 is DocxExport.Block.Divider -> paragraphs += EpubCodec.DIVIDER
+                // 2.5.7.6: tables travel as TABLE_PREFIX paragraphs; EPUB renders a real
+                // <table>, the text-layer PDF converts them to grid lines in pdfBytes.
+                is DocxExport.Block.Table -> paragraphs += EpubCodec.TABLE_PREFIX + block.table.encode()
             }
         }
         return ChapterData(title, paragraphs, images, note.createdAt, note.tags, warehousePath(warehouses, note.warehouseId))
@@ -93,7 +96,16 @@ object BookExport {
         val pdfChapters = chapters.map { ch ->
             PdfTextCodec.ChapterIn(
                 title = ch.title,
-                paragraphs = ch.paragraphs.filter { !it.startsWith(EpubCodec.IMG_PREFIX) && !it.startsWith(EpubCodec.TABLE_PREFIX) && it != EpubCodec.DIVIDER },
+                paragraphs = ch.paragraphs.flatMap { para ->
+                    when {
+                        para.startsWith(EpubCodec.IMG_PREFIX) || para == EpubCodec.DIVIDER -> emptyList()
+                        para.startsWith(EpubCodec.TABLE_PREFIX) ->
+                            com.zilo1002.cangxia.data.NoteTableData.decode(para.removePrefix(EpubCodec.TABLE_PREFIX))
+                                ?.let { listOf(DocxExport.tableTextLines(it).joinToString("\n")) }
+                                ?: emptyList()
+                        else -> listOf(para)
+                    }
+                },
                 createdAt = ch.createdAt,
                 tags = ch.tags,
                 warehousePath = ch.warehousePath,

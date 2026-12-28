@@ -118,4 +118,21 @@ class BookFormatsRoundTripTest {
         assertEquals(1L, FormatRestore.resolveWarehouseId(warehouses, "旅行/不存在"))
         assertEquals(0L, FormatRestore.resolveWarehouseId(warehouses, "不存在子仓"))
     }
+
+    @Test fun epubTableParagraphExportsAndReimportsAsTable() {
+        val table = NoteTableData.fromRows(listOf(listOf("甲", "乙"), listOf("丙", "")))
+        val bytes = EpubCodec.buildEpub(listOf(
+            EpubCodec.ChapterIn(
+                title = "带表格",
+                paragraphs = listOf("前文", EpubCodec.TABLE_PREFIX + table.encode(), "后文"),
+            ),
+        ))
+        val notes = EpubCodec.parseEpub(bytes)
+        assertEquals(1, notes.size)
+        val placeholder = notes.single().paragraphs.single { it.startsWith(EpubCodec.TABLE_PREFIX) }
+        val back = NoteTableData.decode(placeholder.removePrefix(EpubCodec.TABLE_PREFIX))
+        assertEquals("甲", back?.cellAt(0, 0)?.text)
+        assertEquals("乙", back?.cellAt(0, 1)?.text)
+        assertEquals("丙", back?.cellAt(1, 0)?.text)
+    }
 }

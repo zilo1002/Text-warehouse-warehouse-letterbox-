@@ -300,6 +300,7 @@
     <string name="kind_gif">GIF</string>
     <string name="kind_photo">写真</string>
     <string name="kind_sticker">ステッカー</string>
+    <string name="kind_table">表</string>
     <string name="kind_video">動画</string>
     <string name="kind_voice">音声</string>
     <string name="legal_privacy_asset">legal/privacy.ja.md</string>
@@ -1581,6 +1582,7 @@
     <string name="table_insert">表を挿入</string>
     <string name="table_rows">行数</string>
     <string name="table_cols">列数</string>
+    <string name="table_custom">カスタム</string>
     <string name="table_edit_cell">セルを編集</string>
     <string name="table_insert_row_above">上に行を挿入</string>
     <string name="table_insert_row_below">下に行を挿入</string>

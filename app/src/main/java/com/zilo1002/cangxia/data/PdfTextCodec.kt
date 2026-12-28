@@ -64,7 +64,10 @@ object PdfTextCodec {
             }
             ch.paragraphs.forEachIndexed { pi, para ->
                 if (para.isBlank()) return@forEachIndexed
-                wrap(para.trim()).forEachIndexed { li, line -> textLine(line, gapBefore = if (pi > 0 && li == 0) LEADING else 0f) }
+                // A paragraph may carry pre-laid-out lines (table grids): keep its line
+                // breaks, wrapping each line on its own, no paragraph gap inside.
+                para.trim('\n').split('\n').flatMap { wrap(it) }
+                    .forEachIndexed { li, line -> textLine(line, gapBefore = if (pi > 0 && li == 0) LEADING else 0f) }
             }
             val imgs = imagesPerChapter.getOrNull(ci).orEmpty()
             for (img in imgs) {

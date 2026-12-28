@@ -300,6 +300,7 @@
     <string name="kind_gif">GIF</string>
     <string name="kind_photo">照片</string>
     <string name="kind_sticker">貼紙</string>
+    <string name="kind_table">表格</string>
     <string name="kind_video">視頻</string>
     <string name="kind_voice">語音</string>
     <string name="legal_privacy_asset">legal/privacy.zh-HK.md</string>
@@ -1581,6 +1582,7 @@
     <string name="table_insert">插入表格</string>
     <string name="table_rows">行數</string>
     <string name="table_cols">列數</string>
+    <string name="table_custom">自訂</string>
     <string name="table_edit_cell">編輯儲存格</string>
     <string name="table_insert_row_above">上方插入列</string>
     <string name="table_insert_row_below">下方插入列</string>
