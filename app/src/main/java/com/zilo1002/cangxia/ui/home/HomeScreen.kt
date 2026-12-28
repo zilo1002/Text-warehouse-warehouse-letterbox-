@@ -1247,6 +1247,9 @@ fun HomeScreen(
                 onUpdateBannerDismiss = { viewModel.dismissUpdateBanner() },
                 paperMinimalSubtitle = paperSubtitle,
                 showUpdateRedDot = showUpdateRedDot,
+                selectionActionsAtBottom = CangxiaPalettes.current.category ==
+                    com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL ||
+                    CangxiaPalettes.current.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE,
             )
         },
         floatingActionButton = {
@@ -1258,6 +1261,24 @@ fun HomeScreen(
             val fabNeo = fabPalette.isNeoBrutalism
             val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             val fabPressed by fabInteraction.collectIsPressedAsState()
+            // 全局/护眼主题多选: the four actions ride in a bottom capsule left of the + button.
+            val selectionCapsule = selectionMode && (
+                fabPalette.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL ||
+                    fabPalette.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE
+                )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+            if (selectionCapsule) {
+                SelectionActionCapsule(
+                    onBulkTags = { if (selectedNoteIds.isNotEmpty()) bulkTagsOpen = true },
+                    onBulkLock = { if (selectedNoteIds.isNotEmpty()) bulkLockOpen = true },
+                    onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
+                    onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
+                )
+            }
+            Spacer(Modifier.weight(1f))
             Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
                 androidx.compose.material3.Surface(
                     shape = when {
@@ -1330,6 +1351,7 @@ fun HomeScreen(
                         onClick = { createMenu = false; onOpenTemplateMarket() },
                     )
                 }
+            }
             }
         },
         bottomBar = {

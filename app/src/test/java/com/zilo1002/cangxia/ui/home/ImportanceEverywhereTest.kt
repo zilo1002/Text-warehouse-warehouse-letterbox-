@@ -84,6 +84,13 @@ class ImportanceEverywhereTest {
         val editor = src("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt")
         assertTrue(editor.contains("EditorTextToolbar(editorView)"))
         assertTrue(editor.contains("Lifecycle.Event.ON_PAUSE) keyboard?.hide()"))
+        // Global / eye themes: selection actions in a bottom capsule, not the top bar.
+        val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
+        val topBar = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt")
+        assertTrue(home.contains("PaletteCategory.GLOBAL"))
+        assertTrue(home.contains("PaletteCategory.EYE"))
+        assertTrue(home.contains("SelectionActionCapsule("))
+        assertTrue(topBar.contains("selectionActionsAtBottom"))
         assertTrue(main.contains("window.setBackgroundDrawable"))
         val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
         assertTrue(home.contains("preloadedMomentsCoverBitmap by produceState"))

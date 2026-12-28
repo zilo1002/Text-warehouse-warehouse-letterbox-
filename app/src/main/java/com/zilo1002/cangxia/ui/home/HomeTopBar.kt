@@ -138,6 +138,8 @@ internal fun HomeTopBar(
     onMoveSelected: () -> Unit = {},
     onBulkTags: () -> Unit = {},
     onBulkLock: () -> Unit = {},
+    /** 全局/护眼主题: the four selection actions live in a bottom capsule, not up here. */
+    selectionActionsAtBottom: Boolean = false,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -337,9 +339,28 @@ internal fun HomeTopBar(
                     IconButton(onClick = onExitSelection) {
                         Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = selBarTint)
                     }
-                    Spacer(Modifier.weight(1f))
+                    if (!selectionActionsAtBottom) Spacer(Modifier.weight(1f))
                     // 2.5.5.1: the count sits horizontally under Select all instead of taking a weighted
                     // share of this crowded row, where it used to wrap into a tall vertical column.
+                    if (selectionActionsAtBottom) {
+                        androidx.compose.material3.TextButton(onClick = onToggleSelectAll) {
+                            ThemeText(
+                                if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all),
+                                color = if (selPlush || selNeo) selBarTint else androidx.compose.ui.graphics.Color.Unspecified,
+                                backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(),
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                            )
+                        }
+                        ThemeText(
+                            trPlural(R.plurals.selected_count, selectedCount),
+                            color = selBarTint,
+                            maxLines = 1,
+                            softWrap = false,
+                            backgroundsForOutline = if (selPlush || selNeo) listOf(if (selNeo) NeoOutline else PlushDeepSea) else UserTheme.currentBackdropOutlineGrounds(),
+                            chosenOutline = CangxiaPalettes.current.outlineColor,
+                        )
+                        Spacer(Modifier.weight(1f))
+                    } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         androidx.compose.material3.TextButton(onClick = onToggleSelectAll) {
                             ThemeText(
@@ -367,6 +388,7 @@ internal fun HomeTopBar(
                     }
                     IconButton(onClick = onDeleteSelected, modifier = if (selNeo) Modifier.clip(CircleShape).background(NeoEmphasis) else Modifier) {
                         Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = if (selNeo) androidx.compose.ui.graphics.Color.White else if (selPlush) PlushEarPink else MaterialTheme.colorScheme.error)
+                    }
                     }
                 }
             }
@@ -571,6 +593,55 @@ private fun globalMenuCurrentTrail(palette: CangxiaPaletteOption, current: Boole
             palette.isPlushStarBlue -> Box(Modifier.size(10.dp).background(androidx.compose.ui.graphics.Color.White, CircleShape))
             palette.isDeskCreamPink -> DeskHeart(Modifier.size(14.dp))
             else -> Box(Modifier.size(10.dp).background(palette.accent, CircleShape))
+        }
+    }
+}
+
+/**
+ * 全局/护眼主题多选底栏: the four selection actions (标签 / 上锁 / 移动 / 删除) as one
+ * long capsule at the bottom, beside the + button. Other themes keep them up top.
+ */
+@Composable
+internal fun SelectionActionCapsule(
+    onBulkTags: () -> Unit,
+    onBulkLock: () -> Unit,
+    onMoveSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+) {
+    val palette = CangxiaPalettes.current
+    val plush = palette.isPlushStarBlue
+    val neo = palette.isNeoBrutalism
+    val tint = when {
+        neo -> NeoKeyYellow
+        plush -> androidx.compose.ui.graphics.Color.White
+        else -> palette.ink
+    }
+    Surface(
+        shape = RoundedCornerShape(50.dp),
+        color = when {
+            neo -> NeoOutline
+            plush -> PlushDeepSea
+            else -> palette.paper
+        },
+        border = if (neo || plush) null else androidx.compose.foundation.BorderStroke(1.dp, palette.border),
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = tint) }
+            IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = tint) }
+            IconButton(onClick = onMoveSelected) {
+                Icon(Icons.Default.DriveFileMove, contentDescription = tr(R.string.warehouse_move_to), tint = tint)
+            }
+            IconButton(onClick = onDeleteSelected, modifier = if (neo) Modifier.clip(CircleShape).background(NeoEmphasis) else Modifier) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = tr(R.string.delete_selected),
+                    tint = if (neo) androidx.compose.ui.graphics.Color.White else if (plush) PlushEarPink else MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
