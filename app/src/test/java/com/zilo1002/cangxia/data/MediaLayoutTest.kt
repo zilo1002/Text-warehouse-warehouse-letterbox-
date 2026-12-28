@@ -118,12 +118,12 @@ class MediaLayoutTest {
         val fullInline = MediaLayout(wrap = MediaWrap.INLINE)
         assertNull(MediaWrapLayout.besideFraction(fullInline))
         assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(fullInline))
-        // SQUARE pairs clamped to [.25,.75]; TIGHT pairs wider, [.2,.85], and hugs with a 2dp gap.
+        // SQUARE pairs clamped to [.25,.75]; TIGHT pairs wider, [.15,.9], flush with a 0dp gap.
         assertEquals(0.75f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.SQUARE))!!, 0f)
-        assertEquals(0.85f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(0.9f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(0.33f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(12, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.SQUARE)))
-        assertEquals(2, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.TIGHT)))
+        assertEquals(0, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.TIGHT)))
         assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TIGHT)))
         // BEHIND is its own pairing (text over the full-opacity picture); TOP_BOTTOM stacks full-width.
         assertEquals(MediaWrapLayout.Pairing.BEHIND, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.BEHIND)))
@@ -132,5 +132,31 @@ class MediaLayoutTest {
         // A right-aligned picture keeps its text on the left.
         assertTrue(MediaWrapLayout.mediaOnRight(MediaLayout(align = MediaAlign.RIGHT, widthPercent = 50, wrap = MediaWrap.SQUARE)))
         assertFalse(MediaWrapLayout.mediaOnRight(shrunkInline))
+    }
+
+    @Test
+    fun wrapSplitPutsFirstChunkBesideAndRestBelow() {
+        // Short segment: nothing below, whole thing beside.
+        val short = "短短一段。"
+        assertEquals(short.length, MediaWrapLayout.wrapSplitOffset(short))
+        // Paragraphs: beside takes whole paragraphs, below keeps the rest, partition exact.
+        val para1 = "第一段" + "字".repeat(80)
+        val para2 = "第二段" + "字".repeat(80)
+        val text = "\n" + para1 + "\n" + para2
+        val split = MediaWrapLayout.wrapSplitOffset(text)
+        assertEquals("\n" + para1 + "\n", text.take(split))
+        assertEquals(para2, text.drop(split))
+        // Short paragraphs accumulate until the beside block is readable.
+        val many = (1..20).joinToString("\n") { "第${it}行短句。" }
+        val manySplit = MediaWrapLayout.wrapSplitOffset(many)
+        assertTrue(manySplit in 1 until many.length)
+        assertEquals(many, many.take(manySplit) + many.drop(manySplit))
+        // One long paragraph splits after a sentence break in the window.
+        val long = "句".repeat(90) + "。" + "后".repeat(120)
+        assertEquals(91, MediaWrapLayout.wrapSplitOffset(long))
+        // No sentence break: hard split, still partitions exactly.
+        val plain = "字".repeat(300)
+        val plainSplit = MediaWrapLayout.wrapSplitOffset(plain)
+        assertEquals(120, plainSplit)
     }
 }

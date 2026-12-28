@@ -123,6 +123,16 @@ val DrawingPalette: List<Pair<Int, Color>> = listOf(
     R.string.color_white to Color(0xFFFFFFFF),
 )
 
+/** Fluorescent colours for the highlighter (Jin, 2.5.7.5: 荧光笔没有荧光色). */
+val HighlighterPalette: List<Pair<Int, Color>> = listOf(
+    R.string.color_neon_yellow to Color(0xFFFFFF00),
+    R.string.color_neon_green to Color(0xFF39FF14),
+    R.string.color_neon_pink to Color(0xFFFF2FB3),
+    R.string.color_neon_orange to Color(0xFFFF7A00),
+    R.string.color_neon_cyan to Color(0xFF00E5FF),
+    R.string.color_neon_purple to Color(0xFFB537F2),
+)
+
 private fun defaultBrushDp(tool: DrawTool): Float = when (tool) {
     DrawTool.MARKER -> 10f
     DrawTool.HIGHLIGHTER -> 22f
@@ -130,10 +140,13 @@ private fun defaultBrushDp(tool: DrawTool): Float = when (tool) {
     DrawTool.ERASER -> 24f
 }
 
-private fun strokePathEffect(dashStyle: DashStyle): PathEffect? = when (dashStyle) {
+// Intervals scale with brush width: fixed 28/16px dashes under a ~30px marker with round caps
+// filled every gap and read as solid (Jin, 2.5.7.5). Dotted uses a near-zero on-interval so the
+// round cap itself is the dot.
+private fun strokePathEffect(dashStyle: DashStyle, widthPx: Float): PathEffect? = when (dashStyle) {
     DashStyle.SOLID -> null
-    DashStyle.DASHED -> PathEffect.dashPathEffect(floatArrayOf(28f, 16f), 0f)
-    DashStyle.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(2f, 14f), 0f)
+    DashStyle.DASHED -> PathEffect.dashPathEffect(floatArrayOf(widthPx * 2.4f, widthPx * 1.8f), 0f)
+    DashStyle.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(0.1f, widthPx * 2.4f), 0f)
 }
 
 /** Writes [bitmap] as a PNG into filesDir/media and returns the file name. */
@@ -220,6 +233,11 @@ fun DrawingPad(
     fun selectTool(tool: DrawTool) {
         selectedTool = tool
         brushSizeDp = defaultBrushDp(tool)
+        // The highlighter gets fluorescent colours; switching to it picks neon yellow
+        // unless a fluorescent colour is already chosen.
+        if (tool == DrawTool.HIGHLIGHTER && HighlighterPalette.none { it.second == selectedColor }) {
+            selectedColor = HighlighterPalette.first().second
+        }
     }
 
     fun saveDrawing() {
@@ -434,7 +452,7 @@ fun DrawingPad(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for ((name, color) in DrawingPalette) {
+            for ((name, color) in if (selectedTool == DrawTool.HIGHLIGHTER) HighlighterPalette else DrawingPalette) {
                 Box(
                     modifier = Modifier
                         .size(32.dp)
@@ -631,7 +649,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStroke(stroke: 
             width = stroke.widthPx,
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
             join = androidx.compose.ui.graphics.StrokeJoin.Round,
-            pathEffect = strokePathEffect(stroke.dashStyle),
+            pathEffect = strokePathEffect(stroke.dashStyle, stroke.widthPx),
         ),
         alpha = if (stroke.tool == DrawTool.HIGHLIGHTER) 0.4f else 1f,
         blendMode = if (stroke.tool == DrawTool.ERASER) BlendMode.Clear else BlendMode.SrcOver,
@@ -651,8 +669,8 @@ private fun drawStrokeOnBitmap(canvas: AndroidCanvas, stroke: Stroke) {
         alpha = if (stroke.tool == DrawTool.HIGHLIGHTER) 110 else 255
         pathEffect = when (stroke.dashStyle) {
             DashStyle.SOLID -> null
-            DashStyle.DASHED -> DashPathEffect(floatArrayOf(28f, 16f), 0f)
-            DashStyle.DOTTED -> DashPathEffect(floatArrayOf(2f, 14f), 0f)
+            DashStyle.DASHED -> DashPathEffect(floatArrayOf(stroke.widthPx * 2.4f, stroke.widthPx * 1.8f), 0f)
+            DashStyle.DOTTED -> DashPathEffect(floatArrayOf(0.1f, stroke.widthPx * 2.4f), 0f)
         }
         if (stroke.tool == DrawTool.ERASER) {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)

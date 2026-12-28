@@ -122,6 +122,12 @@
     <string name="color_sky">天空藍</string>
     <string name="color_terracotta">陶土</string>
     <string name="color_white">白色</string>
+    <string name="color_neon_yellow">螢光黃</string>
+    <string name="color_neon_green">螢光綠</string>
+    <string name="color_neon_pink">螢光粉</string>
+    <string name="color_neon_orange">螢光橙</string>
+    <string name="color_neon_cyan">螢光青</string>
+    <string name="color_neon_purple">螢光紫</string>
     <string name="contact_developer">聯絡開發者</string>
     <string name="create_note">寫信</string>
     <string name="created_at">建立：%1$s</string>
@@ -1598,5 +1604,8 @@
     <string name="table_layer_top">置於頂層</string>
     <string name="table_layer_bottom">置於底層</string>
     <string name="table_delete">刪除表格</string>
+    <string name="table_tools">表格工具</string>
+    <string name="table_selected_count">已選 %1$d 格</string>
+    <string name="table_select_hint">點選儲存格，長按拖動可多選，雙擊編輯文字</string>
     <string name="table_cell_hint">儲存格文字</string>
 </resources>

@@ -122,6 +122,12 @@
     <string name="color_sky">하늘색</string>
     <string name="color_terracotta">테라코타</string>
     <string name="color_white">흰색</string>
+    <string name="color_neon_yellow">형광 노랑</string>
+    <string name="color_neon_green">형광 초록</string>
+    <string name="color_neon_pink">형광 분홍</string>
+    <string name="color_neon_orange">형광 주황</string>
+    <string name="color_neon_cyan">형광 청록</string>
+    <string name="color_neon_purple">형광 보라</string>
     <string name="contact_developer">개발자에게 연락</string>
     <string name="create_note">편지 쓰기</string>
     <string name="created_at">작성: %1$s</string>
@@ -1598,5 +1604,8 @@
     <string name="table_layer_top">맨 앞으로</string>
     <string name="table_layer_bottom">맨 뒤로</string>
     <string name="table_delete">표 삭제</string>
+    <string name="table_tools">표 도구</string>
+    <string name="table_selected_count">%1$d칸 선택됨</string>
+    <string name="table_select_hint">칸을 눌러 선택, 길게 눌러 끌면 여러 칸 선택, 두 번 누르면 편집</string>
     <string name="table_cell_hint">셀 텍스트</string>
 </resources>

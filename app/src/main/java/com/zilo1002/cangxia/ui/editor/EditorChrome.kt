@@ -265,16 +265,10 @@ private fun Modifier.toolbarBottomPadding(): Modifier {
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density)
     val navBottom = WindowInsets.navigationBars.getBottom(density)
-    // max(ime, nav) is where the bar belongs; animating toward it over 90ms absorbs the
-    // one-frame inset snap some OEMs report at keyboard exit / app-switch return, without
-    // leaving a nav-bar-sized gap floating above the keyboard.
-    val target = maxOf(imeBottom, navBottom)
-    val animated by androidx.compose.animation.core.animateIntAsState(
-        targetValue = target,
-        animationSpec = androidx.compose.animation.core.tween(90),
-        label = "toolbarBottomPadding",
-    )
-    return this.padding(bottom = with(density) { animated.toDp() })
+    // 贴着输入法 (Jin, 2.5.7.5 feedback): track the IME inset directly, frame by frame —
+    // no tween, the bar never lags a beat behind the keyboard. A one-frame snap at keyboard
+    // exit on some OEMs is the accepted trade-off.
+    return this.padding(bottom = with(density) { maxOf(imeBottom, navBottom).toDp() })
 }
 
 @Composable

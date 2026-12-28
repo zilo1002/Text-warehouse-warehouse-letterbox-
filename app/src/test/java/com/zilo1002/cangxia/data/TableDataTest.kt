@@ -156,4 +156,27 @@ class TableDataTest {
         assertEquals(TableBorderStyle.SOLID, odd?.borderStyle)
         assertEquals(4f, odd?.borderWidthDp ?: -1f, 0f)
     }
+
+    @Test
+    fun rangeFillAndRangeDelete() {
+        val t = NoteTableData.fromRows(
+            listOf(listOf("a", "b", "c"), listOf("d", "e", "f"), listOf("g", "h", "i")),
+        )
+        val filled = t.setFillForRange(0, 1, 1, 2, "#D7E8D4")
+        assertEquals("#D7E8D4", filled.cellAt(0, 1)?.fillColorHex)
+        assertEquals("#D7E8D4", filled.cellAt(1, 2)?.fillColorHex)
+        assertNull(filled.cellAt(0, 0)?.fillColorHex)
+        assertNull(filled.cellAt(2, 2)?.fillColorHex)
+        // Deleting selected rows/cols keeps at least one.
+        assertEquals(1, t.deleteRows(0, 2).rows)
+        assertEquals(1, t.deleteCols(0, 2).cols)
+        val shrunk = t.deleteRows(0, 1).deleteCols(1, 2)
+        assertEquals(1, shrunk.rows)
+        assertEquals(1, shrunk.cols)
+        assertEquals("g", shrunk.cellAt(0, 0)?.text)
+        // Selection-edge inserts land outside the selected block.
+        assertEquals(4, t.insertRowAtIndex(3).rows)
+        assertEquals(4, t.insertColAtIndex(0).cols)
+        assertEquals("a", t.insertColAtIndex(0).cellAt(0, 1)?.text)
+    }
 }

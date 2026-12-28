@@ -1145,19 +1145,44 @@ fun PreviewScreen(
                                             val besideMedia: @Composable () -> Unit = {
                                                 ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = besideLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
                                             }
-                                            Row(Modifier.fillMaxWidth()) {
-                                                if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) {
-                                                    Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
-                                                        paraSegment(nextSegment, nextMatches, nextBase)
+                                            // 四周式/紧密式： first chunk beside the picture, remainder
+                                            // full-width below it. Sub-segments keep body offsets, and
+                                            // search matches split/shift with the chunks.
+                                            val segText = nextSegment.text.orEmpty()
+                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText)
+                                            val besideSeg = nextSegment.copy(
+                                                text = segText.take(splitAt),
+                                                endExclusive = nextSegment.start + splitAt,
+                                            )
+                                            val belowSeg = nextSegment.copy(
+                                                text = segText.drop(splitAt),
+                                                start = nextSegment.start + splitAt,
+                                            )
+                                            val besideMatches = nextMatches.mapNotNull { r ->
+                                                val lo = r.first; val hi = minOf(r.last + 1, splitAt)
+                                                if (lo < splitAt && lo < hi) lo until hi else null
+                                            }
+                                            val belowMatches = nextMatches.mapNotNull { r ->
+                                                if (r.first >= splitAt) (r.first - splitAt) until (r.last + 1 - splitAt) else null
+                                            }
+                                            Column(Modifier.fillMaxWidth()) {
+                                                Row(Modifier.fillMaxWidth()) {
+                                                    if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) {
+                                                        Box(Modifier.weight((1f - frac).coerceAtLeast(.1f))) {
+                                                            paraSegment(besideSeg, besideMatches, nextBase)
+                                                        }
+                                                        Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
+                                                        Box(Modifier.weight(frac)) { besideMedia() }
+                                                    } else {
+                                                        Box(Modifier.weight(frac)) { besideMedia() }
+                                                        Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
+                                                        Box(Modifier.weight((1f - frac).coerceAtLeast(.1f))) {
+                                                            paraSegment(besideSeg, besideMatches, nextBase)
+                                                        }
                                                     }
-                                                    Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
-                                                    Box(Modifier.weight(frac)) { besideMedia() }
-                                                } else {
-                                                    Box(Modifier.weight(frac)) { besideMedia() }
-                                                    Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
-                                                    Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
-                                                        paraSegment(nextSegment, nextMatches, nextBase)
-                                                    }
+                                                }
+                                                if (belowSeg.text.orEmpty().isNotEmpty()) {
+                                                    paraSegment(belowSeg, belowMatches, nextBase + besideMatches.size)
                                                 }
                                             }
                                             consumeNext = true; consumedMatches = nextMatches.size

@@ -59,16 +59,56 @@ object MediaWrapLayout {
      *  so the two modes differ in both gap and how much room the picture may take. */
     fun besideFraction(layout: MediaLayout): Float? = when (layout.wrap) {
         MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.25f, 0.75f)
-        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.2f, 0.85f)
+        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.15f, 0.9f)
         else -> null
     }
 
     /** Gap in dp between the media column and the text beside it: SQUARE breathes (12dp),
-     *  TIGHT hugs the picture (2dp). Editor and reader both use this one value. */
+     *  TIGHT is flush against the picture (0dp — 紧密式 means tight). Editor and reader
+     *  both use this one value. */
     fun besideGapDp(layout: MediaLayout): Int = when (layout.wrap) {
         MediaWrap.SQUARE -> 12
-        MediaWrap.TIGHT -> 2
+        MediaWrap.TIGHT -> 0
         else -> 8
+    }
+
+    /**
+     * Where the text segment after a SQUARE/TIGHT picture splits: [0, offset) sits beside
+     * the picture, [offset, length) continues full-width below it — with the previous
+     * segment above, that is text on all sides （四周）, not just beside （两周）. The split
+     * lands on a paragraph boundary (accumulating short paragraphs up to a readable block),
+     * or after a sentence break inside one long paragraph. Returns text.length when the
+     * whole segment is short enough to sit beside the picture with nothing below.
+     * The two chunks partition the segment exactly, so editor fields can splice each chunk
+     * back into the body at its own offset.
+     */
+    fun wrapSplitOffset(text: String): Int {
+        val start = text.indexOfFirst { it != '\n' }
+        if (start < 0) return text.length
+        val body = text.substring(start)
+        if (body.length <= 110) return text.length
+        var end = 0
+        var acc = 0
+        while (end < body.length) {
+            val nl = body.indexOf('\n', end)
+            val paraEnd = if (nl < 0) body.length else nl
+            val paraLen = paraEnd - end
+            if (acc > 0 && acc + paraLen > 240) break
+            acc += paraLen
+            end = if (nl < 0) body.length else nl + 1
+            if (acc >= 70 || nl < 0) break
+        }
+        if (end in 1 until body.length && acc in 30..240) return start + end
+        // One long paragraph: split after the last sentence break in the 80..150 window.
+        val windowEnd = minOf(150, body.length - 1)
+        var split = -1
+        for (i in 80..windowEnd) {
+            if (body[i] in "。！？；.!?;") split = i + 1
+        }
+        if (split < 0) split = 120
+        // Never split a surrogate pair.
+        if (split in 1 until body.length && body[split].isLowSurrogate()) split++
+        return start + split
     }
 
     fun pairing(layout: MediaLayout): Pairing = when {

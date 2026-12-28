@@ -82,6 +82,21 @@ data class NoteTableData(
     fun deleteRow(selRow: Int, selCol: Int = 0): NoteTableData {
         if (rows <= 1) return this
         val (d, _) = anchorOf(selRow, selCol) ?: return this
+        return deleteRowAt(d)
+    }
+
+    /** Deletes every row in [first]..[last], always keeping at least one row. */
+    fun deleteRows(first: Int, last: Int): NoteTableData {
+        var result = this
+        for (d in last.coerceAtMost(rows - 1) downTo first.coerceAtLeast(0)) {
+            if (result.rows <= 1) break
+            result = result.deleteRowAt(d)
+        }
+        return result
+    }
+
+    private fun deleteRowAt(d: Int): NoteTableData {
+        if (rows <= 1 || d !in 0 until rows) return this
         val moved = anchors().mapNotNull { a ->
             when {
                 a.r < d -> if (a.r + a.cell.rowSpan > d) a.copy(cell = a.cell.copy(rowSpan = a.cell.rowSpan - 1)) else a
@@ -95,6 +110,21 @@ data class NoteTableData(
     fun deleteCol(selRow: Int, selCol: Int): NoteTableData {
         if (cols <= 1) return this
         val (_, d) = anchorOf(selRow, selCol) ?: return this
+        return deleteColAt(d)
+    }
+
+    /** Deletes every column in [first]..[last], always keeping at least one column. */
+    fun deleteCols(first: Int, last: Int): NoteTableData {
+        var result = this
+        for (d in last.coerceAtMost(cols - 1) downTo first.coerceAtLeast(0)) {
+            if (result.cols <= 1) break
+            result = result.deleteColAt(d)
+        }
+        return result
+    }
+
+    private fun deleteColAt(d: Int): NoteTableData {
+        if (cols <= 1 || d !in 0 until cols) return this
         val moved = anchors().mapNotNull { a ->
             when {
                 a.c < d -> if (a.c + a.cell.colSpan > d) a.copy(cell = a.cell.copy(colSpan = a.cell.colSpan - 1)) else a
@@ -144,6 +174,23 @@ data class NoteTableData(
 
     fun setCellFill(selRow: Int, selCol: Int, fillColorHex: String?): NoteTableData =
         updateCell(selRow, selCol) { it.copy(fillColorHex = normalizeHex(fillColorHex)) }
+
+    /** Fill colour for every anchor cell intersecting the rectangle (multi-cell selection). */
+    fun setFillForRange(firstRow: Int, firstCol: Int, lastRow: Int, lastCol: Int, fillColorHex: String?): NoteTableData {
+        val hex = normalizeHex(fillColorHex)
+        val moved = anchors().map { a ->
+            val intersects = a.r + a.cell.rowSpan - 1 >= firstRow && a.r <= lastRow &&
+                a.c + a.cell.colSpan - 1 >= firstCol && a.c <= lastCol
+            if (intersects) a.copy(cell = a.cell.copy(fillColorHex = hex)) else a
+        }
+        return rebuild(rows, cols, moved)
+    }
+
+    /** Insert a row at an absolute index (selection-edge inserts); spans crossing it grow. */
+    fun insertRowAtIndex(index: Int): NoteTableData = insertRowAt(index)
+
+    /** Insert a column at an absolute index (selection-edge inserts); spans crossing it grow. */
+    fun insertColAtIndex(index: Int): NoteTableData = insertColAt(index)
 
     fun setBorder(
         style: TableBorderStyle? = null,

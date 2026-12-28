@@ -1740,14 +1740,25 @@ fun EditorScreen(
                         // 2.5.1.2: one text segment field and one inline media block, shared by the
                         // plain stack and the wrap pairings below, same field key / tracker / block as before.
                         @Composable
-                        fun SegmentTextField(segmentIndex: Int, segment: com.zilo1002.cangxia.data.InlineMediaSegment) {
-                                val shownText = segment.text ?: segment.token.orEmpty()
-                                val sourceStart = segment.start.coerceIn(0, bodyState.text.length)
-                                val sourceEnd = segment.endExclusive.coerceIn(sourceStart, bodyState.text.length)
+                        fun SegmentTextField(
+                            segmentIndex: Int,
+                            segment: com.zilo1002.cangxia.data.InlineMediaSegment,
+                            // 2.5.7.5 四周/紧密 split: one chunk of the segment (beside the picture
+                            // or full-width below it). The chunk splices into the body at
+                            // segment.start + startOffset; keySuffix keeps the two chunk fields'
+                            // identity (and edit trackers) apart.
+                            textOverride: String? = null,
+                            startOffset: Int = 0,
+                            keySuffix: String = "",
+                        ) {
+                                val shownText = textOverride ?: segment.text ?: segment.token.orEmpty()
+                                val sourceStart = (segment.start + startOffset).coerceIn(0, bodyState.text.length)
+                                val sourceEnd = if (textOverride != null) (sourceStart + shownText.length).coerceIn(sourceStart, bodyState.text.length)
+                                    else segment.endExclusive.coerceIn(sourceStart, bodyState.text.length)
                                 val globalSelection = bodyState.selection
                                 val localStart = (globalSelection.start - sourceStart).coerceIn(0, shownText.length)
                                 val localEnd = (globalSelection.end - sourceStart).coerceIn(0, shownText.length)
-                                val fieldKey = segmentFieldKeys[segmentIndex]
+                                val fieldKey = segmentFieldKeys[segmentIndex] + keySuffix
                                 androidx.compose.runtime.key(fieldKey) {
                                     // 2.0.7: the keyboard can send several edits before the next recomposition (vivo
                                     // types （ then ） for a pair). Each edit must splice into where the previous one
@@ -1767,11 +1778,11 @@ fun EditorScreen(
                                         // 2.2.6: a block that shares its first / last line with a picture or divider has no
                                         // empty field there, so no grey example is shown on it.
                                         visualTransformation = withFieldHints(
-                                            formattedTransformation(segmentLines[segmentIndex], sourceStart, lineAlign, paraSpec, softPaper),
+                                            formattedTransformation(segmentLines[segmentIndex] + (segment.text ?: "").take(startOffset).count { it == '\n' }, sourceStart, lineAlign, paraSpec, softPaper),
                                             continuesBefore = sourceStart > 0 && bodyState.text[sourceStart - 1] != '\n',
                                             continuesAfter = sourceEnd < bodyState.text.length && bodyState.text[sourceEnd] != '\n',
                                         ),
-                                        firstLine = segmentLines[segmentIndex],
+                                        firstLine = segmentLines[segmentIndex] + (segment.text ?: "").take(startOffset).count { it == '\n' },
                                         backgrounds = paraSpec.backgrounds,
                                         onValueChange = { localValue ->
                                             val sourceStart = tracker.start
@@ -1791,7 +1802,7 @@ fun EditorScreen(
                                             tracker.end += bodyState.text.length - updated.length
                                         },
                                         // 2.2.6: 「写点什么…」 only while line 1 is truly empty — a picture put on line 1 fills it.
-                                        placeholder = if (segmentIndex == 0 && shownText.isEmpty() && com.zilo1002.cangxia.data.PlaceholderRules.showsBodyHint(bodyState.text)) {
+                                        placeholder = if (segmentIndex == 0 && startOffset == 0 && shownText.isEmpty() && com.zilo1002.cangxia.data.PlaceholderRules.showsBodyHint(bodyState.text)) {
                                             { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = textFontFamily, fontWeight = textFontWeight), color = hintColor) }
                                         } else null,
                                         textStyle = paperStyle(MaterialTheme.typography.bodyLarge.copy(
@@ -1872,15 +1883,30 @@ fun EditorScreen(
                                 }
                             } else if (inlineItem != null && pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE) {
                                 val frac = com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(inlineItem.layout) ?: 0.5f
-                                Row(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
-                                    if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {
-                                        Box(Modifier.weight((1f - frac).coerceAtLeast(0.2f))) { SegmentTextField(segmentIndex + 1, pairedText!!) }
-                                        Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
-                                        Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
-                                    } else {
-                                        Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
-                                        Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
-                                        Box(Modifier.weight((1f - frac).coerceAtLeast(0.2f))) { SegmentTextField(segmentIndex + 1, pairedText!!) }
+                                // 四周式/紧密式： first chunk beside the picture, the rest full-width
+                                // below it (previous segment already sits above) — text all around.
+                                val paired = pairedText!!
+                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty())
+                                val besideChunk = paired.text.orEmpty().take(splitAt)
+                                val belowChunk = paired.text.orEmpty().drop(splitAt)
+                                Column(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                    Row(Modifier.fillMaxWidth()) {
+                                        if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {
+                                            Box(Modifier.weight((1f - frac).coerceAtLeast(0.1f))) {
+                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside")
+                                            }
+                                            Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
+                                            Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                        } else {
+                                            Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                            Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
+                                            Box(Modifier.weight((1f - frac).coerceAtLeast(0.1f))) {
+                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside")
+                                            }
+                                        }
+                                    }
+                                    if (belowChunk.isNotEmpty()) {
+                                        SegmentTextField(segmentIndex + 1, paired, belowChunk, splitAt, "-below")
                                     }
                                 }
                             } else if (inlineItem != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {

@@ -122,6 +122,12 @@
     <string name="color_sky">スカイブルー</string>
     <string name="color_terracotta">テラコッタ</string>
     <string name="color_white">白</string>
+    <string name="color_neon_yellow">蛍光イエロー</string>
+    <string name="color_neon_green">蛍光グリーン</string>
+    <string name="color_neon_pink">蛍光ピンク</string>
+    <string name="color_neon_orange">蛍光オレンジ</string>
+    <string name="color_neon_cyan">蛍光シアン</string>
+    <string name="color_neon_purple">蛍光パープル</string>
     <string name="contact_developer">開発者に連絡</string>
     <string name="create_note">手紙を書く</string>
     <string name="created_at">作成：%1$s</string>
@@ -1598,5 +1604,8 @@
     <string name="table_layer_top">最前面へ</string>
     <string name="table_layer_bottom">最背面へ</string>
     <string name="table_delete">表を削除</string>
+    <string name="table_tools">表ツール</string>
+    <string name="table_selected_count">%1$d セル選択中</string>
+    <string name="table_select_hint">セルをタップで選択、長押しドラッグで複数選択、ダブルタップで編集</string>
     <string name="table_cell_hint">セルの文字</string>
 </resources>

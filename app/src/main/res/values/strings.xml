@@ -123,6 +123,12 @@
     <string name="color_sky">Sky blue</string>
     <string name="color_terracotta">Terracotta</string>
     <string name="color_white">White</string>
+    <string name="color_neon_yellow">Neon yellow</string>
+    <string name="color_neon_green">Neon green</string>
+    <string name="color_neon_pink">Neon pink</string>
+    <string name="color_neon_orange">Neon orange</string>
+    <string name="color_neon_cyan">Neon cyan</string>
+    <string name="color_neon_purple">Neon purple</string>
     <string name="contact_developer">Contact the developer</string>
     <string name="create_note">Write a letter</string>
     <string name="created_at">Created: %1$s</string>
@@ -1605,5 +1611,8 @@
     <string name="table_layer_top">To top</string>
     <string name="table_layer_bottom">To bottom</string>
     <string name="table_delete">Delete table</string>
+    <string name="table_tools">Table tools</string>
+    <string name="table_selected_count">%1$d cells selected</string>
+    <string name="table_select_hint">Tap a cell to select it, long-press and drag to select many, double-tap to edit</string>
     <string name="table_cell_hint">Cell text</string>
 </resources>
