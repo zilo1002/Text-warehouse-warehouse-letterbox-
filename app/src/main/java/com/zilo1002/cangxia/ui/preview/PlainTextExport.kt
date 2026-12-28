@@ -40,7 +40,6 @@ object PlainTextExport {
 
     /** Body with table tokens replaced by text grids; everything else verbatim. */
     private fun bodyText(note: Note, attachments: List<Attachment>): String {
-        if (!note.body.contains("〔媒体:表格:")) return note.body
         val byAnchor = attachments.mapNotNull { a ->
             InlineMediaAnchors.anchorIdFromExtra(a.extra)?.let { it to a }
         }.toMap()
