@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -217,6 +218,21 @@ fun StickerLayerView(
                                     onTap = { select(current.id) },
                                     onDoubleTap = { select(current.id); doubleTap(current) },
                                 )
+                            }
+                            // 2.5.7.5: long-press and drag to place it anywhere, no need to select first.
+                            .pointerInput(sticker.id, widthPx) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { select(current.id) },
+                                ) { input, drag ->
+                                    input.consume()
+                                    val s = current
+                                    change(
+                                        s.copy(
+                                            x = s.x + drag.x / widthPx,
+                                            y = s.y + drag.y / screenDensity.density,
+                                        ),
+                                    )
+                                }
                             }
                             .then(
                                 if (!selected) Modifier

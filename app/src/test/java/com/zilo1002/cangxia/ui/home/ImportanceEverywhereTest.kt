@@ -83,7 +83,8 @@ class ImportanceEverywhereTest {
         assertTrue(main.contains("route = \"editor?noteId={noteId}&returnView={returnView}&template={template}\",\n                        // Reading -> editing is instant"))
         val editor = src("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt")
         assertTrue(editor.contains("EditorTextToolbar(editorView)"))
-        assertTrue(editor.contains("Lifecycle.Event.ON_PAUSE) keyboard?.hide()"))
+        assertTrue(editor.contains("Lifecycle.Event.ON_PAUSE) {"))
+        assertTrue(editor.contains("focusManager.clearFocus(force = true)"))
         // Global / eye themes: selection actions in a bottom capsule, not the top bar.
         val homeScreen = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
         val topBar = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt")

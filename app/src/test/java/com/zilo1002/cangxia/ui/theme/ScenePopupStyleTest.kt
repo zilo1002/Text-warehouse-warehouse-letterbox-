@@ -39,7 +39,7 @@ class ScenePopupStyleTest {
     @Test
     fun sceneToolbarHasAGlyphForEveryToolAfterTheDesignedOnes() {
         val glyphs = SceneToolGlyph.values()
-        assertEquals(25, glyphs.size)
+        assertEquals(26, glyphs.size)
         assertEquals(glyphs.size, glyphs.toSet().size)
         for (name in listOf("UNDO", "REDO", "MIC", "PEN", "LAYOUT", "DROP", "SHEET", "FOLD", "DIVIDER", "TAG", "PILCROW", "SPARKLE", "TREE", "WREATH", "GARLAND")) {
             assertTrue(name, glyphs.any { it.name == name })

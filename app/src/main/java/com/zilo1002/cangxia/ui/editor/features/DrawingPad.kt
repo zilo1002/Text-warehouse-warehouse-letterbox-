@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -208,6 +209,9 @@ fun DrawingPad(
     var brushSizeDp by remember { mutableFloatStateOf(defaultBrushDp(DrawTool.MARKER)) }
     var dashStyle by remember { mutableStateOf(DashStyle.SOLID) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    // 2.5.7.5 doodle pad: pinch to zoom the emoji base (and the strokes with it) for detail work.
+    var padZoom by remember { mutableFloatStateOf(1f) }
+    var padPan by remember { mutableStateOf(Offset.Zero) }
     var saving by remember { mutableStateOf(false) }
 
     val brushPx = with(density) { brushSizeDp.dp.toPx() }
@@ -310,8 +314,41 @@ fun DrawingPad(
                     else Modifier.height(320.dp)
                 )
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (overlayMode) Color.White else if (isSticker) Color.White else CangxiaPaper),
+                .background(if (overlayMode) Color.White else if (isSticker) Color.White else CangxiaPaper)
+                .then(
+                    if (overlayMode) Modifier.pointerInput(Unit) {
+                        // Two fingers zoom/pan the base; one finger still draws (events not consumed).
+                        awaitPointerEventScope {
+                            var prevDistance = 0f
+                            var prevCentroid = Offset.Zero
+                            while (true) {
+                                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.size >= 2) {
+                                    val centroid = pressed.fold(Offset.Zero) { acc, c -> acc + c.position } / pressed.size.toFloat()
+                                    val distance = pressed.maxOf { (it.position - centroid).getDistance() } * 2f
+                                    if (prevDistance > 0f && distance > 0f) {
+                                        padZoom = (padZoom * distance / prevDistance).coerceIn(1f, 5f)
+                                        padPan += centroid - prevCentroid
+                                        if (padZoom <= 1f) padPan = Offset.Zero
+                                    }
+                                    prevDistance = distance
+                                    prevCentroid = centroid
+                                    pressed.forEach { it.consume() }
+                                } else {
+                                    prevDistance = 0f
+                                }
+                            }
+                        }
+                    } else Modifier,
+                ),
         ) {
+          Box(
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = padZoom; scaleY = padZoom
+                translationX = padPan.x; translationY = padPan.y
+            },
+          ) {
             if (background != null) Box(Modifier.fillMaxSize()) { background() }
         Canvas(
             modifier = Modifier
@@ -386,6 +423,7 @@ fun DrawingPad(
             if (active != null) drawStroke(active, if (active.points.size > 1) currentPath else null)
             if (needsLayer) drawContext.canvas.restore()
         }
+          }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

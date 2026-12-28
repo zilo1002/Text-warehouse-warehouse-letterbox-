@@ -13,8 +13,8 @@ class EditorActionIconsTest {
         val glyphs = EditorToolGlyph.values()
         // 2.4.9.6: the daytime C+E composite landed — 16 distinct glyphs, fold is the three-part
         // page (not the old star), and the image glyph is the E mountain-and-sun.
-        assertEquals(16, glyphs.size)
-        assertEquals(16, glyphs.toSet().size)
+        assertEquals(17, glyphs.size)
+        assertEquals(17, glyphs.toSet().size)
         assertTrue(EditorToolGlyph.FOLD in glyphs)
         assertTrue(EditorToolGlyph.IMAGE in glyphs)
         assertTrue(EditorToolGlyph.DRAW in glyphs)
