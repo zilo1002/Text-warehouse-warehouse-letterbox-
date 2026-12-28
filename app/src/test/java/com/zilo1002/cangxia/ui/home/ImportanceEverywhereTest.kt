@@ -13,7 +13,7 @@ class ImportanceEverywhereTest {
     private fun src(path: String) = File(path).readText()
 
     @Test fun homeWiresOneImportanceSaverIntoEveryLayoutView() {
-        val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
+        val homeScreen = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
         assertTrue(home.contains("val setNoteImportance: (Long, Int) -> Unit"))
         assertTrue(home.contains("viewModel.setNoteImportance(id, level)"))
         val wirings = Regex("onSetImportance = setNoteImportance").findAll(home).count()
@@ -87,9 +87,9 @@ class ImportanceEverywhereTest {
         // Global / eye themes: selection actions in a bottom capsule, not the top bar.
         val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
         val topBar = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt")
-        assertTrue(home.contains("PaletteCategory.GLOBAL"))
-        assertTrue(home.contains("PaletteCategory.EYE"))
-        assertTrue(home.contains("SelectionActionCapsule("))
+        assertTrue(homeScreen.contains("PaletteCategory.GLOBAL"))
+        assertTrue(homeScreen.contains("PaletteCategory.EYE"))
+        assertTrue(homeScreen.contains("SelectionActionCapsule("))
         assertTrue(topBar.contains("selectionActionsAtBottom"))
         assertTrue(main.contains("window.setBackgroundDrawable"))
         val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
