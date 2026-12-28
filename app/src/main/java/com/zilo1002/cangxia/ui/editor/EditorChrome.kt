@@ -255,19 +255,13 @@ internal fun EditorTopBar(
 
 /** Editor bottom toolbar. Each tool opens its sheet through [onOpenSheet] with the sheet key. */
 /**
- * Bottom padding for the editor toolbar: the IME inset (animated by the system) plus a fixed
- * navigation-bar reserve. The old navigationBars.union(ime) snapped at the crossover point
- * (IME shrinking past the nav bar, or the inset reporting 0 in one step on return / keyboard
- * exit), which made the toolbar jump; a sum only ever follows the IME animation.
+ * No bottom padding of its own: the editor Scaffold declares
+ * contentWindowInsets = systemBars ∪ ime (EditorScreen), the single insets
+ * source that keeps this toolbar on the keyboard top. The editor route is not
+ * wrapped in SystemBarsFrame; padding here again would double-count.
  */
 @Composable
-private fun Modifier.toolbarBottomPadding(): Modifier {
-    // SystemBarsFrame already pads the whole editor by systemBars ∪ ime, so the
-    // toolbar sits exactly on top of the keyboard with no extra padding. Padding
-    // the IME height again here double-counted it: the bar floated a keyboard
-    // height too high and squeezed the content (Jin, 2.5.7.6 video).
-    return this
-}
+private fun Modifier.toolbarBottomPadding(): Modifier = this
 
 @Composable
 internal fun EditorToolbar(

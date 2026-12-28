@@ -134,6 +134,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1397,6 +1399,11 @@ fun EditorScreen(
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
     }
     Scaffold(
+        // Single insets source for the editor: system bars + IME, so the bottom
+        // toolbar tracks the keyboard top frame by frame and falls back to the
+        // navigation bar when it closes. The editor route is NOT wrapped in
+        // SystemBarsFrame, so nothing else consumes the IME inset here.
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.ime),
         containerColor = if (hasPhoto) Color.Transparent else pageBackground,
         topBar = {
             // 2.5.5.8 夜雪松金编辑页顶栏按设计稿落深松绿带、奶油字（返回 / 居中写信 / 保存）。
