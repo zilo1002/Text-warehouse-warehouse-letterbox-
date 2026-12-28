@@ -499,6 +499,13 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(
                         route = "editor?noteId={noteId}&returnView={returnView}&template={template}",
+                        // Reading -> editing is instant like opening a letter: the default
+                        // 120ms fade-in played over the window background (still painted
+                        // the splash canvas colour), flashing a rust-red background frame.
+                        enterTransition = { androidx.compose.animation.EnterTransition.None },
+                        exitTransition = { androidx.compose.animation.ExitTransition.None },
+                        popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                        popExitTransition = { androidx.compose.animation.ExitTransition.None },
                         arguments = listOf(
                             navArgument("template") {
                                 type = NavType.StringType
@@ -612,7 +619,24 @@ class MainActivity : ComponentActivity() {
             var splashShowing by rememberSaveable { mutableStateOf(coldSplashShowing) }
             if (splashShowing) {
                 val splashConfig = coldSplashConfig ?: remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
-                CangxiaTheme { com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig) { splashShowing = false } }
+                CangxiaTheme {
+                    com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig) {
+                        splashShowing = false
+                        // The window background was painted the splash canvas colour for
+                        // the launch gap; hand it back to the theme paper so no later
+                        // transition or resume can flash that colour as a background frame.
+                        window.setBackgroundDrawable(
+                            android.graphics.drawable.ColorDrawable(
+                                CangxiaPalettes.current.paper.let {
+                                    android.graphics.Color.argb(
+                                        (it.alpha * 255).toInt(), (it.red * 255).toInt(),
+                                        (it.green * 255).toInt(), (it.blue * 255).toInt(),
+                                    )
+                                },
+                            ),
+                        )
+                    }
+                }
             }
         }
     }

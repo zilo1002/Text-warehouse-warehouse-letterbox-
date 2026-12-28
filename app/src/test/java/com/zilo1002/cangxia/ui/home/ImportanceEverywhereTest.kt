@@ -78,6 +78,12 @@ class ImportanceEverywhereTest {
         val main = src("src/main/java/com/zilo1002/cangxia/MainActivity.kt")
         assertTrue(main.contains("coldSplashShowing"))
         assertTrue(main.contains("SplashPreload.preloadSync(applicationContext, splashCfg)"))
+        // Reader -> editor must not fade over the splash-canvas window background, and
+        // the window background returns to theme paper after the splash.
+        assertTrue(main.contains("route = \"editor?noteId={noteId}&returnView={returnView}&template={template}\",\n                        // Reading -> editing is instant"))
+        val editor = src("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt")
+        assertTrue(editor.contains("AndroidTextToolbar(editorView)"))
+        assertTrue(editor.contains("Lifecycle.Event.ON_PAUSE) keyboard?.hide()"))
         assertTrue(main.contains("window.setBackgroundDrawable"))
         val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
         assertTrue(home.contains("preloadedMomentsCoverBitmap by produceState"))

@@ -1054,6 +1054,18 @@ fun EditorScreen(
     }
     stickerDrag.onDrop = { kind, value, window -> placeSticker(kind, value, window) }
     val keyboard = LocalSoftwareKeyboardController.current
+    // Switching to another app and back used to bounce the whole page: the retained
+    // focus reopened the keyboard after the return transition, shrinking the editor
+    // viewport a beat later. Put the keyboard away when the activity pauses, so the
+    // return lands on the same full-height page; tapping the text brings it back.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, keyboard) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) keyboard?.hide()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     // Typing again (the keyboard comes up) puts the 表情 / 贴纸 panel away.
     val imeShown = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(imeShown) { if (imeShown) panel = null }
@@ -1318,7 +1330,15 @@ fun EditorScreen(
         return
     }
     val editorScroll = rememberScrollState()
-    CompositionLocalProvider(LocalEditorScroll provides EditorScrollRef(editorScroll) { layoutRefs[2]?.takeIf { it.isAttached } }) {
+    val editorView = androidx.compose.ui.platform.LocalView.current
+    CompositionLocalProvider(
+        LocalEditorScroll provides EditorScrollRef(editorScroll) { layoutRefs[2]?.takeIf { it.isAttached } },
+        // Without an AndroidTextToolbar, double-tap / long-press selection in the body
+        // fields had no copy/cut/paste menu to act on the selection.
+        androidx.compose.ui.platform.LocalTextToolbar provides androidx.compose.runtime.remember(editorView) {
+            androidx.compose.ui.platform.AndroidTextToolbar(editorView)
+        },
+    ) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { layoutRefs[0] = it }) {
     if (hasPhoto) {
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
