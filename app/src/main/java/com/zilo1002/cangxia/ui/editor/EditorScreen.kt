@@ -1915,11 +1915,16 @@ fun EditorScreen(
                                 val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty())
                                 val besideChunk = paired.text.orEmpty().take(splitAt)
                                 val belowChunk = paired.text.orEmpty().drop(splitAt)
+                                // Key by anchor + wrap mode + size: switching 环绕方式 must rebuild
+                                // this block cleanly — positional reuse across modes carried the
+                                // old full-width text layout into the narrow column (blank frame,
+                                // then overlapped/garbled text) until it settled.
+                                androidx.compose.runtime.key("wrap-" + (inlineItem.anchorId ?: segmentIndex) + "-" + inlineItem.layout.wrap.key + "-" + inlineItem.layout.align.key + "-" + inlineItem.layout.widthPercent) {
                                 Column(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                     Row(Modifier.fillMaxWidth()) {
                                         if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {
                                             Box(Modifier.weight((1f - frac).coerceAtLeast(0.1f))) {
-                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside")
+                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside-" + inlineItem.layout.wrap.key)
                                             }
                                             Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
                                             Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
@@ -1927,13 +1932,14 @@ fun EditorScreen(
                                             Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
                                             Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
                                             Box(Modifier.weight((1f - frac).coerceAtLeast(0.1f))) {
-                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside")
+                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside-" + inlineItem.layout.wrap.key)
                                             }
                                         }
                                     }
                                     if (belowChunk.isNotEmpty()) {
-                                        SegmentTextField(segmentIndex + 1, paired, belowChunk, splitAt, "-below")
+                                        SegmentTextField(segmentIndex + 1, paired, belowChunk, splitAt, "-below-" + inlineItem.layout.wrap.key)
                                     }
+                                }
                                 }
                             } else if (inlineItem != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                 SegmentMedia(inlineItem, fillWidth = false)

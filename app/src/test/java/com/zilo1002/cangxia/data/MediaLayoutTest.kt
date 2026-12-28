@@ -119,8 +119,12 @@ class MediaLayoutTest {
         assertNull(MediaWrapLayout.besideFraction(fullInline))
         assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(fullInline))
         // SQUARE pairs clamped to [.25,.75]; TIGHT pairs wider, [.15,.9], flush with a 0dp gap.
-        assertEquals(0.75f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.SQUARE))!!, 0f)
-        assertEquals(0.9f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(0.55f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.SQUARE))!!, 0f)
+        assertEquals(0.65f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.TIGHT))!!, 0f)
+        // 铺满/全屏宽/大尺寸都不能把旁边的文字挤成一列：图片封顶，文字留可读宽度。
+        assertEquals(0.55f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.BLEED, wrap = MediaWrap.SQUARE))!!, 0f)
+        assertEquals(0.65f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.LEFT, widthPercent = 100, wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(0.5f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 50, wrap = MediaWrap.SQUARE))!!, 0f)
         assertEquals(0.33f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(12, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.SQUARE)))
         assertEquals(0, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.TIGHT)))

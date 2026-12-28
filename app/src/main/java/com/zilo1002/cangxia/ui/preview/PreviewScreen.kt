@@ -1165,6 +1165,9 @@ fun PreviewScreen(
                                             val belowMatches = nextMatches.mapNotNull { r ->
                                                 if (r.first >= splitAt) (r.first - splitAt) until (r.last + 1 - splitAt) else null
                                             }
+                                            // Key by anchor + wrap mode + size so a mode switch rebuilds
+                                            // cleanly instead of reusing the old layout (overlap/blank).
+                                            androidx.compose.runtime.key("wrap-" + segment.anchorId + "-" + mediaLayout.wrap.key + "-" + mediaLayout.align.key + "-" + mediaLayout.widthPercent) {
                                             Column(Modifier.fillMaxWidth()) {
                                                 Row(Modifier.fillMaxWidth()) {
                                                     if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) {
@@ -1184,6 +1187,7 @@ fun PreviewScreen(
                                                 if (belowSeg.text.orEmpty().isNotEmpty()) {
                                                     paraSegment(belowSeg, belowMatches, nextBase + besideMatches.size)
                                                 }
+                                            }
                                             }
                                             consumeNext = true; consumedMatches = nextMatches.size
                                         }

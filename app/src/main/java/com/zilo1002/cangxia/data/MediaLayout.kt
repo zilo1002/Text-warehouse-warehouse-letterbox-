@@ -55,11 +55,13 @@ object MediaWrapLayout {
 
     /** Width fraction the media column takes when the following text sits beside it, or null when it stacks.
      *  INLINE （嵌入式） is always a block in the flow — it never pairs, however small the picture is.
-     *  SQUARE （四周式） pairs clamped to [.25,.75]; TIGHT （紧密式） pairs wider, clamped to [.2,.85],
-     *  so the two modes differ in both gap and how much room the picture may take. */
+     *  SQUARE （四周式） caps the picture at 55% and TIGHT （紧密式） at 65% of the column,
+     *  whatever the alignment/size says （铺满/全屏宽 included): the text column keeps a
+     *  readable minimum (≥45% / ≥35% before its own padding) and can never squeeze into
+     *  a one-character vertical strip. A picture already smaller keeps its size. */
     fun besideFraction(layout: MediaLayout): Float? = when (layout.wrap) {
-        MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.25f, 0.75f)
-        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.15f, 0.9f)
+        MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.2f, 0.55f)
+        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.2f, 0.65f)
         else -> null
     }
 
