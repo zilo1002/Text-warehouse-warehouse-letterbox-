@@ -1333,10 +1333,10 @@ fun EditorScreen(
     val editorView = androidx.compose.ui.platform.LocalView.current
     CompositionLocalProvider(
         LocalEditorScroll provides EditorScrollRef(editorScroll) { layoutRefs[2]?.takeIf { it.isAttached } },
-        // Without an AndroidTextToolbar, double-tap / long-press selection in the body
+        // Without a text toolbar, double-tap / long-press selection in the body
         // fields had no copy/cut/paste menu to act on the selection.
         androidx.compose.ui.platform.LocalTextToolbar provides androidx.compose.runtime.remember(editorView) {
-            androidx.compose.ui.platform.AndroidTextToolbar(editorView)
+            EditorTextToolbar(editorView)
         },
     ) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { layoutRefs[0] = it }) {
@@ -2204,5 +2204,96 @@ internal class SegmentEditTracker(var start: Int = 0, var end: Int = 0) {
         val b = end.coerceIn(a, raw.length)
         end = a + local.length
         return raw.substring(0, a) + local + raw.substring(b)
+    }
+}
+
+/**
+ * 2.5.7.2: the system copy/cut/paste/select-all menu for double-tap and long-press
+ * selection in the editor. Compose's own AndroidTextToolbar is internal in this
+ * version, so this drives an Android floating ActionMode directly.
+ */
+internal class EditorTextToolbar(private val view: android.view.View) :
+    androidx.compose.ui.platform.TextToolbar {
+    private var actionMode: android.view.ActionMode? = null
+    private var rect: androidx.compose.ui.geometry.Rect? = null
+    private var onCopy: (() -> Unit)? = null
+    private var onPaste: (() -> Unit)? = null
+    private var onCut: (() -> Unit)? = null
+    private var onSelectAll: (() -> Unit)? = null
+
+    override var status: androidx.compose.ui.platform.TextToolbarStatus =
+        androidx.compose.ui.platform.TextToolbarStatus.Hidden
+        private set
+
+    override fun showMenu(
+        rect: androidx.compose.ui.geometry.Rect,
+        onCopyRequested: (() -> Unit)?,
+        onPasteRequested: (() -> Unit)?,
+        onCutRequested: (() -> Unit)?,
+        onSelectAllRequested: (() -> Unit)?,
+    ) {
+        this.rect = rect
+        onCopy = onCopyRequested
+        onPaste = onPasteRequested
+        onCut = onCutRequested
+        onSelectAll = onSelectAllRequested
+        if (actionMode == null) {
+            status = androidx.compose.ui.platform.TextToolbarStatus.Shown
+            actionMode = view.startActionMode(callback, android.view.ActionMode.TYPE_FLOATING)
+            if (actionMode == null) status = androidx.compose.ui.platform.TextToolbarStatus.Hidden
+        } else {
+            actionMode?.invalidate()
+        }
+    }
+
+    override fun hide() {
+        status = androidx.compose.ui.platform.TextToolbarStatus.Hidden
+        actionMode?.finish()
+        actionMode = null
+    }
+
+    private val callback = object : android.view.ActionMode.Callback2() {
+        override fun onCreateActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
+            val order = android.view.Menu.NONE
+            if (onCut != null) menu.add(order, android.R.id.cut, 0, android.R.string.cut)
+            if (onCopy != null) menu.add(order, android.R.id.copy, 1, android.R.string.copy)
+            if (onPaste != null) menu.add(order, android.R.id.paste, 2, android.R.string.paste)
+            if (onSelectAll != null) menu.add(order, android.R.id.selectAll, 3, android.R.string.selectAll)
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
+            menu.clear()
+            return onCreateActionMode(mode, menu)
+        }
+
+        override fun onActionItemClicked(mode: android.view.ActionMode, item: android.view.MenuItem): Boolean {
+            when (item.itemId) {
+                android.R.id.cut -> onCut?.invoke()
+                android.R.id.copy -> onCopy?.invoke()
+                android.R.id.paste -> onPaste?.invoke()
+                android.R.id.selectAll -> onSelectAll?.invoke()
+                else -> return false
+            }
+            mode.finish()
+            return true
+        }
+
+        override fun onDestroyActionMode(mode: android.view.ActionMode) {
+            if (actionMode === mode) actionMode = null
+            status = androidx.compose.ui.platform.TextToolbarStatus.Hidden
+        }
+
+        override fun onGetContentRect(mode: android.view.ActionMode, view: android.view.View, outRect: android.graphics.Rect) {
+            val r = rect ?: return
+            val location = IntArray(2)
+            view.getLocationOnScreen(location)
+            outRect.set(
+                (r.left - location[0]).toInt(),
+                (r.top - location[1]).toInt(),
+                (r.right - location[0]).toInt(),
+                (r.bottom - location[1]).toInt(),
+            )
+        }
     }
 }

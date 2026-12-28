@@ -82,7 +82,7 @@ class ImportanceEverywhereTest {
         // the window background returns to theme paper after the splash.
         assertTrue(main.contains("route = \"editor?noteId={noteId}&returnView={returnView}&template={template}\",\n                        // Reading -> editing is instant"))
         val editor = src("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt")
-        assertTrue(editor.contains("AndroidTextToolbar(editorView)"))
+        assertTrue(editor.contains("EditorTextToolbar(editorView)"))
         assertTrue(editor.contains("Lifecycle.Event.ON_PAUSE) keyboard?.hide()"))
         assertTrue(main.contains("window.setBackgroundDrawable"))
         val home = src("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt")
