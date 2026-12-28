@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.5.7.3-blue)
+![Version](https://img.shields.io/badge/Version-2.5.7.5-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -104,6 +104,13 @@
 - **字体：** 内置与云端字体均为 SIL OFL 1.1 或 Apache 2.0，清单与许可说明见 [FONTS.md](FONTS.md)
 
 ## 📜 版本历史
+
+### [2.5.7.5] — 2026-12-29
+
+- 编辑新功能：插入表格（可选行列数），单元格可填色，选中格上下左右插入行列、删除行列、拆分单元格，表格可上移/下移/置顶/置底，边框样式/宽度/颜色可调；导入的 DOCX/EPUB 文件里的表格正常显示为表格。
+- 项目编号回车续号修复（手打「1.22」回车下一行是「2.」）；左侧菜单拉开后按返回键回主页。
+- 切应用回来、退出键盘时编辑页底部工具栏不再跳；关于仓匣检查更新弹窗不再跳。
+- 表情/贴纸双击可在上面画画（涂鸦叠加层，不动原贴纸）；图片环绕五种方式做出真区别（嵌入上下排、四周宽边、紧密贴紧、置底铺底、上下全宽）。
 
 ### [2.5.7.3] — 2026-12-28
 

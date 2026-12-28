@@ -93,7 +93,7 @@ object BookExport {
         val pdfChapters = chapters.map { ch ->
             PdfTextCodec.ChapterIn(
                 title = ch.title,
-                paragraphs = ch.paragraphs.filter { !it.startsWith(EpubCodec.IMG_PREFIX) && it != EpubCodec.DIVIDER },
+                paragraphs = ch.paragraphs.filter { !it.startsWith(EpubCodec.IMG_PREFIX) && !it.startsWith(EpubCodec.TABLE_PREFIX) && it != EpubCodec.DIVIDER },
                 createdAt = ch.createdAt,
                 tags = ch.tags,
                 warehousePath = ch.warehousePath,

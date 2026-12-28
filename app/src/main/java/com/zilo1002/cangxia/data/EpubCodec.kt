@@ -226,6 +226,32 @@ object EpubCodec {
         }
         var skippedHeading = false
         val imgTag = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
+        // Imported tables become one TABLE_PREFIX placeholder paragraph (see tablePlaceholder),
+        // in document order; a caption rides as its own paragraph just before it.
+        fun emitTable(tableHtml: String) {
+            Regex("""<caption\b[^>]*>(.*?)</caption\s*>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+                .find(tableHtml)?.let { appendText(it.groupValues[1]) }
+            tablePlaceholder(parseHtmlTableRows(tableHtml))?.let { paragraphs += it }
+        }
+        // Text/image fragment with any tables inside split out in order (a table wrapped in
+        // a div/section must not be flattened into the surrounding text).
+        fun processFragment(fragment: String, skipText: Boolean) {
+            var rest = fragment
+            while (true) {
+                val start = TABLE_START.find(rest) ?: break
+                val span = findTableSpan(rest, start.range.first) ?: break
+                processFragment(rest.substring(0, span.first), skipText)
+                emitTable(rest.substring(span))
+                rest = rest.substring(span.last + 1)
+            }
+            var last = 0
+            imgTag.findAll(rest).forEach { im ->
+                if (!skipText) appendText(rest.substring(last, im.range.first))
+                tagAttr(im.value, "src")?.let { addImage(it) }
+                last = im.range.last + 1
+            }
+            if (!skipText) appendText(rest.substring(last))
+        }
         // 2.5.2.8: chapters from other apps carry real text in li/blockquote/headings too,
         // not only <p>. Images nested inside a block keep their position among its text.
         // 2.5.2.9: also read div/section/article/pre blocks (some exporters put the whole
@@ -234,23 +260,34 @@ object EpubCodec {
             """<(p|h2|h3|h4|h5|h6|li|blockquote|div|section|article|pre)\b[^>]*>(.*?)</\1\s*>|<img\b[^>]*>""",
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
         )
-        blockRegex.findAll(xhtml).forEach { m ->
+        // Scan blocks and top-level tables together so a bare <table> between paragraphs
+        // keeps its place instead of vanishing (it matches no block tag above).
+        var scanPos = 0
+        while (scanPos < xhtml.length) {
+            val block = blockRegex.find(xhtml, scanPos)
+            val table = TABLE_START.find(xhtml, scanPos)
+            if (table != null && (block == null || table.range.first < block.range.first)) {
+                val span = findTableSpan(xhtml, table.range.first)
+                if (span == null) {
+                    scanPos = table.range.last + 1
+                } else {
+                    emitTable(xhtml.substring(span))
+                    scanPos = span.last + 1
+                }
+                continue
+            }
+            val m = block ?: break
+            scanPos = m.range.last + 1
             val tagName = m.groupValues.getOrNull(1).orEmpty().lowercase()
             if (tagName.isBlank()) {
                 tagAttr(m.value, "src")?.let { addImage(it) }
-                return@forEach
+                continue
             }
             val inner = m.groupValues[2]
             val isSkippedHeading = tagName == "h2" && !skippedHeading && skipHeadingText.isNotEmpty() &&
                 unesc(stripTags(inner)).trim() == skipHeadingText
             if (isSkippedHeading) skippedHeading = true
-            var last = 0
-            imgTag.findAll(inner).forEach { im ->
-                if (!isSkippedHeading) appendText(inner.substring(last, im.range.first))
-                tagAttr(im.value, "src")?.let { addImage(it) }
-                last = im.range.last + 1
-            }
-            if (!isSkippedHeading) appendText(inner.substring(last))
+            processFragment(inner, isSkippedHeading)
         }
         // 2.5.2.9: a chapter whose text sits in bare body text (no block tags at all) still
         // imports: strip scripts/styles and tag markup, keep the lines.
@@ -289,6 +326,19 @@ object EpubCodec {
             if (p.startsWith(IMG_PREFIX)) {
                 val name = p.removePrefix(IMG_PREFIX)
                 if (ch.images.any { it.first == name }) body.append("""<p><img src="images/${escAttr(name)}" alt=""/></p>""")
+            } else if (p.startsWith(TABLE_PREFIX)) {
+                NoteTableData.decode(p.removePrefix(TABLE_PREFIX))?.let { table ->
+                    body.append("<table>")
+                    for (r in 0 until table.rows) {
+                        body.append("<tr>")
+                        for (c in 0 until table.cols) {
+                            val cell = table.cellAt(r, c)
+                            if (cell != null) body.append("<td>").append(esc(cell.text)).append("</td>")
+                        }
+                        body.append("</tr>")
+                    }
+                    body.append("</table>")
+                }
             } else if (p == DIVIDER) {
                 body.append("<p>· · ·</p>")
             } else if (p.isNotBlank()) {
@@ -300,7 +350,102 @@ object EpubCodec {
     }
 
     const val IMG_PREFIX = "\u0001IMG:"
+
+    /**
+     * Imported-table placeholder paragraph: TABLE_PREFIX + NoteTableData.encode() (url-encoded,
+     * no '|'), standing alone in RestoredNote.paragraphs exactly like an IMG_PREFIX image
+     * paragraph. Note creation must decode it (NoteTableData.decode) into a table block instead
+     * of appending it as body text.
+     */
+    const val TABLE_PREFIX = "\u0001TABLE:"
     const val DIVIDER = "\u0000DIVIDER"
+
+    private val TABLE_START = Regex("""<table\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val TABLE_TAG = Regex("""<(/?)table\b[^>]*>""", RegexOption.IGNORE_CASE)
+
+    /** Span of the <table> starting at [start], counting nested tables; null if unclosed. */
+    private fun findTableSpan(html: String, start: Int): IntRange? {
+        var depth = 0
+        for (m in TABLE_TAG.findAll(html, start)) {
+            if (m.groupValues[1] == "/") {
+                depth--
+                if (depth == 0) return start..m.range.last
+            } else if (!m.value.endsWith("/>")) {
+                depth++
+            } else if (depth == 0) {
+                return start..m.range.last // self-closing <table/>: empty, skipped downstream
+            }
+        }
+        return null
+    }
+
+    /**
+     * Rows of an imported HTML table: th/td cells in order, cell paragraphs joined with
+     * newlines, a nested table flattened into the text of the cell holding it.
+     */
+    internal fun parseHtmlTableRows(tableHtml: String): List<List<String>> {
+        val rows = mutableListOf<MutableList<String>>()
+        var row: MutableList<String>? = null
+        var cell: StringBuilder? = null
+        var depth = 0
+        fun finishCell() {
+            cell?.let { row?.add(normalizeImportedCell(it.toString())) }
+            cell = null
+        }
+        fun finishRow() {
+            finishCell()
+            row?.takeIf { it.isNotEmpty() }?.let { rows += it }
+            row = null
+        }
+        val token = Regex(
+            """<(/?)(table|tr|td|th|p|div|li|br)\b[^>]*>|([^<]+)""",
+            RegexOption.IGNORE_CASE,
+        )
+        for (m in token.findAll(tableHtml)) {
+            val text = m.groupValues[3]
+            if (text.isNotEmpty()) {
+                cell?.append(unesc(text))
+                continue
+            }
+            val closing = m.groupValues[1] == "/"
+            when (m.groupValues[2].lowercase()) {
+                "table" -> if (closing) depth-- else if (!m.value.endsWith("/>")) depth++
+                "tr" -> if (depth == 1) {
+                    if (closing) finishRow() else { finishRow(); row = mutableListOf() }
+                } else cell?.append(' ')
+                "td", "th" -> if (depth == 1) {
+                    if (closing) finishCell() else {
+                        finishCell()
+                        if (row == null) row = mutableListOf()
+                        cell = StringBuilder()
+                    }
+                } else cell?.append(' ')
+                // Paragraph-ish breaks inside a cell stay line breaks; nested-table ones flatten.
+                else -> cell?.append(if (depth <= 1) '\n' else ' ')
+            }
+        }
+        finishRow()
+        return rows
+    }
+
+    /** Flattened imported cell text: trimmed lines, inner spacing collapsed, joined by newline. */
+    internal fun normalizeImportedCell(text: String): String =
+        text.lines()
+            .map { it.replace(Regex("[ \t\u00A0]+"), " ").trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString("\n")
+
+    /**
+     * TABLE_PREFIX placeholder for imported [rows], or null for an empty table (no rows, or
+     * every cell blank) so empty tables are skipped instead of becoming blank blocks.
+     */
+    internal fun tablePlaceholder(rows: List<List<String>>): String? {
+        val cleaned = rows
+            .map { row -> row.map { normalizeImportedCell(it) } }
+            .dropLastWhile { row -> row.all { it.isBlank() } }
+        if (cleaned.isEmpty() || cleaned.all { row -> row.all { it.isBlank() } }) return null
+        return TABLE_PREFIX + NoteTableData.fromRows(cleaned).encode()
+    }
 
     data class ChapterIn(
         val title: String,

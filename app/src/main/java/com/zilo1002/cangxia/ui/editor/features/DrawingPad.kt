@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -177,6 +180,14 @@ fun DrawingPad(
     initialMode: String,
     onDrawingSaved: (fileName: String, mode: String) -> Unit,
     onDismiss: () -> Unit,
+    /** Doodle-on-sticker mode: [background] (the sticker itself) shows under the strokes as a
+     *  preview only — it is never baked into the saved PNG, and the eraser cannot touch it.
+     *  The pad keeps [fixedAspect] (width/height of the sticker) and saves the whole frame as a
+     *  transparent PNG (no crop to strokes), so the doodle lines up over the sticker 1:1.
+     *  Saving with no strokes is allowed (that clears an existing doodle). */
+    background: (@Composable () -> Unit)? = null,
+    fixedAspect: Float? = null,
+    overlayMode: Boolean = false,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -223,7 +234,7 @@ fun DrawingPad(
                 for (stroke in snapshot) {
                     drawStrokeOnBitmap(androidCanvas, stroke)
                 }
-                val output = if (saveMode == "sticker") cropToStrokes(bitmap, snapshot) else bitmap
+                val output = if (!overlayMode && saveMode == "sticker") cropToStrokes(bitmap, snapshot) else bitmap
                 try {
                     savePngToMedia(context, output, saveMode)
                 } finally {
@@ -257,8 +268,8 @@ fun DrawingPad(
                 color = com.zilo1002.cangxia.ui.theme.CangxiaPopupTitleInk,
                 modifier = Modifier.weight(1f),
             backgroundForOutline = CangxiaPaper,)
-            // Mode switch: sticker <-> picture.
-            Row(
+            // Mode switch: sticker <-> picture (not in doodle-overlay mode: the frame is fixed).
+            if (!overlayMode) Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp)),
@@ -288,13 +299,25 @@ fun DrawingPad(
         Spacer(modifier = Modifier.height(12.dp))
 
         // Canvas. Eraser strokes use BlendMode.Clear inside a saveLayer so
-        // they punch through to the pad background instead of the screen.
-        Canvas(
+        // they punch through to the pad background instead of the screen. In overlay mode the
+        // sticker preview sits behind the canvas (outside the eraser layer), so erasing only
+        // removes doodle strokes and the saved PNG stays transparent where nothing was drawn.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp)
+                .then(
+                    if (fixedAspect != null && fixedAspect > 0f) Modifier.heightIn(max = 420.dp).aspectRatio(fixedAspect)
+                    else Modifier.height(320.dp)
+                )
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (isSticker) Color.White else CangxiaPaper)
+                .background(if (overlayMode) Color.White else if (isSticker) Color.White else CangxiaPaper),
+        ) {
+            if (background != null) Box(Modifier.fillMaxSize()) { background() }
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (overlayMode) Color.Transparent else if (isSticker) Color.White else CangxiaPaper)
                 .border(1.dp, CangxiaBorder, RoundedCornerShape(12.dp))
                 .onSizeChanged { canvasSize = it }
                 .pointerInput(selectedColor, selectedTool, brushPx, dashStyle) {
@@ -328,7 +351,7 @@ fun DrawingPad(
                     )
                 },
         ) {
-            if (!isSticker) {
+            if (!isSticker && !overlayMode) {
                 // Checkerboard so the transparent background reads as transparent.
                 val cell = 24.dp.toPx()
                 var row = 0
@@ -362,6 +385,7 @@ fun DrawingPad(
             }
             if (active != null) drawStroke(active, if (active.points.size > 1) currentPath else null)
             if (needsLayer) drawContext.canvas.restore()
+        }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -521,7 +545,7 @@ fun DrawingPad(
             val saveLabel = stringResource(R.string.draw_insert)
             Button(
                 onClick = { saveDrawing() },
-                enabled = !saving && strokes.isNotEmpty(),
+                enabled = !saving && (strokes.isNotEmpty() || overlayMode),
                 modifier = Modifier.widthIn(min = 144.dp),
                 // 1.9.1: 「插入」 stays readable before anything is drawn (the default disabled colours hid it).
                 colors = ButtonDefaults.buttonColors(

@@ -54,12 +54,21 @@ object MediaWrapLayout {
     enum class Pairing { BESIDE, BEHIND, STACKED }
 
     /** Width fraction the media column takes when the following text sits beside it, or null when it stacks.
-     *  INLINE only pairs once shrunk (a full-width inline block pushes the following text below it);
-     *  SQUARE / TIGHT always pair, clamped to [.25,.75] (a FILL picture takes three quarters). */
+     *  INLINE （嵌入式） is always a block in the flow — it never pairs, however small the picture is.
+     *  SQUARE （四周式） pairs clamped to [.25,.75]; TIGHT （紧密式） pairs wider, clamped to [.2,.85],
+     *  so the two modes differ in both gap and how much room the picture may take. */
     fun besideFraction(layout: MediaLayout): Float? = when (layout.wrap) {
-        MediaWrap.INLINE -> layout.widthFraction.takeIf { it < 0.99f }
-        MediaWrap.SQUARE, MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.25f, 0.75f)
+        MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.25f, 0.75f)
+        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.2f, 0.85f)
         else -> null
+    }
+
+    /** Gap in dp between the media column and the text beside it: SQUARE breathes (12dp),
+     *  TIGHT hugs the picture (2dp). Editor and reader both use this one value. */
+    fun besideGapDp(layout: MediaLayout): Int = when (layout.wrap) {
+        MediaWrap.SQUARE -> 12
+        MediaWrap.TIGHT -> 2
+        else -> 8
     }
 
     fun pairing(layout: MediaLayout): Pairing = when {

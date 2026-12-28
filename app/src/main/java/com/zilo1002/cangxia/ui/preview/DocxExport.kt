@@ -71,6 +71,11 @@ object DocxExport {
                         "gif" -> (gifPicture(context, a.path) ?: picture(context, a.path))?.let { out += it }
                         "video" -> out += Block.Para(tr(R.string.docx_video))
                         "voice" -> out += Block.Para(tr(R.string.docx_voice))
+                        "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(InlineMediaAnchors.semanticExtra(a.extra))?.let { table ->
+                            for (r in 0 until table.rows) {
+                                out += Block.Para((0 until table.cols).joinToString(" | ") { c -> table.cellAt(r, c)?.text.orEmpty() })
+                            }
+                        }
                     }
                 }
                 else -> {

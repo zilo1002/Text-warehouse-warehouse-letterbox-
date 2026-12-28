@@ -39,6 +39,31 @@ class StickerLayerTest {
     }
 
     @Test
+    fun doodleOverlayRoundTripsAndOldRowsStillRead() {
+        // Old 8-field row: no doodle, encodes back byte for byte.
+        val old = "emoji|🐱|0.5|100|72|72|0|0"
+        val parsedOld = StickerLayer.parse(old)
+        assertNull(parsedOld[0].doodle)
+        assertEquals(old, StickerLayer.encode(parsedOld))
+        // 9th field carries the doodle file; drawnFiles / rename cover it.
+        val raw = "art|cat/03|0.5|100|96|96|0|1|doodle_1.png\ndrawn|drawing_sticker_2.png|0.2|50|80|80|0|0|doodle_3.png"
+        val list = StickerLayer.parse(raw)
+        assertEquals("doodle_1.png", list[0].doodle)
+        assertEquals(raw, StickerLayer.encode(list))
+        assertEquals(listOf("doodle_1.png", "drawing_sticker_2.png", "doodle_3.png"), StickerLayer.drawnFiles(raw))
+        val renamed = StickerLayer.renameDrawn(raw) { "new_$it" }
+        assertTrue(renamed.contains("|new_doodle_1.png"))
+        assertTrue(renamed.contains("drawn|new_drawing_sticker_2.png"))
+        // Missing doodle file: doodle dropped, sticker kept. Missing drawn picture: sticker dropped.
+        val dropped = StickerLayer.parse(StickerLayer.renameDrawnOrDrop(raw) { if (it.startsWith("doodle")) null else it })
+        assertEquals(2, dropped.size)
+        assertNull(dropped[0].doodle)
+        assertEquals(1, StickerLayer.parse(StickerLayer.renameDrawnOrDrop(raw) { if (it.startsWith("drawing")) null else it }).size)
+        // A doodle that is not a plain file name is ignored, never a path escape.
+        assertNull(StickerLayer.parse("emoji|🐱|0.5|100|72|72|0|0|../secret.png")[0].doodle)
+    }
+
+    @Test
     fun newIdIsUnique() {
         val list = StickerLayer.parse("emoji|🌙|0.5|1|50|50|0|0\nemoji|⭐|0.5|1|50|50|0|0")
         val id = StickerLayer.newId(list)

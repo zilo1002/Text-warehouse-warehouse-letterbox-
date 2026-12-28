@@ -3,6 +3,7 @@ package com.zilo1002.cangxia.ui.editor.features
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import com.zilo1002.cangxia.data.NumberedLists
 import com.zilo1002.cangxia.data.chineseNumber
 import com.zilo1002.cangxia.data.chineseValue
 import com.zilo1002.cangxia.data.CIRCLED_IDEOGRAPH_BULLET
@@ -98,6 +99,23 @@ class BulletPickerTest {
         assertEquals("ci.\u00A0", nextBulletForLine("c. hundred", previous = "xcix. ninety-nine"))
         // Plain sentences are not list items.
         assertEquals(null, nextBulletForLine("mid. not a list"))
+    }
+
+    @Test
+    fun handTypedMarkerWithoutSeparatorIsFoundForTheSpaceFix() {
+        // "1.22" + Enter used to give "1." again: items() does not claim a marker with no
+        // separator, so the inserted "2." renumbered to 1. The editor slips a plain space
+        // after such a marker; numberedLineMarker tells it where and whether one is needed.
+        assertEquals(NumberedLineMarker(2, false), numberedLineMarker("1.22"))
+        assertEquals(NumberedLineMarker(2, false), numberedLineMarker("7.abc"))
+        assertEquals(NumberedLineMarker(4, false), numberedLineMarker("  7.abc"))
+        assertEquals(NumberedLineMarker(2, true), numberedLineMarker("1. 22"))
+        assertEquals(NumberedLineMarker(2, true), numberedLineMarker("1.\u00A022"))
+        assertEquals(NumberedLineMarker(2, false), numberedLineMarker("十、第十条"))
+        assertEquals(null, numberedLineMarker("plain text"))
+        // With the space in, the typed line is adopted and the continuation keeps counting.
+        assertEquals(listOf(1, 2), NumberedLists.items("1. 22\n2.\u00A0").map { it.number })
+        assertEquals(listOf(7, 8), NumberedLists.items("7. abc\n8.\u00A0").map { it.number })
     }
 
     @Test

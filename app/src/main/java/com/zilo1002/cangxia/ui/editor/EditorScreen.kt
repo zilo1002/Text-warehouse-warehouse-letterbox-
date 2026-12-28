@@ -94,6 +94,7 @@ import com.zilo1002.cangxia.ui.editor.features.BackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.NoteBackgroundPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.BulletPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.nextBulletForLine
+import com.zilo1002.cangxia.ui.editor.features.numberedLineMarker
 import com.zilo1002.cangxia.ui.editor.features.DrawingPad
 import com.zilo1002.cangxia.ui.editor.features.FoldPanel
 import com.zilo1002.cangxia.ui.editor.features.PlantBorderDecoration
@@ -311,6 +312,8 @@ fun EditorScreen(
     // when it is saved or discarded.
     val sessionFiles = remember { mutableSetOf<String>() }
     var drawMode by remember { mutableStateOf("sticker") }
+    // 2.5.7.5: the sticker being doodled on (double-tap a 表情/贴纸 to draw over it).
+    var doodleSticker by remember { mutableStateOf<PlacedSticker?>(null) }
     val envelopeImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val copied = withContext(Dispatchers.IO) { MediaFiles.copyUri(context, uri) }
@@ -597,6 +600,29 @@ fun EditorScreen(
     }
 
     /**
+     * 2.5.7.5 表格图层: move the table's token among the body segments —
+     * -1/+1 swap with the neighbouring segment, -2/+2 go to the very
+     * bottom/top of the letter. Segment raw slices partition the body
+     * exactly, so reordering them loses nothing.
+     */
+    fun moveTableLayer(anchorId: String, delta: Int) {
+        val body = bodyState.text
+        val segments = InlineMediaAnchors.parse(body)
+        val from = segments.indexOfFirst { it.anchorId == anchorId }
+        if (from < 0) return
+        val slices = segments.map { body.substring(it.start, it.endExclusive) }.toMutableList()
+        val slice = slices.removeAt(from)
+        val to = when (delta) {
+            -2 -> 0
+            2 -> slices.size
+            else -> (from + delta).coerceIn(0, slices.size)
+        }
+        slices.add(to, slice)
+        val text = slices.joinToString("")
+        if (text != body) bodyState = TextFieldValue(text, TextRange(bodyState.selection.start.coerceIn(0, text.length)))
+    }
+
+    /**
      * Body change handler: plain typing passes through, plus bullet
      * continuation — when the user presses Enter at the end of a bulleted
      * line, the next bullet starts the new line (numbers count up);
@@ -629,9 +655,22 @@ fun EditorScreen(
                             newValue.text.substring(cursor - 1)
                         TextFieldValue(text, TextRange(lineStart + 1))
                     } else {
-                        val text = newValue.text.substring(0, cursor) +
-                            next + newValue.text.substring(cursor)
-                        TextFieldValue(text, TextRange(cursor + next.length))
+                        // Hand-typed "1.22" / "7.abc": no separator after the marker, so
+                        // NumberedLists would not claim that line and the inserted item would
+                        // renumber to 1. Slip a plain space in after the marker (renumbering
+                        // turns it into TAG); the typed number stays the list's offset.
+                        val marker = numberedLineMarker(line, previousLine)
+                        if (marker != null && !marker.hasSeparator) {
+                            val at = lineStart + marker.end
+                            val text = newValue.text.substring(0, at) + " " +
+                                newValue.text.substring(at, cursor) +
+                                next + newValue.text.substring(cursor)
+                            TextFieldValue(text, TextRange(cursor + 1 + next.length))
+                        } else {
+                            val text = newValue.text.substring(0, cursor) +
+                                next + newValue.text.substring(cursor)
+                            TextFieldValue(text, TextRange(cursor + next.length))
+                        }
                     }
                 }
             }
@@ -1059,9 +1098,17 @@ fun EditorScreen(
     // viewport a beat later. Put the keyboard away when the activity pauses, so the
     // return lands on the same full-height page; tapping the text brings it back.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(lifecycleOwner, keyboard) {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, keyboard, focusManager) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) keyboard?.hide()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                // Clear focus too, not just hide: with focus retained the IME inset could
+                // still be non-zero (or snap back) on return and the toolbar jumped.
+                // Focus cleared here means the return inset is already 0; tapping the
+                // text refocuses and brings the keyboard back (2.5.7.2 no-bounce kept).
+                focusManager.clearFocus(force = true)
+                keyboard?.hide()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -1788,6 +1835,13 @@ fun EditorScreen(
                                     onDeselect = { selectedMedia = null },
                                     onPositioned = { mediaCoordinates[item.mediaKey] = it },
                                     fillWidth = fillWidth,
+                                    onTableChange = { encoded ->
+                                        attachments.getOrNull(attachmentIndex)?.let { current ->
+                                            attachments[attachmentIndex] = current.copy(extra = encoded)
+                                        }
+                                    },
+                                    onTableLayerChange = { delta -> item.anchorId?.let { moveTableLayer(it, delta) } },
+                                    tableTextColor = effectiveTextColor,
                                 )
                         }
                         var segmentIndex = 0
@@ -1821,11 +1875,11 @@ fun EditorScreen(
                                 Row(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                     if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {
                                         Box(Modifier.weight((1f - frac).coerceAtLeast(0.2f))) { SegmentTextField(segmentIndex + 1, pairedText!!) }
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
                                         Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
                                     } else {
                                         Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
-                                        Spacer(Modifier.width(8.dp))
+                                        Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
                                         Box(Modifier.weight((1f - frac).coerceAtLeast(0.2f))) { SegmentTextField(segmentIndex + 1, pairedText!!) }
                                     }
                                 }
@@ -1848,6 +1902,7 @@ fun EditorScreen(
                     onChange = { changed -> stickers = stickers.map { if (it.id == changed.id) changed else it } },
                     onDelete = { id -> stickers = stickers.filterNot { it.id == id }; selectedSticker = null },
                     hitArea = stickerHit,
+                    onDoubleTapSticker = { doodleSticker = it },
                 )
             }
             if (showBodyError) {
@@ -1933,6 +1988,28 @@ fun EditorScreen(
                 androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0) }) { ThemeText(tr(R.string.photo_location_not_insert_action), backgroundForOutline = MaterialTheme.colorScheme.surface) }
             },
         )
+    }
+
+    doodleSticker?.let { sticker ->
+        com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(
+            onDismissRequest = { doodleSticker = null },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            DrawingPad(
+                initialMode = "sticker",
+                overlayMode = true,
+                fixedAspect = if (sticker.h > 0f) sticker.w / sticker.h else null,
+                background = {
+                    com.zilo1002.cangxia.ui.editor.features.StickerContent(sticker.kind, sticker.value, sticker.flip, Modifier.fillMaxSize())
+                },
+                onDrawingSaved = { fileName, _ ->
+                    sessionFiles += fileName
+                    stickers = stickers.map { if (it.id == sticker.id) it.copy(doodle = fileName) else it }
+                    doodleSticker = null
+                },
+                onDismiss = { doodleSticker = null },
+            )
+        }
     }
 
     if (showDraftPreview) {
@@ -2101,6 +2178,53 @@ fun EditorScreen(
             onPicked = { insertBullet(it) },
             onDismiss = { sheet = null },
         )
+        "table" -> com.zilo1002.cangxia.ui.theme.ThemedModalBottomSheet(onDismissRequest = { sheet = null }) {
+            var tableRows by remember { mutableStateOf(3) }
+            var tableCols by remember { mutableStateOf(3) }
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                ThemeText(tr(R.string.table_insert), style = MaterialTheme.typography.titleMedium, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ThemeText(tr(R.string.table_rows), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    Spacer(Modifier.width(8.dp))
+                    for (n in 2..6) {
+                        androidx.compose.material3.FilterChip(
+                            selected = tableRows == n,
+                            onClick = { tableRows = n },
+                            label = { ThemeText(n.toString(), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ThemeText(tr(R.string.table_cols), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    Spacer(Modifier.width(8.dp))
+                    for (n in 2..6) {
+                        androidx.compose.material3.FilterChip(
+                            selected = tableCols == n,
+                            onClick = { tableCols = n },
+                            label = { ThemeText(n.toString(), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.Button(
+                    onClick = {
+                        insertInlineAttachment(
+                            EditorAttachment(
+                                kind = "table",
+                                path = "",
+                                extra = com.zilo1002.cangxia.data.NoteTableData.empty(tableRows, tableCols).encode(),
+                            ),
+                        )
+                        sheet = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { ThemeText(tr(R.string.table_insert), backgroundForOutline = MaterialTheme.colorScheme.primary) }
+            }
+        }
         "divider" -> DividerPickerSheet(
             onPicked = { divider ->
                 insertAtCursor(divider.token())

@@ -97,6 +97,10 @@ internal fun EditorAttachmentBlock(
     onPositioned: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = {},
     /** 2.5.1.2: fill the caller's wrap-pairing cell (see EditableMedia). */
     fillWidth: Boolean = false,
+    /** 2.5.7.5 table block: new encoded table data / layer move (-2..+2). */
+    onTableChange: (String) -> Unit = {},
+    onTableLayerChange: (Int) -> Unit = {},
+    tableTextColor: Color = Color.Unspecified,
 ) {
     when (item.kind) {
         "voice" -> VoicePlayer(
@@ -135,6 +139,16 @@ internal fun EditorAttachmentBlock(
             onDelete = onDelete,
             fillWidth = fillWidth,
         )
+        "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(item.extra)?.let { table ->
+            com.zilo1002.cangxia.ui.editor.features.TableBlockView(
+                data = table,
+                editable = true,
+                textColor = if (tableTextColor == Color.Unspecified) com.zilo1002.cangxia.ui.theme.CangxiaInk else tableTextColor,
+                onChange = { onTableChange(it.encode()) },
+                onDelete = onDelete,
+                onLayerChange = onTableLayerChange,
+            )
+        }
         "drawing" -> MovableBlock(
             content = {
                 Box(modifier = Modifier.padding(top = 40.dp).fillMaxWidth()) {

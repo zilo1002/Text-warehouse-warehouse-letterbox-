@@ -183,6 +183,8 @@ fun StickerLayerView(
     onSelect: (String) -> Unit = {},
     onChange: (PlacedSticker) -> Unit = {},
     onDelete: (String) -> Unit = {},
+    /** Double-tap a sticker to draw on it （表情/贴纸双击画画）; the caller opens the doodle pad. */
+    onDoubleTapSticker: (PlacedSticker) -> Unit = {},
     hitArea: StickerHitArea? = null,
 ) {
     if (stickers.isEmpty()) return
@@ -197,6 +199,7 @@ fun StickerLayerView(
             val change by rememberUpdatedState(onChange)
             val select by rememberUpdatedState(onSelect)
             val delete by rememberUpdatedState(onDelete)
+            val doubleTap by rememberUpdatedState(onDoubleTapSticker)
             val selected = editable && sticker.id == selectedId
             val wPx = with(screenDensity) { sticker.w.dp.toPx() }
             val hPx = with(screenDensity) { sticker.h.dp.toPx() }
@@ -209,7 +212,12 @@ fun StickerLayerView(
                     .then(
                         if (!editable) Modifier
                         else Modifier
-                            .pointerInput(sticker.id) { detectTapGestures { select(current.id) } }
+                            .pointerInput(sticker.id) {
+                                detectTapGestures(
+                                    onTap = { select(current.id) },
+                                    onDoubleTap = { select(current.id); doubleTap(current) },
+                                )
+                            }
                             .then(
                                 if (!selected) Modifier
                                 else Modifier.pointerInput(sticker.id, widthPx) {
@@ -233,6 +241,16 @@ fun StickerLayerView(
                     .graphicsLayer { rotationZ = sticker.rotation },
             ) {
                 StickerContent(sticker.kind, sticker.value, sticker.flip, Modifier.fillMaxSize())
+                // Doodle overlay （双击画的）: transparent PNG over the sticker, mirrored with it.
+                sticker.doodle?.let { doodle ->
+                    val doodleBitmap = rememberStickerBitmap(PlacedSticker.KIND_DRAWN, doodle)
+                    if (doodleBitmap != null) Image(
+                        bitmap = doodleBitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = if (sticker.flip) -1f else 1f },
+                    )
+                }
                 if (selected) Box(
                     Modifier
                         .fillMaxSize()

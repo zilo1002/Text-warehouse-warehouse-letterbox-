@@ -74,7 +74,7 @@ import androidx.compose.ui.graphics.luminance
  * so the cat themes' yellow-green eye colour shows in the bar instead of plain black.
  */
 internal enum class EditorToolGlyph {
-    UNDO, REDO, VOICE, DRAW, IMAGE, TEMPLATE, BACKGROUND, PAPER, FOLD, BULLET, EMOJI, DIVIDER, TAG, FONT, PARAGRAPH, STICKER,
+    UNDO, REDO, VOICE, DRAW, IMAGE, TEMPLATE, BACKGROUND, PAPER, FOLD, BULLET, EMOJI, DIVIDER, TABLE, TAG, FONT, PARAGRAPH, STICKER,
 }
 
 /** The accent detail colour for the bottom toolbar: the photo tint over a picture, the cat yellow-green
@@ -368,6 +368,12 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
                 line(.63f, .50f, .87f, .50f)
                 poly(listOf(.50f to .32f, .64f to .50f, .50f to .68f, .36f to .50f), c = detail, close = true, filled = true)
             }
+            EditorToolGlyph.TABLE -> {
+                line(.16f, .20f, .84f, .20f); line(.16f, .80f, .84f, .80f)
+                line(.16f, .20f, .16f, .80f); line(.84f, .20f, .84f, .80f)
+                line(.16f, .50f, .84f, .50f, detail)
+                line(.39f, .20f, .39f, .80f); line(.62f, .20f, .62f, .80f)
+            }
             EditorToolGlyph.TAG -> {
                 poly(listOf(.20f to .18f, .48f to .18f, .84f to .54f, .54f to .84f, .20f to .54f), close = true)
                 dot(.38f, .38f, .060f, detail)
@@ -420,7 +426,7 @@ private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Colo
 internal enum class SceneToolGlyph {
     AA, IMAGE, SMILE, PALETTE, LIST, BELL, STAR, BAUBLE, HOLLY, GIFT,
     // 2.5.5.9 设计稿没画到、向右滑出的其余工具：按同一细线笔法补画（三套共用），夜雪松金另换三枚节日字形。
-    UNDO, REDO, MIC, PEN, LAYOUT, DROP, SHEET, FOLD, DIVIDER, TAG, PILCROW, SPARKLE, TREE, WREATH, GARLAND,
+    UNDO, REDO, MIC, PEN, LAYOUT, DROP, SHEET, FOLD, DIVIDER, TABLE, TAG, PILCROW, SPARKLE, TREE, WREATH, GARLAND,
 }
 
 /** 2.5.5.8 场景底栏前排工具：等宽格里一个细线字形（夜雪松金下面再带一行小字）。 */
@@ -606,6 +612,12 @@ internal fun SceneLeadToolButton(
                         lineTo(p(.50f, .64f).x, p(.50f, .64f).y); lineTo(p(.36f, .50f).x, p(.36f, .50f).y); close()
                     }
                     drawPath(dm, detail, style = stroke)
+                }
+                SceneToolGlyph.TABLE -> {
+                    line(.16f, .20f, .84f, .20f); line(.16f, .80f, .84f, .80f)
+                    line(.16f, .20f, .16f, .80f); line(.84f, .20f, .84f, .80f)
+                    line(.16f, .50f, .84f, .50f)
+                    line(.39f, .20f, .39f, .80f); line(.62f, .20f, .62f, .80f)
                 }
                 SceneToolGlyph.TAG -> {
                     val t = Path().apply {

@@ -14,7 +14,10 @@ import kotlin.math.abs
  * [rotation] in degrees. Unequal w/h (relative to the picture's own shape) is the 变形 stretch.
  *
  * Stored form: one sticker per line, fields joined by '|':
- *     kind|value|x|y|w|h|rotation|flip
+ *     kind|value|x|y|w|h|rotation|flip[|doodle]
+ * The optional 9th field is a doodle drawn over the sticker (double-tap to draw on it):
+ * a transparent PNG file name in the media folder. Old 8-field rows read as no doodle,
+ * and rows without a doodle still encode as 8 fields, byte for byte as before.
  * Unreadable lines are skipped, so a damaged value never crashes and never loses the readable stickers.
  */
 data class PlacedSticker(
@@ -27,6 +30,8 @@ data class PlacedSticker(
     val h: Float,
     val rotation: Float = 0f,
     val flip: Boolean = false,
+    /** Doodle overlay PNG file name (media folder), drawn over the sticker; null = none. */
+    val doodle: String? = null,
 ) {
     val isEmoji: Boolean get() = kind == KIND_EMOJI
 
@@ -66,36 +71,52 @@ object StickerLayer {
                 h = clampSide(h),
                 rotation = normalizeDegrees(rotation),
                 flip = f[7] == "1",
+                doodle = f.getOrNull(8)?.takeIf { isPlainFileName(it) },
             )
         }
         return result
     }
 
     fun encode(stickers: List<PlacedSticker>): String = stickers.joinToString("\n") { s ->
-        listOf(
+        val fields = mutableListOf(
             s.kind,
             s.value.replace('|', ' ').replace('\n', ' '),
             fmt(s.x), fmt(s.y), fmt(clampSide(s.w)), fmt(clampSide(s.h)), fmt(normalizeDegrees(s.rotation)),
             if (s.flip) "1" else "0",
-        ).joinToString("|")
+        )
+        s.doodle?.takeIf { isPlainFileName(it) }?.let { fields += it }
+        fields.joinToString("|")
     }
 
-    /** Media file names of the drawn stickers in [raw] (they travel with backups and are deleted with the letter). */
+    /** Media file names of the drawn stickers and doodle overlays in [raw] (they travel with
+     *  backups and are deleted with the letter). */
     fun drawnFiles(raw: String?): List<String> =
-        parse(raw).filter { it.kind == PlacedSticker.KIND_DRAWN }.map { it.value }.distinct()
+        parse(raw).flatMap { s ->
+            listOfNotNull(s.value.takeIf { s.kind == PlacedSticker.KIND_DRAWN }, s.doodle)
+        }.distinct()
 
-    /** [raw] with each drawn sticker's file renamed by [rename] (restoring a backup gives files new names). */
+    /** [raw] with each drawn sticker's and doodle's file renamed by [rename] (restoring a backup
+     *  gives files new names). */
     fun renameDrawn(raw: String?, rename: (String) -> String): String {
         val list = parse(raw)
-        if (list.none { it.kind == PlacedSticker.KIND_DRAWN }) return raw.orEmpty()
-        return encode(list.map { if (it.kind == PlacedSticker.KIND_DRAWN) it.copy(value = rename(it.value)) else it })
+        if (list.none { it.kind == PlacedSticker.KIND_DRAWN || it.doodle != null }) return raw.orEmpty()
+        return encode(list.map { s ->
+            s.copy(
+                value = if (s.kind == PlacedSticker.KIND_DRAWN) rename(s.value) else s.value,
+                doodle = s.doodle?.let(rename),
+            )
+        })
     }
 
-    /** 2.0.8: like [renameDrawn], but a drawn sticker whose picture is missing ([rename] gives null) is left out. */
+    /** 2.0.8: like [renameDrawn], but a drawn sticker whose picture is missing ([rename] gives null)
+     *  is left out; a doodle whose file is missing is dropped, keeping its sticker. */
     fun renameDrawnOrDrop(raw: String?, rename: (String) -> String?): String {
         val list = parse(raw)
-        if (list.none { it.kind == PlacedSticker.KIND_DRAWN }) return raw.orEmpty()
-        return encode(list.mapNotNull { if (it.kind == PlacedSticker.KIND_DRAWN) rename(it.value)?.let { name -> it.copy(value = name) } else it })
+        if (list.none { it.kind == PlacedSticker.KIND_DRAWN || it.doodle != null }) return raw.orEmpty()
+        return encode(list.mapNotNull { s ->
+            val value = if (s.kind == PlacedSticker.KIND_DRAWN) rename(s.value) ?: return@mapNotNull null else s.value
+            s.copy(value = value, doodle = s.doodle?.let(rename))
+        })
     }
 
     fun isPlainFileName(name: String): Boolean =

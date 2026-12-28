@@ -4,8 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalDensity
 import com.zilo1002.cangxia.util.tr
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 
@@ -255,6 +254,29 @@ internal fun EditorTopBar(
 }
 
 /** Editor bottom toolbar. Each tool opens its sheet through [onOpenSheet] with the sheet key. */
+/**
+ * Bottom padding for the editor toolbar: the IME inset (animated by the system) plus a fixed
+ * navigation-bar reserve. The old navigationBars.union(ime) snapped at the crossover point
+ * (IME shrinking past the nav bar, or the inset reporting 0 in one step on return / keyboard
+ * exit), which made the toolbar jump; a sum only ever follows the IME animation.
+ */
+@Composable
+private fun Modifier.toolbarBottomPadding(): Modifier {
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    val navBottom = WindowInsets.navigationBars.getBottom(density)
+    // max(ime, nav) is where the bar belongs; animating toward it over 90ms absorbs the
+    // one-frame inset snap some OEMs report at keyboard exit / app-switch return, without
+    // leaving a nav-bar-sized gap floating above the keyboard.
+    val target = maxOf(imeBottom, navBottom)
+    val animated by androidx.compose.animation.core.animateIntAsState(
+        targetValue = target,
+        animationSpec = androidx.compose.animation.core.tween(90),
+        label = "toolbarBottomPadding",
+    )
+    return this.padding(bottom = with(density) { animated.toDp() })
+}
+
 @Composable
 internal fun EditorToolbar(
     onVoice: () -> Unit,
@@ -296,7 +318,7 @@ internal fun EditorToolbar(
             .fillMaxWidth()
             .background(toolbarBackground)
             // Edge to edge (uploaded picture) the bar keeps clear of the navigation bar; otherwise these are zero.
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+            .toolbarBottomPadding(),
     ) {
         Box(
             modifier = Modifier
@@ -401,6 +423,14 @@ internal fun EditorToolbar(
                 glyph = EditorToolGlyph.DIVIDER,
                 label = tr(R.string.tool_divider),
                 onClick = { onOpenSheet("divider") },
+                tint = tint,
+                detailTint = detailTint,
+                background = toolbarBackground,
+            )
+            EditorToolButton(
+                glyph = EditorToolGlyph.TABLE,
+                label = tr(R.string.table_insert),
+                onClick = { onOpenSheet("table") },
                 tint = tint,
                 detailTint = detailTint,
                 background = toolbarBackground,
@@ -513,7 +543,7 @@ private fun SceneEditorToolbar(
         modifier = Modifier
             .fillMaxWidth()
             .background(outer)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+            .toolbarBottomPadding(),
     ) {
         if (!lighthouse) Box(Modifier.fillMaxWidth().height(1.dp).background(if (palette.isChristmasB) palette.accent.copy(alpha = .7f) else CangxiaBorder))
         androidx.compose.foundation.layout.BoxWithConstraints(
@@ -546,6 +576,7 @@ private fun SceneEditorToolbar(
                     if (!sunset) add(SceneBarTool(SceneToolGlyph.LIST, stringResource(R.string.m2_tool_bullet), { onOpenSheet("bullet") }))
                     if (sunset) add(SceneBarTool(SceneToolGlyph.SMILE, stringResource(R.string.m2_tool_emoji), { onOpenSheet("emoji") }))
                     add(SceneBarTool(if (isXmas) SceneToolGlyph.GARLAND else SceneToolGlyph.DIVIDER, tr(R.string.tool_divider), { onOpenSheet("divider") }))
+                    add(SceneBarTool(SceneToolGlyph.TABLE, tr(R.string.table_insert), { onOpenSheet("table") }))
                     add(SceneBarTool(SceneToolGlyph.TAG, stringResource(R.string.m2_tool_tag), onToggleTags, active = tagsActive))
                     if (isXmas) add(SceneBarTool(SceneToolGlyph.AA, stringResource(R.string.m2_tool_font), { onOpenSheet("font") }))
                     add(SceneBarTool(SceneToolGlyph.PILCROW, tr(R.string.para_title), { onOpenSheet("paragraph") }))

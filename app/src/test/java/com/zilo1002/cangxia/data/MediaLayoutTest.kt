@@ -111,18 +111,21 @@ class MediaLayoutTest {
 
 @Test
     fun wrapPairingSharesOneJudgementForEditorAndReader() {
-        // Shrunk INLINE pairs beside; full-width INLINE stacks (the text goes below, as before).
+        // INLINE （嵌入式） never pairs, however small: always a block, text below.
         val shrunkInline = MediaLayout(align = MediaAlign.LEFT, widthPercent = 50, wrap = MediaWrap.INLINE)
-        assertEquals(0.5f, MediaWrapLayout.besideFraction(shrunkInline)!!, 0f)
-        assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(shrunkInline))
+        assertNull(MediaWrapLayout.besideFraction(shrunkInline))
+        assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(shrunkInline))
         val fullInline = MediaLayout(wrap = MediaWrap.INLINE)
         assertNull(MediaWrapLayout.besideFraction(fullInline))
         assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(fullInline))
-        // SQUARE / TIGHT always pair, clamped to [.25,.75] whatever the saved width.
+        // SQUARE pairs clamped to [.25,.75]; TIGHT pairs wider, [.2,.85], and hugs with a 2dp gap.
         assertEquals(0.75f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.SQUARE))!!, 0f)
+        assertEquals(0.85f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(0.33f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(12, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.SQUARE)))
+        assertEquals(2, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.TIGHT)))
         assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TIGHT)))
-        // BEHIND is its own pairing (text over the dimmed picture); TOP_BOTTOM stacks, text only above/below.
+        // BEHIND is its own pairing (text over the full-opacity picture); TOP_BOTTOM stacks full-width.
         assertEquals(MediaWrapLayout.Pairing.BEHIND, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.BEHIND)))
         assertNull(MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.BEHIND)))
         assertEquals(MediaWrapLayout.Pairing.STACKED, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TOP_BOTTOM)))

@@ -46,6 +46,13 @@ internal object StickerCanvas {
                 bmp.recycle()
             }
         }
+        // Doodle overlay over the sticker, same box (already rotated/flipped with it).
+        sticker.doodle?.let { doodle ->
+            bitmapOf(context, sticker.copy(kind = PlacedSticker.KIND_DRAWN, value = doodle))?.let { bmp ->
+                canvas.drawBitmap(bmp, null, box, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                bmp.recycle()
+            }
+        }
         canvas.restoreToCount(save)
     }
 

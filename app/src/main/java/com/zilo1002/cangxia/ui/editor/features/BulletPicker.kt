@@ -8,6 +8,7 @@ import com.zilo1002.cangxia.data.FINANCIAL_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.ORDINAL_NUMBERED_BULLET
 import com.zilo1002.cangxia.data.PAREN_CHINESE_BULLET
 import com.zilo1002.cangxia.data.STEMS_NUMBERED_BULLET
+import com.zilo1002.cangxia.data.NumberedBullet
 import com.zilo1002.cangxia.data.NumberedBullets
 
 import com.zilo1002.cangxia.util.tr
@@ -116,13 +117,39 @@ fun bulletPreview(symbol: String): String = if (isNumberedBullet(symbol)) bullet
  * styles ("i." is Roman 1 or the letter i, "c." is the letter c or Roman 100), the style that counts on from the
  * [previous] line wins; without that, the one giving the smaller number (2.2.2).
  */
+/** The numbered style [line] reads as (style, number, marker length), or null. Shared by Enter-continuation
+ *  and by [numberedLineMarker] so both always agree which style a marker is. */
+private fun pickNumberedMarker(line: String, previous: String?): Triple<NumberedBullet, Int, Int>? {
+    val numbered = NumberedBullets.mapNotNull { style -> style.read(line)?.let { (n, len) -> Triple(style, n, len) } }
+    if (numbered.isEmpty()) return null
+    val continuing = previous?.let { p -> numbered.filter { (style, n, _) -> style.read(p)?.first == n - 1 } }.orEmpty()
+    return continuing.firstOrNull() ?: numbered.minBy { it.second }
+}
+
+/** Where a line's numbered marker ends, and whether a separator (space / TAG) already follows it. */
+data class NumberedLineMarker(val end: Int, val hasSeparator: Boolean)
+
+/**
+ * The numbered marker at the start of [line], or null. A hand-typed marker with no separator
+ * ("1.22", "7.abc") is read here but NOT claimed by NumberedLists.items(), so the app-made next
+ * item would renumber itself to 1; the editor inserts a plain space after such a marker on Enter
+ * (items() then adopts the typed line, keeping its number as the list offset: 7.abc -> 8.).
+ */
+fun numberedLineMarker(line: String, previous: String? = null): NumberedLineMarker? {
+    val (_, _, length) = pickNumberedMarker(line, previous) ?: return null
+    val lead = line.length - line.trimStart().length
+    val end = lead + length
+    val hasSeparator = end >= line.length || line[end] == ' ' ||
+        line[end] == com.zilo1002.cangxia.data.NumberedLists.TAG
+    return NumberedLineMarker(end, hasSeparator)
+}
+
 fun nextBulletForLine(line: String, previous: String? = null): String? {
     val trimmed = line.trimStart()
     val bare = line.trim()
-    val numbered = NumberedBullets.mapNotNull { style -> style.read(line)?.let { (n, len) -> Triple(style, n, len) } }
-    if (numbered.isNotEmpty()) {
-        val continuing = previous?.let { p -> numbered.filter { (style, n, _) -> style.read(p)?.first == n - 1 } }.orEmpty()
-        val (style, number, length) = continuing.firstOrNull() ?: numbered.minBy { it.second }
+    val picked = pickNumberedMarker(line, previous)
+    if (picked != null) {
+        val (style, number, length) = picked
         // 2.2.9 自动编号: the new item is app-made (no-break space after it); the editor numbers it by its place.
         return if (bare.length <= length) "" else style.format(number + 1) + com.zilo1002.cangxia.data.NumberedLists.TAG
     }

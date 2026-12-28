@@ -13,7 +13,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -449,6 +448,8 @@ fun HomeScreen(
     var selectedNoteIds by rememberSaveable(stateSaver = SelectedNoteIdsSaver) { mutableStateOf<Set<Long>>(emptySet()) }
     // 2.2.6: in multi-select the system back key / gesture leaves selection (clears it, stays on the list); the bar has ✘ at its top left.
     androidx.activity.compose.BackHandler(enabled = selectionMode) { selectionMode = false; selectedNoteIds = emptySet() }
+    // Drawer open: back closes it and stays on home instead of leaving the app.
+    androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     // 2.0.9: letters deleted or moved elsewhere drop out of the selection.
     LaunchedEffect(notes) {
         if (notes.isNotEmpty() && selectedNoteIds.isNotEmpty()) {
@@ -1364,7 +1365,7 @@ fun HomeScreen(
             if (palette.isPaperMinimal && !selectionMode) {
                 val destination = paperMinimalNavDestination(viewMode)
                 Box(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Surface(shape = RoundedCornerShape(50.dp), color = palette.ink, shadowElevation = 8.dp) {
@@ -1401,7 +1402,7 @@ fun HomeScreen(
                     com.zilo1002.cangxia.ui.theme.ChristmasPaperEdge(heightDp = 34)
                 Column(Modifier.fillMaxWidth().background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(palette.accent.copy(alpha = .65f)))
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         val christmasItems = listOf(
                             Triple("cane", R.string.nav_letters, "home"),
                             Triple("bells", R.string.calendar_title, "calendar"),
@@ -1445,7 +1446,7 @@ fun HomeScreen(
                 )
                 Column(Modifier.fillMaxWidth().background(com.zilo1002.cangxia.ui.theme.themeEditorToolbarSurfaceColor(palette))) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         sceneBarItems.forEach { (dest, icon, labelRes) ->
                             val selected = when (dest) {
                                 "home" -> paperMinimalNavDestination(viewMode) == "home"

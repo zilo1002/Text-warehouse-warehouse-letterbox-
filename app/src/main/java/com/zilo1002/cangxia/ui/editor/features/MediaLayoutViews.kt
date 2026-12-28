@@ -246,6 +246,7 @@ fun MediaLayoutSheet(
                     FilterChip(selected = current.wrap == wrap, onClick = { update(current.copy(wrap = wrap)) }, label = { ThemeText(tr(label), backgroundForOutline = MaterialTheme.colorScheme.surface) })
                 }
             }
+            ThemeText(tr(R.string.media_wrap_hint), fontSize = 12.sp, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
             Spacer(Modifier.height(10.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1131,8 +1131,10 @@ fun PreviewScreen(
                                     val nextBase = matchBase
                                     when {
                                         wrap == com.zilo1002.cangxia.data.MediaWrap.BEHIND && nextSegment != null -> {
+                                            // 置底式: the picture is the background of the text block, full
+                                            // opacity (no dimming), filling the block; text drawn over it.
                                             Box(Modifier.fillMaxWidth()) {
-                                                Box(Modifier.alpha(.45f)) { ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra)) }
+                                                Box(Modifier.matchParentSize()) { ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout.copy(align = com.zilo1002.cangxia.data.MediaAlign.FILL, widthPercent = 100), captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra)) }
                                                 paraSegment(nextSegment, nextMatches, nextBase)
                                             }
                                             consumeNext = true; consumedMatches = nextMatches.size
@@ -1148,11 +1150,11 @@ fun PreviewScreen(
                                                     Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
                                                         paraSegment(nextSegment, nextMatches, nextBase)
                                                     }
-                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
                                                     Box(Modifier.weight(frac)) { besideMedia() }
                                                 } else {
                                                     Box(Modifier.weight(frac)) { besideMedia() }
-                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
                                                     Box(Modifier.weight((1f - frac).coerceAtLeast(.2f))) {
                                                         paraSegment(nextSegment, nextMatches, nextBase)
                                                     }
@@ -1168,6 +1170,9 @@ fun PreviewScreen(
                                                     onDelete = null,
                                                 )
                                                 "drawing", "photo", "video", "gif" -> ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
+                                                "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
+                                                    com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                }
                                                 "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                                 else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
                                             }
@@ -1211,6 +1216,9 @@ fun PreviewScreen(
                                 captionColor = effectiveTextColor.copy(alpha = .72f),
                                 rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
                             )
+                            "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
+                                com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                            }
                             "sticker" -> Text(
                                 text = attachment.extra.substringBefore("|"),
                                 fontSize = 48.sp,
@@ -1441,6 +1449,9 @@ fun PreviewScreen(
                                                     onDelete = null,
                                                 )
                                                 "drawing", "photo", "video", "gif" -> ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
+                                                "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
+                                                    com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                }
                                                 "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                                 else -> Text(seg.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
                                             }
@@ -1464,6 +1475,9 @@ fun PreviewScreen(
                                         captionColor = effectiveTextColor.copy(alpha = .72f),
                                         rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
                                     )
+                                    "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
+                                        com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                    }
                                     "sticker" -> Text(text = attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))

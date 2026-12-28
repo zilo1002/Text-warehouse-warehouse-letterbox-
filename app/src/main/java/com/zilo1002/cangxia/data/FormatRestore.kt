@@ -107,6 +107,13 @@ object FormatRestore {
                         val name = p.removePrefix(EpubCodec.IMG_PREFIX)
                         val bytes = imageByName[name]
                         if (bytes != null && seenImages.add(name)) appendImage(name, bytes)
+                    } else if (p.startsWith(EpubCodec.TABLE_PREFIX)) {
+                        val encoded = p.removePrefix(EpubCodec.TABLE_PREFIX)
+                        if (NoteTableData.decode(encoded) != null) {
+                            val anchor = UUID.randomUUID().toString().replace("-", "").take(12)
+                            pending += PendingAttachment(kind = "table", path = "", extra = "$encoded|anchor=$anchor", position = pending.size)
+                            body.append(InlineMediaAnchors.token("table", anchor)).append('\n')
+                        }
                     } else if (p == EpubCodec.DIVIDER) {
                         body.append('\n')
                     } else {
@@ -453,6 +460,25 @@ object FormatRestore {
             if (current.isNotEmpty()) paragraphs += current.toString()
             current.setLength(0)
         }
+        // Imported w:tbl becomes one EpubCodec.TABLE_PREFIX placeholder paragraph in document
+        // order. Only the outermost table builds rows; a nested table's text flattens into the
+        // cell holding it. Cell paragraphs join with newlines (normalizeImportedCell).
+        var tableDepth = 0
+        var tableRows: MutableList<MutableList<String>>? = null
+        var tableRow: MutableList<String>? = null
+        var tableCell: StringBuilder? = null
+        fun appendRunText(text: String) {
+            (tableCell ?: current).append(text)
+        }
+        fun finishTableCell() {
+            tableCell?.let { tableRow?.add(EpubCodec.normalizeImportedCell(it.toString())) }
+            tableCell = null
+        }
+        fun finishTableRow() {
+            finishTableCell()
+            tableRow?.takeIf { it.isNotEmpty() }?.let { tableRows?.add(it) }
+            tableRow = null
+        }
         // 2.5.2.9: the SAX stack differs on device (some builds reject FEATURE_SECURE_PROCESSING
         // or a document's DTD). Parsing is best-effort; on any refusal a regex extraction of the
         // same w:t runs below keeps the import working instead of failing the whole file.
@@ -466,8 +492,24 @@ object FormatRestore {
                 override fun startElement(uri: String?, localName: String?, qName: String?, attributes: org.xml.sax.Attributes?) {
                     when (local(qName.orEmpty(), localName.orEmpty())) {
                         "t" -> inText = true
-                        "tab" -> current.append('\t')
-                        "br" -> current.append('\n')
+                        "tab" -> appendRunText("\t")
+                        "br" -> appendRunText("\n")
+                        "tbl" -> {
+                            if (tableDepth == 0) {
+                                flushParagraph()
+                                tableRows = mutableListOf()
+                            }
+                            tableDepth++
+                        }
+                        "tr" -> if (tableDepth == 1) {
+                            finishTableRow()
+                            tableRow = mutableListOf()
+                        } else if (tableDepth > 1) appendRunText(" ")
+                        "tc" -> if (tableDepth == 1) {
+                            finishTableCell()
+                            if (tableRow == null) tableRow = mutableListOf()
+                            tableCell = StringBuilder()
+                        } else if (tableDepth > 1) appendRunText(" ")
                         "blip" -> {
                             val embed = attributes?.let { attrs ->
                                 (0 until attrs.length).firstOrNull { index ->
@@ -477,21 +519,33 @@ object FormatRestore {
                             val entryName = embed?.let { rels[it] }
                             val imageBytes = entryName?.let { entries[it] }
                             if (entryName != null && imageBytes != null) {
-                                flushParagraph()
                                 val imageName = entryName.substringAfterLast('/')
                                 if (images.none { it.first == imageName }) images += imageName to imageBytes
-                                paragraphs += EpubCodec.IMG_PREFIX + imageName
+                                if (tableDepth == 0) {
+                                    flushParagraph()
+                                    paragraphs += EpubCodec.IMG_PREFIX + imageName
+                                }
                             }
                         }
                     }
                 }
                 override fun characters(ch: CharArray, start: Int, length: Int) {
-                    if (inText) current.append(ch, start, length)
+                    if (inText) appendRunText(String(ch, start, length))
                 }
                 override fun endElement(uri: String?, localName: String?, qName: String?) {
                     when (local(qName.orEmpty(), localName.orEmpty())) {
                         "t" -> inText = false
-                        "p" -> flushParagraph()
+                        "p" -> if (tableCell != null) appendRunText("\n") else flushParagraph()
+                        "tc" -> if (tableDepth == 1) finishTableCell()
+                        "tr" -> if (tableDepth == 1) finishTableRow()
+                        "tbl" -> if (tableDepth > 0) {
+                            tableDepth--
+                            if (tableDepth == 0) {
+                                finishTableRow()
+                                EpubCodec.tablePlaceholder(tableRows.orEmpty())?.let { paragraphs += it }
+                                tableRows = null
+                            }
+                        }
                     }
                 }
             })
@@ -500,6 +554,7 @@ object FormatRestore {
         flushParagraph()
         if (!saxOk || paragraphs.none { it.isNotBlank() && !it.startsWith(EpubCodec.IMG_PREFIX) }) {
             paragraphs.clear(); images.clear(); current.setLength(0)
+            tableDepth = 0; tableRows = null; tableRow = null; tableCell = null
             parseDocxByRegex(String(xml, Charsets.UTF_8), rels, entries, paragraphs, images)
             flushParagraph()
         }
@@ -528,41 +583,108 @@ object FormatRestore {
                         ?.let { String(Character.toChars(it)) } ?: m.value
                 }
                 .replace("&amp;", "&")
+        // One token pass over the document: w:t runs, tab/br, images, paragraph ends and
+        // w:tbl/w:tr/w:tc table structure (outermost table builds rows, nested flattens
+        // into its cell), mirroring the SAX path above.
         val token = Regex(
-            """<w:t\b[^>]*>(.*?)</w:t>|<w:tab\b[^>]*/>|<w:br\b[^>]*/>|<a:blip\b[^>]*>""",
+            """<w:t\b[^>]*>(.*?)</w:t>|<w:tab\b[^>]*/>|<w:br\b[^>]*/>|<a:blip\b[^>]*>|<(/?)w:(tbl|tr|tc|p)\b[^>]*>""",
             setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
         )
-        val chunks = xmlText.split(Regex("</w:p\\s*>", RegexOption.IGNORE_CASE))
         val current = StringBuilder()
         fun flush() {
             if (current.isNotEmpty()) paragraphs += current.toString()
             current.setLength(0)
         }
-        for (chunk in chunks) {
-            token.findAll(chunk).forEach { m ->
-                val whole = m.value
-                when {
-                    whole.startsWith("<a:blip", ignoreCase = true) -> {
-                        val embed = Regex("""\br:embed\s*=\s*(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
+        var tableDepth = 0
+        var tableRows: MutableList<MutableList<String>>? = null
+        var tableRow: MutableList<String>? = null
+        var tableCell: StringBuilder? = null
+        fun appendRunText(text: String) {
+            (tableCell ?: current).append(text)
+        }
+        fun finishTableCell() {
+            tableCell?.let { tableRow?.add(EpubCodec.normalizeImportedCell(it.toString())) }
+            tableCell = null
+        }
+        fun finishTableRow() {
+            finishTableCell()
+            tableRow?.takeIf { it.isNotEmpty() }?.let { tableRows?.add(it) }
+            tableRow = null
+        }
+        token.findAll(xmlText).forEach { m ->
+            val whole = m.value
+            when {
+                whole.startsWith("<a:blip", ignoreCase = true) -> {
+                    val embed = Regex("""\br:embed\s*=\s*(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
+                        .find(whole)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
+                        ?: Regex("""\bembed\s*=\s*(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
                             .find(whole)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
-                            ?: Regex("""\bembed\s*=\s*(?:"([^"]+)"|'([^']+)')""", RegexOption.IGNORE_CASE)
-                                .find(whole)?.let { it.groupValues[1].ifBlank { it.groupValues[2] } }
-                        val entryName = embed?.let { rels[it] }
-                        val imageBytes = entryName?.let { entries[it] }
-                        if (entryName != null && imageBytes != null) {
+                    val entryName = embed?.let { rels[it] }
+                    val imageBytes = entryName?.let { entries[it] }
+                    if (entryName != null && imageBytes != null) {
+                        val imageName = entryName.substringAfterLast('/')
+                        if (images.none { it.first == imageName }) images += imageName to imageBytes
+                        if (tableDepth == 0) {
                             flush()
-                            val imageName = entryName.substringAfterLast('/')
-                            if (images.none { it.first == imageName }) images += imageName to imageBytes
                             paragraphs += EpubCodec.IMG_PREFIX + imageName
                         }
                     }
-                    whole.startsWith("<w:tab", ignoreCase = true) -> current.append('\t')
-                    whole.startsWith("<w:br", ignoreCase = true) -> current.append('\n')
-                    else -> current.append(unescape(m.groupValues[1]))
                 }
+                whole.startsWith("<w:tab", ignoreCase = true) -> appendRunText("\t")
+                whole.startsWith("<w:br", ignoreCase = true) -> appendRunText("\n")
+                m.groupValues[3].isNotEmpty() -> {
+                    val closing = m.groupValues[2] == "/"
+                    val selfClosing = !closing && whole.endsWith("/>")
+                    when (m.groupValues[3].lowercase()) {
+                        "tbl" -> when {
+                            closing -> if (tableDepth > 0) {
+                                tableDepth--
+                                if (tableDepth == 0) {
+                                    finishTableRow()
+                                    EpubCodec.tablePlaceholder(tableRows.orEmpty())?.let { paragraphs += it }
+                                    tableRows = null
+                                }
+                            }
+                            selfClosing -> Unit // empty table: skipped
+                            else -> {
+                                if (tableDepth == 0) {
+                                    flush()
+                                    tableRows = mutableListOf()
+                                }
+                                tableDepth++
+                            }
+                        }
+                        "tr" -> when {
+                            tableDepth == 1 && closing -> finishTableRow()
+                            tableDepth == 1 && !selfClosing -> {
+                                finishTableRow()
+                                tableRow = mutableListOf()
+                            }
+                            tableDepth > 1 -> appendRunText(" ")
+                        }
+                        "tc" -> when {
+                            tableDepth == 1 && closing -> finishTableCell()
+                            tableDepth == 1 && selfClosing -> {
+                                finishTableCell()
+                                if (tableRow == null) tableRow = mutableListOf()
+                                tableRow?.add("")
+                            }
+                            tableDepth == 1 -> {
+                                finishTableCell()
+                                if (tableRow == null) tableRow = mutableListOf()
+                                tableCell = StringBuilder()
+                            }
+                            tableDepth > 1 -> appendRunText(" ")
+                        }
+                        "p" -> if (closing) {
+                            if (tableCell != null) appendRunText("\n") else flush()
+                        }
+                    }
+                }
+                else -> appendRunText(unescape(m.groupValues[1]))
             }
-            flush()
         }
+        flush()
     }
 
     private fun readBytes(context: Context, source: Uri): ByteArray =

@@ -2,6 +2,7 @@ package com.zilo1002.cangxia.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -184,6 +185,83 @@ class FormatImportCandidateTest {
         assertTrue(types.contains("text/markdown"))
         assertTrue(types.contains("*/*"))
         assertFalse(types.isEmpty())
+    }
+
+    @Test fun importsDocxTableAsPlaceholderParagraphInOrder() {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""" +
+            """<w:p><w:r><w:t>Before</w:t></w:r></w:p>""" +
+            """<w:tbl><w:tblPr><w:tblW w:w="0"/></w:tblPr>""" +
+            """<w:tr><w:tc><w:p><w:r><w:t>Alpha</w:t></w:r></w:p><w:p><w:r><w:t>Line2</w:t></w:r></w:p></w:tc>""" +
+            """<w:tc><w:p><w:r><w:t>Beta</w:t></w:r></w:p></w:tc></w:tr>""" +
+            """<w:tr><w:tc><w:p><w:r><w:t>Gamma</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl>""" +
+            """<w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>"""
+        val bytes = zipBytes(mapOf("word/document.xml" to xml))
+        val imported = FormatRestore.parseAny(bytes, "table.docx")!!.single()
+        assertEquals(3, imported.paragraphs.size)
+        assertEquals("Before", imported.paragraphs[0])
+        assertEquals("After", imported.paragraphs[2])
+        val placeholder = imported.paragraphs[1]
+        assertTrue(placeholder.startsWith(EpubCodec.TABLE_PREFIX))
+        assertFalse(placeholder.contains('|'))
+        // ASCII cell text survives url-encoding verbatim; both cell paragraphs are present.
+        assertTrue(placeholder.contains("Alpha"))
+        assertTrue(placeholder.contains("Line2"))
+        assertTrue(placeholder.contains("Beta"))
+        assertTrue(placeholder.contains("Gamma"))
+        assertNotNull(NoteTableData.decode(placeholder.removePrefix(EpubCodec.TABLE_PREFIX)))
+    }
+
+    @Test fun importsDocxTableThroughRegexFallback() {
+        // Undefined entity refuses SAX, so the regex path must build the same placeholder.
+        val xml = """<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""" +
+            """<w:p><w:r><w:t>Head&undefined;</w:t></w:r></w:p>""" +
+            """<w:tbl><w:tr><w:tc><w:p><w:r><w:t>CellOne</w:t></w:r></w:p></w:tc>""" +
+            """<w:tc><w:p><w:r><w:t>CellTwo</w:t></w:r></w:p></w:tc></w:tr></w:tbl>""" +
+            """</w:body></w:document>"""
+        val bytes = zipBytes(mapOf("word/document.xml" to xml))
+        val imported = FormatRestore.parseAny(bytes, "table-fallback.docx")!!.single()
+        val placeholder = imported.paragraphs.single { it.startsWith(EpubCodec.TABLE_PREFIX) }
+        assertTrue(placeholder.contains("CellOne"))
+        assertTrue(placeholder.contains("CellTwo"))
+        assertNotNull(NoteTableData.decode(placeholder.removePrefix(EpubCodec.TABLE_PREFIX)))
+    }
+
+    @Test fun importsEpubTableAsPlaceholderParagraphInOrder() {
+        val container = """<container><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
+        val opf = """<package><manifest><item id="c1" href="chapter1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>"""
+        val chapter = """<html><head><title>Table Chapter</title></head><body><p>Before</p>""" +
+            """<table><caption>CapText</caption><thead><tr><th>HeadA</th><th>HeadB</th></tr></thead>""" +
+            """<tbody><tr><td><p>Para1</p><p>Para2</p></td><td>Plain</td></tr></tbody></table>""" +
+            """<p>After</p></body></html>"""
+        val bytes = zipBytes(mapOf(
+            "META-INF/container.xml" to container,
+            "OEBPS/content.opf" to opf,
+            "OEBPS/chapter1.xhtml" to chapter,
+        ))
+        val imported = FormatRestore.parseAny(bytes, "table.epub")!!.single()
+        assertEquals(listOf("Before", "CapText"), imported.paragraphs.take(2))
+        assertEquals("After", imported.paragraphs.last())
+        val placeholder = imported.paragraphs.single { it.startsWith(EpubCodec.TABLE_PREFIX) }
+        assertTrue(placeholder.contains("HeadA"))
+        assertTrue(placeholder.contains("Para1"))
+        assertTrue(placeholder.contains("Para2"))
+        assertTrue(placeholder.contains("Plain"))
+        assertNotNull(NoteTableData.decode(placeholder.removePrefix(EpubCodec.TABLE_PREFIX)))
+    }
+
+    @Test fun emptyImportedTablesAreSkippedAndNestedTablesFlatten() {
+        val xml = """<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>""" +
+            """<w:tbl><w:tr><w:tc><w:p/></w:tc><w:tc><w:p><w:r><w:t> </w:t></w:r></w:p></w:tc></w:tr></w:tbl>""" +
+            """<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Outer</w:t></w:r></w:p>""" +
+            """<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl>""" +
+            """</w:tc></w:tr></w:tbl><w:p><w:r><w:t>Tail</w:t></w:r></w:p></w:body></w:document>"""
+        val bytes = zipBytes(mapOf("word/document.xml" to xml))
+        val imported = FormatRestore.parseAny(bytes, "nested.docx")!!.single()
+        val placeholders = imported.paragraphs.filter { it.startsWith(EpubCodec.TABLE_PREFIX) }
+        assertEquals(1, placeholders.size)
+        assertTrue(placeholders.single().contains("Outer"))
+        assertTrue(placeholders.single().contains("Inner"))
+        assertEquals("Tail", imported.paragraphs.last())
     }
 
     private fun importFailure(block: () -> Unit): FormatRestore.ImportException {
