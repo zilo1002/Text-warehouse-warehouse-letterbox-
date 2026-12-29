@@ -126,6 +126,14 @@ fun PhotoBlock(
     val context = LocalContext.current
     // Decoded bitmaps survive remounts (resize / wrap-mode key changes): no 加载中 flash.
     var bitmap by remember(fileName) { mutableStateOf(PhotoBitmapCache.get(fileName)) }
+    // Bounds ratio is known before the full decode, so even the loading placeholder
+    // takes the loaded picture's height instead of a fixed 180.dp that the wrap
+    // measurement would otherwise record as the media height.
+    var photoRatio by remember(fileName) {
+        mutableStateOf(PhotoBitmapCache.get(fileName)?.let {
+            if (it.width > 0 && it.height > 0) it.width.toFloat() / it.height.toFloat() else null
+        })
+    }
     var missing by remember(fileName) { mutableStateOf(false) }
 
     LaunchedEffect(fileName) {
@@ -138,6 +146,9 @@ fun PhotoBlock(
             }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                photoRatio = bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
+            }
             var sample = 1
             while (bounds.outWidth / sample > 1024 || bounds.outHeight / sample > 1024) {
                 sample *= 2
@@ -149,9 +160,18 @@ fun PhotoBlock(
         }
     }
 
+    // Anchor the box to the bitmap's own aspect (like GifBlock): the displayed
+    // height is width/ratio whatever constraints the row/cell imposes, so the
+    // picture is never cropped to a short strip by a stale cell height and the
+    // height measured for the beside cap is the height actually shown.
+    val ratio = bitmap?.let {
+        if (it.width > 0 && it.height > 0) it.width.toFloat() / it.height.toFloat() else null
+    } ?: photoRatio
+    val anchored = !fullScreen && ratio != null && ratio > 0f && ratio.isFinite()
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (anchored) Modifier.aspectRatio(ratio!!) else Modifier)
             .clip(shape),
     ) {
         if (bitmap != null) {
@@ -159,11 +179,11 @@ fun PhotoBlock(
                 bitmap = bitmap!!,
                 contentDescription = fileName,
                 contentScale = if (fullScreen) ContentScale.Fit else ContentScale.FillWidth,
-                modifier = if (fullScreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             Box(
-                modifier = if (fullScreen) Modifier.fillMaxSize().background(CangxiaPaper) else Modifier.fillMaxWidth().height(180.dp).background(CangxiaPaper),
+                modifier = if (fullScreen) Modifier.fillMaxSize().background(CangxiaPaper) else Modifier.fillMaxWidth().then(if (anchored) Modifier.aspectRatio(ratio!!) else Modifier.height(180.dp)).background(CangxiaPaper),
                 contentAlignment = Alignment.Center,
             ) {
                 ThemeText(

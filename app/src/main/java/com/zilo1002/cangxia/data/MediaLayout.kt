@@ -106,6 +106,17 @@ object MediaWrapLayout {
         return (lines * charsPerLine).coerceIn(12, 180)
     }
 
+    /**
+     * Measurement / frozen-split key for one beside pairing. Wrap mode, align and
+     * width are part of the key: switching 环绕方式 or a resize step gets a fresh
+     * recorded media height and a fresh (unfrozen) split, so beside text is
+     * re-cut against the newly measured picture instead of running past a
+     * shortened picture on the old height/split (blank under the picture).
+     * Caption/frame/rounding do not affect the beside measurement.
+     */
+    fun besideMeasureKey(anchor: String, layout: MediaLayout): String =
+        "$anchor|${layout.wrap.key}|${layout.align.key}|${layout.widthPercent.coerceIn(25, 100)}"
+
     fun wrapSplitOffset(text: String, besideCap: Int = 36): Int {
         val start = text.indexOfFirst { it != '\n' }
         if (start < 0) return text.length

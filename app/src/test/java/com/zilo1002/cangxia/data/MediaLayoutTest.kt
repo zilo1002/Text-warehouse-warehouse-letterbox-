@@ -211,4 +211,19 @@ class MediaLayoutTest {
         // Clamped to text.
         assertEquals(5, f(40, 100, 5, 5))
     }
+
+    @Test
+    fun besideMeasureKeyChangesWithWrapAlignAndWidthOnly() {
+        val base = MediaLayout(MediaAlign.RIGHT, 35, wrap = MediaWrap.SQUARE)
+        val key = MediaWrapLayout.besideMeasureKey("a1", base)
+        assertEquals(key, MediaWrapLayout.besideMeasureKey("a1", base.copy()))
+        // Mode / side / width switches must drop the recorded height and the
+        // frozen split (fresh key), so the beside text re-cuts to the new picture.
+        assertFalse(key == MediaWrapLayout.besideMeasureKey("a1", base.copy(wrap = MediaWrap.TIGHT)))
+        assertFalse(key == MediaWrapLayout.besideMeasureKey("a1", base.copy(align = MediaAlign.LEFT)))
+        assertFalse(key == MediaWrapLayout.besideMeasureKey("a1", base.copy(widthPercent = 45)))
+        assertFalse(key == MediaWrapLayout.besideMeasureKey("a2", base))
+        // Caption/corner changes do not affect the beside measurement.
+        assertEquals(key, MediaWrapLayout.besideMeasureKey("a1", base.copy(caption = "x", rounded = false)))
+    }
 }

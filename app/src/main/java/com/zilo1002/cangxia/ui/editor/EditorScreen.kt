@@ -1989,7 +1989,7 @@ fun EditorScreen(
                                 // 四周式/紧密式： first chunk beside the picture, the rest full-width
                                 // below it (previous segment already sits above) — text all around.
                                 val paired = pairedText!!
-                                val wrapKey = inlineItem.anchorId ?: "seg$segmentIndex"
+                                val wrapKey = com.zilo1002.cangxia.data.MediaWrapLayout.besideMeasureKey(inlineItem.anchorId ?: "seg$segmentIndex", inlineItem.layout)
                                 val wrapDensity = LocalDensity.current
                                 val measuredH = wrapMediaHeights[wrapKey] ?: 0
                                 val rowW = wrapRowWidths[wrapKey] ?: 0
@@ -2034,10 +2034,10 @@ fun EditorScreen(
                                 }
                             } else if (tableBeside) {
                                 val paired = pairedText!!
-                                val tableKey = inlineItem!!.anchorId ?: "seg$segmentIndex"
-                                val tableDensity = LocalDensity.current
                                 val tableWfEarly = com.zilo1002.cangxia.data.NoteTableData.decode(inlineItem.extra)
                                     ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                val tableKey = (inlineItem!!.anchorId ?: "seg$segmentIndex") + "|tw" + (tableWfEarly * 100).toInt()
+                                val tableDensity = LocalDensity.current
                                 val measuredTableH = wrapMediaHeights[tableKey] ?: 0
                                 val tableRowW = wrapRowWidths[tableKey] ?: 0
                                 val tableCap = if (measuredTableH > 0 && tableRowW > 0) {
