@@ -125,7 +125,7 @@ class MediaLayoutTest {
         assertEquals(0.55f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.BLEED, wrap = MediaWrap.SQUARE))!!, 0f)
         assertEquals(0.65f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.LEFT, widthPercent = 100, wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(0.5f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 50, wrap = MediaWrap.SQUARE))!!, 0f)
-        assertEquals(0.33f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(0.35f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(12, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.SQUARE)))
         assertEquals(0, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.TIGHT)))
         assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TIGHT)))

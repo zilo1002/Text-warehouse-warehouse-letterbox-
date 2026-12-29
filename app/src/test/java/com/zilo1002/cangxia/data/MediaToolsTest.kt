@@ -60,6 +60,28 @@ class MediaToolsTest {
     }
 
     @Test
+    fun wrapZoomStepsVisiblyWithinBesideCapNeverBleed() {
+        // Default FILL + SQUARE renders at the 55% cap: 放大 is already max (no dead tap
+        // then sudden BLEED), 缩小 steps 55 -> 45 -> 35 and stops (never tiny).
+        var l = MediaLayout(wrap = MediaWrap.SQUARE)
+        assertFalse(MediaTools.canZoomIn(l))
+        l = MediaTools.zoomOut(l); assertEquals(45, l.widthPercent); assertEquals(MediaAlign.LEFT, l.align)
+        l = MediaTools.zoomOut(l); assertEquals(35, l.widthPercent)
+        assertFalse(MediaTools.canZoomOut(l)); assertEquals(l, MediaTools.zoomOut(l))
+        l = MediaTools.zoomIn(l); assertEquals(45, l.widthPercent)
+        l = MediaTools.zoomIn(l); assertEquals(55, l.widthPercent)
+        assertFalse(MediaTools.canZoomIn(l))
+        // TIGHT ladder 35/50/65; fit = cap, move right keeps width.
+        var t = MediaLayout(MediaAlign.RIGHT, 35, wrap = MediaWrap.TIGHT)
+        t = MediaTools.zoomIn(t); assertEquals(50, t.widthPercent); assertEquals(MediaAlign.RIGHT, t.align)
+        t = MediaTools.fit(t); assertEquals(65, t.widthPercent); assertEquals(MediaAlign.RIGHT, t.align)
+        assertEquals(65, MediaTools.moveLeft(t).widthPercent)
+        // Wrap widths survive storage round-trip exactly.
+        val stored = MediaLayout.parse(MediaLayout(MediaAlign.LEFT, 45, wrap = MediaWrap.SQUARE).encode())
+        assertEquals(45, stored.widthPercent); assertEquals(MediaWrap.SQUARE, stored.wrap)
+    }
+
+    @Test
     fun leftAndRightMoveOneStepAndKeepCaptionAndFrame() {
         val start = MediaLayout(frame = MediaFrame.POLAROID, caption = "x")
         val left = MediaTools.moveLeft(start)

@@ -60,8 +60,8 @@ object MediaWrapLayout {
      *  readable minimum (≥45% / ≥35% before its own padding) and can never squeeze into
      *  a one-character vertical strip. A picture already smaller keeps its size. */
     fun besideFraction(layout: MediaLayout): Float? = when (layout.wrap) {
-        MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.2f, 0.55f)
-        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.2f, 0.65f)
+        MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.35f, 0.55f)
+        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.35f, 0.65f)
         else -> null
     }
 
@@ -195,13 +195,13 @@ data class MediaLayout(
     val isDefault: Boolean get() = this == DEFAULT
 
     /** Width as a fraction of the text column (FILL / BLEED are always full). */
-    val widthFraction: Float get() = if (align.usesWidth) snapWidth(widthPercent) / 100f else 1f
+    val widthFraction: Float get() = if (align.usesWidth) widthPercent.coerceIn(25, 100) / 100f else 1f
 
     /** Suffix to append to an attachment extra ("" for the default layout). */
     fun encode(): String {
-        val lay = MediaLayout(align, snapWidth(widthPercent), rounded, frame)
+        val lay = MediaLayout(align, widthPercent.coerceIn(25, 100), rounded, frame)
         val parts = StringBuilder()
-        if (lay != DEFAULT || wrap != MediaWrap.INLINE) parts.append("|lay=").append(align.key).append(',').append(snapWidth(widthPercent)).append(',')
+        if (lay != DEFAULT || wrap != MediaWrap.INLINE) parts.append("|lay=").append(align.key).append(',').append(widthPercent.coerceIn(25, 100)).append(',')
             .append(if (rounded) 1 else 0).append(',').append(frame.key)
         if (wrap != MediaWrap.INLINE) parts.append("|wrp=").append(wrap.key)
         val text = caption.trim().take(MAX_CAPTION)
@@ -230,7 +230,7 @@ data class MediaLayout(
             field(extra, "lay")?.split(',')?.let { p ->
                 layout = MediaLayout(
                     align = p.getOrNull(0)?.let(MediaAlign::of) ?: MediaAlign.FILL,
-                    widthPercent = p.getOrNull(1)?.toIntOrNull()?.let(::snapWidth) ?: 100,
+                    widthPercent = p.getOrNull(1)?.toIntOrNull()?.coerceIn(25, 100) ?: 100,
                     rounded = p.getOrNull(2) != "0",
                     frame = p.getOrNull(3)?.let(MediaFrame::of) ?: MediaFrame.NONE,
                 )

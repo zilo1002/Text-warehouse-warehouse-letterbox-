@@ -1183,7 +1183,7 @@ fun PreviewScreen(
                                             }
                                             // Key by anchor + wrap mode + size so a mode switch rebuilds
                                             // cleanly instead of reusing the old layout (overlap/blank).
-                                            androidx.compose.runtime.key("wrap-" + segment.anchorId + "-" + mediaLayout.wrap.key + "-" + mediaLayout.align.key + "-" + mediaLayout.widthPercent) {
+                                            androidx.compose.runtime.key("wrap-" + segment.anchorId + "-" + mediaLayout.wrap.key + "-" + if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) "r" else "l") {
                                             Column(Modifier.fillMaxWidth()) {
                                                 Row(Modifier.fillMaxWidth().onSizeChanged { if (kotlin.math.abs((wrapRowWidths[wrapKey] ?: 0) - it.width) > 2) wrapRowWidths[wrapKey] = it.width }) {
                                                     if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) {

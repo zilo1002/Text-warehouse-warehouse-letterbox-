@@ -135,7 +135,7 @@ fun LaidOutMedia(
 ) {
     val bleed = LocalMediaBleed.current
     var myLeft by remember { mutableFloatStateOf(0f) }
-    val bleeding = spec.align == MediaAlign.BLEED && bleed != null && bleed.width > 0f
+    val bleeding = !fillWidth && spec.align == MediaAlign.BLEED && bleed != null && bleed.width > 0f
     val outer = if (!bleeding) Modifier.fillMaxWidth() else Modifier
         .fillMaxWidth()
         .onGloballyPositioned { myLeft = it.positionInWindow().x }

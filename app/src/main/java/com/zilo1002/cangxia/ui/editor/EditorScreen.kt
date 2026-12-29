@@ -2004,7 +2004,7 @@ fun EditorScreen(
                                 // this block cleanly — positional reuse across modes carried the
                                 // old full-width text layout into the narrow column (blank frame,
                                 // then overlapped/garbled text) until it settled.
-                                androidx.compose.runtime.key("wrap-" + (inlineItem.anchorId ?: segmentIndex) + "-" + inlineItem.layout.wrap.key + "-" + inlineItem.layout.align.key + "-" + inlineItem.layout.widthPercent) {
+                                androidx.compose.runtime.key("wrap-" + (inlineItem.anchorId ?: segmentIndex) + "-" + inlineItem.layout.wrap.key + "-" + if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) "r" else "l") {
                                 Column(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                     Row(Modifier.fillMaxWidth().onSizeChanged { if (kotlin.math.abs((wrapRowWidths[wrapKey] ?: 0) - it.width) > 2) wrapRowWidths[wrapKey] = it.width }) {
                                         if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {

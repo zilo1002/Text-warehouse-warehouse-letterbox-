@@ -124,11 +124,12 @@ fun PhotoBlock(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
 ) {
     val context = LocalContext.current
-    // 1.8.1: converted to an ImageBitmap once, off the main thread (not again on every recomposition).
-    var bitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    var missing by remember { mutableStateOf(false) }
+    // Decoded bitmaps survive remounts (resize / wrap-mode key changes): no 加载中 flash.
+    var bitmap by remember(fileName) { mutableStateOf(PhotoBitmapCache.get(fileName)) }
+    var missing by remember(fileName) { mutableStateOf(false) }
 
     LaunchedEffect(fileName) {
+        if (bitmap != null) return@LaunchedEffect
         bitmap = withContext(Dispatchers.IO) {
             val file = File(context.filesDir, "media/$fileName")
             if (!file.exists()) {
@@ -144,7 +145,7 @@ fun PhotoBlock(
             BitmapFactory.decodeFile(
                 file.absolutePath,
                 BitmapFactory.Options().apply { inSampleSize = sample },
-            )?.asImageBitmap()
+            )?.asImageBitmap()?.also { PhotoBitmapCache.put(fileName, it) }
         }
     }
 
@@ -188,6 +189,15 @@ fun PhotoBlock(
             )
         }
     }
+}
+
+/** Small process-wide cache of decoded inline photos (keyed by media file name). */
+internal object PhotoBitmapCache {
+    private val map = object : LinkedHashMap<String, androidx.compose.ui.graphics.ImageBitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, androidx.compose.ui.graphics.ImageBitmap>) = size > 12
+    }
+    @Synchronized fun get(name: String) = map[name]
+    @Synchronized fun put(name: String, bitmap: androidx.compose.ui.graphics.ImageBitmap) { map[name] = bitmap }
 }
 
 /**

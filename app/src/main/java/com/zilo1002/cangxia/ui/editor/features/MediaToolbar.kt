@@ -134,6 +134,7 @@ fun EditableMedia(
                 MagnifierBadge(Modifier.align(Alignment.TopEnd)) { showFull = true }
                 if (selected) {
                     MediaToolbarPopup(
+                        overlayOnMedia = fillWidth && (layout.wrap == MediaWrap.SQUARE || layout.wrap == MediaWrap.TIGHT),
                         layout = layout,
                         onFit = { onLayoutChange(MediaTools.fit(layout)); onRotationChange(0f) },
                         onZoomIn = { onLayoutChange(MediaTools.zoomIn(layout)) },
@@ -251,8 +252,20 @@ private class NextToAnchor(private val gapPx: Int) : PopupPositionProvider {
     }
 }
 
+/** Toolbar over the anchor's lower edge (wrap mode: covers picture, not text). */
+private class OverlayBottomAnchor(private val gapPx: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, maxX)
+        val y = (anchorBounds.bottom - gapPx - popupContentSize.height).coerceAtLeast(anchorBounds.top)
+        return IntOffset(x, y)
+    }
+}
+
 @Composable
 private fun MediaToolbarPopup(
+    /** Wrap mode: float over the picture's lower edge, never over beside/below text. */
+    overlayOnMedia: Boolean = false,
     layout: MediaLayout,
     onFit: () -> Unit,
     onZoomIn: () -> Unit,
@@ -265,7 +278,9 @@ private fun MediaToolbarPopup(
     onClose: () -> Unit,
 ) {
     val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val provider = remember(gap) { NextToAnchor(gap) }
+    val provider = remember(gap, overlayOnMedia) {
+        if (overlayOnMedia) OverlayBottomAnchor(gap) else NextToAnchor(gap)
+    }
     // Not focusable: the keyboard and the text field under it keep working; outside taps are handled by the editor.
     Popup(popupPositionProvider = provider, onDismissRequest = onClose, properties = PopupProperties(focusable = false)) {
         MediaToolbar(layout, onFit, onZoomIn, onZoomOut, onRotate, onDelete, onLeft, onRight, onMore, onClose)
