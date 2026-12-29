@@ -2388,16 +2388,28 @@ fun EditorScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.table_rows), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     Spacer(Modifier.width(8.dp))
-                    for (n in 2..6) {
-                        androidx.compose.material3.FilterChip(
-                            selected = tableRows == n,
-                            onClick = { tableRows = n; customRows = "" },
-                            label = { ThemeText(n.toString(), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-                        )
-                        Spacer(Modifier.width(6.dp))
+                    // 1..5 (Jin: minimum is 1) as compact chips so the custom
+                    // box stays on the same row instead of overflowing off it.
+                    for (n in 1..5) {
+                        val chipSelected = tableRows == n && customRows.isEmpty()
+                        Box(
+                            Modifier.width(36.dp).height(40.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (chipSelected) CangxiaAccentDark else Color.Transparent)
+                                .border(1.dp, if (chipSelected) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(8.dp))
+                                .clickable { tableRows = n; customRows = "" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ThemeText(
+                                n.toString(),
+                                color = if (chipSelected) Color.White else CangxiaInk,
+                                backgroundForOutline = if (chipSelected) CangxiaAccentDark else MaterialTheme.colorScheme.surface,
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
                     }
                     Box(
-                        Modifier.width(84.dp).height(40.dp)
+                        Modifier.width(72.dp).height(40.dp)
                             .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
                             .clickable { customRowsFocus.requestFocus(); keyboard?.show() }
                             .padding(horizontal = 10.dp),
@@ -2423,16 +2435,28 @@ fun EditorScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.table_cols), backgroundForOutline = MaterialTheme.colorScheme.surface)
                     Spacer(Modifier.width(8.dp))
-                    for (n in 2..6) {
-                        androidx.compose.material3.FilterChip(
-                            selected = tableCols == n,
-                            onClick = { tableCols = n; customCols = "" },
-                            label = { ThemeText(n.toString(), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-                        )
-                        Spacer(Modifier.width(6.dp))
+                    // 1..5 (Jin: minimum is 1) as compact chips so the custom
+                    // box stays on the same row instead of overflowing off it.
+                    for (n in 1..5) {
+                        val chipSelected = tableCols == n && customCols.isEmpty()
+                        Box(
+                            Modifier.width(36.dp).height(40.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (chipSelected) CangxiaAccentDark else Color.Transparent)
+                                .border(1.dp, if (chipSelected) CangxiaAccentDark else CangxiaBorder, RoundedCornerShape(8.dp))
+                                .clickable { tableCols = n; customCols = "" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            ThemeText(
+                                n.toString(),
+                                color = if (chipSelected) Color.White else CangxiaInk,
+                                backgroundForOutline = if (chipSelected) CangxiaAccentDark else MaterialTheme.colorScheme.surface,
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
                     }
                     Box(
-                        Modifier.width(84.dp).height(40.dp)
+                        Modifier.width(72.dp).height(40.dp)
                             .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
                             .clickable { customColsFocus.requestFocus(); keyboard?.show() }
                             .padding(horizontal = 10.dp),

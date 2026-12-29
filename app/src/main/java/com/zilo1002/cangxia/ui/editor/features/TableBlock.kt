@@ -173,45 +173,60 @@ fun TableBlockView(
     val borderColor = tableHexColor(data.borderColorHex) ?: CangxiaBorder
 
     val currentData by rememberUpdatedState(data)
-    val currentOnChange by rememberUpdatedState(onChange)
-    // Corner-drag resize accumulators, captured at drag start so live onChange
-    // recompositions (grid grows/shrinks under the finger) don't skew the math.
-    var dragStartWidth by remember { mutableFloatStateOf(NoteTableData.DEFAULT_WIDTH_FRACTION) }
-    var dragStartScale by remember { mutableFloatStateOf(1f) }
-    var dragStartGridW by remember { mutableFloatStateOf(0f) }
-    var dragStartGridH by remember { mutableFloatStateOf(0f) }
+    // Selection-handle drag state, captured at drag start: the anchor corner
+    // stays fixed and the finger point is start point + accumulated drag, so
+    // the handle moving under the finger as the selection grows doesn't skew it.
+    var handleAnchor by remember { mutableStateOf(0 to 0) }
+    var handleStartX by remember { mutableFloatStateOf(0f) }
+    var handleStartY by remember { mutableFloatStateOf(0f) }
     var dragAccumX by remember { mutableFloatStateOf(0f) }
     var dragAccumY by remember { mutableFloatStateOf(0f) }
     val currentSelection by rememberUpdatedState(selStart to selEnd)
+    // Column widths from any row's cells (spans divide evenly), row heights
+    // from the tallest cell in the row; fall back to even division.
+    fun colWidthPx(c: Int): Float {
+        val d = currentData
+        val gridW = gridCoords?.size?.width?.toFloat() ?: 0f
+        return (0 until d.rows).firstNotNullOfOrNull { r ->
+            cellSizes[r to c]?.let { size ->
+                val span = d.cellAt(r, c)?.colSpan?.takeIf { d.anchorOf(r, c) == (r to c) } ?: 1
+                size.width.toFloat() / span
+            }
+        } ?: if (d.cols > 0) gridW / d.cols else 0f
+    }
+    fun rowHeightPx(r: Int): Float {
+        val d = currentData
+        val gridH = gridCoords?.size?.height?.toFloat() ?: 0f
+        return (0 until d.cols).mapNotNull { c -> cellSizes[r to c]?.height?.toFloat() }
+            .maxOrNull() ?: if (d.rows > 0) gridH / d.rows else 0f
+    }
     fun hitCell(point: Offset): Pair<Int, Int>? {
         val d = currentData
-        // Column widths from any row's cells (spans divide evenly), row heights
-        // from the tallest cell in the row; fall back to even division.
         val gridW = gridCoords?.size?.width?.toFloat() ?: 0f
         val gridH = gridCoords?.size?.height?.toFloat() ?: 0f
         if (gridW <= 0f || gridH <= 0f) return null
         var x = 0f
         var col = d.cols - 1
         for (c in 0 until d.cols) {
-            val w = (0 until d.rows).firstNotNullOfOrNull { r ->
-                cellSizes[r to c]?.let { size ->
-                    val span = d.cellAt(r, c)?.colSpan?.takeIf { d.anchorOf(r, c) == (r to c) } ?: 1
-                    size.width.toFloat() / span
-                }
-            } ?: (gridW / d.cols)
+            val w = colWidthPx(c)
             if (point.x < x + w || c == d.cols - 1) { col = c; break }
             x += w
         }
         var y = 0f
         var row = d.rows - 1
         for (r in 0 until d.rows) {
-            val h = (0 until d.cols).mapNotNull { c -> cellSizes[r to c]?.height?.toFloat() }
-                .maxOrNull() ?: (gridH / d.rows)
+            val h = rowHeightPx(r)
             if (point.y < y + h || r == d.rows - 1) { row = r; break }
             y += h
         }
         return row to col
     }
+    // Selection rectangle's bottom-right corner in grid px: where Jin's dot sits.
+    val selRightPx = (0..c2).sumOf { colWidthPx(it).toDouble() }.toFloat()
+    val selBottomPx = (0..r2).sumOf { rowHeightPx(it).toDouble() }.toFloat()
+    // pointerInput(Unit) never restarts: read the latest corner through these.
+    val currentSelRightPx by rememberUpdatedState(selRightPx)
+    val currentSelBottomPx by rememberUpdatedState(selBottomPx)
 
     Column(Modifier.fillMaxWidth()) {
       Box(Modifier.fillMaxWidth().zIndex(if (isActive) 10f else 0f)) {
@@ -354,25 +369,31 @@ fun TableBlockView(
             }
         }
         if (editable && (isActive || inlineTools)) {
-            // Bottom-right corner dot （像电脑那样）: drag to freely size the table —
-            // horizontal = width fraction, vertical = row-height scale. The handle
-            // consumes its drag, so editor scroll and cell multi-select never fight
-            // it; activating on drag start clears text focus (no keyboard pop).
+            // Excel-style selection handle: dot on the SELECTED rectangle's
+            // bottom-right corner (Jin circled it). Dragging it extends the
+            // selection — right = more columns, down = more rows — with live
+            // highlight and 已选 N 格. It consumes its drag (no editor scroll
+            // fight) and activating clears text focus, so no keyboard pops.
             Box(
                 Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset { IntOffset(with(density) { 8.dp.roundToPx() }, with(density) { 8.dp.roundToPx() }) }
+                    .offset {
+                        IntOffset(
+                            (selRightPx - with(density) { 18.dp.toPx() }).toInt(),
+                            (selBottomPx - with(density) { 18.dp.toPx() }).toInt(),
+                        )
+                    }
                     .size(36.dp)
                     .zIndex(11f)
                     .pointerInput(Unit) {
                         detectDragGestures(
                             onDragStart = {
                                 currentActivate()
+                                val (curStart, curEnd) = currentSelection
                                 val d = currentData
-                                dragStartWidth = d.widthFraction
-                                dragStartScale = d.rowHeightScale
-                                dragStartGridW = gridCoords?.size?.width?.toFloat() ?: 0f
-                                dragStartGridH = gridCoords?.size?.height?.toFloat() ?: 0f
+                                handleAnchor = minOf(curStart.first, curEnd.first).coerceIn(0, d.rows - 1) to
+                                    minOf(curStart.second, curEnd.second).coerceIn(0, d.cols - 1)
+                                handleStartX = currentSelRightPx
+                                handleStartY = currentSelBottomPx
                                 dragAccumX = 0f
                                 dragAccumY = 0f
                             },
@@ -380,24 +401,10 @@ fun TableBlockView(
                                 change.consume()
                                 dragAccumX += dragAmount.x
                                 dragAccumY += dragAmount.y
-                                if (dragStartGridW > 0f && dragStartGridH > 0f) {
-                                    // Grid px / start fraction = content width px the
-                                    // fraction is taken of (beside spacer ignored, <12dp error).
-                                    val contentW = dragStartGridW / dragStartWidth.coerceAtLeast(0.01f)
-                                    val wf = dragStartWidth + dragAccumX / contentW
-                                    val scale = dragStartScale *
-                                        (dragStartGridH + dragAccumY) / dragStartGridH
-                                    val resized = currentData.setSize(wf, scale)
-                                    if (kotlin.math.abs(resized.widthFraction - currentData.widthFraction) > 0.002f ||
-                                        kotlin.math.abs(resized.rowHeightScale - currentData.rowHeightScale) > 0.005f
-                                    ) {
-                                        // Live resize: parent weight/row height follow the
-                                        // finger; each step is already persisted via onChange.
-                                        currentOnChange(resized)
-                                    }
-                                }
+                                hitCell(
+                                    Offset(handleStartX + dragAccumX, handleStartY + dragAccumY),
+                                )?.let { setSelection(handleAnchor, it) }
                             },
-                            onDragEnd = { currentOnChange(currentData) },
                         )
                     },
                 contentAlignment = Alignment.Center,
