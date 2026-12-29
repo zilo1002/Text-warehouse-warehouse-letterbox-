@@ -218,7 +218,46 @@ object BackupManager {
                         avatarFile.inputStream().use { it.copyTo(zip) }
                         zip.closeEntry()
                     }
-                    manifest.put("profile", JSONObject().put("signature", signature).put("avatarEntry", avatarEntry))
+                    // 2.5.8.3: the moments （朋友圈） background travels too — cover media
+                    // (photo or video), its representative frame, kind, video framing and
+                    // the dynamic-background switch. Nested under profile so older backups
+                    // (profile without momentsCover) leave the current background untouched,
+                    // while a backup whose momentsCover has no entry clears it, matching
+                    // the avatar semantics above.
+                    val writtenProfileEntries = mutableSetOf<String>()
+                    if (avatarEntry.isNotBlank()) writtenProfileEntries += avatarEntry
+                    fun profileMediaEntry(prefix: String, storedName: String?): String {
+                        val base = storedName?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: return ""
+                        val file = MediaFiles.file(context, base)
+                        if (!file.isFile) return ""
+                        val entry = "profile/$prefix$base"
+                        if (entry !in writtenProfileEntries) {
+                            zip.putNextEntry(ZipEntry(entry))
+                            file.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                            writtenProfileEntries += entry
+                        }
+                        return entry
+                    }
+                    val coverName = prefs.getString("moments_profile_cover_path", null)?.takeIf { it.isNotBlank() }
+                    val coverKind = prefs.getString("moments_profile_cover_kind", "photo")
+                        ?.takeIf { it == "photo" || it == "video" } ?: "photo"
+                    val coverEntry = profileMediaEntry("moments_cover_", coverName)
+                    val frameEntry = if (coverKind == "video") {
+                        profileMediaEntry("moments_frame_", prefs.getString("moments_profile_cover_frame_path", null))
+                    } else ""
+                    val transformPrefix = "moments_cover_video_transform_" + coverName.orEmpty()
+                    val momentsCover = JSONObject()
+                        .put("kind", if (coverEntry.isBlank()) "" else coverKind)
+                        .put("coverEntry", coverEntry)
+                        .put("frameEntry", frameEntry)
+                        .put("dynamicBackground", prefs.getBoolean("moments_dynamic_background_enabled", false))
+                        .put("transform", JSONObject()
+                            .put("scale", prefs.getFloat("$transformPrefix.scale", 1f).toDouble())
+                            .put("x", prefs.getFloat("$transformPrefix.x", 0f).toDouble())
+                            .put("y", prefs.getFloat("$transformPrefix.y", 0f).toDouble()))
+                    manifest.put("profile", JSONObject().put("signature", signature).put("avatarEntry", avatarEntry)
+                        .put("momentsCover", momentsCover))
                 }
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
@@ -477,6 +516,78 @@ object BackupManager {
                     if (avatarResolved && !oldAvatar.isNullOrBlank() && oldAvatar != newAvatar) {
                         runCatching { MediaFiles.delete(context, oldAvatar.substringAfterLast('/')) }
                     }
+                    // 2.5.8.3: moments background. Only when the backup carries the
+                    // momentsCover object (older backups leave the current one alone);
+                    // a blank coverEntry is the backed-up "no background" state and clears.
+                    val momentsCover = profile.optJSONObject("momentsCover")
+                    if (momentsCover != null) {
+                        val oldCover = prefs.getString("moments_profile_cover_path", null)
+                        val oldFrame = prefs.getString("moments_profile_cover_frame_path", null)
+                        val coverEntry = momentsCover.optString("coverEntry")
+                        val frameEntry = momentsCover.optString("frameEntry")
+                        var newCover: String? = null
+                        var coverResolved = coverEntry.isBlank()
+                        if (coverEntry.isNotBlank()) {
+                            profileFiles[coverEntry]?.takeIf { it.isFile }?.let { temp ->
+                                val ext = coverEntry.substringAfterLast('.', "")
+                                    .takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
+                                val stored = "moments_cover_${UUID.randomUUID()}" + if (ext.isNotBlank()) ".$ext" else ""
+                                temp.copyTo(MediaFiles.file(context, stored), overwrite = false)
+                                newCover = stored
+                                coverResolved = true
+                            }
+                        }
+                        if (coverResolved) {
+                            var newFrame: String? = null
+                            if (newCover != null && frameEntry.isNotBlank()) {
+                                profileFiles[frameEntry]?.takeIf { it.isFile }?.let { temp ->
+                                    val ext = frameEntry.substringAfterLast('.', "")
+                                        .takeIf { it.matches(Regex("[A-Za-z0-9]{1,10}")) }.orEmpty()
+                                    val stored = "moments_frame_${UUID.randomUUID()}" + if (ext.isNotBlank()) ".$ext" else ""
+                                    temp.copyTo(MediaFiles.file(context, stored), overwrite = false)
+                                    newFrame = stored
+                                }
+                            }
+                            val kind = momentsCover.optString("kind")
+                                .takeIf { it == "photo" || it == "video" } ?: "photo"
+                            val coverEdit = prefs.edit()
+                                .putBoolean("moments_dynamic_background_enabled",
+                                    momentsCover.optBoolean("dynamicBackground", false))
+                            if (newCover != null) {
+                                coverEdit.putString("moments_profile_cover_path", newCover)
+                                    .putString("moments_profile_cover_kind", kind)
+                                if (newFrame != null) coverEdit.putString("moments_profile_cover_frame_path", newFrame)
+                                else coverEdit.remove("moments_profile_cover_frame_path")
+                                // Video framing, clamped exactly like MomentsCoverVideoTransform.normalized().
+                                val transform = momentsCover.optJSONObject("transform")
+                                val rawScale = transform?.optDouble("scale", 1.0)?.toFloat() ?: 1f
+                                val scale = if (rawScale.isFinite()) rawScale.coerceIn(1f, 5f) else 1f
+                                val range = (scale - 1f) / 2f
+                                fun offset(key: String): Float {
+                                    val v = transform?.optDouble(key, 0.0)?.toFloat() ?: 0f
+                                    return if (v.isFinite()) v.coerceIn(-range, range) else 0f
+                                }
+                                val prefix = "moments_cover_video_transform_$newCover"
+                                coverEdit.putFloat("$prefix.scale", scale)
+                                    .putFloat("$prefix.x", offset("x"))
+                                    .putFloat("$prefix.y", offset("y"))
+                            } else {
+                                coverEdit.remove("moments_profile_cover_path")
+                                    .remove("moments_profile_cover_kind")
+                                    .remove("moments_profile_cover_frame_path")
+                            }
+                            coverEdit.apply()
+                            if (!oldCover.isNullOrBlank() && oldCover != newCover) {
+                                runCatching { MediaFiles.delete(context, oldCover.substringAfterLast('/')) }
+                                val oldPrefix = "moments_cover_video_transform_$oldCover"
+                                prefs.edit().remove("$oldPrefix.scale").remove("$oldPrefix.x")
+                                    .remove("$oldPrefix.y").apply()
+                            }
+                            if (!oldFrame.isNullOrBlank() && oldFrame != newFrame) {
+                                runCatching { MediaFiles.delete(context, oldFrame.substringAfterLast('/')) }
+                            }
+                        }
+                    }
                 }
             }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
@@ -631,6 +742,24 @@ object BackupManager {
             require(profile.optString("signature").length <= 200) { tr(R.string.backup_err_note_format) }
             val entry = profile.optString("avatarEntry")
             require(entry.isBlank() || (entry.matches(PROFILE_ENTRY) && entry in entries)) { tr(R.string.backup_err_media_missing) }
+            // 2.5.8.3: moments background, when present, must name a sane kind and
+            // entries really in the archive (same profile/ path rule as the avatar).
+            val momentsCover = profile.optJSONObject("momentsCover")
+            if (momentsCover != null) {
+                require(momentsCover.optString("kind") in setOf("", "photo", "video")) { tr(R.string.backup_err_note_format) }
+                for (key in listOf("coverEntry", "frameEntry")) {
+                    val coverEntry = momentsCover.optString(key)
+                    require(coverEntry.isBlank() || (coverEntry.matches(PROFILE_ENTRY) && coverEntry in entries)) {
+                        tr(R.string.backup_err_media_missing)
+                    }
+                }
+                val transform = momentsCover.optJSONObject("transform")
+                if (transform != null) {
+                    for (key in listOf("scale", "x", "y")) {
+                        require(transform.optDouble(key, 0.0).isFinite()) { tr(R.string.backup_err_note_format) }
+                    }
+                }
+            }
         }
         return manifest
     }

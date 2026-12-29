@@ -350,4 +350,76 @@ class BackupManagerRoundTripTest {
             prefs.edit().remove("author_signature").remove("profile_avatar_media").commit()
         }
     }
+
+    @Test
+    fun momentsBackgroundSurvivesBackupRoundTripAndEmptyBackupClearsIt() = runBlocking {
+        // 2.5.8.3: 朋友圈背景（封面文件+帧+kind+视频取景+动态开关）随备份往返；
+        // 没有背景的备份恢复后清掉现有背景（与头像语义一致）。
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        val coverBytes = byteArrayOf(31, 32, 33, 34)
+        val frameBytes = byteArrayOf(41, 42, 43)
+        val coverPath = MediaFiles.saveBytes(context, coverBytes, "mp4").also(createdMedia::add)
+        val framePath = MediaFiles.saveBytes(context, frameBytes, "jpg").also(createdMedia::add)
+        val transformPrefix = "moments_cover_video_transform_$coverPath"
+        fun wipeCoverPrefs() {
+            prefs.edit().remove("moments_profile_cover_path").remove("moments_profile_cover_kind")
+                .remove("moments_profile_cover_frame_path").remove("moments_dynamic_background_enabled")
+                .remove("$transformPrefix.scale").remove("$transformPrefix.x").remove("$transformPrefix.y")
+                .commit()
+        }
+        try {
+            prefs.edit().putString("moments_profile_cover_path", coverPath)
+                .putString("moments_profile_cover_kind", "video")
+                .putString("moments_profile_cover_frame_path", framePath)
+                .putBoolean("moments_dynamic_background_enabled", true)
+                .putFloat("$transformPrefix.scale", 2f)
+                .putFloat("$transformPrefix.x", 0.25f)
+                .putFloat("$transformPrefix.y", -0.25f)
+                .commit()
+            sourceDb.noteDao().insert(Note(id = 91, title = "背景备份", body = "备份朋友圈背景", createdAt = 1000L, updatedAt = 1001L))
+            val archive = File(workDir, "moments-cover-backup.cangxia")
+            BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+            ZipFile(archive).use { zip ->
+                val manifest = JSONObject(zip.getInputStream(zip.getEntry("manifest.json")).readBytes().toString(Charsets.UTF_8))
+                val momentsCover = manifest.getJSONObject("profile").getJSONObject("momentsCover")
+                assertEquals("video", momentsCover.getString("kind"))
+                assertNotNull(zip.getEntry(momentsCover.getString("coverEntry")))
+                assertNotNull(zip.getEntry(momentsCover.getString("frameEntry")))
+                assertTrue(momentsCover.getBoolean("dynamicBackground"))
+            }
+            // Simulate a fresh device: no moments background at all.
+            wipeCoverPrefs()
+            assertEquals(1, BackupManager.restore(context, restoredDb, Uri.fromFile(archive)).imported)
+            val restoredCover = prefs.getString("moments_profile_cover_path", null)
+            assertNotNull(restoredCover)
+            createdMedia += restoredCover!!
+            assertArrayEquals(coverBytes, MediaFiles.file(context, restoredCover).readBytes())
+            assertEquals("video", prefs.getString("moments_profile_cover_kind", null))
+            val restoredFrame = prefs.getString("moments_profile_cover_frame_path", null)
+            assertNotNull(restoredFrame)
+            createdMedia += restoredFrame!!
+            assertArrayEquals(frameBytes, MediaFiles.file(context, restoredFrame).readBytes())
+            assertTrue(prefs.getBoolean("moments_dynamic_background_enabled", false))
+            val restoredPrefix = "moments_cover_video_transform_$restoredCover"
+            assertEquals(2f, prefs.getFloat("$restoredPrefix.scale", 1f), 0.001f)
+            assertEquals(0.25f, prefs.getFloat("$restoredPrefix.x", 0f), 0.001f)
+            assertEquals(-0.25f, prefs.getFloat("$restoredPrefix.y", 0f), 0.001f)
+
+            // A backup made with no background clears the restored one.
+            wipeCoverPrefs()
+            val emptyArchive = File(workDir, "moments-cover-empty-backup.cangxia")
+            BackupManager.export(context, sourceDb, Uri.fromFile(emptyArchive))
+            prefs.edit().putString("moments_profile_cover_path", restoredCover)
+                .putString("moments_profile_cover_kind", "video")
+                .putString("moments_profile_cover_frame_path", restoredFrame)
+                .putBoolean("moments_dynamic_background_enabled", true)
+                .commit()
+            BackupManager.restore(context, restoredDb, Uri.fromFile(emptyArchive))
+            assertEquals(null, prefs.getString("moments_profile_cover_path", null))
+            assertEquals(null, prefs.getString("moments_profile_cover_frame_path", null))
+            assertFalse(prefs.getBoolean("moments_dynamic_background_enabled", true))
+        } finally {
+            wipeCoverPrefs()
+        }
+    }
 }

@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -280,7 +282,10 @@ fun TableBlockView(
         ) {
             Column(Modifier.fillMaxWidth()) {
                 for (r in 0 until data.rows) {
-                    Row(Modifier.fillMaxWidth()) {
+                    // Jin: 等宽高 — columns share width by weight, and every cell
+                    // in a row stretches to the tallest cell's height so bottoms
+                    // line up in a clean grid instead of staggering like steps.
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
                         var c = 0
                         while (c < data.cols) {
                             val anchor = data.anchorOf(r, c)
@@ -288,12 +293,15 @@ fun TableBlockView(
                             val isAnchorHere = anchor != null && anchor.first == r && anchor.second == c
                             val spanCols = if (isAnchorHere) (cell?.colSpan ?: 1) else 1
                             val fill = tableHexColor(cell?.fillColorHex)
-                            val isSelected = editable && anchor != null &&
+                            // Jin: tapping elsewhere/blank deselects — the frame
+                            // shows only while this table is the active one.
+                            val isSelected = editable && isActive && anchor != null &&
                                 anchor.first + (cell?.rowSpan ?: 1) - 1 >= r1 && anchor.first <= r2 &&
                                 anchor.second + (cell?.colSpan ?: 1) - 1 >= c1 && anchor.second <= c2
                             Box(
                                 Modifier
                                     .weight(spanCols.toFloat())
+                                    .fillMaxHeight()
                                     .heightIn(min = (38f * data.rowHeightScale).dp)
                                     .onSizeChanged { cellSizes[r to c] = it }
                                     .then(if (fill != null) Modifier.background(fill) else Modifier)
@@ -368,7 +376,7 @@ fun TableBlockView(
                 }
             }
         }
-        if (editable && (isActive || inlineTools)) {
+        if (editable && isActive) {
             // Excel-style selection handle: dot on the SELECTED rectangle's
             // bottom-right corner (Jin circled it). Dragging it extends the
             // selection — right = more columns, down = more rows — with live

@@ -109,9 +109,16 @@ object FormatRestore {
                         if (bytes != null && seenImages.add(name)) appendImage(name, bytes)
                     } else if (p.startsWith(EpubCodec.TABLE_PREFIX)) {
                         val encoded = p.removePrefix(EpubCodec.TABLE_PREFIX)
-                        if (NoteTableData.decode(encoded) != null) {
+                        val decoded = NoteTableData.decode(encoded)
+                        if (decoded != null) {
+                            // Jin: imported tables keep their original layout — a normal
+                            // full-width table with following text below, never the
+                            // beside-writing （四周式） layout manual inserts get.
+                            val fullWidth = decoded.copy(
+                                widthFraction = NoteTableData.MAX_WIDTH_FRACTION,
+                            ).encode()
                             val anchor = UUID.randomUUID().toString().replace("-", "").take(12)
-                            pending += PendingAttachment(kind = "table", path = "", extra = "$encoded|anchor=$anchor", position = pending.size)
+                            pending += PendingAttachment(kind = "table", path = "", extra = "$fullWidth|anchor=$anchor", position = pending.size)
                             body.append(InlineMediaAnchors.token("table", anchor)).append('\n')
                         }
                     } else if (p == EpubCodec.DIVIDER) {

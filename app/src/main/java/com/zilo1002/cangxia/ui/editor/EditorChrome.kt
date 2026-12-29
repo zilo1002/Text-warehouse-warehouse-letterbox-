@@ -423,6 +423,14 @@ internal fun EditorToolbar(
                 background = toolbarBackground,
             )
             EditorToolButton(
+                glyph = EditorToolGlyph.TABLE_STYLE,
+                label = tr(R.string.table_style),
+                onClick = { onOpenSheet("tableStyle") },
+                tint = tint,
+                detailTint = detailTint,
+                background = toolbarBackground,
+            )
+            EditorToolButton(
                 glyph = EditorToolGlyph.TAG,
                 label = stringResource(R.string.m2_tool_tag),
                 onClick = onToggleTags,
@@ -564,6 +572,7 @@ private fun SceneEditorToolbar(
                     if (sunset) add(SceneBarTool(SceneToolGlyph.SMILE, stringResource(R.string.m2_tool_emoji), { onOpenSheet("emoji") }))
                     add(SceneBarTool(if (isXmas) SceneToolGlyph.GARLAND else SceneToolGlyph.DIVIDER, tr(R.string.tool_divider), { onOpenSheet("divider") }))
                     add(SceneBarTool(SceneToolGlyph.TABLE, tr(R.string.table_insert), { onOpenSheet("table") }))
+                    add(SceneBarTool(SceneToolGlyph.TABLE_STYLE, tr(R.string.table_style), { onOpenSheet("tableStyle") }))
                     add(SceneBarTool(SceneToolGlyph.TAG, stringResource(R.string.m2_tool_tag), onToggleTags, active = tagsActive))
                     if (isXmas) add(SceneBarTool(SceneToolGlyph.AA, stringResource(R.string.m2_tool_font), { onOpenSheet("font") }))
                     add(SceneBarTool(SceneToolGlyph.PILCROW, tr(R.string.para_title), { onOpenSheet("paragraph") }))

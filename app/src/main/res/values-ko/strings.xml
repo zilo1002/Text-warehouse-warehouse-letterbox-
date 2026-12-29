@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">폴더에 백업했습니다</string>
     <string name="backup_auto">폴더에 자동 백업</string>
     <string name="backup_auto_hint">일주일에 한 번 Cangxia를 열 때 선택한 폴더에 자동 백업합니다. 자동 백업은 최근 5개만 보관합니다.</string>
-    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전, 다운로드한 전체 테마, 프로필 사진과 서명이 하나의 zip 파일로 들어 있습니다.</string>
+    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전, 다운로드한 전체 테마, 프로필 사진, 서명, 모멘트 배경이 하나의 zip 파일로 들어 있습니다.</string>
     <string name="backup_err_attachment">백업의 첨부 파일 정보가 올바르지 않습니다</string>
     <string name="backup_err_attachment_kind">백업에 지원하지 않는 첨부 파일 형식이 있습니다</string>
     <string name="backup_err_duplicate_entry">백업에 중복된 파일 항목이 있습니다</string>
@@ -1607,6 +1607,8 @@
     <string name="table_layer_bottom">맨 뒤로</string>
     <string name="table_delete">표 삭제</string>
     <string name="table_tools">표 도구</string>
+    <string name="table_style">표 스타일</string>
+    <string name="table_style_none">먼저 표를 삽입하세요</string>
     <string name="table_selected_count">%1$d칸 선택됨</string>
     <string name="table_select_hint">칸을 눌러 선택, 길게 눌러 끌면 여러 칸 선택, 두 번 누르면 편집</string>
     <string name="table_cell_hint">셀 텍스트</string>

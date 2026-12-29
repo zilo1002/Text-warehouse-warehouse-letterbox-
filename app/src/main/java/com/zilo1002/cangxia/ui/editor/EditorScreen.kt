@@ -1480,6 +1480,20 @@ fun EditorScreen(
                         if (key == "emoji" || key == "sticker") {
                             keyboard?.hide()
                             panel = key
+                        } else if (key == "tableStyle") {
+                            // 表格样式: same tools panel + selection as the floating
+                            // bar, for the active table, else the last table in the
+                            // note; no table yet -> hint, nothing opens.
+                            val target = attachments.firstOrNull { it.kind == "table" && it.anchorId != null && it.anchorId == activeTableKey }
+                                ?: attachments.lastOrNull { it.kind == "table" && it.anchorId != null }
+                            if (target == null) {
+                                Toast.makeText(context, tr(R.string.table_style_none), Toast.LENGTH_SHORT).show()
+                            } else {
+                                activeTableKey = target.anchorId
+                                focusManager.clearFocus(force = true)
+                                keyboard?.hide()
+                                tableToolsOpen = true
+                            }
                         } else sheet = key
                     },
                     photoPalette = photoColors,
@@ -1497,6 +1511,9 @@ fun EditorScreen(
         },
     ) { padding ->
         val bleedBounds = remember { MediaBleedBounds() }
+        // Floating table bar reserve below the grid (bar ~46dp + 6dp offset):
+        // taps below that are "elsewhere" and deselect the table.
+        val tableBarReservePx = with(LocalDensity.current) { 56.dp.toPx() }
         ProvideMediaBleed(bleedBounds) {
         Column(
             modifier = Modifier
@@ -1514,15 +1531,16 @@ fun EditorScreen(
                     inside = { stickerHit.windowBounds() },
                     onClose = { selectedSticker = null },
                 )
-                // Tapping away from the selected table hides its floating 表格工具 bar.
-                // Bounds stretch below the grid to cover the floating bar itself.
+                // Tapping away from the selected table (blank, other text, another
+                // table) deselects it: frame, handle and floating bar all hide.
+                // Bounds stretch just below the grid to cover the floating bar itself.
                 .closeMediaToolbarOnOutsideTouch(
                     active = activeTableKey != null,
                     inside = {
                         activeTableKey?.let { key ->
                             attachments.firstOrNull { it.anchorId == key }?.mediaKey
                         }?.let { mediaCoordinates[it] }?.windowBoundsOrNull()?.let { b ->
-                            androidx.compose.ui.geometry.Rect(b.left, b.top, b.right, b.bottom + 360f)
+                            androidx.compose.ui.geometry.Rect(b.left, b.top, b.right, b.bottom + tableBarReservePx)
                         }
                     },
                     onClose = { activeTableKey = null; tableToolsOpen = false },

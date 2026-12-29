@@ -1018,8 +1018,13 @@ fun HomeScreen(
                     )
                 }
                 pendingImportPlan = null; restoreSummary = null; restoreUri = null
-                // 2.5.6.7: a restored backup may have brought its avatar + signature; show them now.
-                if (result != null) { signature = signaturePreference.get(); profileAvatarFile = avatarPreference.get() }
+                // 2.5.6.7/2.5.8.3: a restored backup may have brought avatar + signature + moments background; show them now.
+                if (result != null) {
+                    signature = signaturePreference.get(); profileAvatarFile = avatarPreference.get()
+                    momentsCoverPath = momentsCoverPreference.path(); momentsCoverKind = momentsCoverPreference.kind()
+                    momentsCoverFramePath = momentsCoverPreference.framePath()
+                    momentsDynamicBackgroundEnabled = momentsDynamicBackgroundPreference.get()
+                }
                 finishMultiImport(plan, result, failures, 0, false, replaceConflicts)
             }
         }
@@ -1031,8 +1036,11 @@ fun HomeScreen(
             if (uri != null) scope.launch {
                 runCatching { viewModel.restoreBackup(uri, replaceConflicts) }
                     .onSuccess { result ->
-                        // 2.5.6.7: a restored backup may have brought its avatar + signature; show them now.
+                        // 2.5.6.7/2.5.8.3: a restored backup may have brought avatar + signature + moments background; show them now.
                         signature = signaturePreference.get(); profileAvatarFile = avatarPreference.get()
+                        momentsCoverPath = momentsCoverPreference.path(); momentsCoverKind = momentsCoverPreference.kind()
+                        momentsCoverFramePath = momentsCoverPreference.framePath()
+                        momentsDynamicBackgroundEnabled = momentsDynamicBackgroundPreference.get()
                         val message = if (replaceConflicts) tr(R.string.restore_result_replace, result.imported, result.replaced, result.skipped)
                             else tr(R.string.restore_result_skip, result.imported, result.skipped)
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()

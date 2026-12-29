@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">已備份到文件夾</string>
     <string name="backup_auto">自動備份到文件夾</string>
     <string name="backup_auto_hint">每週一次，打開倉匣時自動備份到你選的文件夾，只保留最近 5 份自動備份。</string>
-    <string name="backup_contents_hint">備份包含全部記錄、附件、歷史版本、已下載的全局主題，以及你的頭像和署名，儲存為一個 zip 檔案。</string>
+    <string name="backup_contents_hint">備份包含全部記錄、附件、歷史版本、已下載的全局主題，以及你的頭像、署名和朋友圈背景，儲存為一個 zip 檔案。</string>
     <string name="backup_err_attachment">備份中的附件信息無效</string>
     <string name="backup_err_attachment_kind">備份中含不支持的附件類型</string>
     <string name="backup_err_duplicate_entry">備份中有重複文件條目</string>
@@ -1607,6 +1607,8 @@
     <string name="table_layer_bottom">置於底層</string>
     <string name="table_delete">刪除表格</string>
     <string name="table_tools">表格工具</string>
+    <string name="table_style">表格樣式</string>
+    <string name="table_style_none">先插入表格</string>
     <string name="table_selected_count">已選 %1$d 格</string>
     <string name="table_select_hint">點選儲存格，長按拖動可多選，雙擊編輯文字</string>
     <string name="table_cell_hint">儲存格文字</string>
