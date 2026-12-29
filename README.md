@@ -63,27 +63,12 @@
 
 ## 🔒 隐私与权限
 
-- **申请的权限（源码 `AndroidManifest.xml`）：**
-  - `RECORD_AUDIO`：录音。
-  - `FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PROJECTION`：录制系统播放的声音时运行前台服务。
-  - `REQUEST_INSTALL_PACKAGES`：安装下载好的更新包。
-  - `INTERNET`：检查更新、下载更新包和中文字体。
-  - `POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`（Android 12 及以下）/ `USE_EXACT_ALARM`、`RECEIVE_BOOT_COMPLETED`：倒数纪念日按时提醒，重启后重新设定。
-  - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`：倒数纪念日里点按钮时请求不受电池优化限制，让提醒在应用关闭后也能响（2.3.1）。
-  - `READ_CALENDAR`、`WRITE_CALENDAR`：只在倒数纪念日打开「同步日历」时申请，把事件写入系统日历（系统日历应用可能会把它同步到你的日历账户）。
-  - 构建后合并清单中由依赖库自动加入的权限尚未逐项核对。
-- **数据处理：** 信件文字、媒体和设置只保存在本机，App 不上传用户内容；联网仅用于下表列出的更新与字体下载。
-- **数据收集：** 代码中未接入统计、崩溃分析或广告 SDK，不注册账号。
-- **本地存储：** 信件、草稿、历史版本存在 Room（SQLite）数据库；录音、照片、视频、手绘、导入字体、下载的中文字体存在应用私有目录；设置存在 SharedPreferences。数据库和媒体没有额外加密（依靠 Android 应用沙箱和设备存储加密），备份 zip 也没有加密，请妥善保管。
-- **数据清除：** 在 App 内删除信件（回收站可永久删除），或在系统设置里清除仓匣的数据 / 卸载 App。
-- **隐私政策：** [PRIVACY.md](PRIVACY.md)（English：[PRIVACY.en.md](PRIVACY.en.md)）；服务条款见 [TERMS.md](TERMS.md)。
-
-**第三方服务与数据流向：**
-
-| 服务 / 类型 | 用途 | 请求或传输的数据 | 隐私政策 / 说明 |
-|------|------|------|------|
-| Gitee API 与发行版下载（托管） | 检查更新、下载 APK 和中文字体 | 不传用户内容；请求会带 IP、User-Agent 等请求元数据 | 见 Gitee 官网隐私声明 |
-| GitHub API 与 Releases 下载（托管） | 同上（非中国大陆地区优先，或 Gitee 不可用时回落） | 不传用户内容；请求会带 IP、User-Agent 等请求元数据 | [GitHub 隐私声明](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) |
+- **你的东西只在你的手机里：** 信件、照片、录音、视频和设置都保存在本机，不上传、不注册账号，也没有统计和广告。断网也能正常写信、看信。
+- **联网只在你用的时候：** 检查更新、下载新版和中文字体时才会联网，不传你的信件内容。
+- **你能自己上锁：** 可以开日记锁（用设备屏幕锁解锁，开启后禁止截屏），每篇笔记还能单独设图案密码。
+- **备份在你手里：** 备份文件保存在你选的文件夹，恢复也由你选文件；备份没有加密，请自己妥善保管。
+- **想删就删：** 信件删了先进回收站，30 天后自动清掉，也可以马上永久删除；卸载 App 或在系统设置里清除数据，本地内容一并没了。
+- 隐私政策：[PRIVACY.md](PRIVACY.md)（English：[PRIVACY.en.md](PRIVACY.en.md)）；服务条款见 [TERMS.md](TERMS.md)。
 
 ## ⌨️ 手势
 
