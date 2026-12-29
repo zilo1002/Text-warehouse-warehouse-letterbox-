@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.5.7.10-blue)
+![Version](https://img.shields.io/badge/Version-2.5.8.0-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -105,7 +105,7 @@
 
 ## 📜 版本历史
 
-### [2.5.7.10] — 2026-12-29
+### [2.5.8.0] — 2026-12-29
 
 - 表格：点格真选中、选表格不弹键盘（编辑单元格才弹）、工具栏粘在表格框正下方随表格缩放、三角放大；右下角圆点拖动自由改宽高；表格旁可正常写字；插入行列自定义格子单击弹数字键盘，最小 1。
 
