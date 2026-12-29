@@ -255,10 +255,11 @@ internal fun EditorTopBar(
 
 /** Editor bottom toolbar. Each tool opens its sheet through [onOpenSheet] with the sheet key. */
 /**
- * No bottom padding of its own: the editor Scaffold declares
- * contentWindowInsets = systemBars ∪ ime (EditorScreen), the single insets
- * source that keeps this toolbar on the keyboard top. The editor route is not
- * wrapped in SystemBarsFrame; padding here again would double-count.
+ * No bottom padding of its own: the editor Scaffold's bottomBar container
+ * consumes navigationBars ∪ ime (EditorScreen), the single insets source that
+ * keeps this toolbar on the keyboard top. Scaffold contentWindowInsets alone
+ * only pads content and never moves the bottomBar (2.5.7.8 device check:
+ * toolbar stayed at the very bottom). Padding here again would double-count.
  */
 @Composable
 private fun Modifier.toolbarBottomPadding(): Modifier = this

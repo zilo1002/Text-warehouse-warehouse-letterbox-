@@ -136,6 +136,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1399,11 +1401,12 @@ fun EditorScreen(
         FullPhotoBackdrop(photoBackdrop, photoColors?.scrim ?: Color.Transparent, envelopeCropX, envelopeCropY, fallback = pageBackground)
     }
     Scaffold(
-        // Single insets source for the editor: system bars + IME, so the bottom
-        // toolbar tracks the keyboard top frame by frame and falls back to the
-        // navigation bar when it closes. The editor route is NOT wrapped in
-        // SystemBarsFrame, so nothing else consumes the IME inset here.
-        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.ime),
+        // Content insets stay system-bars only: Scaffold's contentWindowInsets
+        // pads the content, it does NOT move the bottomBar. The bottomBar itself
+        // consumes navigationBars ∪ ime below, so the toolbar tracks the
+        // keyboard top frame by frame and falls back to the navigation bar.
+        // The editor route is NOT wrapped in SystemBarsFrame.
+        contentWindowInsets = WindowInsets.systemBars,
         containerColor = if (hasPhoto) Color.Transparent else pageBackground,
         topBar = {
             // 2.5.5.8 夜雪松金编辑页顶栏按设计稿落深松绿带、奶油字（返回 / 居中写信 / 保存）。
@@ -1438,7 +1441,11 @@ fun EditorScreen(
             )
         },
         bottomBar = {
-            Column {
+            Column(
+                Modifier.windowInsetsPadding(
+                    WindowInsets.navigationBars.union(WindowInsets.ime),
+                ),
+            ) {
             if (catFollow) {
                 // 2.4.9.6: the sheet's wobbly rule above the toolbar.
                 Box(Modifier.fillMaxWidth().height(12.dp).drawBehind {
