@@ -1152,7 +1152,7 @@ fun PreviewScreen(
                                             // full-width below it. Sub-segments keep body offsets, and
                                             // search matches split/shift with the chunks.
                                             val segText = nextSegment.text.orEmpty()
-                                            val wrapKey = com.zilo1002.cangxia.data.MediaWrapLayout.besideMeasureKey(segment.anchorId ?: "seg$segIndex", mediaLayout)
+                                            val wrapKey = segment.anchorId ?: "seg$segIndex"
                                             val measuredH = wrapMediaHeights[wrapKey] ?: 0
                                             val rowW = wrapRowWidths[wrapKey] ?: 0
                                             val besideCap = if (measuredH > 0 && rowW > 0) {
@@ -1212,9 +1212,9 @@ fun PreviewScreen(
                                         // Blank following text keeps the full-width table.
                                         effKind == "table" && nextSegment != null && nextSegment.text.orEmpty().any { it != '\n' } -> {
                                             val segText = nextSegment.text.orEmpty()
+                                            val tableKey = segment.anchorId ?: "seg$segIndex"
                                             val tableWfEarly = com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))
                                                 ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
-                                            val tableKey = (segment.anchorId ?: "seg$segIndex") + "|tw" + (tableWfEarly * 100).toInt()
                                             val measuredTableH = wrapMediaHeights[tableKey] ?: 0
                                             val tableRowW = wrapRowWidths[tableKey] ?: 0
                                             val tableCap = if (measuredTableH > 0 && tableRowW > 0) {
