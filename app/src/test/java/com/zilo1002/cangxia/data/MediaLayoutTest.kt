@@ -186,4 +186,22 @@ class MediaLayoutTest {
         // Huge media clamps.
         assertEquals(180, MediaWrapLayout.besideCapFor(5000, 50f, 400, 20f))
     }
+
+    @Test
+    fun frozenBesideSplitOnlyMovesByEditDelta() {
+        val f = MediaWrapLayout::adjustFrozenSplit
+        // Typing at end of beside chunk (split 40, len 100 -> 101, cursor 41): split grows, below unchanged.
+        assertEquals(41, f(40, 100, 101, 41))
+        // Typing inside beside chunk.
+        assertEquals(41, f(40, 100, 101, 10))
+        // Typing in below chunk: split unchanged.
+        assertEquals(40, f(40, 100, 101, 80))
+        // Deleting last beside char / first below char.
+        assertEquals(39, f(40, 100, 99, 39))
+        assertEquals(40, f(40, 100, 99, 40))
+        // No edit (cursor move / cap change): split unchanged.
+        assertEquals(40, f(40, 100, 100, 41))
+        // Clamped to text.
+        assertEquals(5, f(40, 100, 5, 5))
+    }
 }

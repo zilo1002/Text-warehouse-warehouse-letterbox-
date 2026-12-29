@@ -145,6 +145,21 @@ object MediaWrapLayout {
         return start + split.coerceIn(1, body.length - 1)
     }
 
+    /**
+     * Frozen beside split while editing the paired segment: typing/deleting in
+     * the beside chunk moves the split by exactly the edit delta (below chunk
+     * unchanged, cursor stays in the beside field); edits in the below chunk
+     * leave the split alone. Recomputing wrapSplitOffset per keystroke moved
+     * the boundary to the last punctuation near the cap, shoving typed text
+     * into the below field and making page/keyboard jump (Jin: 键盘狂跳).
+     */
+    fun adjustFrozenSplit(frozenSplit: Int, oldLength: Int, newLength: Int, cursorRelative: Int): Int {
+        val delta = newLength - oldLength
+        val adjusted = if (delta != 0 && cursorRelative in 1..(frozenSplit + delta) &&
+            cursorRelative - delta <= frozenSplit) frozenSplit + delta else frozenSplit
+        return adjusted.coerceIn(0, newLength)
+    }
+
     fun pairing(layout: MediaLayout): Pairing = when {
         layout.wrap == MediaWrap.BEHIND -> Pairing.BEHIND
         besideFraction(layout) != null -> Pairing.BESIDE
