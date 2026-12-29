@@ -697,6 +697,9 @@ fun PreviewScreen(
     val paperLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm(readerPaper, paraSpec.lineHeightAll)
     val readerFontSp = current?.fontSizeSp ?: 18f
     val readerDensity = androidx.compose.ui.platform.LocalDensity.current
+    // Measured wrap media/table heights + row widths (px): beside chunk fits media height.
+    val wrapMediaHeights = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    val wrapRowWidths = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     // 2.2.6 版面适配纸: the rules follow the laid-out lines (whole-pixel rows, the letter's line colour / thickness).
     // 2.4.9.7 方案 A: 默认纸在纸笺极简下同样落细横线信纸（lined 行距 + 线色 #E6DFD2）。
     val paperMinimalReaderLineEm = com.zilo1002.cangxia.data.PaperWriting.lineHeightEm("lined", paraSpec.lineHeightAll)
@@ -1149,7 +1152,20 @@ fun PreviewScreen(
                                             // full-width below it. Sub-segments keep body offsets, and
                                             // search matches split/shift with the chunks.
                                             val segText = nextSegment.text.orEmpty()
-                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText)
+                                            val wrapKey = segment.anchorId ?: "seg$segIndex"
+                                            val measuredH = wrapMediaHeights[wrapKey] ?: 0
+                                            val rowW = wrapRowWidths[wrapKey] ?: 0
+                                            val besideCap = if (measuredH > 0 && rowW > 0) {
+                                                val colW = (rowW * (1f - frac)).toInt() -
+                                                    with(readerDensity) { (com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout) + 32).dp.toPx() }.toInt()
+                                                com.zilo1002.cangxia.data.MediaWrapLayout.besideCapFor(
+                                                    measuredH,
+                                                    with(readerDensity) { (fontSizeSp * paperLineEm).sp.toPx() },
+                                                    colW,
+                                                    with(readerDensity) { fontSizeSp.sp.toPx() },
+                                                )
+                                            } else 36
+                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText, besideCap)
                                             val besideSeg = nextSegment.copy(
                                                 text = segText.take(splitAt),
                                                 endExclusive = nextSegment.start + splitAt,
@@ -1169,15 +1185,15 @@ fun PreviewScreen(
                                             // cleanly instead of reusing the old layout (overlap/blank).
                                             androidx.compose.runtime.key("wrap-" + segment.anchorId + "-" + mediaLayout.wrap.key + "-" + mediaLayout.align.key + "-" + mediaLayout.widthPercent) {
                                             Column(Modifier.fillMaxWidth()) {
-                                                Row(Modifier.fillMaxWidth()) {
+                                                Row(Modifier.fillMaxWidth().onSizeChanged { if (kotlin.math.abs((wrapRowWidths[wrapKey] ?: 0) - it.width) > 2) wrapRowWidths[wrapKey] = it.width }) {
                                                     if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(mediaLayout)) {
                                                         Box(Modifier.weight((1f - frac).coerceAtLeast(.1f))) {
                                                             paraSegment(besideSeg, besideMatches, nextBase)
                                                         }
                                                         Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
-                                                        Box(Modifier.weight(frac)) { besideMedia() }
+                                                        Box(Modifier.weight(frac).onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[wrapKey] ?: 0) - it.height) > 2) wrapMediaHeights[wrapKey] = it.height }) { besideMedia() }
                                                     } else {
-                                                        Box(Modifier.weight(frac)) { besideMedia() }
+                                                        Box(Modifier.weight(frac).onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[wrapKey] ?: 0) - it.height) > 2) wrapMediaHeights[wrapKey] = it.height }) { besideMedia() }
                                                         Spacer(modifier = Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(mediaLayout).dp))
                                                         Box(Modifier.weight((1f - frac).coerceAtLeast(.1f))) {
                                                             paraSegment(besideSeg, besideMatches, nextBase)
@@ -1196,7 +1212,22 @@ fun PreviewScreen(
                                         // Blank following text keeps the full-width table.
                                         effKind == "table" && nextSegment != null && nextSegment.text.orEmpty().any { it != '\n' } -> {
                                             val segText = nextSegment.text.orEmpty()
-                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText, 42)
+                                            val tableKey = segment.anchorId ?: "seg$segIndex"
+                                            val tableWfEarly = com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))
+                                                ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                            val measuredTableH = wrapMediaHeights[tableKey] ?: 0
+                                            val tableRowW = wrapRowWidths[tableKey] ?: 0
+                                            val tableCap = if (measuredTableH > 0 && tableRowW > 0) {
+                                                val colW = (tableRowW * (1f - tableWfEarly)).toInt() -
+                                                    with(readerDensity) { 44.dp.toPx() }.toInt()
+                                                com.zilo1002.cangxia.data.MediaWrapLayout.besideCapFor(
+                                                    measuredTableH,
+                                                    with(readerDensity) { (fontSizeSp * paperLineEm).sp.toPx() },
+                                                    colW,
+                                                    with(readerDensity) { fontSizeSp.sp.toPx() },
+                                                )
+                                            } else 28
+                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText, tableCap)
                                             val besideSeg = nextSegment.copy(
                                                 text = segText.take(splitAt),
                                                 endExclusive = nextSegment.start + splitAt,
@@ -1223,8 +1254,8 @@ fun PreviewScreen(
                                                     }
                                                     paraSegment(nextSegment, nextMatches, nextBase)
                                                 } else {
-                                                    Row(Modifier.fillMaxWidth()) {
-                                                        Box(Modifier.weight(tableWf)) {
+                                                    Row(Modifier.fillMaxWidth().onSizeChanged { if (kotlin.math.abs((wrapRowWidths[tableKey] ?: 0) - it.width) > 2) wrapRowWidths[tableKey] = it.width }) {
+                                                        Box(Modifier.weight(tableWf).onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[tableKey] ?: 0) - it.height) > 2) wrapMediaHeights[tableKey] = it.height }) {
                                                             tableData?.let { table ->
                                                                 com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
                                                             }

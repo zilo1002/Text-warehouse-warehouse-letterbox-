@@ -79,16 +79,29 @@ object MediaWrapLayout {
      * [0, offset) sits beside it, [offset, length) continues full-width below it — with
      * the previous segment above, that is text on all sides （四周）, not just beside
      * （两周）. [besideCap] bounds the beside chunk to roughly what fits beside the
-     * media/table: the beside column is only ~35-45% wide, so the old ~120-char chunk
-     * ran twenty-plus lines down the narrow column, far below the picture/table, and
-     * the full-width remainder only started off-screen (Jin: 它的下面为什么不写字）.
-     * Pictures pass ~64, tables (shorter than a picture) ~42. The split prefers a
+     * media/table: the beside column is only ~35-45% wide, so a fixed large chunk
+     * ran far below the picture/table leaving a blank gap under it (Jin: 还是有空）.
+     * Callers pass besideCapFor(measured media height); fallbacks are 36 / 28. The split prefers a
      * paragraph boundary, then a sentence/clause break near the cap, then a hard cut.
      * Returns text.length when the whole segment fits beside with nothing below.
      * The two chunks partition the segment exactly, so editor fields can splice each
      * chunk back into the body at its own offset.
      */
-    fun wrapSplitOffset(text: String, besideCap: Int = 64): Int {
+    /**
+     * Beside-chunk cap that actually fits beside a media/table of [mediaHeightPx]:
+     * whole lines that fit in the media height × full-width chars per line in the
+     * beside column. Quantized to whole lines so the split point does not oscillate
+     * while typing (media height is independent of the beside text). Latin text is
+     * narrower than full-width, so this errs on the short side — remainder below.
+     */
+    fun besideCapFor(mediaHeightPx: Int, lineHeightPx: Float, columnWidthPx: Int, fontSizePx: Float): Int {
+        if (mediaHeightPx <= 0 || lineHeightPx <= 0f || columnWidthPx <= 0 || fontSizePx <= 0f) return 36
+        val lines = (mediaHeightPx / lineHeightPx).toInt().coerceAtLeast(1)
+        val charsPerLine = (columnWidthPx / fontSizePx).toInt().coerceAtLeast(3)
+        return (lines * charsPerLine).coerceIn(12, 180)
+    }
+
+    fun wrapSplitOffset(text: String, besideCap: Int = 36): Int {
         val start = text.indexOfFirst { it != '\n' }
         if (start < 0) return text.length
         val body = text.substring(start)
@@ -102,7 +115,7 @@ object MediaWrapLayout {
             val paraEnd = if (nl < 0) body.length else nl
             val paraLen = paraEnd - end
             if (paraLen > besideCap) break // long paragraph: split inside it below
-            if (acc > 0 && acc + paraLen > besideCap + besideCap / 4) break
+            if (acc > 0 && acc + paraLen > besideCap) break
             acc += paraLen
             end = if (nl < 0) body.length else nl + 1
             if (acc >= besideCap * 3 / 4 || nl < 0) break
@@ -111,7 +124,7 @@ object MediaWrapLayout {
         // One long paragraph: split after the last sentence break near the cap,
         // else the last clause break / space, else hard at the cap.
         val lo = maxOf(1, besideCap - besideCap / 3)
-        val hi = minOf(body.length - 1, besideCap + besideCap / 4)
+        val hi = minOf(body.length - 1, besideCap)
         var split = -1
         for (i in lo..hi) {
             if (body[i] in "。！？；.!?;") split = i + 1

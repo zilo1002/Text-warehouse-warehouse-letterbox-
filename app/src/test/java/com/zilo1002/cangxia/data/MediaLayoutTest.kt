@@ -154,24 +154,36 @@ class MediaLayoutTest {
         val many = (1..20).joinToString("\n") { "第${it}行短句。" }
         val manySplit = MediaWrapLayout.wrapSplitOffset(many)
         assertTrue(manySplit in 1 until many.length)
-        assertTrue(manySplit <= 64 + 16 + 10)
+        assertTrue(manySplit <= 36 + 10)
         assertEquals(many, many.take(manySplit) + many.drop(manySplit))
         // One long paragraph splits after a sentence break near the cap.
         val long = "句".repeat(90) + "。" + "后".repeat(120)
         assertEquals(91, MediaWrapLayout.wrapSplitOffset(long, 100))
         // No sentence break: hard split at the cap, still partitions exactly.
         val plain = "字".repeat(300)
-        assertEquals(64, MediaWrapLayout.wrapSplitOffset(plain))
+        assertEquals(36, MediaWrapLayout.wrapSplitOffset(plain))
         // Jin's case: one long paragraph with only commas — beside stays bounded and
         // the remainder flows full-width below instead of running down the narrow column.
         val commaOnly = ("隐私设置里关闭正在使用，这样就可以预防一些偷穿搭的人了，" ).repeat(8)
         val commaSplit = MediaWrapLayout.wrapSplitOffset(commaOnly)
-        assertTrue(commaSplit in 40..80)
+        assertTrue(commaSplit in 24..36)
         assertTrue(commaOnly.drop(commaSplit).isNotEmpty())
         assertEquals(commaOnly, commaOnly.take(commaSplit) + commaOnly.drop(commaSplit))
         // Table cap is smaller: beside chunk fits beside a short grid.
-        val tableSplit = MediaWrapLayout.wrapSplitOffset(commaOnly, 42)
-        assertTrue(tableSplit in 20..55)
+        val tableSplit = MediaWrapLayout.wrapSplitOffset(commaOnly, 28)
+        assertTrue(tableSplit in 18..28)
         assertTrue(commaOnly.drop(tableSplit).isNotEmpty())
+    }
+
+    @Test
+    fun besideCapFitsMeasuredMediaHeight() {
+        // 300px media, 50px lines = 6 lines; 180px column, 20px font = 9 chars/line.
+        assertEquals(54, MediaWrapLayout.besideCapFor(300, 50f, 180, 20f))
+        // Short media: 2 lines only, beside chunk stays short, rest below.
+        assertEquals(18, MediaWrapLayout.besideCapFor(120, 50f, 180, 20f))
+        // Unmeasured: small fallback, never the old overshoot.
+        assertEquals(36, MediaWrapLayout.besideCapFor(0, 50f, 180, 20f))
+        // Huge media clamps.
+        assertEquals(180, MediaWrapLayout.besideCapFor(5000, 50f, 400, 20f))
     }
 }

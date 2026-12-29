@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.5.8.3-blue)
+![Version](https://img.shields.io/badge/Version-2.5.8.4-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -104,6 +104,10 @@
 - **字体：** 内置与云端字体均为 SIL OFL 1.1 或 Apache 2.0，清单与许可说明见 [FONTS.md](FONTS.md)
 
 ## 📜 版本历史
+
+### [2.5.8.4] — 2026-12-29
+
+- 四周式/紧密式/表格旁写按媒体实际高度算旁文字数，图片表格下面不再留空。
 
 ### [2.5.8.3] — 2026-12-29
 

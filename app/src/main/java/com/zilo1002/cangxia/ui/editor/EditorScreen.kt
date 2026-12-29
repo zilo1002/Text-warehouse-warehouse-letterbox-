@@ -302,6 +302,10 @@ fun EditorScreen(
     // 1.6.7: which inserted picture / video shows the floating toolbar, and where each one is on screen.
     var selectedMedia by remember { mutableStateOf<String?>(null) }
     val mediaCoordinates = remember { mutableMapOf<String, androidx.compose.ui.layout.LayoutCoordinates>() }
+    // Measured wrap media/table heights + row widths (px) so the beside chunk fits
+    // the media height instead of running below it leaving a blank gap.
+    val wrapMediaHeights = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    val wrapRowWidths = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
     var sheet by remember { mutableStateOf<String?>(null) }
     // 1.8.9 贴纸层: stickers floating over the letter (emoji dragged out of 表情, pictures from 贴纸).
     var stickers by remember { mutableStateOf<List<PlacedSticker>>(emptyList()) }
@@ -1952,7 +1956,21 @@ fun EditorScreen(
                                 // 四周式/紧密式： first chunk beside the picture, the rest full-width
                                 // below it (previous segment already sits above) — text all around.
                                 val paired = pairedText!!
-                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty())
+                                val wrapKey = inlineItem.anchorId ?: "seg$segmentIndex"
+                                val wrapDensity = LocalDensity.current
+                                val measuredH = wrapMediaHeights[wrapKey] ?: 0
+                                val rowW = wrapRowWidths[wrapKey] ?: 0
+                                val besideCap = if (measuredH > 0 && rowW > 0) {
+                                    val colW = (rowW * (1f - frac)).toInt() -
+                                        with(wrapDensity) { (com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout) + 32).dp.toPx() }.toInt()
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.besideCapFor(
+                                        measuredH,
+                                        with(wrapDensity) { (fontSizeSp * paperLineEm).sp.toPx() },
+                                        colW,
+                                        with(wrapDensity) { fontSizeSp.sp.toPx() },
+                                    )
+                                } else 36
+                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty(), besideCap)
                                 val besideChunk = paired.text.orEmpty().take(splitAt)
                                 val belowChunk = paired.text.orEmpty().drop(splitAt)
                                 // Key by anchor + wrap mode + size: switching 环绕方式 must rebuild
@@ -1961,15 +1979,15 @@ fun EditorScreen(
                                 // then overlapped/garbled text) until it settled.
                                 androidx.compose.runtime.key("wrap-" + (inlineItem.anchorId ?: segmentIndex) + "-" + inlineItem.layout.wrap.key + "-" + inlineItem.layout.align.key + "-" + inlineItem.layout.widthPercent) {
                                 Column(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
-                                    Row(Modifier.fillMaxWidth()) {
+                                    Row(Modifier.fillMaxWidth().onSizeChanged { if (kotlin.math.abs((wrapRowWidths[wrapKey] ?: 0) - it.width) > 2) wrapRowWidths[wrapKey] = it.width }) {
                                         if (com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)) {
                                             Box(Modifier.weight((1f - frac).coerceAtLeast(0.1f))) {
                                                 SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside-" + inlineItem.layout.wrap.key)
                                             }
                                             Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
-                                            Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                            Box(Modifier.weight(frac).onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[wrapKey] ?: 0) - it.height) > 2) wrapMediaHeights[wrapKey] = it.height }) { SegmentMedia(inlineItem, fillWidth = true) }
                                         } else {
-                                            Box(Modifier.weight(frac)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                            Box(Modifier.weight(frac).onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[wrapKey] ?: 0) - it.height) > 2) wrapMediaHeights[wrapKey] = it.height }) { SegmentMedia(inlineItem, fillWidth = true) }
                                             Spacer(Modifier.width(com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp))
                                             Box(Modifier.weight((1f - frac).coerceAtLeast(0.1f))) {
                                                 SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-beside-" + inlineItem.layout.wrap.key)
@@ -1983,7 +2001,23 @@ fun EditorScreen(
                                 }
                             } else if (tableBeside) {
                                 val paired = pairedText!!
-                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty(), 42)
+                                val tableKey = inlineItem!!.anchorId ?: "seg$segmentIndex"
+                                val tableDensity = LocalDensity.current
+                                val tableWfEarly = com.zilo1002.cangxia.data.NoteTableData.decode(inlineItem.extra)
+                                    ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                val measuredTableH = wrapMediaHeights[tableKey] ?: 0
+                                val tableRowW = wrapRowWidths[tableKey] ?: 0
+                                val tableCap = if (measuredTableH > 0 && tableRowW > 0) {
+                                    val colW = (tableRowW * (1f - tableWfEarly)).toInt() -
+                                        with(tableDensity) { 44.dp.toPx() }.toInt()
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.besideCapFor(
+                                        measuredTableH,
+                                        with(tableDensity) { (fontSizeSp * paperLineEm).sp.toPx() },
+                                        colW,
+                                        with(tableDensity) { fontSizeSp.sp.toPx() },
+                                    )
+                                } else 28
+                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty(), tableCap)
                                 val besideChunk = paired.text.orEmpty().take(splitAt)
                                 val belowChunk = paired.text.orEmpty().drop(splitAt)
                                 // Corner-drag width fraction: text column takes the rest;
@@ -1996,8 +2030,8 @@ fun EditorScreen(
                                         SegmentMedia(inlineItem, fillWidth = true)
                                         SegmentTextField(segmentIndex + 1, paired)
                                     } else {
-                                        Row(Modifier.fillMaxWidth()) {
-                                            Box(Modifier.weight(tableWf)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                        Row(Modifier.fillMaxWidth().onSizeChanged { if (kotlin.math.abs((wrapRowWidths[tableKey] ?: 0) - it.width) > 2) wrapRowWidths[tableKey] = it.width }) {
+                                            Box(Modifier.weight(tableWf).onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[tableKey] ?: 0) - it.height) > 2) wrapMediaHeights[tableKey] = it.height }) { SegmentMedia(inlineItem, fillWidth = true) }
                                             Spacer(Modifier.width(12.dp))
                                             Box(Modifier.weight(1f - tableWf)) {
                                                 SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-table-beside")
