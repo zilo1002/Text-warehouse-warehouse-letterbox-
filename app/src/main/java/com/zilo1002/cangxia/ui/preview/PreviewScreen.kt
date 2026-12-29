@@ -1196,7 +1196,7 @@ fun PreviewScreen(
                                         // Blank following text keeps the full-width table.
                                         effKind == "table" && nextSegment != null && nextSegment.text.orEmpty().any { it != '\n' } -> {
                                             val segText = nextSegment.text.orEmpty()
-                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText)
+                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText, 42)
                                             val besideSeg = nextSegment.copy(
                                                 text = segText.take(splitAt),
                                                 endExclusive = nextSegment.start + splitAt,

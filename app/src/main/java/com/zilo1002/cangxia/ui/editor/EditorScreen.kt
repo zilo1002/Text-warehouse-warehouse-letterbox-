@@ -1965,7 +1965,7 @@ fun EditorScreen(
                                 }
                             } else if (tableBeside) {
                                 val paired = pairedText!!
-                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty())
+                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty(), 42)
                                 val besideChunk = paired.text.orEmpty().take(splitAt)
                                 val belowChunk = paired.text.orEmpty().drop(splitAt)
                                 // Corner-drag width fraction: text column takes the rest;

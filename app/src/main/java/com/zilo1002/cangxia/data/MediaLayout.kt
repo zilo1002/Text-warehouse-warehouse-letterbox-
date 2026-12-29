@@ -75,42 +75,61 @@ object MediaWrapLayout {
     }
 
     /**
-     * Where the text segment after a SQUARE/TIGHT picture splits: [0, offset) sits beside
-     * the picture, [offset, length) continues full-width below it — with the previous
-     * segment above, that is text on all sides （四周）, not just beside （两周）. The split
-     * lands on a paragraph boundary (accumulating short paragraphs up to a readable block),
-     * or after a sentence break inside one long paragraph. Returns text.length when the
-     * whole segment is short enough to sit beside the picture with nothing below.
-     * The two chunks partition the segment exactly, so editor fields can splice each chunk
-     * back into the body at its own offset.
+     * Where the text segment after a SQUARE/TIGHT picture (or a table) splits:
+     * [0, offset) sits beside it, [offset, length) continues full-width below it — with
+     * the previous segment above, that is text on all sides （四周）, not just beside
+     * （两周）. [besideCap] bounds the beside chunk to roughly what fits beside the
+     * media/table: the beside column is only ~35-45% wide, so the old ~120-char chunk
+     * ran twenty-plus lines down the narrow column, far below the picture/table, and
+     * the full-width remainder only started off-screen (Jin: 它的下面为什么不写字）.
+     * Pictures pass ~64, tables (shorter than a picture) ~42. The split prefers a
+     * paragraph boundary, then a sentence/clause break near the cap, then a hard cut.
+     * Returns text.length when the whole segment fits beside with nothing below.
+     * The two chunks partition the segment exactly, so editor fields can splice each
+     * chunk back into the body at its own offset.
      */
-    fun wrapSplitOffset(text: String): Int {
+    fun wrapSplitOffset(text: String, besideCap: Int = 64): Int {
         val start = text.indexOfFirst { it != '\n' }
         if (start < 0) return text.length
         val body = text.substring(start)
-        if (body.length <= 110) return text.length
+        if (body.length <= besideCap) return text.length
+        // Whole short paragraphs first: accumulate until the beside block is filled
+        // enough, without letting one more paragraph overshoot the cap by much.
         var end = 0
         var acc = 0
         while (end < body.length) {
             val nl = body.indexOf('\n', end)
             val paraEnd = if (nl < 0) body.length else nl
             val paraLen = paraEnd - end
-            if (acc > 0 && acc + paraLen > 240) break
+            if (paraLen > besideCap) break // long paragraph: split inside it below
+            if (acc > 0 && acc + paraLen > besideCap + besideCap / 4) break
             acc += paraLen
             end = if (nl < 0) body.length else nl + 1
-            if (acc >= 70 || nl < 0) break
+            if (acc >= besideCap * 3 / 4 || nl < 0) break
         }
-        if (end in 1 until body.length && acc in 30..240) return start + end
-        // One long paragraph: split after the last sentence break in the 80..150 window.
-        val windowEnd = minOf(150, body.length - 1)
+        if (end in 1 until body.length && acc > 0) return start + end
+        // One long paragraph: split after the last sentence break near the cap,
+        // else the last clause break / space, else hard at the cap.
+        val lo = maxOf(1, besideCap - besideCap / 3)
+        val hi = minOf(body.length - 1, besideCap + besideCap / 4)
         var split = -1
-        for (i in 80..windowEnd) {
+        for (i in lo..hi) {
             if (body[i] in "。！？；.!?;") split = i + 1
         }
-        if (split < 0) split = 120
-        // Never split a surrogate pair.
+        if (split < 0) {
+            for (i in lo..hi) {
+                if (body[i] in "，、：,:") split = i + 1
+            }
+        }
+        if (split < 0) {
+            for (i in lo..hi) {
+                if (body[i] == ' ' || body[i] == '　') split = i + 1
+            }
+        }
+        if (split < 0) split = besideCap
+        // Never split a surrogate pair, and never leave the below chunk empty.
         if (split in 1 until body.length && body[split].isLowSurrogate()) split++
-        return start + split
+        return start + split.coerceIn(1, body.length - 1)
     }
 
     fun pairing(layout: MediaLayout): Pairing = when {

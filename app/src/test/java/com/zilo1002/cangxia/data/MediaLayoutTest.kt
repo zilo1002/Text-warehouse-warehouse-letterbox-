@@ -147,20 +147,31 @@ class MediaLayoutTest {
         val para1 = "第一段" + "字".repeat(80)
         val para2 = "第二段" + "字".repeat(80)
         val text = "\n" + para1 + "\n" + para2
-        val split = MediaWrapLayout.wrapSplitOffset(text)
+        val split = MediaWrapLayout.wrapSplitOffset(text, 100)
         assertEquals("\n" + para1 + "\n", text.take(split))
         assertEquals(para2, text.drop(split))
-        // Short paragraphs accumulate until the beside block is readable.
+        // Short paragraphs accumulate until the beside block is readable, but bounded.
         val many = (1..20).joinToString("\n") { "第${it}行短句。" }
         val manySplit = MediaWrapLayout.wrapSplitOffset(many)
         assertTrue(manySplit in 1 until many.length)
+        assertTrue(manySplit <= 64 + 16 + 10)
         assertEquals(many, many.take(manySplit) + many.drop(manySplit))
-        // One long paragraph splits after a sentence break in the window.
+        // One long paragraph splits after a sentence break near the cap.
         val long = "句".repeat(90) + "。" + "后".repeat(120)
-        assertEquals(91, MediaWrapLayout.wrapSplitOffset(long))
-        // No sentence break: hard split, still partitions exactly.
+        assertEquals(91, MediaWrapLayout.wrapSplitOffset(long, 100))
+        // No sentence break: hard split at the cap, still partitions exactly.
         val plain = "字".repeat(300)
-        val plainSplit = MediaWrapLayout.wrapSplitOffset(plain)
-        assertEquals(120, plainSplit)
+        assertEquals(64, MediaWrapLayout.wrapSplitOffset(plain))
+        // Jin's case: one long paragraph with only commas — beside stays bounded and
+        // the remainder flows full-width below instead of running down the narrow column.
+        val commaOnly = ("隐私设置里关闭正在使用，这样就可以预防一些偷穿搭的人了，" ).repeat(8)
+        val commaSplit = MediaWrapLayout.wrapSplitOffset(commaOnly)
+        assertTrue(commaSplit in 40..80)
+        assertTrue(commaOnly.drop(commaSplit).isNotEmpty())
+        assertEquals(commaOnly, commaOnly.take(commaSplit) + commaOnly.drop(commaSplit))
+        // Table cap is smaller: beside chunk fits beside a short grid.
+        val tableSplit = MediaWrapLayout.wrapSplitOffset(commaOnly, 42)
+        assertTrue(tableSplit in 20..55)
+        assertTrue(commaOnly.drop(tableSplit).isNotEmpty())
     }
 }
