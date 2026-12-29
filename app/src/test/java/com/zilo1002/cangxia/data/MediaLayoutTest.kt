@@ -177,10 +177,17 @@ class MediaLayoutTest {
 
     @Test
     fun besideCapFitsMeasuredMediaHeight() {
-        // 300px media, 50px lines = 6 lines; 180px column, 20px font = 9 chars/line.
-        assertEquals(54, MediaWrapLayout.besideCapFor(300, 50f, 180, 20f))
-        // Short media: 2 lines only, beside chunk stays short, rest below.
-        assertEquals(18, MediaWrapLayout.besideCapFor(120, 50f, 180, 20f))
+        // 300px media, 50px lines = 6 lines +1 headroom; 180px column,
+        // 20px font at 0.92 glyph factor = 9 chars/line. Old estimate was 54
+        // and left blank beside the picture bottom.
+        assertEquals(63, MediaWrapLayout.besideCapFor(300, 50f, 180, 20f))
+        // Short media: ceil(120/50)=3 lines +1, beside chunk stays bounded.
+        assertEquals(36, MediaWrapLayout.besideCapFor(120, 50f, 180, 20f))
+        // Jin's typical case in dp: 360dp row, image 55% wide portrait
+        // 300dp tall, beside column 118dp, font 18sp, line 27dp.
+        // Old: floor(300/27)=11 lines x floor(118/18)=6 -> 66, beside text
+        // ended lines above the picture bottom. New fills the height: 91.
+        assertEquals(91, MediaWrapLayout.besideCapFor(300, 27f, 118, 18f))
         // Unmeasured: small fallback, never the old overshoot.
         assertEquals(36, MediaWrapLayout.besideCapFor(0, 50f, 180, 20f))
         // Huge media clamps.

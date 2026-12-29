@@ -88,16 +88,21 @@ object MediaWrapLayout {
      * chunk back into the body at its own offset.
      */
     /**
-     * Beside-chunk cap that actually fits beside a media/table of [mediaHeightPx]:
-     * whole lines that fit in the media height × full-width chars per line in the
-     * beside column. Quantized to whole lines so the split point does not oscillate
-     * while typing (media height is independent of the beside text). Latin text is
-     * narrower than full-width, so this errs on the short side — remainder below.
+     * Beside-chunk cap that fills the full height of a media/table of
+     * [mediaHeightPx]: lines that fit in the media height × chars per line in
+     * the beside column. The old floor-lines × full-width-glyph estimate
+     * underfilled by lines (Jin: 图片下面为啥没有字 — beside text ended well
+     * above the picture bottom, blank at lower right): handwriting/CJK mixed
+     * glyphs average ~0.92×fontSize, a part line at the picture bottom still
+     * holds text, and the split itself pulls back to a punctuation break, so
+     * round lines up and add one line of headroom. Quantized to whole lines
+     * so the split point does not oscillate while typing (media height is
+     * independent of the beside text).
      */
     fun besideCapFor(mediaHeightPx: Int, lineHeightPx: Float, columnWidthPx: Int, fontSizePx: Float): Int {
         if (mediaHeightPx <= 0 || lineHeightPx <= 0f || columnWidthPx <= 0 || fontSizePx <= 0f) return 36
-        val lines = (mediaHeightPx / lineHeightPx).toInt().coerceAtLeast(1)
-        val charsPerLine = (columnWidthPx / fontSizePx).toInt().coerceAtLeast(3)
+        val lines = kotlin.math.ceil(mediaHeightPx / lineHeightPx).toInt().coerceAtLeast(1) + 1
+        val charsPerLine = (columnWidthPx / (fontSizePx * 0.92f)).toInt().coerceAtLeast(3)
         return (lines * charsPerLine).coerceIn(12, 180)
     }
 
@@ -118,12 +123,12 @@ object MediaWrapLayout {
             if (acc > 0 && acc + paraLen > besideCap) break
             acc += paraLen
             end = if (nl < 0) body.length else nl + 1
-            if (acc >= besideCap * 3 / 4 || nl < 0) break
+            if (acc >= besideCap * 7 / 8 || nl < 0) break
         }
         if (end in 1 until body.length && acc > 0) return start + end
         // One long paragraph: split after the last sentence break near the cap,
         // else the last clause break / space, else hard at the cap.
-        val lo = maxOf(1, besideCap - besideCap / 3)
+        val lo = maxOf(1, besideCap - besideCap / 6)
         val hi = minOf(body.length - 1, besideCap)
         var split = -1
         for (i in lo..hi) {

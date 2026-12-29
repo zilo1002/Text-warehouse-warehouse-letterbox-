@@ -311,7 +311,7 @@ fun EditorScreen(
     // recomputes from cap/punctuation — that recompute per keystroke shoved text
     // between beside/below fields and made the page/keyboard jump. Plain map:
     // bodyState changes already drive recomposition.
-    val frozenBesideSplits = remember { mutableMapOf<String, Pair<Int, Int>>() }
+    val frozenBesideSplits = remember { mutableMapOf<String, Triple<Int, Int, Int>>() }
     var sheet by remember { mutableStateOf<String?>(null) }
     // 1.8.9 贴纸层: stickers floating over the letter (emoji dragged out of 表情, pictures from 贴纸).
     var stickers by remember { mutableStateOf<List<PlacedSticker>>(emptyList()) }
@@ -1936,14 +1936,20 @@ fun EditorScreen(
                             val sel = bodyState.selection
                             val inside = sel.start >= paired.start && sel.end <= paired.endExclusive
                             val frozen = frozenBesideSplits[key]
-                            val split = if (inside && frozen != null) {
+                            // Cap only moves on zoom/font/width change, never per
+                            // keystroke: a material cap change re-splits once so the
+                            // beside column refills the new media height instead of
+                            // staying frozen short (blank beside the picture).
+                            val capMoved = frozen != null &&
+                                kotlin.math.abs(cap - frozen.third) > maxOf(6, frozen.third / 4)
+                            val split = if (inside && frozen != null && !capMoved) {
                                 com.zilo1002.cangxia.data.MediaWrapLayout.adjustFrozenSplit(
                                     frozen.first, frozen.second, text.length, sel.end - paired.start,
                                 )
                             } else {
                                 com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(text, cap)
                             }
-                            frozenBesideSplits[key] = split to text.length
+                            frozenBesideSplits[key] = Triple(split, text.length, cap)
                             return split
                         }
                         var segmentIndex = 0
