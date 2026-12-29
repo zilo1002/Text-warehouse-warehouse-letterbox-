@@ -106,17 +106,6 @@ object MediaWrapLayout {
         return (lines * charsPerLine).coerceIn(12, 180)
     }
 
-    /**
-     * Measurement / frozen-split key for one beside pairing. Wrap mode, align and
-     * width are part of the key: switching 环绕方式 or a resize step gets a fresh
-     * recorded media height and a fresh (unfrozen) split, so beside text is
-     * re-cut against the newly measured picture instead of running past a
-     * shortened picture on the old height/split (blank under the picture).
-     * Caption/frame/rounding do not affect the beside measurement.
-     */
-    fun besideMeasureKey(anchor: String, layout: MediaLayout): String =
-        "$anchor|${layout.wrap.key}|${layout.align.key}|${layout.widthPercent.coerceIn(25, 100)}"
-
     fun wrapSplitOffset(text: String, besideCap: Int = 36): Int {
         val start = text.indexOfFirst { it != '\n' }
         if (start < 0) return text.length
@@ -181,6 +170,16 @@ object MediaWrapLayout {
         besideFraction(layout) != null -> Pairing.BESIDE
         else -> Pairing.STACKED
     }
+
+    /**
+     * Continuous-flow line geometry: a line whose top is above the floating
+     * media/table bottom is narrowed by the exclusion width; below it the
+     * line returns to full content width. One text flow, no split offset.
+     */
+    fun flowLineWidth(contentWidthPx: Int, exclusionWidthPx: Int, lineTopPx: Float, exclusionHeightPx: Int): Int =
+        if (exclusionWidthPx > 0 && lineTopPx < exclusionHeightPx)
+            (contentWidthPx - exclusionWidthPx).coerceAtLeast(48)
+        else contentWidthPx
 
     /** A right-aligned picture keeps the text on its left, like Word's right-side wrap. */
     fun mediaOnRight(layout: MediaLayout): Boolean = layout.align == MediaAlign.RIGHT
