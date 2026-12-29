@@ -1191,6 +1191,57 @@ fun PreviewScreen(
                                             }
                                             consumeNext = true; consumedMatches = nextMatches.size
                                         }
+                                        // 表格旁边写字: reader mirrors the editor — first chunk of
+                                        // the following text beside the grid (58%), rest below.
+                                        // Blank following text keeps the full-width table.
+                                        effKind == "table" && nextSegment != null && nextSegment.text.orEmpty().any { it != '\n' } -> {
+                                            val segText = nextSegment.text.orEmpty()
+                                            val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(segText)
+                                            val besideSeg = nextSegment.copy(
+                                                text = segText.take(splitAt),
+                                                endExclusive = nextSegment.start + splitAt,
+                                            )
+                                            val belowSeg = nextSegment.copy(
+                                                text = segText.drop(splitAt),
+                                                start = nextSegment.start + splitAt,
+                                            )
+                                            val besideMatches = nextMatches.mapNotNull { r ->
+                                                val lo = r.first; val hi = minOf(r.last + 1, splitAt)
+                                                if (lo < splitAt && lo < hi) lo until hi else null
+                                            }
+                                            val belowMatches = nextMatches.mapNotNull { r ->
+                                                if (r.first >= splitAt) (r.first - splitAt) until (r.last + 1 - splitAt) else null
+                                            }
+                                            val tableData = com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))
+                                            val tableWf = tableData?.widthFraction
+                                                ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                            androidx.compose.runtime.key("table-wrap-" + segment.anchorId) {
+                                            Column(Modifier.fillMaxWidth()) {
+                                                if (tableWf >= 0.999f) {
+                                                    tableData?.let { table ->
+                                                        com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                    }
+                                                    paraSegment(nextSegment, nextMatches, nextBase)
+                                                } else {
+                                                    Row(Modifier.fillMaxWidth()) {
+                                                        Box(Modifier.weight(tableWf)) {
+                                                            tableData?.let { table ->
+                                                                com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                            }
+                                                        }
+                                                        Spacer(modifier = Modifier.width(12.dp))
+                                                        Box(Modifier.weight(1f - tableWf)) {
+                                                            paraSegment(besideSeg, besideMatches, nextBase)
+                                                        }
+                                                    }
+                                                    if (belowSeg.text.orEmpty().isNotEmpty()) {
+                                                        paraSegment(belowSeg, belowMatches, nextBase + besideMatches.size)
+                                                    }
+                                                }
+                                            }
+                                            }
+                                            consumeNext = true; consumedMatches = nextMatches.size
+                                        }
                                         else -> Column(Modifier.fillMaxWidth().paperRowsBlock(readerRuling)) {
                                             when (effKind) {
                                                 "voice" -> VoicePlayer(
@@ -1200,7 +1251,9 @@ fun PreviewScreen(
                                                 )
                                                 "drawing", "photo", "video", "gif" -> ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
                                                 "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
-                                                    com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                    Box(Modifier.fillMaxWidth(table.widthFraction)) {
+                                                        com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                    }
                                                 }
                                                 "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                                 else -> Text(segment.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)
@@ -1246,7 +1299,9 @@ fun PreviewScreen(
                                 rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra),
                             )
                             "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
-                                com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                Box(Modifier.fillMaxWidth(table.widthFraction)) {
+                                    com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                }
                             }
                             "sticker" -> Text(
                                 text = attachment.extra.substringBefore("|"),
@@ -1479,7 +1534,9 @@ fun PreviewScreen(
                                                 )
                                                 "drawing", "photo", "video", "gif" -> ReaderMedia(kind = attachment.kind, fileName = attachment.path, layout = mediaLayout, captionColor = effectiveTextColor.copy(alpha = .72f), rotation = if (attachment.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(attachment.extra))
                                                 "table" -> com.zilo1002.cangxia.data.NoteTableData.decode(com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(attachment.extra))?.let { table ->
-                                                    com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                    Box(Modifier.fillMaxWidth(table.widthFraction)) {
+                                                        com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                    }
                                                 }
                                                 "sticker" -> Text(attachment.extra.substringBefore("|"), fontSize = 48.sp)
                                                 else -> Text(seg.token.orEmpty(), color = effectiveTextColor, fontSize = fontSizeSp.sp)

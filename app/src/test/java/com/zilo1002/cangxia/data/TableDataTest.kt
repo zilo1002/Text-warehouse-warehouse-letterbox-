@@ -179,4 +179,30 @@ class TableDataTest {
         assertEquals(4, t.insertColAtIndex(0).cols)
         assertEquals("a", t.insertColAtIndex(0).cellAt(0, 1)?.text)
     }
+
+    @Test
+    fun cornerResizeRoundTripsAndOldPayloadDefaults() {
+        val t = NoteTableData.fromRows(listOf(listOf("a", "b"))).setSize(0.8f, 1.6f)
+        val back = NoteTableData.decode(t.encode())
+        assertEquals(0.8f, back?.widthFraction ?: -1f, 0.0001f)
+        assertEquals(1.6f, back?.rowHeightScale ?: -1f, 0.0001f)
+        assertEquals(t, back)
+        // Payloads from before the corner handle: no wf/rhs keys.
+        val old = NoteTableData.decode(
+            """{"rows":1,"cols":1,"cells":[[{"t":"x"}]]}""",
+        )
+        assertEquals(NoteTableData.DEFAULT_WIDTH_FRACTION, old?.widthFraction ?: -1f, 0f)
+        assertEquals(1f, old?.rowHeightScale ?: -1f, 0f)
+        // Clamps: width 25%..100%, row height 0.6x..2.5x, also on decode.
+        val clamped = t.setSize(0.05f, 9f)
+        assertEquals(NoteTableData.MIN_WIDTH_FRACTION, clamped.widthFraction, 0f)
+        assertEquals(NoteTableData.MAX_ROW_HEIGHT_SCALE, clamped.rowHeightScale, 0f)
+        val wide = NoteTableData.decode(
+            """{"rows":1,"cols":1,"wf":3,"rhs":0.1,"cells":[[{"t":"x"}]]}""",
+        )
+        assertEquals(1f, wide?.widthFraction ?: -1f, 0f)
+        assertEquals(NoteTableData.MIN_ROW_HEIGHT_SCALE, wide?.rowHeightScale ?: -1f, 0f)
+        // Resize survives grid ops (rebuild copies the fields).
+        assertEquals(0.8f, t.insertRowAtIndex(1).widthFraction, 0f)
+    }
 }

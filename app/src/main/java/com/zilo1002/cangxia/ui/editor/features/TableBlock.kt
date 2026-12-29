@@ -3,6 +3,7 @@ package com.zilo1002.cangxia.ui.editor.features
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -38,22 +39,25 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -133,19 +137,25 @@ fun TableBlockView(
     var internalSelEnd by remember { mutableStateOf(0 to 0) }
     val selStart = selection?.start ?: internalSelStart
     val selEnd = selection?.end ?: internalSelEnd
+    // pointerInput(Unit) below never restarts: always call the latest callbacks.
+    val currentActivate by rememberUpdatedState(onActivate)
+    val currentSelectionChange by rememberUpdatedState(onSelectionChange)
     fun setSelection(start: Pair<Int, Int>, end: Pair<Int, Int>) {
         internalSelStart = start
         internalSelEnd = end
-        onSelectionChange?.invoke(TableCellRange(start, end))
+        currentSelectionChange?.invoke(TableCellRange(start, end))
     }
     var panelOpen by remember { mutableStateOf(true) }
     var editing by remember { mutableStateOf(false) }
     var lastTapAt by remember { mutableStateOf(0L) }
     var lastTapCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    // Rendered cell bounds in grid coordinates, for tap / long-press-drag hit testing.
-    val cellRects = remember { mutableStateMapOf<Pair<Int, Int>, Rect>() }
-    // Floating bar Y (px from grid top): below the grid normally; for a table taller than
-    // the viewport it pins to the bottom edge of the visible part instead of burying itself.
+    // Rendered cell sizes for tap / long-press-drag hit testing. Sizes come from
+    // onSizeChanged, which fires on first layout unconditionally. (The old rect
+    // map was filled in cell onGloballyPositioned only when the parent grid
+    // coordinates were already set; children position before the parent, the
+    // callback never re-fired, the map stayed empty and taps never selected.)
+    val cellSizes = remember { mutableStateMapOf<Pair<Int, Int>, androidx.compose.ui.unit.IntSize>() }
+    // Floating bar Y (px from grid top): stuck directly under the table frame.
     var barOffsetY by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density).toFloat()
@@ -163,12 +173,45 @@ fun TableBlockView(
     val borderColor = tableHexColor(data.borderColorHex) ?: CangxiaBorder
 
     val currentData by rememberUpdatedState(data)
+    val currentOnChange by rememberUpdatedState(onChange)
+    // Corner-drag resize accumulators, captured at drag start so live onChange
+    // recompositions (grid grows/shrinks under the finger) don't skew the math.
+    var dragStartWidth by remember { mutableFloatStateOf(NoteTableData.DEFAULT_WIDTH_FRACTION) }
+    var dragStartScale by remember { mutableFloatStateOf(1f) }
+    var dragStartGridW by remember { mutableFloatStateOf(0f) }
+    var dragStartGridH by remember { mutableFloatStateOf(0f) }
+    var dragAccumX by remember { mutableFloatStateOf(0f) }
+    var dragAccumY by remember { mutableFloatStateOf(0f) }
     val currentSelection by rememberUpdatedState(selStart to selEnd)
-    fun hitCell(point: Offset): Pair<Int, Int>? =
-        cellRects.entries.firstOrNull {
-            it.key.first in 0 until currentData.rows && it.key.second in 0 until currentData.cols &&
-                it.value.contains(point)
-        }?.key
+    fun hitCell(point: Offset): Pair<Int, Int>? {
+        val d = currentData
+        // Column widths from any row's cells (spans divide evenly), row heights
+        // from the tallest cell in the row; fall back to even division.
+        val gridW = gridCoords?.size?.width?.toFloat() ?: 0f
+        val gridH = gridCoords?.size?.height?.toFloat() ?: 0f
+        if (gridW <= 0f || gridH <= 0f) return null
+        var x = 0f
+        var col = d.cols - 1
+        for (c in 0 until d.cols) {
+            val w = (0 until d.rows).firstNotNullOfOrNull { r ->
+                cellSizes[r to c]?.let { size ->
+                    val span = d.cellAt(r, c)?.colSpan?.takeIf { d.anchorOf(r, c) == (r to c) } ?: 1
+                    size.width.toFloat() / span
+                }
+            } ?: (gridW / d.cols)
+            if (point.x < x + w || c == d.cols - 1) { col = c; break }
+            x += w
+        }
+        var y = 0f
+        var row = d.rows - 1
+        for (r in 0 until d.rows) {
+            val h = (0 until d.cols).mapNotNull { c -> cellSizes[r to c]?.height?.toFloat() }
+                .maxOrNull() ?: (gridH / d.rows)
+            if (point.y < y + h || r == d.rows - 1) { row = r; break }
+            y += h
+        }
+        return row to col
+    }
 
     Column(Modifier.fillMaxWidth()) {
       Box(Modifier.fillMaxWidth().zIndex(if (isActive) 10f else 0f)) {
@@ -178,12 +221,10 @@ fun TableBlockView(
                 .onGloballyPositioned { coords ->
                     gridCoords = coords
                     onPositioned(coords)
-                    val visibleBottom = screenHeightPx - imeBottomPx - navBottomPx -
-                        with(density) { 72.dp.toPx() }
-                    val target = minOf(
-                        coords.size.height.toFloat(),
-                        visibleBottom - coords.positionInWindow().y - with(density) { 48.dp.toPx() },
-                    ).coerceAtLeast(0f)
+                    // Jin: the tools bar sticks directly under the table frame
+                    // when the table is selected — always at the grid's bottom
+                    // edge, no pinning to the viewport.
+                    val target = coords.size.height.toFloat()
                     if (kotlin.math.abs(target - barOffsetY) > 1f) barOffsetY = target
                 }
                 .then(
@@ -191,7 +232,7 @@ fun TableBlockView(
                     else Modifier
                         .pointerInput(Unit) {
                             detectTapGestures { offset ->
-                                onActivate()
+                                currentActivate()
                                 val hit = hitCell(offset) ?: return@detectTapGestures
                                 val anchor = currentData.anchorOf(hit.first, hit.second) ?: hit
                                 val now = System.currentTimeMillis()
@@ -210,7 +251,7 @@ fun TableBlockView(
                             // (plain drag would fight the editor's scroll).
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { offset ->
-                                    onActivate()
+                                    currentActivate()
                                     hitCell(offset)?.let { setSelection(it, it) }
                                     panelOpen = true
                                 },
@@ -238,16 +279,8 @@ fun TableBlockView(
                             Box(
                                 Modifier
                                     .weight(spanCols.toFloat())
-                                    .heightIn(min = 38.dp)
-                                    .onGloballyPositioned { coords ->
-                                        val grid = gridCoords
-                                        if (grid != null && grid.isAttached) {
-                                            val topLeft = grid.localPositionOf(coords, Offset.Zero)
-                                            cellRects[r to c] = Rect(topLeft, androidx.compose.ui.geometry.Size(
-                                                coords.size.width.toFloat(), coords.size.height.toFloat(),
-                                            ))
-                                        }
-                                    }
+                                    .heightIn(min = (38f * data.rowHeightScale).dp)
+                                    .onSizeChanged { cellSizes[r to c] = it }
                                     .then(if (fill != null) Modifier.background(fill) else Modifier)
                                     .drawTableBorders(
                                         style = data.borderStyle,
@@ -286,6 +319,16 @@ fun TableBlockView(
                     .fillMaxWidth()
                     .offset { IntOffset(0, barOffsetY.toInt() + with(density) { 6.dp.roundToPx() }) }
                     .clip(RoundedCornerShape(12.dp))
+                    .pointerInput(Unit) {
+                        // Swallow every event: a tap here must only open the tools
+                        // sheet, never reach the text field under the bar.
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    }
                     .clickable { onActivate(); onOpenTools() },
             ) {
                 Row(
@@ -303,11 +346,69 @@ fun TableBlockView(
                     ThemeText(
                         "▾",
                         color = CangxiaInk,
-                        fontSize = 14.sp,
+                        fontSize = 24.sp,
                         backgroundForOutline = CangxiaAccentSoft,
                         chosenOutline = CangxiaPalettes.current.outlineColor,
                     )
                 }
+            }
+        }
+        if (editable && (isActive || inlineTools)) {
+            // Bottom-right corner dot （像电脑那样）: drag to freely size the table —
+            // horizontal = width fraction, vertical = row-height scale. The handle
+            // consumes its drag, so editor scroll and cell multi-select never fight
+            // it; activating on drag start clears text focus (no keyboard pop).
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset { IntOffset(with(density) { 8.dp.roundToPx() }, with(density) { 8.dp.roundToPx() }) }
+                    .size(36.dp)
+                    .zIndex(11f)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = {
+                                currentActivate()
+                                val d = currentData
+                                dragStartWidth = d.widthFraction
+                                dragStartScale = d.rowHeightScale
+                                dragStartGridW = gridCoords?.size?.width?.toFloat() ?: 0f
+                                dragStartGridH = gridCoords?.size?.height?.toFloat() ?: 0f
+                                dragAccumX = 0f
+                                dragAccumY = 0f
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragAccumX += dragAmount.x
+                                dragAccumY += dragAmount.y
+                                if (dragStartGridW > 0f && dragStartGridH > 0f) {
+                                    // Grid px / start fraction = content width px the
+                                    // fraction is taken of (beside spacer ignored, <12dp error).
+                                    val contentW = dragStartGridW / dragStartWidth.coerceAtLeast(0.01f)
+                                    val wf = dragStartWidth + dragAccumX / contentW
+                                    val scale = dragStartScale *
+                                        (dragStartGridH + dragAccumY) / dragStartGridH
+                                    val resized = currentData.setSize(wf, scale)
+                                    if (kotlin.math.abs(resized.widthFraction - currentData.widthFraction) > 0.002f ||
+                                        kotlin.math.abs(resized.rowHeightScale - currentData.rowHeightScale) > 0.005f
+                                    ) {
+                                        // Live resize: parent weight/row height follow the
+                                        // finger; each step is already persisted via onChange.
+                                        currentOnChange(resized)
+                                    }
+                                }
+                            },
+                            onDragEnd = { currentOnChange(currentData) },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(CangxiaAccent)
+                        .border(2.dp, Color.White, CircleShape),
+                )
             }
         }
       }
@@ -338,7 +439,7 @@ fun TableBlockView(
                     ThemeText(
                         if (panelOpen) "▴" else "▾",
                         color = CangxiaInk,
-                        fontSize = 14.sp,
+                        fontSize = 24.sp,
                         backgroundForOutline = CangxiaAccentSoft,
                         chosenOutline = CangxiaPalettes.current.outlineColor,
                     )
@@ -506,6 +607,8 @@ fun TableCellEditDialog(
     onDismiss: () -> Unit,
 ) {
     var draft by remember(anchor, data) { mutableStateOf(data.cellAt(anchor.first, anchor.second)?.text ?: "") }
+    val inputFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { inputFocus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
@@ -515,7 +618,7 @@ fun TableCellEditDialog(
                 value = draft,
                 onValueChange = { draft = it },
                 placeholder = { ThemeText(tr(R.string.table_cell_hint), color = CangxiaMuted, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(inputFocus),
             )
         },
         confirmButton = {

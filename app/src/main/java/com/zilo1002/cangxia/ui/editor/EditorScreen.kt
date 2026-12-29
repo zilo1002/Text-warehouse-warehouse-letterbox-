@@ -31,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
@@ -1520,7 +1521,7 @@ fun EditorScreen(
                         activeTableKey?.let { key ->
                             attachments.firstOrNull { it.anchorId == key }?.mediaKey
                         }?.let { mediaCoordinates[it] }?.windowBoundsOrNull()?.let { b ->
-                            androidx.compose.ui.geometry.Rect(b.left, b.top, b.right, b.bottom + 180f)
+                            androidx.compose.ui.geometry.Rect(b.left, b.top, b.right, b.bottom + 360f)
                         }
                     },
                     onClose = { activeTableKey = null; tableToolsOpen = false },
@@ -1890,9 +1891,9 @@ fun EditorScreen(
                                     onTableSelectionChange = { range ->
                                         item.anchorId?.let { activeTableKey = it; tableSelections[it] = range }
                                     },
-                                    onTableActivate = { activeTableKey = item.anchorId },
+                                    onTableActivate = { activeTableKey = item.anchorId; focusManager.clearFocus(force = true); keyboard?.hide() },
                                     tableActive = activeTableKey != null && activeTableKey == item.anchorId,
-                                    onTableOpenTools = { activeTableKey = item.anchorId; tableToolsOpen = true },
+                                    onTableOpenTools = { activeTableKey = item.anchorId; focusManager.clearFocus(force = true); keyboard?.hide(); tableToolsOpen = true },
                                 )
                         }
                         var segmentIndex = 0
@@ -1909,6 +1910,12 @@ fun EditorScreen(
                             val pairing = if (inlineItem != null && pairedText != null && inlineItem.kind in setOf("photo", "gif")) {
                                 com.zilo1002.cangxia.data.MediaWrapLayout.pairing(inlineItem.layout)
                             } else com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED
+                            // 表格旁边正常写字 (Jin): a table pairs with the following text
+                            // segment like 四周式 — first chunk beside the grid, remainder
+                            // full-width below. The following segment pairs even when still
+                            // empty, so right after inserting, tapping beside the table
+                            // writes there. No following segment = full-width table.
+                            val tableBeside = inlineItem != null && inlineItem.kind == "table" && pairedText != null
                             if (divider != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                 EditorDividerBlock(
                                     divider = divider,
@@ -1955,12 +1962,46 @@ fun EditorScreen(
                                     }
                                 }
                                 }
+                            } else if (tableBeside) {
+                                val paired = pairedText!!
+                                val splitAt = com.zilo1002.cangxia.data.MediaWrapLayout.wrapSplitOffset(paired.text.orEmpty())
+                                val besideChunk = paired.text.orEmpty().take(splitAt)
+                                val belowChunk = paired.text.orEmpty().drop(splitAt)
+                                // Corner-drag width fraction: text column takes the rest;
+                                // at 100% there is no beside column, text goes below.
+                                val tableWf = com.zilo1002.cangxia.data.NoteTableData.decode(inlineItem!!.extra)
+                                    ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                androidx.compose.runtime.key("table-wrap-" + (inlineItem.anchorId ?: segmentIndex)) {
+                                Column(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                    if (tableWf >= 0.999f) {
+                                        SegmentMedia(inlineItem, fillWidth = true)
+                                        SegmentTextField(segmentIndex + 1, paired)
+                                    } else {
+                                        Row(Modifier.fillMaxWidth()) {
+                                            Box(Modifier.weight(tableWf)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                            Spacer(Modifier.width(12.dp))
+                                            Box(Modifier.weight(1f - tableWf)) {
+                                                SegmentTextField(segmentIndex + 1, paired, besideChunk, 0, "-table-beside")
+                                            }
+                                        }
+                                        if (belowChunk.isNotEmpty()) {
+                                            SegmentTextField(segmentIndex + 1, paired, belowChunk, splitAt, "-table-below")
+                                        }
+                                    }
+                                }
+                                }
+                            } else if (inlineItem != null && inlineItem.kind == "table") {
+                                val tableWf = com.zilo1002.cangxia.data.NoteTableData.decode(inlineItem.extra)
+                                    ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
+                                    Box(Modifier.fillMaxWidth(tableWf)) { SegmentMedia(inlineItem, fillWidth = true) }
+                                }
                             } else if (inlineItem != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                 SegmentMedia(inlineItem, fillWidth = false)
                             } else {
                                 SegmentTextField(segmentIndex, segment)
                             }
-                            segmentIndex += if (pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED) 1 else 2
+                            segmentIndex += if (pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED && !tableBeside) 1 else 2
                         }
                     }
                 }
@@ -1995,6 +2036,12 @@ fun EditorScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 for (index in fallbackAttachmentIndexes) {
                     val item = attachments[index]
+                    // Unanchored table keeps its corner-drag width too.
+                    val fallbackWf = if (item.kind == "table") {
+                        com.zilo1002.cangxia.data.NoteTableData.decode(item.extra)?.widthFraction
+                            ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                    } else 1f
+                    Box(Modifier.fillMaxWidth(fallbackWf)) {
                     EditorAttachmentBlock(
                         item = item,
                         onDelete = { removeAttachment(index) },
@@ -2021,10 +2068,11 @@ fun EditorScreen(
                         onTableSelectionChange = { range ->
                             item.anchorId?.let { activeTableKey = it; tableSelections[it] = range }
                         },
-                        onTableActivate = { activeTableKey = item.anchorId },
+                        onTableActivate = { activeTableKey = item.anchorId; focusManager.clearFocus(force = true); keyboard?.hide() },
                         tableActive = activeTableKey != null && activeTableKey == item.anchorId,
-                        onTableOpenTools = { activeTableKey = item.anchorId; tableToolsOpen = true },
+                        onTableOpenTools = { activeTableKey = item.anchorId; focusManager.clearFocus(force = true); keyboard?.hide(); tableToolsOpen = true },
                     )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
@@ -2331,6 +2379,8 @@ fun EditorScreen(
             var tableCols by remember { mutableStateOf(3) }
             var customRows by remember { mutableStateOf("") }
             var customCols by remember { mutableStateOf("") }
+            val customRowsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            val customColsFocus = remember { androidx.compose.ui.focus.FocusRequester() }
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
                 ThemeText(tr(R.string.table_insert), style = MaterialTheme.typography.titleMedium, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
@@ -2340,22 +2390,33 @@ fun EditorScreen(
                     for (n in 2..6) {
                         androidx.compose.material3.FilterChip(
                             selected = tableRows == n,
-                            onClick = { tableRows = n },
+                            onClick = { tableRows = n; customRows = "" },
                             label = { ThemeText(n.toString(), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                         )
                         Spacer(Modifier.width(6.dp))
                     }
-                    androidx.compose.material3.OutlinedTextField(
-                        value = customRows,
-                        onValueChange = { v ->
-                            customRows = v.filter { it.isDigit() }.take(3)
-                            customRows.toIntOrNull()?.let { tableRows = it.coerceIn(1, 100) }
-                        },
-                        placeholder = { ThemeText(tr(R.string.table_custom), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-                        singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                        modifier = Modifier.width(84.dp),
-                    )
+                    Box(
+                        Modifier.width(84.dp).height(40.dp)
+                            .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
+                            .clickable { customRowsFocus.requestFocus(); keyboard?.show() }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (customRows.isEmpty()) {
+                            ThemeText(tr(R.string.table_custom), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = customRows,
+                            onValueChange = { v ->
+                                customRows = v.filter { it.isDigit() }.take(3)
+                                customRows.toIntOrNull()?.let { tableRows = it.coerceIn(1, 100) }
+                            },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = CangxiaInk),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth().focusRequester(customRowsFocus),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2364,22 +2425,33 @@ fun EditorScreen(
                     for (n in 2..6) {
                         androidx.compose.material3.FilterChip(
                             selected = tableCols == n,
-                            onClick = { tableCols = n },
+                            onClick = { tableCols = n; customCols = "" },
                             label = { ThemeText(n.toString(), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                         )
                         Spacer(Modifier.width(6.dp))
                     }
-                    androidx.compose.material3.OutlinedTextField(
-                        value = customCols,
-                        onValueChange = { v ->
-                            customCols = v.filter { it.isDigit() }.take(2)
-                            customCols.toIntOrNull()?.let { tableCols = it.coerceIn(1, 30) }
-                        },
-                        placeholder = { ThemeText(tr(R.string.table_custom), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-                        singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
-                        modifier = Modifier.width(84.dp),
-                    )
+                    Box(
+                        Modifier.width(84.dp).height(40.dp)
+                            .border(1.dp, CangxiaBorder, RoundedCornerShape(8.dp))
+                            .clickable { customColsFocus.requestFocus(); keyboard?.show() }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (customCols.isEmpty()) {
+                            ThemeText(tr(R.string.table_custom), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = customCols,
+                            onValueChange = { v ->
+                                customCols = v.filter { it.isDigit() }.take(2)
+                                customCols.toIntOrNull()?.let { tableCols = it.coerceIn(1, 30) }
+                            },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = CangxiaInk),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth().focusRequester(customColsFocus),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 androidx.compose.material3.Button(

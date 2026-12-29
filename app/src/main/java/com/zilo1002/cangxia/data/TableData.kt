@@ -41,6 +41,15 @@ data class NoteTableData(
     val borderWidthDp: Float = 1f,
     /** Null = follow the theme border colour. */
     val borderColorHex: String? = null,
+    /**
+     * Table width as a fraction of the note content width, set by dragging the
+     * bottom-right corner handle (Jin: 像电脑那样拖动那个点自由选择表格）.
+     * Default keeps the beside-writing layout: grid 58%, text column the rest.
+     * 1f = full width, following text goes below instead of beside.
+     */
+    val widthFraction: Float = DEFAULT_WIDTH_FRACTION,
+    /** Row-height multiplier from the same corner drag (vertical). 1f = default. */
+    val rowHeightScale: Float = 1f,
 ) {
     /** The anchor cell at (r, c), or null when covered / out of range. */
     fun cellAt(r: Int, c: Int): NoteTableCell? = cells.getOrNull(r)?.getOrNull(c)
@@ -192,6 +201,12 @@ data class NoteTableData(
     /** Insert a column at an absolute index (selection-edge inserts); spans crossing it grow. */
     fun insertColAtIndex(index: Int): NoteTableData = insertColAt(index)
 
+    /** Corner-drag resize, clamped: width 25%..100% of content, row height 0.6x..2.5x. */
+    fun setSize(widthFraction: Float, rowHeightScale: Float): NoteTableData = copy(
+        widthFraction = widthFraction.coerceIn(MIN_WIDTH_FRACTION, MAX_WIDTH_FRACTION),
+        rowHeightScale = rowHeightScale.coerceIn(MIN_ROW_HEIGHT_SCALE, MAX_ROW_HEIGHT_SCALE),
+    )
+
     fun setBorder(
         style: TableBorderStyle? = null,
         widthDp: Float? = null,
@@ -278,6 +293,8 @@ data class NoteTableData(
         append(",\"bs\":").append(jsonString(borderStyle.key))
         append(",\"bw\":").append(borderWidthDp)
         borderColorHex?.let { append(",\"bc\":").append(jsonString(it)) }
+        if (widthFraction != DEFAULT_WIDTH_FRACTION) append(",\"wf\":").append(widthFraction)
+        if (rowHeightScale != 1f) append(",\"rhs\":").append(rowHeightScale)
         append(",\"cells\":[")
         cells.forEachIndexed { r, row ->
             if (r > 0) append(',')
@@ -300,6 +317,11 @@ data class NoteTableData(
     companion object {
         const val MAX_ROWS = 100
         const val MAX_COLS = 30
+        const val DEFAULT_WIDTH_FRACTION = 0.58f
+        const val MIN_WIDTH_FRACTION = 0.25f
+        const val MAX_WIDTH_FRACTION = 1f
+        const val MIN_ROW_HEIGHT_SCALE = 0.6f
+        const val MAX_ROW_HEIGHT_SCALE = 2.5f
         val WIDTH_CHOICES = listOf(0.5f, 1f, 1.5f, 2f, 3f, 4f)
 
         fun empty(rows: Int = 3, cols: Int = 3): NoteTableData {
@@ -355,6 +377,11 @@ data class NoteTableData(
                 borderStyle = TableBorderStyle.of(root["bs"] as? String),
                 borderWidthDp = (root["bw"] as? Number)?.toFloat() ?: 1f,
                 borderColorHex = normalizeHex(root["bc"] as? String),
+                // Old payloads have no wf/rhs: defaults (58% beside layout, 1x rows).
+                widthFraction = ((root["wf"] as? Number)?.toFloat() ?: DEFAULT_WIDTH_FRACTION)
+                    .coerceIn(MIN_WIDTH_FRACTION, MAX_WIDTH_FRACTION),
+                rowHeightScale = ((root["rhs"] as? Number)?.toFloat() ?: 1f)
+                    .coerceIn(MIN_ROW_HEIGHT_SCALE, MAX_ROW_HEIGHT_SCALE),
             ).normalized().let { it.copy(borderWidthDp = WIDTH_CHOICES.minByOrNull { w -> kotlin.math.abs(w - it.borderWidthDp) } ?: 1f) }
         }
 
