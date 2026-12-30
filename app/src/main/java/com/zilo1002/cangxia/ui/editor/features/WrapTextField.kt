@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +34,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +54,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.zilo1002.cangxia.ui.editor.LocalEditorScroll
 import kotlin.math.ceil
 
 /**
@@ -211,13 +217,48 @@ fun WrapTextField(
             return Offset(x, padYPx + line.top + line.height)
         }
 
+        // Follow the cursor like the plain field (followCursor): typing,
+        // deleting or tapping moves the page so the cursor line stays in
+        // the visible area above keyboard + toolbar. The wrap field never
+        // had this, so deleting beside a picture walked the cursor off
+        // screen while the page stayed put.
+        val page = LocalEditorScroll.current
+        var fieldCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        val prevCursorState = remember { arrayOfNulls<Any>(1) }
+        val cursorLine = run {
+            val drawn = toDrawn(value.selection.end)
+            lines.lastOrNull { drawn >= it.start } ?: lines.firstOrNull()
+        }
+        LaunchedEffect(value.text, value.selection, focused) {
+            val state = value.text to value.selection
+            if (!focused) {
+                // A tap places the cursor before focus lands; keep the old
+                // state so the focus gain still counts as a cursor move.
+                if (prevCursorState[0] == null) prevCursorState[0] = state
+                return@LaunchedEffect
+            }
+            val previous = prevCursorState[0]
+            prevCursorState[0] = state
+            if (previous == null || previous == state) return@LaunchedEffect
+            val line = cursorLine ?: return@LaunchedEffect
+            val field = fieldCoords?.takeIf { it.isAttached } ?: return@LaunchedEffect
+            val view = page?.viewport?.invoke() ?: return@LaunchedEffect
+            val margin = with(density) { 28.dp.toPx() }
+            val top = field.localToWindow(Offset(0f, padYPx + line.top)).y
+            val bottom = field.localToWindow(Offset(0f, padYPx + line.top + line.height)).y
+            val area = view.boundsInWindow()
+            val delta = wrapCursorScrollDelta(top, bottom, area.top, area.bottom, margin)
+            if (delta != 0f) runCatching { page.scroll.animateScrollBy(delta) }
+        }
+
         val blink = rememberInfiniteTransition(label = "wrapCursor")
         val cursorAlpha by blink.animateFloat(
             initialValue = 1f, targetValue = 0f,
             animationSpec = infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "wrapCursorAlpha",
         )
 
-        Box(Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })) {
+        Box(Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })
+            .onGloballyPositioned { fieldCoords = it }) {
             // The real field: owns IME/composition/paste for the WHOLE segment.
             // Its own glyphs/cursor are transparent; the canvas below draws the
             // same text with wrap line breaking. Gestures are handled by the
@@ -346,9 +387,21 @@ fun WrapTextField(
                         }
                     }
                     line.layout?.let { layout ->
-                        translate(left = line.x, top = padYPx + line.top) {
-                            drawText(layout)
-                            paintChoiceMarks(layout, textStyle.color)
+                        // The layout was measured over the WHOLE remaining
+                        // text (maxLines = 1 only caps its reported size);
+                        // painting it unclipped spills the following lines
+                        // below this one. Where the next line has a
+                        // different width (beside -> below the picture,
+                        // full -> beside) that spill no longer coincides
+                        // with the real next line and shows as ghost /
+                        // doubled text while deleting reflows. Clip every
+                        // line to its own rect: only current lines draw.
+                        val clip = wrapLineClipRect(line.x, padYPx + line.top, line.width, line.height)
+                        clipRect(clip.left, clip.top, clip.right, clip.bottom) {
+                            translate(left = line.x, top = padYPx + line.top) {
+                                drawText(layout)
+                                paintChoiceMarks(layout, textStyle.color)
+                            }
                         }
                     }
                 }
@@ -562,6 +615,27 @@ private fun breakFlowLines(
     return FlowLayout(lines, tops.toList(), maxOf(y, floatBottom))
 }
 
+/** Rect one flow line may paint in — its layout holds the whole remaining
+ *  text, so painting must be clipped to this or following lines spill out
+ *  as ghost text where the line width changes. Pure helper for tests. */
+fun wrapLineClipRect(x: Float, top: Float, widthPx: Int, heightPx: Float): Rect =
+    Rect(x, top, x + widthPx, top + heightPx)
+
+/** Page scroll delta that brings a cursor line (window coords) back into
+ *  the visible area with [marginPx] to spare; 0 when already visible.
+ *  Same rule as the plain field's followCursor. Pure helper for tests. */
+fun wrapCursorScrollDelta(
+    cursorTop: Float,
+    cursorBottom: Float,
+    areaTop: Float,
+    areaBottom: Float,
+    marginPx: Float,
+): Float = when {
+    cursorBottom + marginPx > areaBottom -> cursorBottom + marginPx - areaBottom
+    cursorTop - marginPx / 2 < areaTop -> cursorTop - marginPx / 2 - areaTop
+    else -> 0f
+}
+
 /** Lines needed beside an exclusion — pure helper for tests/reporting. */
 fun wrapBesideLineCount(exclusionHeightPx: Int, lineHeightPx: Float): Int =
     if (exclusionHeightPx <= 0 || lineHeightPx <= 0f) 0 else ceil(exclusionHeightPx / lineHeightPx).toInt()
@@ -699,9 +773,13 @@ fun WrapFlowText(
                         }
                     }
                     line.layout?.let { layout ->
-                        translate(left = line.x, top = padYPx + line.top) {
-                            drawText(layout)
-                            paintChoiceMarks(layout, textStyle.color)
+                        // Same spill guard as the editor: clip to the line.
+                        val clip = wrapLineClipRect(line.x, padYPx + line.top, line.width, line.height)
+                        clipRect(clip.left, clip.top, clip.right, clip.bottom) {
+                            translate(left = line.x, top = padYPx + line.top) {
+                                drawText(layout)
+                                paintChoiceMarks(layout, textStyle.color)
+                            }
                         }
                     }
                 }
