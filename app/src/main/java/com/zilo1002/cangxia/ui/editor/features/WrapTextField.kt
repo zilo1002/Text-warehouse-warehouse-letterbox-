@@ -83,6 +83,64 @@ data class WrapExclusion(
         com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE,
 )
 
+/**
+ * Process-wide measured geometry for wrap media, shared by editor and
+ * reader. Each screen used to start with height 0, so the first frame
+ * after switching editor <-> reader laid the text out with no band /
+ * exclusion and the picture painted OVER the text, then the measured
+ * height landed and everything jumped — the switch flash, worst with
+ * pictures. Recording the measured aspect (height / width, caption
+ * included) and the run row width lets the other screen reserve the
+ * right band on its very first frame.
+ */
+object WrapMediaGeometryCache {
+    private val aspects = HashMap<String, Float>()
+    private val rowWidths = HashMap<String, Int>()
+    @Synchronized fun recordMedia(key: String, widthPx: Int, heightPx: Int) {
+        if (key.isNotEmpty() && widthPx > 0 && heightPx > 0) {
+            aspects[key] = heightPx.toFloat() / widthPx.toFloat()
+        }
+    }
+    @Synchronized fun recordAspect(key: String, aspect: Float) {
+        if (key.isNotEmpty() && aspect > 0f && aspect.isFinite()) aspects[key] = aspect
+    }
+    @Synchronized fun aspect(key: String): Float? = aspects[key]
+    @Synchronized fun recordRowWidth(runKey: String, widthPx: Int) {
+        if (runKey.isNotEmpty() && widthPx > 0) rowWidths[runKey] = widthPx
+    }
+    @Synchronized fun rowWidth(runKey: String): Int? = rowWidths[runKey]
+}
+
+/** First-frame media height from a cached aspect; 0 when unknown. Pure. */
+fun wrapEstimatedMediaHeightPx(aspect: Float?, mediaWidthPx: Int): Int =
+    if (aspect == null || !aspect.isFinite() || aspect <= 0f || mediaWidthPx <= 0) 0
+    else (aspect * mediaWidthPx).toInt().coerceAtLeast(1)
+
+/**
+ * Which visual line the cursor sits on. At a BLOCK （上下/嵌入） insertion
+ * point the line above the band ENDS at the offset and the line below
+ * STARTS at it; picking the later line (lastOrNull start <= drawn) drew
+ * the cursor below the picture while deleting the text above it, and
+ * follow-scroll then jumped the page down there — deleting around a
+ * block picture bounced. Affinity follows the direction of travel:
+ * moving left / deleting prefers the line ending at the offset, moving
+ * right / typing prefers the line starting there. A plain wrap boundary
+ * (no band gap) always shows the cursor at the next line's start.
+ * Pure helper for tests: parallel lists of line starts/ends/tops/bottoms.
+ */
+fun wrapCursorLineIndex(
+    starts: List<Int>, ends: List<Int>, tops: List<Float>, bottoms: List<Float>,
+    drawn: Int, upstream: Boolean,
+): Int {
+    if (starts.isEmpty()) return -1
+    var idx = 0
+    for (i in starts.indices) if (drawn >= starts[i]) idx = i
+    if (upstream && idx > 0 && drawn == starts[idx] && ends[idx - 1] == drawn &&
+        tops[idx] > bottoms[idx - 1] + 1f
+    ) return idx - 1
+    return idx
+}
+
 private class FlowLine(
     val start: Int, // transformed offsets
     val end: Int,
@@ -209,9 +267,15 @@ fun WrapTextField(
             )
         }
         // Selection handle positions (drawn coords -> field coords).
-        fun handlePos(original: Int): Offset? {
+        fun handlePos(original: Int, upstream: Boolean = false): Offset? {
             val drawn = toDrawn(original)
-            val line = lines.lastOrNull { drawn >= it.start } ?: return null
+            val line = lines.getOrNull(
+                wrapCursorLineIndex(
+                    lines.map { it.start }, lines.map { it.end },
+                    lines.map { it.top }, lines.map { it.top + it.height },
+                    drawn, upstream,
+                ),
+            ) ?: return null
             val layout = line.layout
             val x = if (layout == null) line.x else line.x + layout.getHorizontalPosition((drawn - line.start).coerceIn(0, line.end - line.start), true)
             return Offset(x, padYPx + line.top + line.height)
@@ -225,10 +289,21 @@ fun WrapTextField(
         val page = LocalEditorScroll.current
         var fieldCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         val prevCursorState = remember { arrayOfNulls<Any>(1) }
-        val cursorLine = run {
-            val drawn = toDrawn(value.selection.end)
-            lines.lastOrNull { drawn >= it.start } ?: lines.firstOrNull()
+        // Cursor affinity at a BLOCK insertion point (see wrapCursorLineIndex):
+        // deleting / moving left keeps the cursor on the line above the
+        // picture instead of teleporting it (and the page) below it.
+        val prevSelection = (prevCursorState[0] as? Pair<*, *>)?.second as? TextRange
+        val cursorUpstream = prevSelection != null && value.selection.end < prevSelection.end
+        fun lineForCursor(drawn: Int, upstream: Boolean): FlowLine? {
+            if (lines.isEmpty()) return null
+            val idx = wrapCursorLineIndex(
+                lines.map { it.start }, lines.map { it.end },
+                lines.map { it.top }, lines.map { it.top + it.height },
+                drawn, upstream,
+            )
+            return lines.getOrNull(idx) ?: lines.firstOrNull()
         }
+        val cursorLine = lineForCursor(toDrawn(value.selection.end), cursorUpstream)
         LaunchedEffect(value.text, value.selection, focused) {
             val state = value.text to value.selection
             if (!focused) {
@@ -240,6 +315,10 @@ fun WrapTextField(
             val previous = prevCursorState[0]
             prevCursorState[0] = state
             if (previous == null || previous == state) return@LaunchedEffect
+            // Debounce like the plain field: holding backspace fires an
+            // edit per character, and restarting the scroll animation on
+            // each one made the page bounce around the picture.
+            kotlinx.coroutines.delay(48)
             val line = cursorLine ?: return@LaunchedEffect
             val field = fieldCoords?.takeIf { it.isAttached } ?: return@LaunchedEffect
             val view = page?.viewport?.invoke() ?: return@LaunchedEffect
@@ -312,7 +391,7 @@ fun WrapTextField(
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val sel = value.selection
                             if (sel.collapsed) return@awaitEachGesture
-                            val hs = handlePos(sel.start)
+                            val hs = handlePos(sel.start, upstream = true)
                             val he = handlePos(sel.end)
                             val ds = if (hs == null) Float.MAX_VALUE else (down.position - hs).getDistance()
                             val de = if (he == null) Float.MAX_VALUE else (down.position - he).getDistance()
@@ -423,7 +502,7 @@ fun WrapTextField(
                 // Cursor.
                 if (focused && value.selection.collapsed) {
                     val drawn = toDrawn(value.selection.start)
-                    val line = lines.lastOrNull { drawn >= it.start } ?: lines.firstOrNull()
+                    val line = lineForCursor(drawn, cursorUpstream)
                     if (line != null) {
                         val x = if (line.layout == null) line.x
                         else line.x + line.layout.getHorizontalPosition((drawn - line.start).coerceIn(0, line.end - line.start), true)
@@ -437,8 +516,8 @@ fun WrapTextField(
                 }
                 // Selection handles.
                 if (!value.selection.collapsed) {
-                    for (original in listOf(value.selection.start, value.selection.end)) {
-                        handlePos(original)?.let { p ->
+                    for ((hi, original) in listOf(value.selection.start, value.selection.end).withIndex()) {
+                        handlePos(original, upstream = hi == 0)?.let { p ->
                             drawLine(cursorColor, Offset(p.x, p.y - lineHeightPx), p, 2.5f)
                             drawCircle(cursorColor, 9.dp.toPx(), Offset(p.x, p.y + 7.dp.toPx()))
                         }

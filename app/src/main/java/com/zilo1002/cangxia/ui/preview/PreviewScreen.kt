@@ -1251,10 +1251,18 @@ fun PreviewScreen(
                                     )
                                 }
                                 val runKey = runMedias.joinToString("-") { inlineSegments[it.segmentIndex].anchorId ?: it.segmentIndex.toString() }
-                                val rowW = wrapRowWidths[runKey] ?: 0
+                                // Seed from the shared geometry cache: first
+                                // reader frame after saving already reserves
+                                // the picture band instead of flashing text
+                                // under the picture, then jumping.
+                                val rowW = wrapRowWidths[runKey]
+                                    ?: com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.rowWidth(runKey) ?: 0
                                 androidx.compose.runtime.key("wrap-run-" + runKey) {
                                     Box(Modifier.fillMaxWidth()
-                                        .onSizeChanged { if (kotlin.math.abs((wrapRowWidths[runKey] ?: 0) - it.width) > 2) wrapRowWidths[runKey] = it.width }) {
+                                        .onSizeChanged {
+                                            com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.recordRowWidth(runKey, it.width)
+                                            if (kotlin.math.abs((wrapRowWidths[runKey] ?: 0) - it.width) > 2) wrapRowWidths[runKey] = it.width
+                                        }) {
                                         com.zilo1002.cangxia.ui.editor.features.WrapFlowText(
                                             text = mergedText,
                                             textStyle = bodyStyle,
@@ -1267,7 +1275,12 @@ fun PreviewScreen(
                                                     widthPx = if (media.kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE) 0
                                                         else if (rowW > 0) (rowW * media.fraction).toInt() +
                                                             with(readerDensity) { media.gapDp.dp.toPx() }.toInt() else 0,
-                                                    heightPx = wrapMediaHeights[inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}"] ?: 0,
+                                                    heightPx = wrapMediaHeights[inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}"]
+                                                        ?: com.zilo1002.cangxia.ui.editor.features.wrapEstimatedMediaHeightPx(
+                                                            com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.aspect(inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}")
+                                                                ?: com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.aspect(media.attachment.path),
+                                                            (rowW * media.fraction).toInt(),
+                                                        ),
                                                     mediaOnRight = media.onRight,
                                                     kind = media.kind,
                                                 )
@@ -1318,7 +1331,10 @@ fun PreviewScreen(
                                                             else -> Alignment.TopCenter
                                                         })
                                                         .offset(y = with(readerDensity) { topPx.toDp() })
-                                                        .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height },
+                                                        .onSizeChanged {
+                                                            com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.recordMedia(mediaKey, it.width, it.height)
+                                                            if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height
+                                                        },
                                                 ) {
                                                     if (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(att.kind, att.path) == "table") {
                                                         com.zilo1002.cangxia.data.NoteTableData.decode(

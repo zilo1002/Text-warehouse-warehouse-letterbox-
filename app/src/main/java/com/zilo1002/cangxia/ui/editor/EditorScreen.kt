@@ -1943,7 +1943,11 @@ fun EditorScreen(
                             val tracker = remember(runKey) { com.zilo1002.cangxia.data.WrapMergeTracker() }
                             tracker.sync(runStart, tokens, insertions, mergedText, bodyState.text)
                             val wrapDensity = LocalDensity.current
-                            val rowW = wrapRowWidths[runKey] ?: 0
+                            // Seed from the shared geometry cache so the first
+                            // frame after reader -> editor already reserves the
+                            // picture band (height 0 painted text under it).
+                            val rowW = wrapRowWidths[runKey]
+                                ?: com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.rowWidth(runKey) ?: 0
                             // Marks/highlights are body offsets; shift them into
                             // merged coordinates (tokens removed) for drawing.
                             val mergedPara = remember(paraSpec, runStart, tokens, insertions) {
@@ -2005,7 +2009,12 @@ fun EditorScreen(
                                         // the same text in the plain field (paper must not shrink).
                                         widthPx = if (media.kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE) 0
                                             else if (rowW > 0) ((rowW * frac).toInt() + with(wrapDensity) { (gapDp - 16).dp.toPx() }.toInt()).coerceAtLeast(0) else 0,
-                                        heightPx = wrapMediaHeights[item.anchorId ?: "seg${media.segmentIndex}"] ?: 0,
+                                        heightPx = wrapMediaHeights[item.anchorId ?: "seg${media.segmentIndex}"]
+                                            ?: com.zilo1002.cangxia.ui.editor.features.wrapEstimatedMediaHeightPx(
+                                                com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.aspect(item.anchorId ?: "seg${media.segmentIndex}")
+                                                    ?: com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.aspect(item.path),
+                                                (rowW * frac).toInt(),
+                                            ),
                                         mediaOnRight = onRight,
                                         kind = media.kind,
                                     )
@@ -2128,7 +2137,10 @@ fun EditorScreen(
                                     },
                                 ) {
                                     Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)
-                                        .onSizeChanged { if (kotlin.math.abs((wrapRowWidths[runKey] ?: 0) - it.width) > 2) wrapRowWidths[runKey] = it.width }) {
+                                        .onSizeChanged {
+                                            com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.recordRowWidth(runKey, it.width)
+                                            if (kotlin.math.abs((wrapRowWidths[runKey] ?: 0) - it.width) > 2) wrapRowWidths[runKey] = it.width
+                                        }) {
                                         ContinuousWrapRun(
                                             firstSegmentIndex = segmentIndex,
                                             medias = runMedias,
@@ -2145,7 +2157,10 @@ fun EditorScreen(
                                                             else -> Alignment.TopCenter
                                                         })
                                                         .offset(y = with(wrapDensity) { topPx.toDp() })
-                                                        .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height },
+                                                        .onSizeChanged {
+                                                            com.zilo1002.cangxia.ui.editor.features.WrapMediaGeometryCache.recordMedia(mediaKey, it.width, it.height)
+                                                            if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height
+                                                        },
                                                 ) {
                                                     SegmentMedia(media.item, fillWidth = true)
                                                 }
