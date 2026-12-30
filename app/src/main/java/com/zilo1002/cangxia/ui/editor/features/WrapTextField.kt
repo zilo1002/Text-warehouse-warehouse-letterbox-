@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -49,17 +51,27 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 
 /**
- * Continuous wrap editor （四周式/紧密式/表格旁写）: ONE text field holds the whole
- * following segment — one text state, cursor, selection and IME session.
- * Lines are broken with a per-line available width: while a line's top is
- * above the floating media/table bottom it is narrowed and offset to the
- * free side; below the media it returns to full width. There is no
- * beside/below split, so cursor, selection, delete and paragraphs cross
- * the media-bottom boundary seamlessly and reflow never moves the cursor
- * offset. 紧密式 uses gap 0 against the media rectangle; no alpha contour
- * profile is available for stored pictures, so contour following is
- * rectangle-tight (named in the delivery report, not faked).
+ * Continuous wrap editor （四周式/紧密式/表格旁写）: ONE text field holds the
+ * whole flow — text before each floating picture/table, beside it and
+ * below it is a single text state, cursor, selection and IME session (no
+ * above/beside/below partition). Each float is an exclusion anchored at
+ * its insertion offset: lines above the insertion line stay full width,
+ * lines from that line down narrow beside the float, and below the float
+ * the same flow returns to full width. Several floats in one run share
+ * the field; same-side floats stack. 紧密式 uses gap 0 against the media
+ * rectangle; no alpha contour profile is available for stored pictures,
+ * so contour following is rectangle-tight (named in the delivery report,
+ * not faked).
  */
+/** One floating picture/table inside the flow, anchored at [insertionOffset]
+ *  in the field text. [widthPx] includes the beside gap. */
+data class WrapExclusion(
+    val insertionOffset: Int,
+    val widthPx: Int,
+    val heightPx: Int,
+    val mediaOnRight: Boolean,
+)
+
 private class FlowLine(
     val start: Int, // transformed offsets
     val end: Int,
@@ -79,10 +91,11 @@ fun WrapTextField(
     segmentStart: Int,
     align: com.zilo1002.cangxia.data.LineAlign,
     para: com.zilo1002.cangxia.data.ParaStyle,
-    /** Floating media/table exclusion: width incl. gap, height, side. */
-    exclusionWidthPx: Int,
-    exclusionHeightPx: Int,
-    mediaOnRight: Boolean,
+    /** Floating media/table exclusions anchored in this one flow. */
+    exclusions: List<WrapExclusion>,
+    /** Draws float [index] inside the field box; [topPx] is its top edge
+     *  (the insertion line's top, field coordinates incl. padding). */
+    mediaSlot: @Composable BoxScope.(Int, Float) -> Unit,
     cursorColor: Color,
     selectionColor: Color,
     placeholder: (@Composable () -> Unit)? = null,
@@ -109,12 +122,18 @@ fun WrapTextField(
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fullWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
         val contentWidth = (fullWidthPx - padPx * 2).toInt().coerceAtLeast(1)
-        val lines = remember(transformed, textStyle, contentWidth, exclusionWidthPx, exclusionHeightPx, mediaOnRight, lineHeightPx) {
-            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, exclusionWidthPx, exclusionHeightPx, mediaOnRight, padPx, lineHeightPx)
-        }
-        val textHeight = (lines.lastOrNull()?.let { it.top + it.height } ?: lineHeightPx)
-        val totalHeightPx = maxOf(textHeight, exclusionHeightPx.toFloat()) + padPx * 2
         val mapping = transformed.offsetMapping
+        val drawnExclusions = exclusions.map {
+            WrapExclusion(
+                mapping.originalToTransformed(it.insertionOffset.coerceIn(0, value.text.length)),
+                it.widthPx, it.heightPx, it.mediaOnRight,
+            )
+        }
+        val flow = remember(transformed, textStyle, contentWidth, drawnExclusions, lineHeightPx) {
+            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, drawnExclusions, padPx, lineHeightPx)
+        }
+        val lines = flow.lines
+        val totalHeightPx = flow.heightPx + padPx * 2
         fun toDrawn(original: Int) = mapping.originalToTransformed(original.coerceIn(0, value.text.length))
         fun toOriginal(drawn: Int) = mapping.transformedToOriginal(drawn.coerceIn(0, transformed.text.length))
 
@@ -357,6 +376,11 @@ fun WrapTextField(
                     }
                 }
             }
+            // Floats sit over the canvas at their insertion line; they take
+            // their own touches, the text beside/above/below stays tappable.
+            exclusions.indices.forEach { index ->
+                mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+            }
             if (value.text.isEmpty() && placeholder != null) {
                 Box(Modifier.fillMaxWidth()) { placeholder() }
             }
@@ -364,76 +388,260 @@ fun WrapTextField(
     }
 }
 
+private class FlowLayout(
+    val lines: List<FlowLine>,
+    /** Top of each exclusion (same order as input), text coordinates. */
+    val exclusionTops: List<Float>,
+    /** Height of the flow: max of text bottom and float bottoms. */
+    val heightPx: Float,
+)
+
+private class ActiveExclusion(val top: Float, val bottom: Float, val widthPx: Int, val mediaOnRight: Boolean)
+
+/**
+ * Break [text] into visual lines around floating exclusions. A float
+ * activates on the line containing its insertion offset (that line and
+ * the ones beside the float narrow; its top aligns to that line), lines
+ * before it stay full width, and below its bottom the flow is full width
+ * again. Same-side floats stack instead of overlapping.
+ */
 private fun breakFlowLines(
     measurer: androidx.compose.ui.text.TextMeasurer,
     text: AnnotatedString,
     style: TextStyle,
     contentWidth: Int,
-    exclusionWidthPx: Int,
-    exclusionHeightPx: Int,
-    mediaOnRight: Boolean,
+    exclusions: List<WrapExclusion>,
     padPx: Float,
     lineHeightPx: Float,
-): List<FlowLine> {
+): FlowLayout {
     val lines = ArrayList<FlowLine>()
-    var pos = 0
-    var y = 0f
-    while (true) {
-        val beside = y < exclusionHeightPx && exclusionWidthPx > 0
-        val avail = com.zilo1002.cangxia.data.MediaWrapLayout.flowLineWidth(contentWidth, exclusionWidthPx, y, exclusionHeightPx)
-        val x = if (beside && !mediaOnRight) padPx + exclusionWidthPx else padPx
-        if (pos >= text.length) {
-            lines += FlowLine(pos, pos, y, x, avail, null, lineHeightPx)
-            break
+    val tops = FloatArray(exclusions.size) { Float.NaN }
+    val pending = exclusions.indices.sortedBy { exclusions[it].insertionOffset }.toMutableList()
+    val active = ArrayList<ActiveExclusion>()
+    var leftStackBottom = 0f
+    var rightStackBottom = 0f
+
+    fun geometry(): Pair<Float, Int> {
+        var leftW = 0
+        var rightW = 0
+        for (a in active) {
+            if (a.mediaOnRight) rightW = maxOf(rightW, a.widthPx) else leftW = maxOf(leftW, a.widthPx)
         }
-        if (text.text[pos] == '\n') {
-            lines += FlowLine(pos, pos, y, x, avail, null, lineHeightPx)
-            pos++
-            y += lineHeightPx
-            if (pos > text.length) break
-            continue
-        }
-        val slice = text.subSequence(pos, text.length)
+        val avail = (contentWidth - leftW - rightW).coerceAtLeast(48)
+        return (padPx + leftW) to avail
+    }
+
+    // Measure one visual line at [pos] with [avail] width: end offset
+    // (exclusive, before any hard break), height, layout (null if empty).
+    fun measureLine(pos: Int, avail: Int): Triple<Int, Float, TextLayoutResult?> {
+        if (pos >= text.length || text.text[pos] == '\n') return Triple(pos, lineHeightPx, null)
         val layout = measurer.measure(
-            text = slice,
+            text = text.subSequence(pos, text.length),
             style = style,
             constraints = Constraints(maxWidth = avail),
             maxLines = 1,
         )
         var end = pos + layout.getLineEnd(0)
-        // A hard break inside the measured line ends the visual line there.
         val nl = text.text.indexOf('\n', pos)
         if (nl in pos until end) end = nl
         if (end <= pos) end = pos + 1
-        val height = maxOf(layout.size.height.toFloat(), lineHeightPx * 0.9f)
+        return Triple(end, maxOf(layout.size.height.toFloat(), lineHeightPx * 0.9f), layout)
+    }
+
+    var pos = 0
+    var y = 0f
+    while (true) {
+        active.removeAll { it.bottom <= y }
+        // Candidate line with only the already-active floats: a pending
+        // float whose insertion falls in this line activates here.
+        val (_, candidateAvail) = geometry()
+        val candidate = measureLine(pos, candidateAvail)
+        val candidateEnd = candidate.first
+        var activated = false
+        val it = pending.iterator()
+        while (it.hasNext()) {
+            val index = it.next()
+            val ex = exclusions[index]
+            val ins = ex.insertionOffset
+            val inLine = ins in pos until candidateEnd ||
+                ins == pos ||
+                (ins == candidateEnd && (candidateEnd >= text.length || text.text[candidateEnd] == '\n'))
+            if (!inLine) continue
+            val top = maxOf(y, if (ex.mediaOnRight) rightStackBottom else leftStackBottom)
+            tops[index] = top
+            if (ex.mediaOnRight) rightStackBottom = top + ex.heightPx else leftStackBottom = top + ex.heightPx
+            if (ex.widthPx > 0 && ex.heightPx > 0) {
+                active += ActiveExclusion(top, top + ex.heightPx, ex.widthPx, ex.mediaOnRight)
+            }
+            it.remove()
+            activated = true
+        }
+        val (x, avail) = geometry()
+        val (end, height, layout) = if (activated) measureLine(pos, avail) else candidate
         lines += FlowLine(pos, end, y, x, avail, layout, height)
-        pos = end
         y += height
+        // Advance past the line and its hard break, if any.
+        pos = if (end < text.length && text.text[end] == '\n') end + 1 else end
+        if (pos > text.length) break
         if (pos >= text.length) {
-            if (text.text.endsWith("\n")) {
-                val b2 = y < exclusionHeightPx && exclusionWidthPx > 0
-                val a2 = com.zilo1002.cangxia.data.MediaWrapLayout.flowLineWidth(contentWidth, exclusionWidthPx, y, exclusionHeightPx)
-                val x2 = if (b2 && !mediaOnRight) padPx + exclusionWidthPx else padPx
-                lines += FlowLine(pos, pos, y, x2, a2, null, lineHeightPx)
+            // Trailing empty line after a final hard break (or empty text):
+            // it is a real line, and a float anchored at the very end sits on it.
+            if (text.text.endsWith("\n") || text.length == 0) {
+                active.removeAll { a -> a.bottom <= y }
+                val it2 = pending.iterator()
+                while (it2.hasNext()) {
+                    val index = it2.next()
+                    val ex = exclusions[index]
+                    val top = maxOf(y, if (ex.mediaOnRight) rightStackBottom else leftStackBottom)
+                    tops[index] = top
+                    if (ex.mediaOnRight) rightStackBottom = top + ex.heightPx else leftStackBottom = top + ex.heightPx
+                    if (ex.widthPx > 0 && ex.heightPx > 0) {
+                        active += ActiveExclusion(top, top + ex.heightPx, ex.widthPx, ex.mediaOnRight)
+                    }
+                    it2.remove()
+                }
+                val (x2, avail2) = geometry()
+                lines += FlowLine(pos, pos, y, x2, avail2, null, lineHeightPx)
+                y += lineHeightPx
             }
             break
         }
-        if (text.text[pos] == '\n') {
-            // The break belongs to the line just laid out; consume it here so
-            // the next visual line starts after it (no phantom empty line).
-            pos++
-            if (pos >= text.length) {
-                val b2 = y < exclusionHeightPx && exclusionWidthPx > 0
-                val a2 = com.zilo1002.cangxia.data.MediaWrapLayout.flowLineWidth(contentWidth, exclusionWidthPx, y, exclusionHeightPx)
-                val x2 = if (b2 && !mediaOnRight) padPx + exclusionWidthPx else padPx
-                lines += FlowLine(pos, pos, y, x2, a2, null, lineHeightPx)
-                break
-            }
-        }
     }
-    return lines
+    // Any float never reached (insertion past the end after an edit) sits
+    // at the flow bottom rather than vanishing.
+    for (index in pending) tops[index] = y
+    val floatBottom = exclusions.indices.maxOfOrNull { (tops[it]) + exclusions[it].heightPx } ?: 0f
+    return FlowLayout(lines, tops.toList(), maxOf(y, floatBottom))
 }
 
 /** Lines needed beside an exclusion — pure helper for tests/reporting. */
 fun wrapBesideLineCount(exclusionHeightPx: Int, lineHeightPx: Float): Int =
     if (exclusionHeightPx <= 0 || lineHeightPx <= 0f) 0 else ceil(exclusionHeightPx / lineHeightPx).toInt()
+
+/**
+ * Read-only twin of [WrapTextField] for the reader: the same one-flow
+ * line breaking (before / beside / below each float), drawn on canvas.
+ * Search matches highlight in merged-text coordinates; a tap on a ☐ / ○
+ * ticks it (merged offset). Canvas text is not selectable — the reader's
+ * copy-full-text still works; long-press selection inside a wrap run is
+ * the named limit of this rendering.
+ */
+@Composable
+fun WrapFlowText(
+    text: String,
+    textStyle: TextStyle,
+    firstLine: Int,
+    align: com.zilo1002.cangxia.data.LineAlign,
+    para: com.zilo1002.cangxia.data.ParaStyle,
+    exclusions: List<WrapExclusion>,
+    matches: List<IntRange> = emptyList(),
+    currentMatch: Int = -1,
+    onCurrentMatchTop: ((Float) -> Unit)? = null,
+    onToggleChoice: ((Int) -> Unit)? = null,
+    mediaSlot: @Composable BoxScope.(Int, Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val soft = isSoftPaper(textStyle.color)
+    val transformed = remember(text, firstLine, align, para, soft) {
+        formattedTransformed(text, firstLine, 0, align, para, soft)
+    }
+    val padPx = with(density) { 16.dp.toPx() }
+    val lineHeightPx = with(density) {
+        val lh = textStyle.lineHeight
+        if (lh.isSp) lh.toPx() else textStyle.fontSize.toPx() * 1.5f
+    }.coerceAtLeast(1f)
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val fullWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val contentWidth = (fullWidthPx - padPx * 2).toInt().coerceAtLeast(1)
+        val mapping = transformed.offsetMapping
+        val drawnExclusions = exclusions.map {
+            WrapExclusion(
+                mapping.originalToTransformed(it.insertionOffset.coerceIn(0, text.length)),
+                it.widthPx, it.heightPx, it.mediaOnRight,
+            )
+        }
+        val flow = remember(transformed, textStyle, contentWidth, drawnExclusions, lineHeightPx) {
+            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, drawnExclusions, padPx, lineHeightPx)
+        }
+        val lines = flow.lines
+        val totalHeightPx = flow.heightPx + padPx * 2
+        var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        if (currentMatch in matches.indices && onCurrentMatchTop != null) {
+            val at = mapping.originalToTransformed(matches[currentMatch].first.coerceIn(0, text.length))
+            val line = lines.lastOrNull { at >= it.start } ?: lines.firstOrNull()
+            val c = coords
+            androidx.compose.runtime.LaunchedEffect(currentMatch, matches, line?.top, c != null) {
+                if (line != null && c != null && c.isAttached) {
+                    onCurrentMatchTop(c.localToRoot(Offset(0f, padPx + line.top)).y)
+                }
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })
+                .then(if (onCurrentMatchTop != null) Modifier.onGloballyPositioned { coords = it } else Modifier),
+        ) {
+            Canvas(
+                Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })
+                    .then(if (onToggleChoice == null) Modifier else Modifier.pointerInput(lines, text) {
+                        detectTapGestures { pos ->
+                            val y = pos.y - padPx
+                            val line = lines.minByOrNull { kotlin.math.abs((it.top + it.height / 2) - y) }
+                                ?: return@detectTapGestures
+                            val layout = line.layout ?: return@detectTapGestures
+                            val localX = (pos.x - line.x).coerceIn(0f, line.width.toFloat())
+                            val drawn = line.start + layout.getOffsetForPosition(Offset(localX, line.height / 2))
+                            val original = mapping.transformedToOriginal(drawn.coerceIn(line.start, line.end))
+                            if (original < text.length &&
+                                com.zilo1002.cangxia.data.ChoiceMarks.isChoice(text[original]) &&
+                                (original == 0 || text[original - 1] == '\n')
+                            ) onToggleChoice(original)
+                        }
+                    }),
+            ) {
+                var bodyLine = firstLine
+                var countedTo = 0
+                for (line in lines) {
+                    val originalStart = mapping.transformedToOriginal(line.start)
+                    while (countedTo < originalStart) {
+                        if (countedTo < text.length && text[countedTo] == '\n') bodyLine++
+                        countedTo++
+                    }
+                    para.backgrounds[bodyLine]?.let { hex ->
+                        drawRoundRect(
+                            color = paragraphColorOf(hex, soft),
+                            topLeft = Offset(line.x - 6.dp.toPx(), padPx + line.top),
+                            size = Size(line.width + 12.dp.toPx(), line.height),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
+                        )
+                    }
+                    if (line.layout != null && matches.isNotEmpty()) {
+                        matches.forEachIndexed { i, range ->
+                            val s = maxOf(mapping.originalToTransformed(range.first.coerceIn(0, text.length)), line.start)
+                            val e = minOf(mapping.originalToTransformed((range.last + 1).coerceIn(0, text.length)), line.end)
+                            if (e > s) {
+                                val x1 = line.x + line.layout.getHorizontalPosition(s - line.start, true)
+                                val x2 = line.x + line.layout.getHorizontalPosition(e - line.start, true)
+                                drawRect(
+                                    if (i == currentMatch) SearchCurrentColor else SearchMatchColor,
+                                    Offset(minOf(x1, x2), padPx + line.top),
+                                    Size(kotlin.math.abs(x2 - x1), line.height),
+                                )
+                            }
+                        }
+                    }
+                    line.layout?.let { layout ->
+                        translate(left = line.x, top = padPx + line.top) {
+                            drawText(layout)
+                            paintChoiceMarks(layout, textStyle.color)
+                        }
+                    }
+                }
+            }
+            exclusions.indices.forEach { index ->
+                mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+            }
+        }
+    }
+}

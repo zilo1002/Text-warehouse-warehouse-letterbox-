@@ -224,4 +224,70 @@ class MediaLayoutTest {
         assertEquals(1000, MediaWrapLayout.flowLineWidth(1000, 0, 0f, 300))
         assertEquals(1000, MediaWrapLayout.flowLineWidth(1000, 550, 0f, 0))
     }
+
+    @Test
+    fun mergedFlowSplicesTokenBackAtMovedInsertion() {
+        val token = "〔媒体:图片:0123456789ab〕"
+        val body = "上文" + token + "旁文下文"
+        val tracker = WrapMergeTracker()
+        // Merged field text is 上文旁文下文, float anchored after 上文 (offset 2).
+        tracker.sync(0, listOf(token), listOf(2), "上文旁文下文", body)
+        // Typing above the picture moves the token with it.
+        assertEquals("上文新" + token + "旁文下文", tracker.splice(body, "上文新旁文下文"))
+        assertEquals(listOf(3), tracker.insertions)
+        // Typing beside/below leaves the token where it is.
+        val body2 = "上文新" + token + "旁文下文"
+        assertEquals("上文新" + token + "旁文下文尾", tracker.splice(body2, "上文新旁文下文尾"))
+        assertEquals(listOf(3), tracker.insertions)
+        // Backspace at the insertion point eats the char above, token follows.
+        val body3 = "上文新" + token + "旁文下文尾"
+        assertEquals("上文" + token + "旁文下文尾", tracker.splice(body3, "上文旁文下文尾"))
+        assertEquals(listOf(2), tracker.insertions)
+        // Forward-delete at the insertion point eats the first beside char.
+        val body4 = "上文" + token + "旁文下文尾"
+        assertEquals("上文" + token + "文下文尾", tracker.splice(body4, "上文文下文尾"))
+        assertEquals(listOf(2), tracker.insertions)
+        // Selection spanning the picture replaced: token survives after the
+        // replacement, above/beside text is one selection in the field.
+        val body5 = "上文" + token + "文下文尾"
+        assertEquals("上X" + token + "下文尾", tracker.splice(body5, "上X下文尾"))
+        assertEquals(listOf(2), tracker.insertions)
+    }
+
+    @Test
+    fun mergedFlowOffsetsRoundTripAcrossToken() {
+        val token = "〔媒体:表格:0123456789ab〕"
+        val tokens = listOf(token)
+        val insertions = listOf(2)
+        // Local (merged) -> body: before token, at insertion (before token),
+        // first beside char (after token), end.
+        assertEquals(0, WrapFlowMerge.bodyOffset(0, tokens, insertions, 0))
+        assertEquals(2, WrapFlowMerge.bodyOffset(0, tokens, insertions, 2))
+        assertEquals(2 + token.length + 1, WrapFlowMerge.bodyOffset(0, tokens, insertions, 3))
+        assertEquals(6 + token.length, WrapFlowMerge.bodyOffset(0, tokens, insertions, 6))
+        // Body -> local is the inverse outside the token; inside maps to insertion.
+        assertEquals(2, WrapFlowMerge.localOffset(0, tokens, insertions, 2))
+        assertEquals(2, WrapFlowMerge.localOffset(0, tokens, insertions, 2 + token.length))
+        assertEquals(3, WrapFlowMerge.localOffset(0, tokens, insertions, 2 + token.length + 1))
+        assertEquals(6, WrapFlowMerge.localOffset(0, tokens, insertions, 6 + token.length))
+        // Two floats sharing one text segment: both insertions adjust.
+        assertEquals(
+            listOf(3, 6),
+            WrapFlowMerge.adjustInsertions("甲乙丙丁戊", "甲新乙丙丁戊", listOf(2, 5)),
+        )
+        assertEquals(
+            "甲乙T1丙丁T2戊",
+            WrapFlowMerge.interleave("甲乙丙丁戊", listOf("T1", "T2"), listOf(2, 4)),
+        )
+    }
+
+    @Test
+    fun flowLinesFullAboveFloatNarrowBesideFullBelow() {
+        // Float top at 300px (insertion line part-way down), bottom 600px.
+        assertEquals(1000, MediaWrapLayout.flowLineWidth(1000, 550, 0f, 300f, 600f))
+        assertEquals(1000, MediaWrapLayout.flowLineWidth(1000, 550, 299f, 300f, 600f))
+        assertEquals(450, MediaWrapLayout.flowLineWidth(1000, 550, 300f, 300f, 600f))
+        assertEquals(450, MediaWrapLayout.flowLineWidth(1000, 550, 599f, 300f, 600f))
+        assertEquals(1000, MediaWrapLayout.flowLineWidth(1000, 550, 600f, 300f, 600f))
+    }
 }

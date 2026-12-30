@@ -7,6 +7,8 @@ import com.zilo1002.cangxia.ui.editor.features.DividerPickerSheet
 import com.zilo1002.cangxia.ui.editor.features.EditorDividerBlock
 import com.zilo1002.cangxia.ui.editor.features.ParaTextField
 import com.zilo1002.cangxia.ui.editor.features.WrapTextField
+import com.zilo1002.cangxia.ui.editor.features.WrapExclusion
+import androidx.compose.foundation.layout.offset
 import com.zilo1002.cangxia.ui.editor.features.formattedTransformation
 import com.zilo1002.cangxia.data.PastedAlignment
 import com.zilo1002.cangxia.ui.editor.features.textAlignOf
@@ -38,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -1882,48 +1885,82 @@ fun EditorScreen(
                                     )
                                 }
                         }
-                        // Continuous wrap field: the WHOLE paired segment in one field
-                        // (one cursor/selection/IME), lines narrowed beside the floating
-                        // media/table and full-width below it. No beside/below split.
+                        // Continuous wrap run: text before, beside and below each
+                        // floating picture/table is ONE field (one cursor/selection/
+                        // IME). The run merges the preceding text segment, every
+                        // consecutive wrap media + following text segment; float
+                        // tokens are held as insertion offsets and spliced back
+                        // into the body on edit (WrapMergeTracker), so the stored
+                        // body is unchanged. No above/beside/below partition.
                         @Composable
-                        fun ContinuousWrapField(
-                            segmentIndex: Int,
-                            paired: com.zilo1002.cangxia.data.InlineMediaSegment,
-                            exclusionWidthPx: Int,
-                            exclusionHeightPx: Int,
-                            mediaOnRight: Boolean,
+                        fun ContinuousWrapRun(
+                            firstSegmentIndex: Int,
+                            // (media segment index, item, width fraction, gap dp, onRight)
+                            medias: List<WrapRunMedia>,
+                            mediaSlot: @Composable BoxScope.(Int, Float) -> Unit,
                         ) {
-                            val shownText = paired.text.orEmpty()
-                            val sourceStart = paired.start.coerceIn(0, bodyState.text.length)
-                            val sourceEnd = paired.endExclusive.coerceIn(sourceStart, bodyState.text.length)
+                            val firstSeg = bodySegments[firstSegmentIndex]
+                            val startsWithText = firstSeg.anchorId == null && firstSeg.divider == null
+                            val textSegments = ArrayList<com.zilo1002.cangxia.data.InlineMediaSegment>()
+                            if (startsWithText) textSegments += firstSeg
+                            for (media in medias) { val mediaIndex = media.segmentIndex
+                                bodySegments.getOrNull(mediaIndex + 1)?.let { textSegments += it }
+                            }
+                            val runStart = firstSeg.start.coerceIn(0, bodyState.text.length)
+                            val mergedText = textSegments.joinToString("") { it.text.orEmpty() }
+                            val tokens = medias.map { bodySegments[it.segmentIndex].token.orEmpty() }
+                            val insertions = ArrayList<Int>()
+                            var acc = if (startsWithText) (firstSeg.text.orEmpty()).length else 0
+                            for (media in medias) { val mediaIndex = media.segmentIndex
+                                insertions += acc
+                                acc += (bodySegments.getOrNull(mediaIndex + 1)?.text.orEmpty()).length
+                            }
+                            val runKey = medias.joinToString("-") { it.item.anchorId ?: it.segmentIndex.toString() }
+                            val tracker = remember(runKey) { com.zilo1002.cangxia.data.WrapMergeTracker() }
+                            tracker.sync(runStart, tokens, insertions, mergedText, bodyState.text)
+                            val wrapDensity = LocalDensity.current
+                            val rowW = wrapRowWidths[runKey] ?: 0
+                            // Marks/highlights are body offsets; shift them into
+                            // merged coordinates (tokens removed) for drawing.
+                            val mergedPara = remember(paraSpec, runStart, tokens, insertions) {
+                                fun shift(rangeStart: Int, rangeEnd: Int): Pair<Int, Int> {
+                                    val a = com.zilo1002.cangxia.data.WrapFlowMerge.localOffset(runStart, tokens, insertions, rangeStart)
+                                    val b = com.zilo1002.cangxia.data.WrapFlowMerge.localOffset(runStart, tokens, insertions, rangeEnd)
+                                    return a to maxOf(a, b)
+                                }
+                                paraSpec.copy(
+                                    highlights = paraSpec.highlights.map { h -> val (a, b) = shift(h.start, h.end); h.copy(start = a, end = b) },
+                                    marks = paraSpec.marks.map { m -> val (a, b) = shift(m.start, m.end); m.copy(start = a, end = b) },
+                                )
+                            }
                             val globalSelection = bodyState.selection
-                            val tracker = remember(segmentFieldKeys[segmentIndex]) { SegmentEditTracker() }
-                            tracker.start = sourceStart
-                            tracker.end = sourceEnd
                             WrapTextField(
                                 value = TextFieldValue(
-                                    text = shownText,
+                                    text = mergedText,
                                     selection = TextRange(
-                                        (globalSelection.start - sourceStart).coerceIn(0, shownText.length),
-                                        (globalSelection.end - sourceStart).coerceIn(0, shownText.length),
+                                        tracker.localOffset(globalSelection.start).coerceIn(0, mergedText.length),
+                                        tracker.localOffset(globalSelection.end).coerceIn(0, mergedText.length),
                                     ),
-                                    composition = localComposition(bodyState.composition, sourceStart, sourceEnd),
+                                    composition = bodyState.composition?.let { comp ->
+                                        val a = tracker.localOffset(comp.start)
+                                        val b = tracker.localOffset(comp.end)
+                                        if (comp.start < runStart || a > mergedText.length) null
+                                        else TextRange(a.coerceIn(0, mergedText.length), b.coerceIn(0, mergedText.length))
+                                    },
                                 ),
                                 onValueChange = { localValue ->
-                                    val start = tracker.start
                                     val updated = tracker.splice(bodyState.text, localValue.text)
                                     val selection = TextRange(
-                                        (start + localValue.selection.start).coerceIn(0, updated.length),
-                                        (start + localValue.selection.end).coerceIn(0, updated.length),
+                                        tracker.bodyOffset(localValue.selection.start).coerceIn(0, updated.length),
+                                        tracker.bodyOffset(localValue.selection.end).coerceIn(0, updated.length),
                                     )
                                     val composition = localValue.composition?.let { range ->
                                         TextRange(
-                                            (start + range.start).coerceIn(0, updated.length),
-                                            (start + range.end).coerceIn(0, updated.length),
+                                            tracker.bodyOffset(range.start).coerceIn(0, updated.length),
+                                            tracker.bodyOffset(range.end).coerceIn(0, updated.length),
                                         )
                                     }
                                     onBodyChange(TextFieldValue(updated, selection, composition))
-                                    tracker.end += bodyState.text.length - updated.length
                                 },
                                 textStyle = paperStyle(MaterialTheme.typography.bodyLarge.copy(
                                     color = effectiveTextColor,
@@ -1932,17 +1969,26 @@ fun EditorScreen(
                                     fontSize = fontSizeSp.sp,
                                     textAlign = textAlignment,
                                 )),
-                                firstLine = segmentLines[segmentIndex],
-                                segmentStart = sourceStart,
+                                firstLine = segmentLines[firstSegmentIndex],
+                                segmentStart = 0,
                                 align = lineAlign,
-                                para = paraSpec,
-                                exclusionWidthPx = exclusionWidthPx,
-                                exclusionHeightPx = exclusionHeightPx,
-                                mediaOnRight = mediaOnRight,
+                                para = mergedPara,
+                                exclusions = medias.mapIndexed { i, media -> val item = media.item; val frac = media.fraction; val gapDp = media.gapDp; val onRight = media.onRight
+                                    WrapExclusion(
+                                        insertionOffset = insertions[i],
+                                        widthPx = if (rowW > 0) (rowW * frac).toInt() + with(wrapDensity) { gapDp.dp.toPx() }.toInt() else 0,
+                                        heightPx = wrapMediaHeights[item.anchorId ?: "seg${media.segmentIndex}"] ?: 0,
+                                        mediaOnRight = onRight,
+                                    )
+                                },
+                                mediaSlot = { index, topPx -> mediaSlot(index, topPx) },
                                 cursorColor = CangxiaPalettes.current.accent,
                                 selectionColor = CangxiaPalettes.current.accent.copy(alpha = .30f),
+                                placeholder = if (runStart == 0 && mergedText.isEmpty() && com.zilo1002.cangxia.data.PlaceholderRules.showsBodyHint(bodyState.text)) {
+                                    { Text(stringResource(R.string.editor_body_hint), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = textFontFamily, fontWeight = textFontWeight), color = hintColor) }
+                                } else null,
                                 onToggleChoice = { localAt ->
-                                    com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, sourceStart + localAt)?.let { ticked ->
+                                    com.zilo1002.cangxia.data.ChoiceMarks.toggleAt(bodyState.text, tracker.bodyOffset(localAt))?.let { ticked ->
                                         bodyState = bodyState.copy(text = ticked)
                                     }
                                 },
@@ -1986,6 +2032,30 @@ fun EditorScreen(
                                     onTableOpenTools = { activeTableKey = item.anchorId; focusManager.clearFocus(force = true); keyboard?.hide(); tableToolsOpen = true },
                                 )
                         }
+                        // A wrap float (四周/紧密 picture or beside table) at segment
+                        // [index], or null. Needs a following text segment to flow.
+                        fun wrapRunMediaAt(index: Int): WrapRunMedia? {
+                            val seg = bodySegments.getOrNull(index) ?: return null
+                            val item = seg.anchorId?.let { attachmentsByAnchor[it] } ?: return null
+                            bodySegments.getOrNull(index + 1)
+                                ?.takeIf { it.anchorId == null && it.divider == null } ?: return null
+                            return when {
+                                item.kind in setOf("photo", "gif") &&
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.pairing(item.layout) ==
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE -> WrapRunMedia(
+                                    index, item,
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(item.layout) ?: 0.5f,
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(item.layout),
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(item.layout),
+                                )
+                                item.kind == "table" -> {
+                                    val wf = com.zilo1002.cangxia.data.NoteTableData.decode(item.extra)
+                                        ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
+                                    if (wf >= 0.999f) null else WrapRunMedia(index, item, wf, 12, false)
+                                }
+                                else -> null
+                            }
+                        }
                         var segmentIndex = 0
                         while (segmentIndex < bodySegments.size) {
                             val segment = bodySegments[segmentIndex]
@@ -1993,19 +2063,53 @@ fun EditorScreen(
                             val divider = segment.divider
                             val pairedText = bodySegments.getOrNull(segmentIndex + 1)
                                 ?.takeIf { it.anchorId == null && it.divider == null }
-                            // 2.5.1.2 Word-style wrap pairing (same MediaWrapLayout judgement as the reader):
-                            // a picture/GIF pairs with the text right after it. BEHIND puts the text over the
-                            // dimmed picture on the lines it occupies; BESIDE (shrunk INLINE / SQUARE / TIGHT)
-                            // puts the text beside it on the same row (right-aligned picture: text on its left).
                             val pairing = if (inlineItem != null && pairedText != null && inlineItem.kind in setOf("photo", "gif")) {
                                 com.zilo1002.cangxia.data.MediaWrapLayout.pairing(inlineItem.layout)
                             } else com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED
-                            // 表格旁边正常写字 (Jin): a table pairs with the following text
-                            // segment like 四周式 — first chunk beside the grid, remainder
-                            // full-width below. The following segment pairs even when still
-                            // empty, so right after inserting, tapping beside the table
-                            // writes there. No following segment = full-width table.
-                            val tableBeside = inlineItem != null && inlineItem.kind == "table" && pairedText != null
+                            // Wrap run: preceding text + (float + following text)+ in
+                            // ONE field. Starts at a text segment whose next segment
+                            // is a wrap float, or directly at a wrap float whose
+                            // preceding text was consumed by an earlier block
+                            // （置底式）. Consecutive floats sharing a text segment
+                            // join the same run — no double merge, no partition.
+                            val runMedias = ArrayList<WrapRunMedia>()
+                            var runCursor = if (segment.anchorId == null && segment.divider == null) segmentIndex + 1 else segmentIndex
+                            while (true) {
+                                val media = wrapRunMediaAt(runCursor) ?: break
+                                runMedias += media
+                                runCursor += 2
+                            }
+                            if (runMedias.isNotEmpty()) {
+                                val runKey = runMedias.joinToString("-") { it.item.anchorId ?: it.segmentIndex.toString() }
+                                val wrapDensity = LocalDensity.current
+                                androidx.compose.runtime.key(
+                                    "wrap-run-" + runMedias.joinToString("-") {
+                                        (it.item.anchorId ?: it.segmentIndex).toString() + it.item.layout.wrap.key + if (it.onRight) "r" else "l"
+                                    },
+                                ) {
+                                    Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)
+                                        .onSizeChanged { if (kotlin.math.abs((wrapRowWidths[runKey] ?: 0) - it.width) > 2) wrapRowWidths[runKey] = it.width }) {
+                                        ContinuousWrapRun(
+                                            firstSegmentIndex = segmentIndex,
+                                            medias = runMedias,
+                                            mediaSlot = { index, topPx ->
+                                                val media = runMedias[index]
+                                                val mediaKey = media.item.anchorId ?: "seg${media.segmentIndex}"
+                                                Box(
+                                                    Modifier.fillMaxWidth(media.fraction)
+                                                        .align(if (media.onRight) Alignment.TopEnd else Alignment.TopStart)
+                                                        .offset(y = with(wrapDensity) { topPx.toDp() })
+                                                        .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height },
+                                                ) {
+                                                    SegmentMedia(media.item, fillWidth = true)
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                                segmentIndex = runCursor
+                                continue
+                            }
                             if (divider != null) Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
                                 EditorDividerBlock(
                                     divider = divider,
@@ -2018,65 +2122,8 @@ fun EditorScreen(
                                     SegmentMedia(inlineItem, fillWidth = false)
                                     SegmentTextField(segmentIndex + 1, pairedText!!)
                                 }
-                            } else if (inlineItem != null && pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE) {
-                                // 四周式/紧密式: ONE continuous text flow. The picture floats
-                                // at the side; the single field's lines narrow beside it and
-                                // return to full width below — no beside/below fields.
-                                val frac = com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(inlineItem.layout) ?: 0.5f
-                                val paired = pairedText!!
-                                val wrapKey = inlineItem.anchorId ?: "seg$segmentIndex"
-                                val wrapDensity = LocalDensity.current
-                                val measuredH = wrapMediaHeights[wrapKey] ?: 0
-                                val rowW = wrapRowWidths[wrapKey] ?: 0
-                                val onRight = com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(inlineItem.layout)
-                                val gapPx = with(wrapDensity) { com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(inlineItem.layout).dp.toPx() }.toInt()
-                                androidx.compose.runtime.key("wrap-" + (inlineItem.anchorId ?: segmentIndex) + "-" + inlineItem.layout.wrap.key + "-" + if (onRight) "r" else "l") {
-                                Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)
-                                    .onSizeChanged { if (kotlin.math.abs((wrapRowWidths[wrapKey] ?: 0) - it.width) > 2) wrapRowWidths[wrapKey] = it.width }) {
-                                    ContinuousWrapField(
-                                        segmentIndex + 1, paired,
-                                        exclusionWidthPx = if (rowW > 0) (rowW * frac).toInt() + gapPx else 0,
-                                        exclusionHeightPx = measuredH,
-                                        mediaOnRight = onRight,
-                                    )
-                                    Box(Modifier.fillMaxWidth(frac)
-                                        .align(if (onRight) Alignment.TopEnd else Alignment.TopStart)
-                                        .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[wrapKey] ?: 0) - it.height) > 2) wrapMediaHeights[wrapKey] = it.height }) {
-                                        SegmentMedia(inlineItem, fillWidth = true)
-                                    }
-                                }
-                                }
-                            } else if (tableBeside) {
-                                val paired = pairedText!!
-                                val tableKey = inlineItem!!.anchorId ?: "seg$segmentIndex"
-                                val tableDensity = LocalDensity.current
-                                val tableWf = com.zilo1002.cangxia.data.NoteTableData.decode(inlineItem.extra)
-                                    ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
-                                val measuredTableH = wrapMediaHeights[tableKey] ?: 0
-                                val tableRowW = wrapRowWidths[tableKey] ?: 0
-                                androidx.compose.runtime.key("table-wrap-" + (inlineItem.anchorId ?: segmentIndex)) {
-                                if (tableWf >= 0.999f) {
-                                    Column(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)) {
-                                        SegmentMedia(inlineItem, fillWidth = true)
-                                        SegmentTextField(segmentIndex + 1, paired)
-                                    }
-                                } else {
-                                    // Table beside: same continuous flow, grid floats left.
-                                    Box(Modifier.fillMaxWidth().paperRowsBlock(rulingSpec)
-                                        .onSizeChanged { if (kotlin.math.abs((wrapRowWidths[tableKey] ?: 0) - it.width) > 2) wrapRowWidths[tableKey] = it.width }) {
-                                        ContinuousWrapField(
-                                            segmentIndex + 1, paired,
-                                            exclusionWidthPx = if (tableRowW > 0) (tableRowW * tableWf).toInt() + with(tableDensity) { 12.dp.toPx() }.toInt() else 0,
-                                            exclusionHeightPx = measuredTableH,
-                                            mediaOnRight = false,
-                                        )
-                                        Box(Modifier.fillMaxWidth(tableWf).align(Alignment.TopStart)
-                                            .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[tableKey] ?: 0) - it.height) > 2) wrapMediaHeights[tableKey] = it.height }) {
-                                            SegmentMedia(inlineItem, fillWidth = true)
-                                        }
-                                    }
-                                }
-                                }
+                                segmentIndex += 2
+                                continue
                             } else if (inlineItem != null && inlineItem.kind == "table") {
                                 val tableWf = com.zilo1002.cangxia.data.NoteTableData.decode(inlineItem.extra)
                                     ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
@@ -2088,7 +2135,7 @@ fun EditorScreen(
                             } else {
                                 SegmentTextField(segmentIndex, segment)
                             }
-                            segmentIndex += if (pairing == com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.STACKED && !tableBeside) 1 else 2
+                            segmentIndex += 1
                         }
                     }
                 }
@@ -2677,6 +2724,14 @@ internal fun localComposition(composition: TextRange?, start: Int, end: Int): Te
  * 2.0.7: where one block text field sits in the whole body. [splice] puts the field's new text in and moves [end]
  * at once, so a second edit arriving before recomposition replaces the first instead of adding to it.
  */
+internal data class WrapRunMedia(
+    val segmentIndex: Int,
+    val item: EditorAttachment,
+    val fraction: Float,
+    val gapDp: Int,
+    val onRight: Boolean,
+)
+
 internal class SegmentEditTracker(var start: Int = 0, var end: Int = 0) {
     fun splice(raw: String, local: String): String {
         val a = start.coerceIn(0, raw.length)

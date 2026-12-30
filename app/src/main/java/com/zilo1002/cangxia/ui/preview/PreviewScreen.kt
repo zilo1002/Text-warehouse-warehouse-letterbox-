@@ -39,6 +39,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
@@ -1114,6 +1115,158 @@ fun PreviewScreen(
                             var consumeNext = false
                             var consumedMatches = 0
                             val divider = segment.divider
+                            // Wrap run: preceding text + (float + following text)+
+                            // rendered as ONE flow (same line breaking as the
+                            // editor), not above/beside/below blocks.
+                            fun readerWrapMediaAt(index: Int): ReaderWrapMedia? {
+                                val seg = inlineSegments.getOrNull(index) ?: return null
+                                val att = seg.anchorId?.let { inlineAttachments[it] } ?: return null
+                                inlineSegments.getOrNull(index + 1)
+                                    ?.takeIf { it.anchorId == null && it.divider == null } ?: return null
+                                val effKind = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(att.kind, att.path)
+                                val layout = if (att.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(att.extra)
+                                return when {
+                                    (effKind == "photo" || effKind == "gif") &&
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.pairing(layout) ==
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE -> ReaderWrapMedia(
+                                        index, att,
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(layout) ?: 0.5f,
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(layout),
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(layout),
+                                        layout,
+                                    )
+                                    effKind == "table" -> {
+                                        val data = com.zilo1002.cangxia.data.NoteTableData.decode(
+                                            com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(att.extra),
+                                        ) ?: return null
+                                        if (data.widthFraction >= 0.999f) null
+                                        else ReaderWrapMedia(index, att, data.widthFraction, 12, false, layout)
+                                    }
+                                    else -> null
+                                }
+                            }
+                            val runMedias = ArrayList<ReaderWrapMedia>()
+                            var runCursor = if (segment.anchorId == null && segment.divider == null) segIndex + 1 else segIndex
+                            while (true) {
+                                val media = readerWrapMediaAt(runCursor) ?: break
+                                runMedias += media
+                                runCursor += 2
+                            }
+                            if (runMedias.isNotEmpty()) {
+                                val startsWithText = segment.anchorId == null && segment.divider == null
+                                val textIndices = ArrayList<Int>()
+                                if (startsWithText) textIndices += segIndex
+                                for (media in runMedias) textIndices += media.segmentIndex + 1
+                                val runStart = segment.start
+                                val mergedText = textIndices.joinToString("") { inlineSegments[it].text.orEmpty() }
+                                val tokens = runMedias.map { inlineSegments[it.segmentIndex].token.orEmpty() }
+                                val insertions = ArrayList<Int>()
+                                var acc = if (startsWithText) segment.text.orEmpty().length else 0
+                                for (media in runMedias) {
+                                    insertions += acc
+                                    acc += inlineSegments[media.segmentIndex + 1].text.orEmpty().length
+                                }
+                                // Search matches shifted into merged coordinates.
+                                val mergedMatches = ArrayList<IntRange>()
+                                var matchShift = 0
+                                for (ti in textIndices) {
+                                    for (r in segmentMatches.getOrElse(ti) { emptyList() }) {
+                                        mergedMatches += (r.first + matchShift) until (r.last + 1 + matchShift)
+                                    }
+                                    matchShift += inlineSegments[ti].text.orEmpty().length
+                                }
+                                val mergedBase = if (startsWithText) base else matchBase
+                                val mergedCurrent = (searchIndex - mergedBase).takeIf { it in mergedMatches.indices } ?: -1
+                                val mergedPara = remember(paraSpec, runStart, tokens, insertions) {
+                                    fun shift(a0: Int, b0: Int): Pair<Int, Int> {
+                                        val a = com.zilo1002.cangxia.data.WrapFlowMerge.localOffset(runStart, tokens, insertions, a0)
+                                        val b = com.zilo1002.cangxia.data.WrapFlowMerge.localOffset(runStart, tokens, insertions, b0)
+                                        return a to maxOf(a, b)
+                                    }
+                                    paraSpec.copy(
+                                        highlights = paraSpec.highlights.map { h -> val (a, b) = shift(h.start, h.end); h.copy(start = a, end = b) },
+                                        marks = paraSpec.marks.map { m -> val (a, b) = shift(m.start, m.end); m.copy(start = a, end = b) },
+                                    )
+                                }
+                                val runKey = runMedias.joinToString("-") { inlineSegments[it.segmentIndex].anchorId ?: it.segmentIndex.toString() }
+                                val rowW = wrapRowWidths[runKey] ?: 0
+                                androidx.compose.runtime.key("wrap-run-" + runKey) {
+                                    Box(Modifier.fillMaxWidth()
+                                        .onSizeChanged { if (kotlin.math.abs((wrapRowWidths[runKey] ?: 0) - it.width) > 2) wrapRowWidths[runKey] = it.width }) {
+                                        com.zilo1002.cangxia.ui.editor.features.WrapFlowText(
+                                            text = mergedText,
+                                            textStyle = bodyStyle,
+                                            firstLine = com.zilo1002.cangxia.data.LineAlign.lineOf(c.body, runStart),
+                                            align = lineAlign,
+                                            para = mergedPara,
+                                            exclusions = runMedias.mapIndexed { i, media ->
+                                                com.zilo1002.cangxia.ui.editor.features.WrapExclusion(
+                                                    insertionOffset = insertions[i],
+                                                    widthPx = if (rowW > 0) (rowW * media.fraction).toInt() +
+                                                        with(readerDensity) { media.gapDp.dp.toPx() }.toInt() else 0,
+                                                    heightPx = wrapMediaHeights[inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}"] ?: 0,
+                                                    mediaOnRight = media.onRight,
+                                                )
+                                            },
+                                            matches = mergedMatches,
+                                            currentMatch = mergedCurrent,
+                                            onCurrentMatchTop = if (mergedMatches.isEmpty() || !primary) null else matchTop@{ top ->
+                                                val key = searchQuery to searchIndex
+                                                if (jumpedMatch == key) return@matchTop
+                                                jumpedMatch = key
+                                                if (readingMode != ReaderFlipMode.SCROLL) {
+                                                    val off = (top - primarySliceTopY).toInt()
+                                                    val count = com.zilo1002.cangxia.data.ReadingPaging.pageCount(readerTotalHeightPx, readerPageHeightPx)
+                                                    val pg = com.zilo1002.cangxia.data.ReadingPaging.pageOf(off, readerPageHeightPx, count)
+                                                    readerAnchorOffset = null
+                                                    if (pg != readerPage) { pendingReaderPage = null; readerPage = pg }
+                                                } else {
+                                                    val target = readerScroll.value + (top - viewportTop) - viewportHeight / 3f
+                                                    scrollScope.launch { readerScroll.animateScrollTo(target.toInt().coerceIn(0, readerScroll.maxValue)) }
+                                                }
+                                            },
+                                            onToggleChoice = { localAt ->
+                                                val id = c.id
+                                                val at = com.zilo1002.cangxia.data.WrapFlowMerge.bodyOffset(runStart, tokens, insertions, localAt)
+                                                val snapshot = !tickedSinceOpen
+                                                tickedSinceOpen = true
+                                                scope.launch {
+                                                    viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
+                                                }
+                                            },
+                                            mediaSlot = { index, topPx ->
+                                                val media = runMedias[index]
+                                                val att = media.attachment
+                                                val mediaKey = inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}"
+                                                Box(
+                                                    Modifier.fillMaxWidth(media.fraction)
+                                                        .align(if (media.onRight) Alignment.TopEnd else Alignment.TopStart)
+                                                        .offset(y = with(readerDensity) { topPx.toDp() })
+                                                        .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height },
+                                                ) {
+                                                    if (com.zilo1002.cangxia.data.MediaKinds.effectiveKind(att.kind, att.path) == "table") {
+                                                        com.zilo1002.cangxia.data.NoteTableData.decode(
+                                                            com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(att.extra),
+                                                        )?.let { table ->
+                                                            com.zilo1002.cangxia.ui.editor.features.TableBlockView(data = table, editable = false, textColor = effectiveTextColor, onChange = {}, onDelete = {}, onLayerChange = {})
+                                                        }
+                                                    } else {
+                                                        ReaderMedia(
+                                                            kind = att.kind, fileName = att.path,
+                                                            layout = media.layout.copy(align = com.zilo1002.cangxia.data.MediaAlign.FILL, widthPercent = 100),
+                                                            captionColor = effectiveTextColor.copy(alpha = .72f),
+                                                            rotation = if (att.kind == "drawing") 0f else com.zilo1002.cangxia.data.MediaTools.rotationFromExtra(att.extra),
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                                matchBase += mergedMatches.size - if (startsWithText) matches.size else 0
+                                segIndex = runCursor
+                                continue
+                            }
                             if (divider != null) {
                                 com.zilo1002.cangxia.ui.editor.features.DividerLine(divider, Modifier.paperRowsBlock(readerRuling))
                             } else if (segment.anchorId == null) {
@@ -3281,3 +3434,12 @@ private fun chooseNoteReminder(context: Context, noteId: Long, title: String, mo
         }, now.get(java.util.Calendar.HOUR_OF_DAY), now.get(java.util.Calendar.MINUTE), true).show()
     }, now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH), now.get(java.util.Calendar.DAY_OF_MONTH)).show()
 }
+
+internal data class ReaderWrapMedia(
+    val segmentIndex: Int,
+    val attachment: com.zilo1002.cangxia.data.Attachment,
+    val fraction: Float,
+    val gapDp: Int,
+    val onRight: Boolean,
+    val layout: MediaLayout,
+)

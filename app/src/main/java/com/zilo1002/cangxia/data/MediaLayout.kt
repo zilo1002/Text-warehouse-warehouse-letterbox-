@@ -177,12 +177,158 @@ object MediaWrapLayout {
      * line returns to full content width. One text flow, no split offset.
      */
     fun flowLineWidth(contentWidthPx: Int, exclusionWidthPx: Int, lineTopPx: Float, exclusionHeightPx: Int): Int =
-        if (exclusionWidthPx > 0 && lineTopPx < exclusionHeightPx)
+        flowLineWidth(contentWidthPx, exclusionWidthPx, lineTopPx, 0f, exclusionHeightPx.toFloat())
+
+    /**
+     * Same, for a float that starts part-way down the flow (its insertion
+     * point is mid-text): lines above [exclusionTopPx] stay full width,
+     * lines in [top, bottom) narrow, lines at/below the bottom are full
+     * again — text before, beside and below the picture is one flow.
+     */
+    fun flowLineWidth(
+        contentWidthPx: Int,
+        exclusionWidthPx: Int,
+        lineTopPx: Float,
+        exclusionTopPx: Float,
+        exclusionBottomPx: Float,
+    ): Int =
+        if (exclusionWidthPx > 0 && lineTopPx >= exclusionTopPx && lineTopPx < exclusionBottomPx)
             (contentWidthPx - exclusionWidthPx).coerceAtLeast(48)
         else contentWidthPx
 
     /** A right-aligned picture keeps the text on its left, like Word's right-side wrap. */
     fun mediaOnRight(layout: MediaLayout): Boolean = layout.align == MediaAlign.RIGHT
+}
+
+/**
+ * One continuous text flow around floating wrap media/tables: the text
+ * before the float, beside it and below it is ONE field text; each float's
+ * body token is removed from that text and remembered as an insertion
+ * offset in it. Edits splice back into the body with every token put back
+ * at its (possibly moved) insertion point, so the stored body format is
+ * unchanged and the token travels with edits before it.
+ *
+ * Insertion-point rules (diff of old vs new merged text):
+ *  - edit entirely before the point: the point moves by the edit delta
+ *    (typing at the point itself counts as before it — the new text joins
+ *    the text above the picture, as it did in the old preceding field);
+ *  - edit starting at/after the point: the point stays (forward-delete at
+ *    the point eats the first beside character, token unmoved);
+ *  - edit spanning the point (selection across the picture replaced/cut):
+ *    the point lands after the replacement text; the token survives.
+ */
+object WrapFlowMerge {
+    /** Insertion offsets after [oldText] became [newText]; monotonic, in range. */
+    fun adjustInsertions(oldText: String, newText: String, insertions: List<Int>): List<Int> {
+        if (insertions.isEmpty()) return insertions
+        var prefix = 0
+        val maxPrefix = minOf(oldText.length, newText.length)
+        while (prefix < maxPrefix && oldText[prefix] == newText[prefix]) prefix++
+        var suffix = 0
+        while (suffix < minOf(oldText.length, newText.length) - prefix &&
+            oldText[oldText.length - 1 - suffix] == newText[newText.length - 1 - suffix]
+        ) suffix++
+        val oldEditEnd = oldText.length - suffix
+        val newEditLen = newText.length - suffix - prefix
+        val delta = newText.length - oldText.length
+        var floor = 0
+        return insertions.map { raw ->
+            val ins = raw.coerceIn(0, oldText.length)
+            val moved = when {
+                oldEditEnd <= ins -> ins + delta
+                prefix >= ins -> ins
+                else -> prefix + newEditLen
+            }
+            val clamped = moved.coerceIn(floor, newText.length)
+            floor = clamped
+            clamped
+        }
+    }
+
+    /** Merged text with each token re-inserted at its insertion offset. */
+    fun interleave(mergedText: String, tokens: List<String>, insertions: List<Int>): String {
+        if (tokens.isEmpty()) return mergedText
+        val out = StringBuilder(mergedText.length + tokens.sumOf { it.length })
+        var pos = 0
+        tokens.forEachIndexed { i, token ->
+            val at = (insertions.getOrNull(i) ?: mergedText.length).coerceIn(pos, mergedText.length)
+            out.append(mergedText, pos, at).append(token)
+            pos = at
+        }
+        out.append(mergedText, pos, mergedText.length)
+        return out.toString()
+    }
+
+    /** Body offset of a merged-text offset inside a run starting at [runStart]. */
+    fun bodyOffset(runStart: Int, tokens: List<String>, insertions: List<Int>, local: Int): Int {
+        var offset = runStart + local
+        tokens.forEachIndexed { i, token ->
+            if ((insertions.getOrNull(i) ?: Int.MAX_VALUE) < local) offset += token.length
+        }
+        return offset
+    }
+
+    /** Merged-text offset of a body offset inside a run starting at [runStart]
+     *  (an offset inside a token maps to that float's insertion point). */
+    fun localOffset(runStart: Int, tokens: List<String>, insertions: List<Int>, body: Int): Int {
+        var local = body - runStart
+        var tokenStart = runStart
+        tokens.forEachIndexed { i, token ->
+            val ins = insertions.getOrNull(i) ?: return@forEachIndexed
+            tokenStart += ins - (insertions.getOrNull(i - 1) ?: 0)
+            when {
+                body >= tokenStart + token.length -> local -= token.length
+                body > tokenStart -> return ins
+            }
+            tokenStart += token.length
+        }
+        return local.coerceAtLeast(0)
+    }
+}
+
+/**
+ * Edit tracker for one merged wrap run, like SegmentEditTracker but for a
+ * run whose body range contains float tokens the field text does not.
+ * [sync] adopts the composed state whenever the body changed outside this
+ * field (undo, toolbar insert, bullet continuation); [splice] folds one
+ * field edit back into the body, token positions adjusted by the diff.
+ */
+class WrapMergeTracker {
+    var runStart: Int = 0
+        private set
+    var tokens: List<String> = emptyList()
+        private set
+    var insertions: List<Int> = emptyList()
+        private set
+    var mergedText: String = ""
+        private set
+    private var lastBody: String? = null
+
+    fun sync(runStart: Int, tokens: List<String>, insertions: List<Int>, mergedText: String, body: String) {
+        if (lastBody == body) return
+        this.runStart = runStart
+        this.tokens = tokens
+        this.insertions = insertions
+        this.mergedText = mergedText
+        lastBody = body
+    }
+
+    /** Body after replacing the run's merged text with [newMerged]. */
+    fun splice(capturedBody: String, newMerged: String): String {
+        val base = lastBody ?: capturedBody
+        val newInsertions = WrapFlowMerge.adjustInsertions(mergedText, newMerged, insertions)
+        val runEnd = (runStart + mergedText.length + tokens.sumOf { it.length }).coerceIn(runStart, base.length)
+        val updated = base.substring(0, runStart.coerceIn(0, base.length)) +
+            WrapFlowMerge.interleave(newMerged, tokens, newInsertions) +
+            base.substring(runEnd)
+        insertions = newInsertions
+        mergedText = newMerged
+        lastBody = updated
+        return updated
+    }
+
+    fun bodyOffset(local: Int): Int = WrapFlowMerge.bodyOffset(runStart, tokens, insertions, local)
+    fun localOffset(body: Int): Int = WrapFlowMerge.localOffset(runStart, tokens, insertions, body)
 }
 
 enum class MediaFrame(val key: String) {
