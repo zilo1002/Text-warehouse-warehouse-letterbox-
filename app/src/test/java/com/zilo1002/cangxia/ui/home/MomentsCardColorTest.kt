@@ -90,7 +90,7 @@ class MomentsCardColorTest {
         assertTrue(drawer.contains("color: androidx.compose.ui.graphics.Color = CangxiaInk"))
         assertFalse(drawer.contains("color = if (selected) CangxiaInk else CangxiaMuted"))
         val settings = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDialogs.kt").readText()
-        val field = settings.substringAfter("OutlinedTextField(\n                        value = signature").substringBefore("Spacer(Modifier.height(10.dp))")
+        val field = settings.substringAfter("value = signature").substringBefore("Spacer(Modifier.height(10.dp))")
         assertTrue(field.contains("focusedTextColor = Color(0xFF1F1E1D)"))
         assertTrue(field.contains("unfocusedTextColor = Color(0xFF1F1E1D)"))
         assertTrue(field.contains("focusedContainerColor = Color(0xFFFBFAF6)"))
