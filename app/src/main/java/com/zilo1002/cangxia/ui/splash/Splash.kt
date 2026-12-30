@@ -1640,6 +1640,58 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
             }
             if (entryStage >= 2) {
+            item(key = "splash-controls-text") {
+                // 2.6.5.5: 下方文字 + 文字大小 / 字体 / 文字区高度 sit directly under the preview strip, before 打开应用时播放.
+                // 2.5.1.8: 输入值走主题墨色; 在浅页面底上看不见时才换自选描边色 (等价细描边), 不写死深色。
+                val splashFieldInk = themeFieldTextColor(CangxiaInk, CangxiaBackground, CangxiaPalettes.current.outlineColor)
+                OutlinedTextField(
+                    value = cfg.text, onValueChange = { cfg = cfg.copy(text = it.replace('\n', ' ').take(SplashConfig.MAX_TEXT)) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = splashFieldInk, unfocusedTextColor = splashFieldInk, cursorColor = splashFieldInk),
+                    label = { ThemeText(tr(R.string.splash_text), backgroundForOutline = CangxiaBackground) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = { if (cfg.text.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(text = "") }) { ThemeText(tr(R.string.splash_text_clear), backgroundForOutline = CangxiaBackground) } },
+                )
+                if (cfg.text.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(tr(R.string.splash_text_size), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                        for ((sizeStyle, sizeLabel) in listOf(
+                            SplashConfig.TEXT_SIZE_SMALL to tr(R.string.splash_text_size_small),
+                            SplashConfig.TEXT_SIZE_MEDIUM to tr(R.string.splash_text_size_medium),
+                            SplashConfig.TEXT_SIZE_LARGE to tr(R.string.splash_text_size_large),
+                        )) {
+                            TextButton(onClick = { cfg = cfg.copy(textSize = sizeStyle) }) {
+                                ThemeText(
+                                    sizeLabel,
+                                    fontWeight = if (splashNormalizeTextSize(cfg.textSize) == sizeStyle) FontWeight.Bold else FontWeight.Normal,
+                                backgroundForOutline = CangxiaBackground,)
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(tr(R.string.splash_font), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                        TextButton(onClick = { fontPickerOpen = true }) { ThemeText(splashFontLabel(cfg.fontFamily), backgroundForOutline = CangxiaBackground) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ThemeText(
+                            tr(
+                                R.string.splash_text_height,
+                                if (cfg.textStripDp > 0) "${cfg.textStripDp}dp" else tr(R.string.splash_text_height_auto),
+                            ),
+                            modifier = Modifier.weight(1f),
+                        backgroundForOutline = CangxiaBackground,)
+                        if (cfg.textStripDp > 0) TextButton(onClick = { cfg = cfg.copy(textStripDp = 0) }) {
+                            ThemeText(tr(R.string.splash_text_height_auto), backgroundForOutline = CangxiaBackground)
+                        }
+                    }
+                    Slider(
+                        value = (if (cfg.textStripDp > 0) cfg.textStripDp else 72).toFloat(),
+                        valueRange = SplashConfig.TEXT_STRIP_MIN.toFloat()..SplashConfig.TEXT_STRIP_MAX.toFloat(),
+                        onValueChange = { cfg = cfg.copy(textStripDp = it.toInt().coerceIn(SplashConfig.TEXT_STRIP_MIN, SplashConfig.TEXT_STRIP_MAX)) },
+                    )
+                    ThemeText(tr(R.string.splash_text_height_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
             item(key = "splash-controls-enable") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.splash_enable), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
@@ -1708,55 +1760,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     ThemeText(tr(R.string.splash_bg_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
                 }
             }
-            item(key = "splash-controls-text") {
-                // 2.5.1.8: 输入值走主题墨色; 在浅页面底上看不见时才换自选描边色 (等价细描边), 不写死深色。
-                val splashFieldInk = themeFieldTextColor(CangxiaInk, CangxiaBackground, CangxiaPalettes.current.outlineColor)
-                OutlinedTextField(
-                    value = cfg.text, onValueChange = { cfg = cfg.copy(text = it.replace('\n', ' ').take(SplashConfig.MAX_TEXT)) },
-                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = splashFieldInk, unfocusedTextColor = splashFieldInk, cursorColor = splashFieldInk),
-                    label = { ThemeText(tr(R.string.splash_text), backgroundForOutline = CangxiaBackground) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = { if (cfg.text.isNotEmpty()) TextButton(onClick = { cfg = cfg.copy(text = "") }) { ThemeText(tr(R.string.splash_text_clear), backgroundForOutline = CangxiaBackground) } },
-                )
-                if (cfg.text.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.splash_text_size), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
-                        for ((sizeStyle, sizeLabel) in listOf(
-                            SplashConfig.TEXT_SIZE_SMALL to tr(R.string.splash_text_size_small),
-                            SplashConfig.TEXT_SIZE_MEDIUM to tr(R.string.splash_text_size_medium),
-                            SplashConfig.TEXT_SIZE_LARGE to tr(R.string.splash_text_size_large),
-                        )) {
-                            TextButton(onClick = { cfg = cfg.copy(textSize = sizeStyle) }) {
-                                ThemeText(
-                                    sizeLabel,
-                                    fontWeight = if (splashNormalizeTextSize(cfg.textSize) == sizeStyle) FontWeight.Bold else FontWeight.Normal,
-                                backgroundForOutline = CangxiaBackground,)
-                            }
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.splash_font), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
-                        TextButton(onClick = { fontPickerOpen = true }) { ThemeText(splashFontLabel(cfg.fontFamily), backgroundForOutline = CangxiaBackground) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(
-                            tr(
-                                R.string.splash_text_height,
-                                if (cfg.textStripDp > 0) "${cfg.textStripDp}dp" else tr(R.string.splash_text_height_auto),
-                            ),
-                            modifier = Modifier.weight(1f),
-                        backgroundForOutline = CangxiaBackground,)
-                        if (cfg.textStripDp > 0) TextButton(onClick = { cfg = cfg.copy(textStripDp = 0) }) {
-                            ThemeText(tr(R.string.splash_text_height_auto), backgroundForOutline = CangxiaBackground)
-                        }
-                    }
-                    Slider(
-                        value = (if (cfg.textStripDp > 0) cfg.textStripDp else 72).toFloat(),
-                        valueRange = SplashConfig.TEXT_STRIP_MIN.toFloat()..SplashConfig.TEXT_STRIP_MAX.toFloat(),
-                        onValueChange = { cfg = cfg.copy(textStripDp = it.toInt().coerceIn(SplashConfig.TEXT_STRIP_MIN, SplashConfig.TEXT_STRIP_MAX)) },
-                    )
-                    ThemeText(tr(R.string.splash_text_height_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
-                }
+            item(key = "splash-controls-preview") {
                 if (cfg.file.isNotEmpty()) TextButton(onClick = { previewing = true }) { ThemeText(tr(R.string.splash_preview), backgroundForOutline = CangxiaBackground) }
             }
             }

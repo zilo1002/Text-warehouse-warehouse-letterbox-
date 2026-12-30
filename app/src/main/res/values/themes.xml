@@ -5,4 +5,9 @@
         <item name="android:statusBarColor">@color/cangxia_bg</item>
         <item name="android:navigationBarColor">@color/cangxia_bg</item>
     </style>
+    <!-- 2.6.5.5: launch (system splash) theme used only while 开屏动画 is on, set at runtime with
+         SplashScreen.setSplashScreenTheme (Android 13+), so the first frame is black, not cream. -->
+    <style name="Theme.Cangxia.SplashDark">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 </resources>

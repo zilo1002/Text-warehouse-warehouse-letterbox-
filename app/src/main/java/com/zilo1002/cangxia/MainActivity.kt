@@ -114,6 +114,25 @@ class MainActivity : ComponentActivity() {
     }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    // 2.6.5.5: the cream frame before 开屏动画 was the system launch window (manifest theme, cream
+    // windowBackground) shown before onCreate can paint the splash colour. On Android 13+ the
+    // system lets the app pick the launch theme for the next start: black, no icon, while the
+    // splash is on; the default (unchanged cream) while it is off. Synced on start and on stop.
+    private fun syncLaunchSplashTheme() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        runCatching {
+            val cfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
+            val on = cfg.enabled && cfg.file.isNotEmpty() &&
+                java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), cfg.file).isFile
+            splashScreen.setSplashScreenTheme(if (on) R.style.Theme_Cangxia_SplashDark else android.content.res.Resources.ID_NULL)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        syncLaunchSplashTheme()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) readOpenRequest(intent)
@@ -143,6 +162,7 @@ class MainActivity : ComponentActivity() {
                 preferences.edit().putLong("last_launched_version_code", current).apply()
             }
         }
+        syncLaunchSplashTheme()
         // 2.2.9 自定义主题: read first, so "user" can be selected.
         com.zilo1002.cangxia.ui.theme.UserTheme.load(applicationContext)
         // Splash first frame: decode synchronously when fast (image / cached video cover)
