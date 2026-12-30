@@ -1185,15 +1185,13 @@ class SplashAndThemeSettingsTest {
         val home = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
         assertTrue(home.indexOf("UserThemeOverlayHost(userThemeOpenState") > home.indexOf("ModalNavigationDrawer("))
         assertTrue(dialog.contains("zIndex(30f)"))
-        // Entry jank, staged: entry frame is header + preview shell only,
-        // preview fills next frame, controls the frame after, lazily per
-        // group - never the preview paint or all eight groups on entry.
-        assertTrue(dialog.contains("var entryStage by remember { mutableIntStateOf(0) }"))
-        assertTrue(dialog.contains("withFrameNanos { }; entryStage = 1"))
-        assertTrue(dialog.contains("withFrameNanos { }; entryStage = 2"))
-        assertTrue(dialog.contains("if (entryStage == 0)"))
-        assertTrue(dialog.contains("opaqueOver(palette.background, surface)"))
-        assertTrue(dialog.contains("if (entryStage < 2)"))
+        // 2.6.5.2 full first frame: no staged entry (it showed only the header and an
+        // empty preview box first); the picture is preloaded before the editor opens and
+        // the visible control groups compose in the same frame (LazyColumn items).
+        assertFalse(dialog.contains("entryStage"))
+        assertTrue(home.contains("UserTheme.preloadPicture(context, null)"))
+        assertTrue(home.contains("UserTheme.preloadPicture(context, id)"))
+        assertTrue(dialog.contains("UserTheme.decodeDetailedExtremes(File(UserTheme.dir(context), name))"))
         assertFalse(dialog.contains("controlsReady"))
         assertTrue(dialog.contains("LazyColumn(Modifier.weight(1f)"))
         assertTrue(dialog.contains("item(key = \"theme-group-background\")"))
@@ -1254,7 +1252,8 @@ class SplashAndThemeSettingsTest {
         val splash = File("src/main/java/com/zilo1002/cangxia/ui/splash/Splash.kt").readText()
         // Splash entry stages: shell, preview+strip, controls, video player -
         // the TextureView/MediaPlayer no longer shares the controls' frame.
-        assertTrue(splash.contains("var entryStage by remember { mutableIntStateOf(1) }"))
+        // 2.6.5.2: controls in the first frame (stage 2 at entry), only the video player waits.
+        assertTrue(splash.contains("var entryStage by remember { mutableIntStateOf(2) }"))
         assertTrue(splash.contains("withFrameNanos { }; entryStage = 3"))
         assertTrue(splash.contains("if (entryStage >= 2)"))
         assertTrue(splash.contains("if (entryStage >= 3) AndroidView("))

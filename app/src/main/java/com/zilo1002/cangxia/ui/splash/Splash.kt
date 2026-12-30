@@ -1471,10 +1471,14 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             // height is fixed and the strip reserves its height at stage 0.
             // The preview picture decode itself stays async (produceState on
             // Dispatchers.IO behind the SplashPreload cache).
-            var entryStage by remember { mutableIntStateOf(1) } // preview present first frame, no pop
+            // 2.6.5.2 full first frame: the page now opens at stage 2 - preview, strip
+            // AND the control sections (打开应用时播放 / 更换 / 已选图片 / 时长 ...) in the
+            // first visible frame. Starting at stage 1 composed the controls a frame
+            // later, so entry showed only the top (preview + name) and the rest popped
+            // in. Only the small-preview video player still waits one frame (stage 3);
+            // its box is already laid out at full size, so nothing moves.
+            var entryStage by remember { mutableIntStateOf(2) }
             LaunchedEffect(Unit) {
-                withFrameNanos { }; entryStage = 1
-                withFrameNanos { }; entryStage = 2
                 withFrameNanos { }; entryStage = 3
             }
             LazyColumn(

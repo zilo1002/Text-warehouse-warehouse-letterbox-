@@ -827,8 +827,10 @@ fun HomeScreen(
         SettingsDialog(
             section = settingsSection,
             onPaletteChange = onPaletteChange,
-            onCustomTheme = { userThemeSavedIdState.value = null; userThemeOpenState.value = true; settingsOpen = false },
-            onCustomThemeForSaved = { id -> userThemeSavedIdState.value = id; userThemeOpenState.value = true; settingsOpen = false },
+            // 2.6.5.2: preload the editor's picture (IO) before opening, so the editor's first
+            // frame is the whole page - picture and controls - never a half-filled shell.
+            onCustomTheme = { scope.launch { withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.preloadPicture(context, null) }; userThemeSavedIdState.value = null; userThemeOpenState.value = true; settingsOpen = false } },
+            onCustomThemeForSaved = { id -> scope.launch { withContext(Dispatchers.IO) { com.zilo1002.cangxia.ui.theme.UserTheme.preloadPicture(context, id) }; userThemeSavedIdState.value = id; userThemeOpenState.value = true; settingsOpen = false } },
             onApplySavedTheme = { id -> if (com.zilo1002.cangxia.ui.theme.UserTheme.applySavedTheme(context, id)) onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
             eyeAutoEnabled = eyeAutoEnabled,
             onEyeAutoEnabledChange = viewModel::setEyeAutoEnabled,

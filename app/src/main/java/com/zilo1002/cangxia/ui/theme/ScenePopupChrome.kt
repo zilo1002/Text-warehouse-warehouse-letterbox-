@@ -12,6 +12,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
 import androidx.compose.ui.zIndex
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -227,15 +234,41 @@ fun OpaqueOverlayDialog(
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
     zIndex: Float = 20f,
+    /**
+     * 2.6.5.2: for dialogs with no text field (备份与恢复). The home frame pads by the IME
+     * inset; coming back from the system file picker (renamed with the keyboard up) that
+     * inset stays stale for ~2s, so the overlay was laid out keyboard-short and the dialog
+     * squashed/clipped, then jumped to full height. With this on, the overlay adds the IME
+     * part of that padding back (it extends down over the stale keyboard area), so the
+     * dialog keeps its full-screen size and never re-measures shorter.
+     */
+    ignoreIme: Boolean = false,
+    /** 2.6.5.2: -1 top .. 0 centre; a dialog set a little above centre keeps its bottom buttons clear of a Toast. */
+    verticalBias: Float = 0f,
 ) {
     androidx.activity.compose.BackHandler { onDismissRequest() }
     val ground = CangxiaBackground.copy(alpha = 1f)
     val card = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
+    val imeExtraPx = if (ignoreIme) {
+        WindowInsets.ime.exclude(WindowInsets.navigationBars).getBottom(LocalDensity.current)
+    } else 0
     Box(
-        Modifier.fillMaxSize().zIndex(zIndex).background(ground)
+        Modifier.zIndex(zIndex)
+            .layout { measurable, constraints ->
+                // Measure the overlay as tall as the frame would be without the IME padding;
+                // report the parent's own size so nothing around it moves.
+                val h = if (constraints.hasBoundedHeight) constraints.maxHeight + imeExtraPx else constraints.maxHeight
+                val placeable = measurable.measure(
+                    if (constraints.hasBoundedHeight) constraints.copy(minHeight = h, maxHeight = h) else constraints,
+                )
+                layout(placeable.width, if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height) {
+                    placeable.place(0, 0)
+                }
+            }
+            .fillMaxSize().background(ground)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismissRequest() }
             .padding(24.dp),
-        contentAlignment = Alignment.Center,
+        contentAlignment = BiasAlignment(0f, verticalBias),
     ) {
         Surface(
             shape = RoundedCornerShape(28.dp),

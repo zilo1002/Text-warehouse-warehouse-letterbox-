@@ -372,6 +372,17 @@ object UserTheme {
         if (fileName.isEmpty()) null else pictureCache[fileName]
 
     /**
+     * 2.6.5.2: decode the editor's picture into [pictureCache] before the custom-theme editor
+     * opens (call off the main thread), so its first frame already has the preview picture.
+     * [savedThemeId] null = the working custom theme. No-op when cached or there is no picture.
+     */
+    fun preloadPicture(context: Context, savedThemeId: String?) {
+        val name = (savedThemeId?.let { id -> savedThemes.firstOrNull { it.id == id }?.config } ?: config)?.image.orEmpty()
+        if (name.isEmpty() || pictureCache[name] != null) return
+        decodeDetailedExtremes(File(dir(context), name))
+    }
+
+    /**
      * 2.5.1.5: the colour actually behind text that sits directly on the home backdrop right now —
      * the current palette's background with the user picture's average colour blended over it at
      * its real transparency (built-in themes have no picture). Used to judge whether outside-note

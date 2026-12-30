@@ -49,7 +49,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
@@ -134,6 +133,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
             ?: if (name.isNotEmpty() && name == UserTheme.config?.image && UserTheme.image != null)
                 Triple(UserTheme.image!!, UserTheme.imageAverageColor ?: Color.Gray,
                     (UserTheme.imageLightColor ?: Color.Gray) to (UserTheme.imageDarkColor ?: Color.Gray))
+            else if (name.isNotEmpty()) UserTheme.decodeDetailedExtremes(File(UserTheme.dir(context), name)) // 2.6.5.2: last-resort sync decode, never a blank preview on entry
             else null
     }
     var picture by remember(savedThemeId) { mutableStateOf<ImageBitmap?>(seedPicture?.first) }
@@ -146,18 +146,14 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     var saveAsNotice by remember { mutableStateOf<String?>(null) }
     // Preview pages: 0 home, 1 menu, 2 toolbar, 3 selection actions, 4 reader menu.
     var previewPage by remember { mutableIntStateOf(0) }
-    // Staged entry (frame-skip fix): stage 0 is the entry frame - header plus
-    // the preview shell only (same 224dp box, flat palette background, border),
-    // so tapping 编辑 paints immediately. Stage 1 (next frame) fills the
-    // preview: pattern path build, picture draw, glass blur layer and the
-    // page's outlined texts all land there instead of the entry frame.
-    // Stage 2 (frame after) composes the control groups. Nothing moves:
-    // every stage occupies the final layout, only the paint fills in.
-    var entryStage by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }; entryStage = 1
-        withFrameNanos { }; entryStage = 2
-    }
+    // 2.6.5.2 full first frame: no staged entry. The 2.6.6 stages painted the
+    // header + an empty grey preview box first and composed the picture and
+    // the control groups one/two frames later - the "only the top half shows"
+    // entry. The picture is preloaded before the page opens (HomeScreen
+    // preloads UserTheme.preloadPicture on IO before flipping the open flag),
+    // seedPicture above takes it synchronously, and the LazyColumn composes
+    // its visible groups in the same frame, so the first visible frame is the
+    // complete page.
     LaunchedEffect(cfg.image) {
         val peeked = if (cfg.image.isEmpty()) null else UserTheme.peekPicture(cfg.image)
         if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null }
@@ -288,11 +284,6 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             ) {
                 val scale = (maxWidth / 360.dp).coerceIn(.78f, 1.05f)
-                if (entryStage == 0) {
-                    // Entry-frame shell: flat background in the final box - no
-                    // pattern path, no picture upload, no blur layer yet.
-                    Box(Modifier.fillMaxSize().background(opaqueOver(palette.background, surface)))
-                } else {
                 // 2.5.1.6 毛玻璃置底: background-only sibling layer (pattern -> picture -> frosted
                 // wash, blur over this empty layer only); the preview content below is a sibling
                 // drawn above it and stays sharp.
@@ -477,17 +468,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         )
                     }
                 }
-                }
             }
-            // Controls compose at entry stage 2 (see entryStage above), after
-            // the preview has filled in, and only the visible groups then
-            // (LazyColumn items) - composing all eight groups (swatch grids,
-            // sliders, chips) in the entry frame was the jank on tapping edit,
-            // and landing them in the same frame as the preview fill was the
-            // frame-skip that remained after that first deferral.
-            if (entryStage < 2) {
-                Spacer(Modifier.weight(1f))
-            } else {
+            // Controls compose in the entry frame (visible LazyColumn items only).
             LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp)) {
                 item(key = "theme-group-background") {
                 // ---- 背景组: 背景颜色 / 背景图片 / 透明度 / 玻璃效果 / 浓度 ----
@@ -784,7 +766,6 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     ReferenceColorsRow(main = cfg.textColor?.let { Color(it) } ?: palette.ink, palette = palette) { tone -> cfg = cfg.copy(textColor = tone.toArgb()) }
                 }
                 }
-            }
             }
         }
     }

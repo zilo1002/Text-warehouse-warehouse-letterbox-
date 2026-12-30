@@ -104,13 +104,14 @@ check('drawer container opaque', 'drawerContainerColor = opaqueOver(' in drawer)
 
 print("== 5 frame-skip entry paths ==")
 check('theme editor settings LazyColumn', 'LazyColumn(Modifier.weight(1f)' in dlg)
-check('theme editor staged entry (withFrameNanos stages)',
-      'entryStage = 1' in dlg and 'entryStage = 2' in dlg)
+# 2.6.5.2: staged entry painted only the top half first - the editor now opens complete.
+check('theme editor full first frame (no staged entry, picture preloaded)',
+      'entryStage' not in dlg and 'UserTheme.preloadPicture(context' in home)
 check('theme state isolated in overlay host', 'UserThemeOverlayHost' in home
       and 'userThemeOpenState' in home)
 check('theme dialog appearance LazyColumn (460dp)',
       '"appearance" -> LazyColumn(Modifier.heightIn(max = 460.dp))' in dialogs)
-check('splash settings staged entry', 'entryStage' in splash and 'withFrameNanos' in splash)
+check('splash settings controls in first frame', 'var entryStage by remember { mutableIntStateOf(2) }' in splash)
 check('splash settings LazyColumn', 'LazyColumn' in splash)
 for label, path in [('about', 'app/src/main/java/com/zilo1002/cangxia/ui/about/AboutScreen.kt'),
                     ('manual', 'app/src/main/java/com/zilo1002/cangxia/ui/manual/ManualScreen.kt'),
