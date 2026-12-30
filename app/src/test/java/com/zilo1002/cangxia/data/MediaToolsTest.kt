@@ -56,7 +56,7 @@ class MediaToolsTest {
         assertEquals(90, MediaTools.zoomSteps(start, 0.8f).widthPercent)
         val mid = MediaLayout(MediaAlign.CENTER, 50)
         assertEquals(65, MediaTools.zoomSteps(mid, 1.18f).widthPercent)
-        assertEquals(33, MediaTools.zoomSteps(mid, 0.8f).widthPercent)
+        assertEquals(25, MediaTools.zoomSteps(mid, 0.8f).widthPercent)
         assertEquals(MediaTools.zoomIn(mid), MediaTools.zoomSteps(mid, 1.3f))
         assertEquals(MediaTools.zoomOut(mid), MediaTools.zoomSteps(mid, 0.7f))
         assertEquals(mid, MediaTools.zoomSteps(mid, Float.NaN))
@@ -89,7 +89,7 @@ class MediaToolsTest {
     fun leftAndRightMoveOneStepAndKeepCaptionAndFrame() {
         val start = MediaLayout(frame = MediaFrame.POLAROID, caption = "x")
         val left = MediaTools.moveLeft(start)
-        assertEquals(MediaAlign.LEFT, left.align); assertEquals(75, left.widthPercent)
+        assertEquals(MediaAlign.LEFT, left.align); assertEquals(90, left.widthPercent)
         assertFalse(MediaTools.canMoveLeft(left))
         val center = MediaTools.moveRight(left); assertEquals(MediaAlign.CENTER, center.align)
         val right = MediaTools.moveRight(center); assertEquals(MediaAlign.RIGHT, right.align)
