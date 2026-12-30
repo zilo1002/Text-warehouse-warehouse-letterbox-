@@ -1183,12 +1183,18 @@ class SplashAndThemeSettingsTest {
         // Editor overlay must compose AFTER the drawer/home or home draws over
         // it and tapping 编辑 does nothing; dialog windows have no fade ghost.
         val home = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
-        assertTrue(home.indexOf("if (userThemeOpen) UserThemeDialog") > home.indexOf("ModalNavigationDrawer("))
+        assertTrue(home.indexOf("UserThemeOverlayHost(userThemeOpenState") > home.indexOf("ModalNavigationDrawer("))
         assertTrue(dialog.contains("zIndex(10f)"))
-        // Entry jank: controls defer one frame and compose lazily per group,
-        // never all eight groups in the entry frame.
-        assertTrue(dialog.contains("controlsReady"))
-        assertTrue(dialog.contains("withFrameNanos"))
+        // Entry jank, staged: entry frame is header + preview shell only,
+        // preview fills next frame, controls the frame after, lazily per
+        // group - never the preview paint or all eight groups on entry.
+        assertTrue(dialog.contains("var entryStage by remember { mutableIntStateOf(0) }"))
+        assertTrue(dialog.contains("withFrameNanos { }; entryStage = 1"))
+        assertTrue(dialog.contains("withFrameNanos { }; entryStage = 2"))
+        assertTrue(dialog.contains("if (entryStage == 0)"))
+        assertTrue(dialog.contains("opaqueOver(palette.background, surface)"))
+        assertTrue(dialog.contains("if (entryStage < 2)"))
+        assertFalse(dialog.contains("controlsReady"))
         assertTrue(dialog.contains("LazyColumn(Modifier.weight(1f)"))
         assertTrue(dialog.contains("item(key = \"theme-group-background\")"))
         assertTrue(dialog.contains("item(key = \"theme-group-font\")"))
@@ -1198,13 +1204,16 @@ class SplashAndThemeSettingsTest {
         assertTrue(dialogs.contains("CleanDialogWindow()"))
         val theme = File("src/main/java/com/zilo1002/cangxia/ui/theme/UserTheme.kt").readText()
         assertTrue(theme.contains("fun peekPicture("))
-        // Bubble selection: one row, uniform 40dp bubbles around 24dp icons, no stagger.
+        // Bubble selection: one row, uniform 32dp bubbles around 18dp icons, no stagger.
         val topBar = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
         assertTrue(topBar.contains("Modifier.size(32.dp)"))
         assertTrue(topBar.contains("Modifier.size(18.dp)"))
         // Overlay consumes touches (no click-through to notes) and is opaque.
         assertTrue(dialog.contains("awaitPointerEvent().changes.forEach { it.consume() }"))
         assertTrue(dialog.contains("surface.copy(alpha = 1f)"))
+        assertTrue(dialog.contains("import androidx.compose.ui.input.pointer.pointerInput"))
+        val drawer = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDrawer.kt").readText()
+        assertTrue(drawer.contains("drawerContainerColor = opaqueOver("))
         assertFalse(topBar.contains("index % 2"))
         // Six locales carry the two new preview labels.
         for (folder in listOf("values", "values-zh", "values-zh-rTW", "values-zh-rHK", "values-ja", "values-ko")) {
@@ -1219,6 +1228,35 @@ class SplashAndThemeSettingsTest {
                 assertTrue(file.path, text.contains("CleanDialogWindow()"))
             }
         }
+    }
+
+    @Test
+    fun entryStagingIsolatesHomeAndDefersSplashPlayer() {
+        val home = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
+        // The overlays' open flags are read only inside their tiny hosts, so
+        // flipping one never recomposes the whole home body in the entry frame.
+        assertTrue(home.contains("val splashOpenState = remember { mutableStateOf(false) }"))
+        assertTrue(home.contains("val userThemeOpenState = remember { mutableStateOf(false) }"))
+        assertTrue(home.contains("private fun UserThemeOverlayHost("))
+        assertTrue(home.contains("private fun SplashSettingsHost("))
+        assertTrue(home.contains("if (openState.value) UserThemeDialog("))
+        assertFalse(home.contains("if (userThemeOpen)"))
+        assertFalse(home.contains("if (splashOpen)"))
+        val splash = File("src/main/java/com/zilo1002/cangxia/ui/splash/Splash.kt").readText()
+        // Splash entry stages: shell, preview+strip, controls, video player -
+        // the TextureView/MediaPlayer no longer shares the controls' frame.
+        assertTrue(splash.contains("var entryStage by remember { mutableIntStateOf(0) }"))
+        assertTrue(splash.contains("withFrameNanos { }; entryStage = 3"))
+        assertTrue(splash.contains("if (entryStage >= 2)"))
+        assertTrue(splash.contains("if (entryStage >= 3) AndroidView("))
+        assertFalse(splash.contains("entryFrameDrawn"))
+        // Canvas aspect prefs read is memoized per key, not per recomposition.
+        assertTrue(splash.contains("return remember(key) {"))
+        assertTrue(splash.contains("SplashStore.loadMeasuredMediaAspect(context, key) ?: run {"))
+        // Preview file path does no mkdirs disk stat on the entry frame.
+        assertTrue(splash.contains("fun file(context: Context, fileName: String): File"))
+        assertTrue(splash.contains("SplashStore.file(context, cfg.file)"))
+        assertFalse(splash.contains("remember(cfg.file) { File(SplashStore.dir"))
     }
 
 }

@@ -59,6 +59,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -231,9 +232,15 @@ fun HomeScreen(
     var pendingExportFormat by remember { mutableStateOf("zip") }
     var appLockDialogOpen by remember { mutableStateOf(false) }
     var clearCacheSize by remember { mutableStateOf<Long?>(null) }
-    var splashOpen by remember { mutableStateOf(false) }
-    var userThemeOpen by remember { mutableStateOf(false) }
-    var userThemeSavedId by remember { mutableStateOf<String?>(null) }
+    // Entry-frame isolation: these two overlays' open flags live in state
+    // holders read ONLY inside their tiny host composables below, never in
+    // HomeScreen's own scope. Reading them here made flipping either flag
+    // recompose this whole ~2000-line body (every remember check, lambda and
+    // drawer/scaffold parameter) in the very frame the overlay first
+    // composes - half the entry frame-skip on tapping 编辑 / 开屏动画.
+    val splashOpenState = remember { mutableStateOf(false) }
+    val userThemeOpenState = remember { mutableStateOf(false) }
+    val userThemeSavedIdState = remember { mutableStateOf<String?>(null) }
     var backupBusy by remember { mutableStateOf(false) }
     val backupStatus by viewModel.backupStatus.collectAsState()
     val eyeAutoEnabled by viewModel.eyeAutoEnabled.collectAsState()
@@ -815,13 +822,13 @@ fun HomeScreen(
             },
         )
     }
-    if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsScreen(onDismiss = { splashOpen = false })
+    SplashSettingsHost(splashOpenState)
     if (settingsOpen) {
         SettingsDialog(
             section = settingsSection,
             onPaletteChange = onPaletteChange,
-            onCustomTheme = { settingsOpen = false; userThemeSavedId = null; scope.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpen = true } },
-            onCustomThemeForSaved = { id -> settingsOpen = false; userThemeSavedId = id; scope.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpen = true } },
+            onCustomTheme = { settingsOpen = false; userThemeSavedIdState.value = null; scope.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState.value = true } },
+            onCustomThemeForSaved = { id -> settingsOpen = false; userThemeSavedIdState.value = id; scope.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState.value = true } },
             onApplySavedTheme = { id -> if (com.zilo1002.cangxia.ui.theme.UserTheme.applySavedTheme(context, id)) onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
             eyeAutoEnabled = eyeAutoEnabled,
             onEyeAutoEnabledChange = viewModel::setEyeAutoEnabled,
@@ -1086,7 +1093,7 @@ fun HomeScreen(
                         clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) }
                     }
                 },
-                onSplash = { scope.launch { drawerState.close(); splashOpen = true } },
+                onSplash = { scope.launch { drawerState.close(); splashOpenState.value = true } },
                 onShare = {
                     scope.launch { drawerState.close() }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -1975,7 +1982,7 @@ fun HomeScreen(
     // so it must be composed AFTER the drawer/home content or the home page
     // draws over it and tapping 编辑 appears to do nothing (2.6.2 regression:
     // it sat with the Dialog-window declarations before ModalNavigationDrawer).
-    if (userThemeOpen) UserThemeDialog(savedThemeId = userThemeSavedId, onSaved = { userThemeOpen = false; userThemeSavedId = null; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false; userThemeSavedId = null })
+    UserThemeOverlayHost(userThemeOpenState, userThemeSavedIdState, onPaletteChange)
 }
 
 /** 2.5.1.1 timeline group header: the group label, then the weather+place line when there is one.
@@ -2198,3 +2205,30 @@ internal val SelectedNoteIdsSaver = listSaver<Set<Long>, Long>(
     save = { it.toList() },
     restore = { it.toSet() },
 )
+
+/**
+ * Entry-frame isolation hosts (see the state declarations in [HomeScreen]):
+ * the open flags are read here, in these two-line scopes, so opening the
+ * custom-theme editor or the splash settings recomposes only the host plus
+ * the overlay itself - the home body underneath (drawer, scaffold, note
+ * lists) is not re-executed in the entry frame. The theme host must stay
+ * composed after the drawer/home content (see its call site) or home draws
+ * over the same-window overlay.
+ */
+@Composable
+private fun UserThemeOverlayHost(
+    openState: MutableState<Boolean>,
+    savedIdState: MutableState<String?>,
+    onPaletteChange: (String) -> Unit,
+) {
+    if (openState.value) UserThemeDialog(
+        savedThemeId = savedIdState.value,
+        onSaved = { openState.value = false; savedIdState.value = null; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
+        onDismiss = { openState.value = false; savedIdState.value = null },
+    )
+}
+
+@Composable
+private fun SplashSettingsHost(openState: MutableState<Boolean>) {
+    if (openState.value) com.zilo1002.cangxia.ui.splash.SplashSettingsScreen(onDismiss = { openState.value = false })
+}

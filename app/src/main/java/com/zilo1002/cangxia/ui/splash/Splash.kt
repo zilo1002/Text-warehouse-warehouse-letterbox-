@@ -76,6 +76,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.SideEffect
@@ -251,6 +252,11 @@ object SplashStore {
     }
 
     fun dir(context: Context): File = File(context.filesDir, DIR).apply { mkdirs() }
+
+    /** Read-only path for an already-imported splash file: no mkdirs, so
+     *  composing the settings preview does no disk stat on the entry frame
+     *  (the import path creates the directory when a file is picked). */
+    fun file(context: Context, fileName: String): File = File(File(context.filesDir, DIR), fileName)
 
     /** Whether the opening animation shows at this start: on, and its picture / video is there. */
     fun shouldShow(context: Context): Boolean {
@@ -846,16 +852,23 @@ private fun rememberSplashCanvasAspect(cfg: SplashConfig): Float {
     val context = LocalContext.current
     val dm = context.resources.displayMetrics
     val key = splashMediaAspectKey(dm.widthPixels, dm.heightPixels, cfg)
-    val cached = SplashStore.loadMeasuredMediaAspect(context, key)
-    if (cached != null) return cached
-    // 2.4.8.9: the host activity's real navigation inset (the decor view of the edge-to-edge
-    // activity window), so the fallback strip matches the strip SplashOverlay actually draws.
-    val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
-        .firstOrNull { it is Activity } as? Activity
-    val navPx = activity?.window?.decorView
-        ?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom }
-        ?: 0
-    return splashPlayCanvasAspect(dm.widthPixels, dm.heightPixels, dm.density, cfg, navPx)
+    // Memoized per key: this used to re-read SharedPreferences (and the root
+    // window insets) on EVERY recomposition of the preview - including each
+    // entry frame and every slider tick that recomposed the settings page.
+    // The key already carries screen size + strip fields, so rotation and
+    // strip changes still recompute.
+    return remember(key) {
+        SplashStore.loadMeasuredMediaAspect(context, key) ?: run {
+            // 2.4.8.9: the host activity's real navigation inset (the decor view of the edge-to-edge
+            // activity window), so the fallback strip matches the strip SplashOverlay actually draws.
+            val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+                .firstOrNull { it is Activity } as? Activity
+            val navPx = activity?.window?.decorView
+                ?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom }
+                ?: 0
+            splashPlayCanvasAspect(dm.widthPixels, dm.heightPixels, dm.density, cfg, navPx)
+        }
+    }
 }
 
 /** 2.4.5: a splash picture at its adaptive, user-scaled size ([splashDisplaySize]), centred; this area clips
@@ -928,7 +941,7 @@ internal fun SplashAdaptiveImage(
 @Composable
 fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     val context = LocalContext.current
-    val file = remember(cfg.file) { File(SplashStore.dir(context), cfg.file) }
+    val file = remember(cfg.file) { SplashStore.file(context, cfg.file) }
     val reveal = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
     var done by remember { mutableStateOf(false) }
@@ -1338,7 +1351,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             }
         }
     }
-    val previewFile = remember(cfg.file) { if (cfg.file.isEmpty()) null else File(SplashStore.dir(context), cfg.file) }
+    val previewFile = remember(cfg.file) { if (cfg.file.isEmpty()) null else SplashStore.file(context, cfg.file) }
     // 2.5.5.12 (video path only): a video chosen in an earlier session gets its opening
     // frame decoded as soon as settings opens, for the same reason as at pick time above.
     // SplashPreload.start is keyed by file+type and idempotent.
@@ -1461,20 +1474,27 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     OutlinedThemeIcon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
             }
-            // Frame-skip fix (entry): the old Column+verticalScroll composed every
-            // control (sliders, swatch row, colour picker, text field) plus the
-            // 300dp preview in the entry frame. Now the page is a LazyColumn of
-            // keyed sections (only visible sections compose), and the control
-            // sections - and the small-preview video player below - are held
-            // back until after the first frame has drawn (withFrameNanos, the
-            // UserThemeDialog pattern), so entry paints header + preview stage
-            // first and the rest lands a frame later with no layout shift (the
-            // preview is top-anchored and its 300dp stage height is fixed).
-            // The preview picture itself was already async: produceState above
-            // decodes on Dispatchers.IO (capped at 1600px in UserTheme.decode)
-            // behind the SplashPreload cache, so no decode runs on this frame.
-            var entryFrameDrawn by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { withFrameNanos { }; entryFrameDrawn = true }
+            // Frame-skip fix (entry), staged: stage 0 is the entry frame -
+            // header plus the preview shell (the fixed 300dp stage in canvas
+            // colour and the empty text strip at its final height), so the
+            // Dialog window's first paint is light. Stage 1 (next frame)
+            // fills the preview picture/video box, float buttons and strip
+            // text - the 1600px bitmap's first GPU upload and RevealText's
+            // per-character FlowRow land there, not on entry. Stage 2 adds
+            // the control sections (LazyColumn, visible ones only). Stage 3
+            // creates the small-preview TextureView/MediaPlayer: it used to
+            // share stage 2's frame with all the controls, and its box shows
+            // only canvas colour until the first video frame anyway, so the
+            // extra frame is invisible. No stage moves anything: the stage
+            // height is fixed and the strip reserves its height at stage 0.
+            // The preview picture decode itself stays async (produceState on
+            // Dispatchers.IO behind the SplashPreload cache).
+            var entryStage by remember { mutableIntStateOf(0) }
+            LaunchedEffect(Unit) {
+                withFrameNanos { }; entryStage = 1
+                withFrameNanos { }; entryStage = 2
+                withFrameNanos { }; entryStage = 3
+            }
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 20.dp),
                 contentPadding = PaddingValues(bottom = 24.dp),
@@ -1487,6 +1507,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 // 2.5.1.8: 舞台恒为 300dp 高 — 图片解码前(空盒)与解码后(图片框)占同一块地,
                 // 内容不再上下跳一帧 (此前两分支高度不同, 进页会闪/跳一下)。
                 BoxWithConstraints(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                    if (entryStage == 0) {
+                        // Entry-frame shell: the 300dp stage in canvas colour only.
+                        Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)))
+                    } else {
                     // 2.5.6.4: captured here, in the BoxWithConstraints scope itself, for the
                     // nested small-preview video box below (whose own scope has no maxWidth).
                     val previewAreaW = maxWidth
@@ -1559,7 +1583,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                                 Modifier.size(vGeometry.boxW, vGeometry.boxH).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                if (entryFrameDrawn) AndroidView(
+                                                if (entryStage >= 3) AndroidView(
                                                     factory = { ctx ->
                                                         TextureView(ctx).apply {
                                                             splashSmallPreviewPlayer.attach(
@@ -1594,15 +1618,27 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                             )
                         }
                     }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 // The text's own strip, exactly as playback shows it under the picture (2.4.3).
                 Box(
-                    Modifier.fillMaxWidth().let { if (cfg.textStripDp > 0) it.height(cfg.textStripDp.dp) else it }
+                    Modifier.fillMaxWidth().let {
+                        when {
+                            cfg.textStripDp > 0 -> it.height(cfg.textStripDp.dp)
+                            // Stage-0 shell reserves the strip's final height
+                            // (one text line + its 18dp vertical padding) so
+                            // filling the text at stage 1 shifts nothing.
+                            entryStage == 0 -> it.height(((if (cfg.text.isBlank()) 15f else splashTextSizeSp(cfg.textSize)) * 1.3f + 36f).dp)
+                            else -> it
+                        }
+                    }
                         .background(Color.White, RoundedCornerShape(14.dp)).padding(horizontal = 20.dp, vertical = if (cfg.textStripDp > 0) 0.dp else 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (cfg.text.isBlank()) {
+                    if (entryStage == 0) {
+                        // Shell only; the strip text fills in at stage 1.
+                    } else if (cfg.text.isBlank()) {
                         ThemeText(tr(R.string.splash_text), color = Color.Gray, fontSize = 15.sp, textAlign = TextAlign.Center, backgroundForOutline = Color.White)
                     } else {
                         // 2.4.8.1: exactly the playback rendering (RevealText at rest) - serif, spaced,
@@ -1612,7 +1648,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 }
                 Spacer(Modifier.height(16.dp))
             }
-            if (entryFrameDrawn) {
+            if (entryStage >= 2) {
             item(key = "splash-controls-enable") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.splash_enable), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)

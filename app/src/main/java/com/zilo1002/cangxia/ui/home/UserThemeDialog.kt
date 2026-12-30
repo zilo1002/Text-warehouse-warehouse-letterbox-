@@ -149,10 +149,23 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     var saveAsNotice by remember { mutableStateOf<String?>(null) }
     // Preview pages: 0 home, 1 menu, 2 toolbar, 3 selection actions, 4 reader menu.
     var previewPage by remember { mutableIntStateOf(0) }
+    // Staged entry (frame-skip fix): stage 0 is the entry frame - header plus
+    // the preview shell only (same 224dp box, flat palette background, border),
+    // so tapping 编辑 paints immediately. Stage 1 (next frame) fills the
+    // preview: pattern path build, picture draw, glass blur layer and the
+    // page's outlined texts all land there instead of the entry frame.
+    // Stage 2 (frame after) composes the control groups. Nothing moves:
+    // every stage occupies the final layout, only the paint fills in.
+    var entryStage by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }; entryStage = 1
+        withFrameNanos { }; entryStage = 2
+    }
     LaunchedEffect(cfg.image) {
+        val peeked = if (cfg.image.isEmpty()) null else UserTheme.peekPicture(cfg.image)
         if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null }
-        else if (UserTheme.peekPicture(cfg.image) != null) {
-            val decoded = UserTheme.peekPicture(cfg.image)
+        else if (peeked != null) {
+            val decoded = peeked
             picture = decoded?.first; pictureAverage = decoded?.second
             pictureLight = decoded?.third?.first; pictureDark = decoded?.third?.second
         } else withContext(Dispatchers.IO) {
@@ -278,6 +291,11 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             ) {
                 val scale = (maxWidth / 360.dp).coerceIn(.78f, 1.05f)
+                if (entryStage == 0) {
+                    // Entry-frame shell: flat background in the final box - no
+                    // pattern path, no picture upload, no blur layer yet.
+                    Box(Modifier.fillMaxSize().background(opaqueOver(palette.background, surface)))
+                } else {
                 // 2.5.1.6 毛玻璃置底: background-only sibling layer (pattern -> picture -> frosted
                 // wash, blur over this empty layer only); the preview content below is a sibling
                 // drawn above it and stays sharp.
@@ -462,14 +480,15 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         )
                     }
                 }
+                }
             }
-            // Entry frame stays light: header + preview first, the control groups
-            // compose on the next frame and only the visible groups after that
-            // (LazyColumn items) — composing all eight groups (swatch grids,
-            // sliders, chips) in the entry frame was the jank on tapping edit.
-            var controlsReady by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) { withFrameNanos { }; controlsReady = true }
-            if (!controlsReady) {
+            // Controls compose at entry stage 2 (see entryStage above), after
+            // the preview has filled in, and only the visible groups then
+            // (LazyColumn items) - composing all eight groups (swatch grids,
+            // sliders, chips) in the entry frame was the jank on tapping edit,
+            // and landing them in the same frame as the preview fill was the
+            // frame-skip that remained after that first deferral.
+            if (entryStage < 2) {
                 Spacer(Modifier.weight(1f))
             } else {
             LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp)) {
