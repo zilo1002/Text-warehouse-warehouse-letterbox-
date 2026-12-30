@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.about
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.material3.MaterialTheme
 
@@ -64,7 +66,7 @@ internal fun CheckUpdateDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
+        title = { CleanDialogWindow();
             ThemeText(
                 when (state) {
                     is CheckUpdateState.UpToDate -> tr(R.string.update_up_to_date)

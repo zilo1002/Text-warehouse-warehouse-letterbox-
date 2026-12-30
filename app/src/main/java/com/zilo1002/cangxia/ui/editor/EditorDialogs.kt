@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
@@ -99,7 +101,7 @@ internal fun EditorDraftPreviewDialog(
     /** 2.0.0: the 贴纸层, drawn over the text as in the editor. */
     stickers: List<com.zilo1002.cangxia.data.PlacedSticker> = emptyList(),
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
         Column(Modifier.fillMaxSize().background(pageBackground).readableWidth()) {
             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 ThemeText(tr(R.string.draft_preview_title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = pageBackground)
@@ -278,7 +280,7 @@ internal fun CreatedTimeDialog(
     }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.record_time), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.record_time), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 ThemeText(tr(R.string.record_time_hint), backgroundForOutline = MaterialTheme.colorScheme.surface, forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key == com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
@@ -326,7 +328,7 @@ internal fun EditorWarehousePickerDialog(
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.editor_switch_warehouse), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.editor_switch_warehouse), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.preview
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import com.zilo1002.cangxia.ui.editor.features.voiceDurationFromExtra
 
 import com.zilo1002.cangxia.ui.photo.EdgeToEdgeWhile
@@ -768,7 +770,7 @@ fun PreviewScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { ThemeText(tr(R.string.delete_letter_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.delete_letter_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.delete_letter_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
@@ -791,7 +793,7 @@ fun PreviewScreen(
     if (showHistoryDialog) {
         AlertDialog(
             onDismissRequest = { showHistoryDialog = false },
-            title = { ThemeText(tr(R.string.history_title, revisions.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.history_title, revisions.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 if (revisions.isEmpty()) ThemeText(tr(R.string.history_empty), backgroundForOutline = MaterialTheme.colorScheme.surface)
                 else LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -810,7 +812,7 @@ fun PreviewScreen(
     selectedRevision?.let { revision ->
         AlertDialog(
             onDismissRequest = { selectedRevision = null },
-            title = { ThemeText(revision.title.ifBlank { tr(R.string.untitled_version) }, backgroundForOutline = MaterialTheme.colorScheme.surface, outlineEnabledOverride = false) },
+            title = { CleanDialogWindow(); ThemeText(revision.title.ifBlank { tr(R.string.untitled_version) }, backgroundForOutline = MaterialTheme.colorScheme.surface, outlineEnabledOverride = false) },
             text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 ThemeText(tr(R.string.history_saved_at, formatDateTime(revision.savedAt)), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(12.dp))
@@ -866,7 +868,7 @@ fun PreviewScreen(
     if (reminderModeOpen && current != null) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { reminderModeOpen = false },
-            title = { ThemeText(tr(R.string.note_reminder_set), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.note_reminder_set), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { Column {
                 androidx.compose.material3.TextButton(onClick = { reminderModeOpen = false; chooseNoteReminder(context, current.id, current.title, "notification") { at -> requestReminderPermission(PendingNoteReminder(current.id, current.title, at, "notification")) } }) { ThemeText(tr(R.string.note_reminder_notification), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                 androidx.compose.material3.TextButton(onClick = { reminderModeOpen = false; chooseNoteReminder(context, current.id, current.title, "alarm") { at -> requestReminderPermission(PendingNoteReminder(current.id, current.title, at, "alarm")) } }) { ThemeText(tr(R.string.note_reminder_alarm), backgroundForOutline = MaterialTheme.colorScheme.surface) }
@@ -3416,7 +3418,7 @@ private fun ReaderSearchBar(
 private fun ExportChooserDialog(onPdf: () -> Unit, onWord: () -> Unit, onDismiss: () -> Unit, onEpub: () -> Unit = {}, onText: () -> Unit = {}) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.export_menu), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column {
                 for ((label, action) in EXPORT_CHOICES.map { it to (when (it) { R.string.export_pdf -> onPdf; R.string.export_epub -> onEpub; R.string.export_txt -> onText; else -> onWord }) }) {
@@ -3468,7 +3470,7 @@ private fun ReaderSettingsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.reader_settings_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -3507,7 +3509,7 @@ private fun NoteInfoDialog(info: com.zilo1002.cangxia.data.NoteInfo, templateNam
     fun yesNo(b: Boolean): String = tr(if (b) R.string.note_info_yes else R.string.note_info_no)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.note_info), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.note_info), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 InfoRow(tr(R.string.note_info_title), info.title.ifBlank { tr(R.string.untitled_short) })

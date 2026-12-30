@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.Warehouse
 import com.zilo1002.cangxia.data.Note
-import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes

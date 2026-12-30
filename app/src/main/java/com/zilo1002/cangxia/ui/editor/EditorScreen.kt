@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.data.LineAlign
@@ -1189,7 +1191,7 @@ fun EditorScreen(
     when (exitDialog) {
         "empty" -> AlertDialog(
             onDismissRequest = { exitDialog = null },
-            title = { ThemeText(tr(R.string.editor_empty_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.editor_empty_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.editor_empty_delete_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
@@ -1205,7 +1207,7 @@ fun EditorScreen(
         )
         "unsaved" -> AlertDialog(
             onDismissRequest = { exitDialog = null },
-            title = { ThemeText(tr(R.string.editor_unsaved_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.editor_unsaved_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.editor_unsaved_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = { TextButton(onClick = { exitDialog = null; save() }) { ThemeText(tr(R.string.editor_unsaved_save), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
             dismissButton = {
@@ -2370,7 +2372,7 @@ fun EditorScreen(
     pendingPlaceAsks.firstOrNull()?.let { ask ->
         AlertDialog(
             onDismissRequest = { pendingPlaceAsks.removeAt(0) },
-            title = { ThemeText(tr(R.string.photo_location_insert_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.photo_location_insert_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.photo_location_insert_message) + "\n" + com.zilo1002.cangxia.data.PhotoLocationStore.labelFor(ask.lat, ask.lng, ask.name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = { pendingPlaceAsks.removeAt(0); applyNotePlace(ask) }) { ThemeText(tr(R.string.photo_location_insert_action), backgroundForOutline = MaterialTheme.colorScheme.surface) }

@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.preview
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.graphics.Canvas
@@ -185,7 +187,7 @@ fun PdfOptionsDialog(
         }
         thumbBusy = false
     }
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss) { CleanDialogWindow();
         Column(
             Modifier
                 .clip(RoundedCornerShape(20.dp))

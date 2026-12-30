@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.about
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.tr
@@ -48,7 +50,7 @@ internal fun UpdatePackageDialog(
     when (dialog) {
         UpdateDialog.Searching -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { ThemeText(tr(R.string.install_update), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.install_update), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CircularProgressIndicator(Modifier.size(24.dp))
@@ -59,7 +61,7 @@ internal fun UpdatePackageDialog(
         )
         UpdateDialog.NeedFolder -> AlertDialog(
             onDismissRequest = onDismiss,
-            title = { ThemeText(tr(R.string.update_need_folder_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.update_need_folder_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 ThemeText(tr(R.string.update_need_folder_body), backgroundForOutline = MaterialTheme.colorScheme.surface)
             },
@@ -81,7 +83,7 @@ internal fun UpdatePackageDialog(
             }
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { ThemeText(title, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                title = { CleanDialogWindow(); ThemeText(title, backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 text = {
                     Column {
                         ThemeText(current, backgroundForOutline = MaterialTheme.colorScheme.surface)

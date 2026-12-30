@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -374,7 +376,7 @@ internal fun LetterTable(
     deleting?.let { f ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            text = { ThemeText(tr(R.string.table_delete_field_confirm, tableFieldLabel(f)), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor) },
+            text = { CleanDialogWindow(); ThemeText(tr(R.string.table_delete_field_confirm, tableFieldLabel(f)), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor) },
             confirmButton = {
                 TextButton(onClick = { deleting = null; TableFieldStore.update(context) { TableFields.deleted(it, f.id) } }) {
                     ThemeText(tr(R.string.delete), color = Color(0xFFB3261E), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = tablePalette.outlineColor)
@@ -485,7 +487,7 @@ private fun FieldEditorDialog(field: TableField?, onDismiss: () -> Unit, onSave:
     val supporting: (@Composable () -> Unit)? = if (builtIn) { { ThemeText(tr(R.string.table_builtin_name_hint), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) } } else null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(if (field == null) R.string.table_new_field else R.string.table_edit_field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
+        title = { CleanDialogWindow(); ThemeText(tr(if (field == null) R.string.table_new_field else R.string.table_edit_field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
@@ -574,7 +576,7 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
             val valid = !number || text.isBlank() || TableFields.cleanValue(TableFieldType.NUMBER, text) != null
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                title = { CleanDialogWindow(); ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 text = {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it.take(TableFields.MAX_TEXT) },
@@ -592,7 +594,7 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
             var picked by remember { mutableStateOf(value?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()) }
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                title = { CleanDialogWindow(); ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 text = {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         if (field.options.isEmpty()) {
@@ -623,7 +625,7 @@ private fun CellEditorDialog(field: TableField, value: String?, onDismiss: () ->
             val n = value?.toIntOrNull() ?: 0
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
+                title = { CleanDialogWindow(); ThemeText(tableFieldLabel(field), backgroundForOutline = MaterialTheme.colorScheme.surface, chosenOutline = CangxiaPalettes.current.outlineColor) },
                 text = {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (i in 1..5) Text(

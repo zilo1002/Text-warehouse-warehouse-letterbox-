@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -607,7 +609,7 @@ fun MovableBlock(
         }
     }
     if (showFullScreen) {
-        Dialog(onDismissRequest = { showFullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = { showFullScreen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black), contentAlignment = Alignment.Center) {
                 (fullScreenContent ?: content).invoke()
                 fullScreenFile?.let { MediaSaveShareBar(it, Modifier.align(Alignment.BottomCenter)) }

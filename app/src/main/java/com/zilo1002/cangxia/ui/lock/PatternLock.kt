@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.lock
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.material3.MaterialTheme
 
@@ -152,7 +154,7 @@ fun PatternLockDialog(mode: PatternMode, currentHash: String, onResult: (String)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(when (mode) { PatternMode.SET -> R.string.note_lock_set; PatternMode.CHANGE -> R.string.note_lock_change; PatternMode.REMOVE -> R.string.note_lock_remove }), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(when (mode) { PatternMode.SET -> R.string.note_lock_set; PatternMode.CHANGE -> R.string.note_lock_change; PatternMode.REMOVE -> R.string.note_lock_remove }), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 ThemeText(tr(message ?: prompt), color = if (error) Color(0xFFC0392B) else CangxiaMuted, textAlign = TextAlign.Center, backgroundForOutline = MaterialTheme.colorScheme.surface)

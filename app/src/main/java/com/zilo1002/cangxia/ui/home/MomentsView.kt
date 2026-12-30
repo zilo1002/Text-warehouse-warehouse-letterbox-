@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.SystemClock
@@ -360,7 +362,7 @@ internal fun MomentsView(
     }
     val detailNote = notes.firstOrNull { it.id == detailNoteId }
     if (detailNote != null) {
-        Dialog(onDismissRequest = { detailNoteId = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Dialog(onDismissRequest = { detailNoteId = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
             Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.view_moments), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)

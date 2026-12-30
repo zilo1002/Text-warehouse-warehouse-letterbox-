@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.trash
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.widget.Toast
@@ -152,7 +154,7 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
     confirmForever?.let { note ->
         AlertDialog(
             onDismissRequest = { confirmForever = null },
-            title = { ThemeText(tr(R.string.trash_delete_forever_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.trash_delete_forever_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.trash_delete_forever_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {
@@ -170,7 +172,7 @@ fun TrashScreen(viewModel: CangxiaViewModel, onBack: () -> Unit) {
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            title = { ThemeText(tr(R.string.trash_empty_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.trash_empty_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(trPlural(R.plurals.trash_empty_body, notes?.size ?: 0), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {

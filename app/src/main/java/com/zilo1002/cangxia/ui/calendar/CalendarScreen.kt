@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.calendar
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import com.zilo1002.cangxia.util.trPlural
@@ -105,7 +107,7 @@ fun CalendarScreen(
     val context = LocalContext.current
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { ThemeText(tr(R.string.delete_selection_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.delete_selection_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(trPlural(R.plurals.delete_selection_body, selectedIds.size), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = {
             val ids = selectedIds.toList(); confirmDelete = false

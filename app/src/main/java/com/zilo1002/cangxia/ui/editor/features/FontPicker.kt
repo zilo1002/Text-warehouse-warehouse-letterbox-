@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.material3.MaterialTheme
 
@@ -267,7 +269,7 @@ internal fun FontPicker(
     pendingDelete?.let { font ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { ThemeText(tr(R.string.font_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.font_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.font_delete_body, font.name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {

@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.editor.features
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.material3.MaterialTheme
 
@@ -299,7 +301,7 @@ fun FullscreenPhotoViewer(fileName: String, onDismiss: () -> Unit) {
     }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             val image = bitmap
             if (image != null) {
@@ -335,7 +337,7 @@ fun FullscreenPhotoViewer(fileName: String, onDismiss: () -> Unit) {
 fun FullscreenPhotoPager(fileNames: List<String>, startIndex: Int, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = startIndex, pageCount = { fileNames.size })
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                 val name = fileNames[page]
@@ -395,7 +397,7 @@ fun FullscreenPhotoPager(fileNames: List<String>, startIndex: Int, onDismiss: ()
 /** Full-screen video player (same inline player, letterboxed on black). */
 @Composable
 fun FullscreenVideoPlayer(fileName: String, onDismiss: () -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             VideoBlock(fileName = fileName, onDelete = null, fullScreen = true)
             MediaSaveShareBar(fileName, Modifier.align(Alignment.TopStart).padding(top = 8.dp))
@@ -413,7 +415,7 @@ fun FullscreenVideoPlayer(fileName: String, onDismiss: () -> Unit) {
 fun FullscreenGifViewer(fileName: String, onDismiss: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) { CleanDialogWindow();
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.fillMaxSize()

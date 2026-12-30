@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.templates
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
 
@@ -211,7 +213,7 @@ internal fun Modifier.dashedFrame(color: Color = Dash, radiusDp: Float = 8f): Mo
 internal fun CollectionDeleteMediaDialog(isVideo: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(if (isVideo) R.string.collection_delete_media_title_video else R.string.collection_delete_media_title_photo), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(if (isVideo) R.string.collection_delete_media_title_video else R.string.collection_delete_media_title_photo), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(tr(R.string.collection_delete_media_message), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = {
             TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete), color = Rust, backgroundForOutline = MaterialTheme.colorScheme.surface) }

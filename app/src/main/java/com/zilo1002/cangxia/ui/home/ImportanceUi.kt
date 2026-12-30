@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -96,7 +98,7 @@ internal fun ImportanceDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         // 2.5.2.8 对话框专用头条：毛绒星蓝条白字、粗野主义红条白字；奶油粉/圣诞/其它主题保持原标题。
-        title = {
+        title = { CleanDialogWindow();
             when {
                 palette.isPlushStarBlue -> Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PlushStarBlueDesign).padding(horizontal = 14.dp, vertical = 10.dp),

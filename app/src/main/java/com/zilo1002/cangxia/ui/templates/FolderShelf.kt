@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.templates
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.content.Context
@@ -112,7 +114,7 @@ fun FolderNameDialog(renaming: String?, onDismiss: () -> Unit, onDone: (String) 
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(if (renaming == null) R.string.template_new_folder else R.string.template_folder_rename_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(if (renaming == null) R.string.template_new_folder else R.string.template_folder_rename_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -146,7 +148,7 @@ fun DeleteFolderDialog(folderId: String, onDismiss: () -> Unit, onDeleted: () ->
     val name = UserFolderStore.get(context, folderId)?.name.orEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.template_folder_delete_title, name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.template_folder_delete_title, name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(tr(R.string.template_folder_delete_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = {
             TextButton(onClick = { UserFolderStore.delete(context, folderId); onDeleted() }) {
@@ -178,7 +180,7 @@ fun FolderPickerDialog(templateId: String, from: String?, onDismiss: () -> Unit,
     val keys = ShelfFolders.keys(context).filter { it != from }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(if (from == null) R.string.template_pick_folder_add else R.string.template_pick_folder_move), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(if (from == null) R.string.template_pick_folder_add else R.string.template_pick_folder_move), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (from == null) {

@@ -1208,6 +1208,13 @@ class SplashAndThemeSettingsTest {
             assertTrue(folder, xml.contains("name=\"user_theme_preview_selection\""))
             assertTrue(folder, xml.contains("name=\"user_theme_preview_reader\""))
         }
+        // Every dialog in the app drops the platform fade (no exit ghosting anywhere).
+        File("src/main/java").walkTopDown().filter { it.extension == "kt" }.forEach { file ->
+            val text = file.readText()
+            if (text.contains("AlertDialog(") || Regex("(?<![A-Za-z])Dialog\\(").containsMatchIn(text)) {
+                assertTrue(file.path, text.contains("CleanDialogWindow()"))
+            }
+        }
     }
 
 }

@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.templates
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.content.Context
@@ -357,7 +359,7 @@ fun TemplateMarketScreen(
     deleting?.let { t ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { ThemeText(tr(R.string.template_delete_confirm_title, t.displayName), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.template_delete_confirm_title, t.displayName), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.template_delete_confirm_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = {

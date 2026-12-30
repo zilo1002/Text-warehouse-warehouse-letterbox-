@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.templates
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.material3.MaterialTheme
 import com.zilo1002.cangxia.ui.theme.CangxiaPaper
@@ -180,7 +182,7 @@ fun CountdownEditorBar(
             var text by remember(i) { androidx.compose.runtime.mutableStateOf(rows.getOrNull(i)?.name.orEmpty()) }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = { renaming = null },
-                title = { ThemeText(tr(R.string.countdown_date_name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                title = { CleanDialogWindow(); ThemeText(tr(R.string.countdown_date_name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
                 text = { androidx.compose.material3.OutlinedTextField(value = text, onValueChange = { text = it.take(40) }, singleLine = true, placeholder = { ThemeText(tr(R.string.countdown_date_name_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) }) },
                 confirmButton = { TextButton(onClick = { renaming = null; updateRow(i) { (_, sp) -> text.trim() to sp } }) { ThemeText(tr(R.string.ok), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
                 dismissButton = { TextButton(onClick = { renaming = null }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },

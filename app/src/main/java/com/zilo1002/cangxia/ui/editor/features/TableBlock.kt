@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.editor.features
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -627,7 +629,7 @@ fun TableCellEditDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
-        title = { ThemeText(tr(R.string.table_edit_cell), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.table_edit_cell), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
         text = {
             OutlinedTextField(
                 value = draft,
