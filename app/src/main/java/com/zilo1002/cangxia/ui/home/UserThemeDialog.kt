@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.Arrangement
@@ -210,7 +211,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
         Modifier.fillMaxSize().zIndex(10f).background(surface)
             // Consume every touch on the overlay itself: background() alone is not a
             // hit target, so taps on the preview fell through to the home note below.
-            .androidx.compose.ui.input.pointer.pointerInput(Unit) {
+            .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) awaitPointerEvent().changes.forEach { it.consume() }
                 }
