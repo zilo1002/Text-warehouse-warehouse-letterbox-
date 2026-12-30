@@ -88,3 +88,8 @@ check('bubble 32dp', 'Modifier.size(32.dp)' in topbar)
 
 print(f"\n{'ALL PASS' if not fails else str(len(fails)) + ' FAILURES'} (version {vn}/{vc})")
 sys.exit(1 if fails else 0)
+
+# exit-transition: predictive back off, preview first frame
+assert 'enableOnBackInvokedCallback="false"' in open("app/src/main/AndroidManifest.xml").read()
+assert "mutableIntStateOf(1)" in open("app/src/main/java/com/zilo1002/cangxia/ui/splash/Splash.kt").read()
+print("PASS exit instant swap / preview stable")

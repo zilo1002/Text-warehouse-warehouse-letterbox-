@@ -1359,6 +1359,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
     // 2.5.5.8 进入开屏动画设置页弹一下: start from the preloaded first frame when the splash file's
     // frame is already decoded (the cold-start preload), so the preview box does not pop from the
     // empty canvas to the picture a beat after the page appears.
+    // Black-flash fix: decode the cached cover synchronously before the
+    // first preview frame (same preloadSync cold start uses), so entry
+    // never paints a black canvas while an async decode catches up.
+    remember(cfg.file, cfg.type) { if (cfg.file.isNotEmpty()) SplashPreload.preloadSync(context, cfg.copy(enabled = true)) }
     val previewPicture by produceState<ImageBitmap?>(
         previewFile?.let { SplashPreload.peek(it, cfg.type) },
         cfg.file, cfg.type,
@@ -1467,7 +1471,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             // height is fixed and the strip reserves its height at stage 0.
             // The preview picture decode itself stays async (produceState on
             // Dispatchers.IO behind the SplashPreload cache).
-            var entryStage by remember { mutableIntStateOf(0) }
+            var entryStage by remember { mutableIntStateOf(1) } // preview present first frame, no pop
             LaunchedEffect(Unit) {
                 withFrameNanos { }; entryStage = 1
                 withFrameNanos { }; entryStage = 2
@@ -1520,7 +1524,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                         }
                     } else {
                         Box(
-                            Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp))
+                            Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(18.dp)).background(if (previewPicture == null && cfg.file.isNotEmpty()) CangxiaBackground else splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp))
                                 .clickable(enabled = cfg.file.isNotEmpty()) { previewing = true },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -1557,6 +1561,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                             // never a size(drawn) layout the box would coerce
                                             // per-axis once she pinches past it.
                                             val vGeometry = splashVideoLiveGeometry(previewAreaW, previewAreaH, cover.width, cover.height, cfg.ratio, cfg.scale, cfg.offsetX, cfg.offsetY, vCanvas)
+                                            var smallFirstFrame by remember(cfg.file) { mutableStateOf(false) }
                                             Box(
                                                 Modifier.size(vGeometry.boxW, vGeometry.boxH).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)),
                                                 contentAlignment = Alignment.Center,
@@ -1569,7 +1574,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                                                 path = previewFile?.absolutePath.orEmpty(),
                                                                 sound = false,
                                                                 onVideoSize = { _, _ -> },
-                                                                onFirstFrame = {},
+                                                                onFirstFrame = { smallFirstFrame = true },
                                                                 onError = {},
                                                             )
                                                         }
@@ -1577,6 +1582,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                                     modifier = Modifier.splashVideoLiveModifier(vGeometry, density.density),
                                                     onRelease = { splashSmallPreviewPlayer.releaseAsync() },
                                                 )
+                                                // Black-flash fix: the cover stays above the
+                                                // TextureView until its first frame renders -
+                                                // the bare surface is black while preparing.
+                                                if (!smallFirstFrame) SplashAdaptiveImage(cover, cfg.scale, cfg.bgColor, Modifier.fillMaxSize(), ratio = cfg.ratio, offsetX = cfg.offsetX, offsetY = cfg.offsetY, canvasAspect = vCanvas)
                                             }
                                         }
                                     }

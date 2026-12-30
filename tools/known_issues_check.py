@@ -197,7 +197,12 @@ warn('Gitee keep latest 5',
      'After publishing, delete Gitee APK attachments older than latest 5 '
      'releases (keep releases/source/fonts-1). Manual, no multi-select.')
 
+check('splash preview cover sync first frame', 'SplashPreload.preloadSync(context, cfg.copy(enabled = true))' in splash)
+check('splash preview cover above TextureView until first frame', 'if (!smallFirstFrame) SplashAdaptiveImage(cover' in splash and 'onFirstFrame = { smallFirstFrame = true }' in splash)
+check('splash preview no black empty shell', 'previewPicture == null && cfg.file.isNotEmpty()) CangxiaBackground' in splash)
+check('exit instant swap', 'enableOnBackInvokedCallback="false"' in read('app/src/main/AndroidManifest.xml'))
 print(f"\n{'ALL PASS' if not fails else str(len(fails)) + ' FAILURES'}"
       f" + {len(warns)} WARN (version {vn}/{vc})")
 if fails: print("FAILURES:", '; '.join(fails))
 sys.exit(1 if fails else 0)
+

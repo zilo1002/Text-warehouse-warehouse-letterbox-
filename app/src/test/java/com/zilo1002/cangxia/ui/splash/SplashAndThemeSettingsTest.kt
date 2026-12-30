@@ -1254,7 +1254,7 @@ class SplashAndThemeSettingsTest {
         val splash = File("src/main/java/com/zilo1002/cangxia/ui/splash/Splash.kt").readText()
         // Splash entry stages: shell, preview+strip, controls, video player -
         // the TextureView/MediaPlayer no longer shares the controls' frame.
-        assertTrue(splash.contains("var entryStage by remember { mutableIntStateOf(0) }"))
+        assertTrue(splash.contains("var entryStage by remember { mutableIntStateOf(1) }"))
         assertTrue(splash.contains("withFrameNanos { }; entryStage = 3"))
         assertTrue(splash.contains("if (entryStage >= 2)"))
         assertTrue(splash.contains("if (entryStage >= 3) AndroidView("))
