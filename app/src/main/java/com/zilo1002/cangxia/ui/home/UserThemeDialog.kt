@@ -200,13 +200,22 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     val previewToolbarSurface = remember(palette) { themeEditorToolbarSurfaceColor(palette) }
     val previewMenuGrounds = remember(previewGrounds, previewMenuSurface) { previewGrounds.map { opaqueOver(previewMenuSurface, it) } }
     val previewToolbarGrounds = remember(previewGrounds, previewToolbarSurface) { previewGrounds.map { opaqueOver(previewToolbarSurface, it) } }
-    val surface = MaterialTheme.colorScheme.surface
+    val surface = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
     // Full-screen overlay in the SAME window, not a platform Dialog: a second
     // dialog window over the settings dialog stacked dimming + window animation
     // = ghost overlap and stutter on entry. Same-window overlay appears clean
     // in one frame; Back dismisses like the dialog did.
     androidx.activity.compose.BackHandler { onDismiss() }
-    Box(Modifier.fillMaxSize().zIndex(10f).background(surface)) {
+    Box(
+        Modifier.fillMaxSize().zIndex(10f).background(surface)
+            // Consume every touch on the overlay itself: background() alone is not a
+            // hit target, so taps on the preview fell through to the home note below.
+            .androidx.compose.ui.input.pointer.pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            }
+    ) {
         Column(
             Modifier.fillMaxSize().background(surface).statusBarsPadding().navigationBarsPadding(),
         ) {

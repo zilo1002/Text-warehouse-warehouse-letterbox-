@@ -1200,7 +1200,11 @@ class SplashAndThemeSettingsTest {
         assertTrue(theme.contains("fun peekPicture("))
         // Bubble selection: one row, uniform 40dp bubbles around 24dp icons, no stagger.
         val topBar = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
-        assertTrue(topBar.contains("Modifier.size(40.dp)"))
+        assertTrue(topBar.contains("Modifier.size(32.dp)"))
+        assertTrue(topBar.contains("Modifier.size(18.dp)"))
+        // Overlay consumes touches (no click-through to notes) and is opaque.
+        assertTrue(dialog.contains("awaitPointerEvent().changes.forEach { it.consume() }"))
+        assertTrue(dialog.contains("surface.copy(alpha = 1f)"))
         assertFalse(topBar.contains("index % 2"))
         // Six locales carry the two new preview labels.
         for (folder in listOf("values", "values-zh", "values-zh-rTW", "values-zh-rHK", "values-ja", "values-ko")) {

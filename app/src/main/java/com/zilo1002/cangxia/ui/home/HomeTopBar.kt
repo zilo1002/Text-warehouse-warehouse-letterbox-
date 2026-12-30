@@ -713,20 +713,20 @@ internal fun StyledSelectionActions(
         }
         com.zilo1002.cangxia.ui.theme.SelectionStyle.BUBBLE -> {
             // 气泡型: four bubbles in ONE row, all the same size, each bubble just
-            // enclosing its 24dp icon with one ring to spare (40dp bubble).
+            // enclosing its 18dp icon with one ring to spare (32dp bubble, smaller).
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
                 actions.forEach { (action, tint) ->
                     Box(
-                        Modifier.size(40.dp)
+                        Modifier.size(32.dp)
                             .clip(CircleShape).background(bg)
                             .then(if (cfg.selectionBgMaterial == "solid" || cfg.selectionBgMaterial.isEmpty()) Modifier else Modifier.border(1.dp, palette.border.copy(alpha = .55f), CircleShape))
                             .clickable { action.third() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(action.first, contentDescription = action.second, tint = tint, modifier = Modifier.size(24.dp))
+                        Icon(action.first, contentDescription = action.second, tint = tint, modifier = Modifier.size(18.dp))
                     }
                 }
             }

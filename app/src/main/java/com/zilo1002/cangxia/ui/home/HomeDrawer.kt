@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.Warehouse
 import com.zilo1002.cangxia.data.Note
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
+import com.zilo1002.cangxia.ui.theme.opaqueOver
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
 import com.zilo1002.cangxia.ui.theme.ThemeText
@@ -135,7 +136,7 @@ internal fun HomeDrawerContent(
                 drawRect(NeoOutline, topLeft = androidx.compose.ui.geometry.Offset(size.width - 8.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(8.dp.toPx(), size.height))
             } else Modifier
         ),
-        drawerContainerColor = themeMenuSurfaceColor(CangxiaPalettes.current),
+        drawerContainerColor = opaqueOver(themeMenuSurfaceColor(CangxiaPalettes.current), CangxiaPalettes.current.background),
     ) {
         // 1.8.8: the title stays fixed at the top; only the entries below it scroll (1.8.0).
         val title = tr(R.string.drawer_title_postal).replace("📮", if (notes.isEmpty()) "📭" else "📬")
