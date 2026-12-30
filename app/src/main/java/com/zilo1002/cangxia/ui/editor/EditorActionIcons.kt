@@ -131,6 +131,8 @@ internal fun EditorToolButton(
     background: Color? = null,
     /** 2.5.2.8: selected-tool state for the tagged tools (标签) under the four global themes. */
     active: Boolean = false,
+    /** 2.6.0: narrower cell for 双行全显/扇面 styles; default keeps the old cell exactly. */
+    compact: Boolean = false,
 ) {
     val palette = CangxiaPalettes.current
     // 2.5.5.5 圣诞最终组合版：未选中工具在深松绿托盘上用奶油字（效果图金线细图标的底色面），
@@ -155,10 +157,10 @@ internal fun EditorToolButton(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .widthIn(min = 56.dp)
+            .widthIn(min = if (compact) 40.dp else 56.dp)
             .semantics { contentDescription = label }
             .clickable(enabled = enabled, interactionSource = interactionSource, indication = if (gated) null else androidx.compose.foundation.LocalIndication.current, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = if (compact) 2.dp else 8.dp, vertical = if (compact) 4.dp else 6.dp),
     ) {
         // 键面 Box：只在三套门控主题里成形；其它主题 glyph+label 原样（indication=null 只去掉按压水纹，布局不变）。
         val keycapModifier: Modifier = when {
@@ -248,7 +250,7 @@ internal fun EditorToolButton(
         // the faint 媒体库 label). Colour stays the literal tint; disabled alpha is judged as shown.
         ThemeText(
             text = label,
-            fontSize = 11.sp,
+            fontSize = if (compact) 9.sp else 11.sp,
             color = when {
                 palette.isDeskCreamPink && active -> DeskRose
                 palette.isChristmasB && active -> palette.ink

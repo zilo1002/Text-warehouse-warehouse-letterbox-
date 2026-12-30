@@ -140,6 +140,8 @@ internal fun HomeTopBar(
     onBulkLock: () -> Unit = {},
     /** 全局/护眼主题: the four selection actions live in a bottom capsule, not up here. */
     selectionActionsAtBottom: Boolean = false,
+    /** 2.6.0: custom-theme selection style shown at the top right (null = plain four icons). */
+    customSelectionCfg: com.zilo1002.cangxia.ui.theme.UserThemeConfig? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var sortOpen by remember { mutableStateOf(false) }
@@ -381,6 +383,13 @@ internal fun HomeTopBar(
                             chosenOutline = CangxiaPalettes.current.outlineColor,
                         )
                     }
+                    if (customSelectionCfg != null) {
+                        StyledSelectionActions(
+                            cfg = customSelectionCfg,
+                            onBulkTags = onBulkTags, onBulkLock = onBulkLock,
+                            onMoveSelected = onMoveSelected, onDeleteSelected = onDeleteSelected,
+                        )
+                    } else {
                     IconButton(onClick = onBulkTags) { Icon(Icons.Default.Label, contentDescription = tr(R.string.bulk_add_tags), tint = selBarTint) }
                     IconButton(onClick = onBulkLock) { Icon(Icons.Default.Lock, contentDescription = tr(R.string.bulk_lock), tint = selBarTint) }
                     IconButton(onClick = onMoveSelected) {
@@ -388,6 +397,7 @@ internal fun HomeTopBar(
                     }
                     IconButton(onClick = onDeleteSelected, modifier = if (selNeo) Modifier.clip(CircleShape).background(NeoEmphasis) else Modifier) {
                         Icon(Icons.Default.Delete, contentDescription = tr(R.string.delete_selected), tint = if (selNeo) androidx.compose.ui.graphics.Color.White else if (selPlush) PlushEarPink else MaterialTheme.colorScheme.error)
+                    }
                     }
                     }
                 }
@@ -646,6 +656,139 @@ internal fun SelectionActionCapsule(
                     contentDescription = tr(R.string.delete_selected),
                     tint = if (neo) androidx.compose.ui.graphics.Color.White else if (plush) PlushEarPink else MaterialTheme.colorScheme.error,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * 2.6.0: the four selection actions （标签/上锁/移动/删除） in a custom-theme style.
+ * Non-default styles take their background and per-button colours from [cfg]
+ * (null = palette defaults). Also used as the live preview in the theme editor.
+ */
+@Composable
+internal fun StyledSelectionActions(
+    cfg: com.zilo1002.cangxia.ui.theme.UserThemeConfig,
+    onBulkTags: () -> Unit,
+    onBulkLock: () -> Unit,
+    onMoveSelected: () -> Unit,
+    onDeleteSelected: () -> Unit,
+    preview: Boolean = false,
+) {
+    val palette = CangxiaPalettes.current
+    val bg = cfg.selectionBgColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.paper
+    val actions = listOf(
+        Triple(Icons.Default.Label, tr(R.string.bulk_add_tags), onBulkTags) to
+            (cfg.selectionTagColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.ink),
+        Triple(Icons.Default.Lock, tr(R.string.bulk_lock), onBulkLock) to
+            (cfg.selectionLockColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.ink),
+        Triple(Icons.Default.DriveFileMove, tr(R.string.warehouse_move_to), onMoveSelected) to
+            (cfg.selectionMoveColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.ink),
+        Triple(Icons.Default.Delete, tr(R.string.delete_selected), onDeleteSelected) to
+            (cfg.selectionDeleteColor?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.error),
+    )
+    when (cfg.selectionStyleEnum) {
+        com.zilo1002.cangxia.ui.theme.SelectionStyle.CAPSULE -> {
+            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp) {
+                Row(
+                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+                ) {
+                    actions.forEach { (action, tint) ->
+                        IconButton(onClick = action.third) {
+                            Icon(action.first, contentDescription = action.second, tint = tint)
+                        }
+                    }
+                }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.SelectionStyle.BUBBLE -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                actions.forEachIndexed { index, (action, tint) ->
+                    val size = if (index % 2 == 0) 50.dp else 42.dp
+                    Box(
+                        Modifier.offset(y = if (index % 2 == 0) 0.dp else 6.dp).size(size)
+                            .clip(CircleShape).background(bg)
+                            .clickable { action.third() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(action.first, contentDescription = action.second, tint = tint)
+                    }
+                }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.SelectionStyle.PANEL -> {
+            var expanded by remember(preview) { mutableStateOf(preview) }
+            Column(horizontalAlignment = Alignment.End) {
+                if (expanded) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp), color = bg, shadowElevation = 8.dp,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    ) {
+                        Column(Modifier.padding(8.dp)) {
+                            actions.chunked(2).forEach { rowActions ->
+                                Row {
+                                    rowActions.forEach { (action, tint) ->
+                                        Column(
+                                            Modifier.size(width = 72.dp, height = 60.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { action.third() },
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                                        ) {
+                                            Icon(action.first, contentDescription = action.second, tint = tint)
+                                            ThemeText(
+                                                action.second, fontSize = 11.sp, color = tint,
+                                                backgroundForOutline = bg, chosenOutline = palette.outlineColor,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(bg)
+                        .clickable { expanded = !expanded },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (expanded) Icons.Default.Close else Icons.Default.MoreVert,
+                        contentDescription = tr(R.string.media_tool_more),
+                        tint = palette.ink,
+                    )
+                }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE -> {
+            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp) {
+                Column(
+                    Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+                ) {
+                    actions.forEach { (action, tint) ->
+                        IconButton(onClick = action.third) {
+                            Icon(action.first, contentDescription = action.second, tint = tint)
+                        }
+                    }
+                }
+            }
+        }
+        else -> {
+            // 默认普通 moved to 左下: the plain four icons, no container.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                actions.forEach { (action, tint) ->
+                    IconButton(onClick = action.third) {
+                        Icon(action.first, contentDescription = action.second, tint = tint)
+                    }
+                }
             }
         }
     }

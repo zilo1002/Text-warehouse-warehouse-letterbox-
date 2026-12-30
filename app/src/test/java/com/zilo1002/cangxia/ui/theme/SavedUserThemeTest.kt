@@ -38,6 +38,18 @@ class SavedUserThemeTest {
         toolbarMaterial = "transparent",
         toolbarColor = 0xFF607080.toInt(),
         toolbarGlassIntensity = .9f,
+        toolbarStyle = "fan",
+        toolbarFloatX = .25f,
+        toolbarFloatY = .75f,
+        selectionPosition = "bottom_left",
+        selectionStyle = "bubble",
+        selectionSideCorner = "bottom_left",
+        selectionBgColor = 0xFF112233.toInt(),
+        selectionTagColor = 0xFF223344.toInt(),
+        selectionLockColor = 0xFF334455.toInt(),
+        selectionMoveColor = 0xFF445566.toInt(),
+        selectionDeleteColor = 0xFF556677.toInt(),
+        readerMenuStyle = "full",
     )
 
     private fun saved(id: String, name: String, cfg: UserThemeConfig = fullConfig()) =
@@ -142,6 +154,38 @@ class SavedUserThemeTest {
         assertEquals("自定义主题9", json.optString("name"))
         assertEquals(fullConfig(), UserThemeConfig.parse(json.optJSONObject("config")?.toString()))
         assertEquals(entry, SavedUserTheme.fromJson(json))
+    }
+
+    @Test
+    fun layoutStylesRoundTripAndOldArchivesKeepDefaults() {
+        // 2.6.0: every style word round-trips through encode/parse.
+        val cfg = fullConfig()
+        assertEquals(cfg, UserThemeConfig.parse(cfg.encode()))
+        assertEquals(ToolbarStyle.FAN, cfg.toolbarStyleEnum)
+        assertEquals(SelectionStyle.BUBBLE, cfg.selectionStyleEnum)
+        assertEquals(SelectionPosition.BOTTOM_LEFT, cfg.selectionPositionEnum)
+        assertEquals(SelectionSideCorner.BOTTOM_LEFT, cfg.selectionSideCornerEnum)
+        assertEquals(ReaderMenuStyle.FULL, cfg.readerMenuStyleEnum)
+        // All enum stored words parse back to themselves; unknown words fall back to defaults.
+        ToolbarStyle.entries.forEach { assertEquals(it, ToolbarStyle.fromStored(it.stored)) }
+        SelectionStyle.entries.forEach { assertEquals(it, SelectionStyle.fromStored(it.stored)) }
+        SelectionPosition.entries.forEach { assertEquals(it, SelectionPosition.fromStored(it.stored)) }
+        SelectionSideCorner.entries.forEach { assertEquals(it, SelectionSideCorner.fromStored(it.stored)) }
+        ReaderMenuStyle.entries.forEach { assertEquals(it, ReaderMenuStyle.fromStored(it.stored)) }
+        assertEquals(ToolbarStyle.NORMAL, ToolbarStyle.fromStored("nope"))
+        assertEquals(SelectionStyle.NORMAL, SelectionStyle.fromStored(null))
+        assertEquals(ReaderMenuStyle.SCROLL, ReaderMenuStyle.fromStored("nope"))
+        // An archive saved before 2.6.0 parses to the old behaviour exactly.
+        val old = UserThemeConfig.parse("""{"base":"warm","accent":-2568257}""")!!
+        assertEquals(ToolbarStyle.NORMAL, old.toolbarStyleEnum)
+        assertEquals(SelectionStyle.NORMAL, old.selectionStyleEnum)
+        assertEquals(SelectionPosition.TOP_RIGHT, old.selectionPositionEnum)
+        assertEquals(ReaderMenuStyle.SCROLL, old.readerMenuStyleEnum)
+        assertNull(old.toolbarFloatX)
+        assertNull(old.selectionBgColor)
+        // Defaults are not written, so re-saving an old theme keeps its archive clean.
+        assertTrue(!UserThemeConfig().encode().contains("toolbarStyle"))
+        assertTrue(!UserThemeConfig().encode().contains("readerMenuStyle"))
     }
 
     @Test

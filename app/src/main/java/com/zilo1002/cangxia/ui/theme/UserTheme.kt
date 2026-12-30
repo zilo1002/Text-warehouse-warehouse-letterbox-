@@ -29,6 +29,38 @@ import java.io.File
  * (no migration, no recolour), and new configs seed it from the currently selected built-in palette.
  * with its transparency. Kept on this device (preferences "user_theme" + files/user_theme/); built-in ids unchanged.
  */
+
+/** 2.6.0 自定义工具栏样式. Stored as fixed words; "" / unknown = 普通左右滑动 (the old bar). */
+enum class ToolbarStyle(val stored: String) {
+    NORMAL(""), CAPSULE("capsule"), TWO_ROW("two_row"), TABS("tabs"), PANEL("panel"),
+    DOCK("dock"), SIDE("side"), FAN("fan"), DRAG("drag"), DUAL("dual");
+    companion object { fun fromStored(raw: String?): ToolbarStyle = entries.firstOrNull { it.stored == raw } ?: NORMAL }
+}
+
+/** 2.6.0 选中笔记四按钮样式. "" / unknown = 默认普通. */
+enum class SelectionStyle(val stored: String) {
+    NORMAL(""), CAPSULE("capsule"), BUBBLE("bubble"), PANEL("panel"), SIDE("side");
+    companion object { fun fromStored(raw: String?): SelectionStyle = entries.firstOrNull { it.stored == raw } ?: NORMAL }
+}
+
+/** 2.6.0 选中笔记四按钮位置. "" / unknown = 右上 (current). */
+enum class SelectionPosition(val stored: String) {
+    TOP_RIGHT(""), BOTTOM_LEFT("bottom_left");
+    companion object { fun fromStored(raw: String?): SelectionPosition = entries.firstOrNull { it.stored == raw } ?: TOP_RIGHT }
+}
+
+/** 2.6.0 竖边收纳型所在角. "" / unknown = 右下角. */
+enum class SelectionSideCorner(val stored: String) {
+    BOTTOM_RIGHT(""), BOTTOM_LEFT("bottom_left");
+    companion object { fun fromStored(raw: String?): SelectionSideCorner = entries.firstOrNull { it.stored == raw } ?: BOTTOM_RIGHT }
+}
+
+/** 2.6.0 阅读模式右上角菜单. "" / unknown = 上下滑动 (current); "full" = 全显. */
+enum class ReaderMenuStyle(val stored: String) {
+    SCROLL(""), FULL("full");
+    companion object { fun fromStored(raw: String?): ReaderMenuStyle = entries.firstOrNull { it.stored == raw } ?: SCROLL }
+}
+
 data class UserThemeConfig(
     // 2.5.1.3: no longer user-editable (picker removed); retained for saved-theme rendering compatibility.
     // encode() still writes it so re-saving an old theme in the new editor never loses its base colours.
@@ -71,7 +103,30 @@ data class UserThemeConfig(
     val toolbarMaterial: String = "",
     val toolbarColor: Int? = null,
     val toolbarGlassIntensity: Float? = null,
+    /** 2.6.0: 自定义工具栏样式 stored word (see [ToolbarStyle]); "" = 普通左右滑动. */
+    val toolbarStyle: String = "",
+    /** 2.6.0: 可拖浮动型工具栏位置 (0..1 fractions of the editor area); null = default spot. */
+    val toolbarFloatX: Float? = null,
+    val toolbarFloatY: Float? = null,
+    /** 2.6.0: 选中笔记四按钮位置/样式/竖边角 stored words; "" = 右上/默认普通/右下角. */
+    val selectionPosition: String = "",
+    val selectionStyle: String = "",
+    val selectionSideCorner: String = "",
+    /** 2.6.0: 非默认选中样式的背景色与四按钮色 (ARGB); null = follow palette. */
+    val selectionBgColor: Int? = null,
+    val selectionTagColor: Int? = null,
+    val selectionLockColor: Int? = null,
+    val selectionMoveColor: Int? = null,
+    val selectionDeleteColor: Int? = null,
+    /** 2.6.0: 阅读模式右上角菜单 stored word (see [ReaderMenuStyle]); "" = 上下滑动. */
+    val readerMenuStyle: String = "",
 ) {
+    val toolbarStyleEnum: ToolbarStyle get() = ToolbarStyle.fromStored(toolbarStyle)
+    val selectionStyleEnum: SelectionStyle get() = SelectionStyle.fromStored(selectionStyle)
+    val selectionPositionEnum: SelectionPosition get() = SelectionPosition.fromStored(selectionPosition)
+    val selectionSideCornerEnum: SelectionSideCorner get() = SelectionSideCorner.fromStored(selectionSideCorner)
+    val readerMenuStyleEnum: ReaderMenuStyle get() = ReaderMenuStyle.fromStored(readerMenuStyle)
+
     fun encode(): String = JSONObject().put("base", base).put("accent", accent).put("image", image).put("transparency", transparency.toDouble())
         .put("fontFamily", fontFamily).put("glassEnabled", glassEnabled).put("glassIntensity", glassIntensity.toDouble()).put("cardMaterial", cardMaterial)
         .apply { if (textColor != null) put("textColor", textColor) }
@@ -84,7 +139,19 @@ data class UserThemeConfig(
         .apply { if (menuColor != null) put("menuColor", menuColor) }
         .apply { if (toolbarColor != null) put("toolbarColor", toolbarColor) }
         .apply { if (menuGlassIntensity != null) put("menuGlassIntensity", menuGlassIntensity.toDouble()) }
-        .apply { if (toolbarGlassIntensity != null) put("toolbarGlassIntensity", toolbarGlassIntensity.toDouble()) }.toString()
+        .apply { if (toolbarGlassIntensity != null) put("toolbarGlassIntensity", toolbarGlassIntensity.toDouble()) }
+        .apply { if (toolbarStyle.isNotEmpty()) put("toolbarStyle", toolbarStyle) }
+        .apply { if (toolbarFloatX != null) put("toolbarFloatX", toolbarFloatX.toDouble()) }
+        .apply { if (toolbarFloatY != null) put("toolbarFloatY", toolbarFloatY.toDouble()) }
+        .apply { if (selectionPosition.isNotEmpty()) put("selectionPosition", selectionPosition) }
+        .apply { if (selectionStyle.isNotEmpty()) put("selectionStyle", selectionStyle) }
+        .apply { if (selectionSideCorner.isNotEmpty()) put("selectionSideCorner", selectionSideCorner) }
+        .apply { if (selectionBgColor != null) put("selectionBgColor", selectionBgColor) }
+        .apply { if (selectionTagColor != null) put("selectionTagColor", selectionTagColor) }
+        .apply { if (selectionLockColor != null) put("selectionLockColor", selectionLockColor) }
+        .apply { if (selectionMoveColor != null) put("selectionMoveColor", selectionMoveColor) }
+        .apply { if (selectionDeleteColor != null) put("selectionDeleteColor", selectionDeleteColor) }
+        .apply { if (readerMenuStyle.isNotEmpty()) put("readerMenuStyle", readerMenuStyle) }.toString()
 
     companion object {
         /** 2.5.1.5: the only stored card-material strings (fixed words, never enum names). */
@@ -118,6 +185,19 @@ data class UserThemeConfig(
                 toolbarMaterial = o.optString("toolbarMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
                 toolbarColor = if (!o.has("toolbarColor") || o.isNull("toolbarColor")) null else o.optInt("toolbarColor"),
                 toolbarGlassIntensity = if (!o.has("toolbarGlassIntensity") || o.isNull("toolbarGlassIntensity")) null else o.optDouble("toolbarGlassIntensity", .5).toFloat().coerceIn(0f, 1f),
+                // 2.6.0: absent = the old behaviour exactly (normal bar, top-right actions, scrolling reader menu).
+                toolbarStyle = ToolbarStyle.fromStored(o.optString("toolbarStyle", "")).stored,
+                toolbarFloatX = if (!o.has("toolbarFloatX") || o.isNull("toolbarFloatX")) null else o.optDouble("toolbarFloatX", 0.0).toFloat().coerceIn(0f, 1f),
+                toolbarFloatY = if (!o.has("toolbarFloatY") || o.isNull("toolbarFloatY")) null else o.optDouble("toolbarFloatY", 0.0).toFloat().coerceIn(0f, 1f),
+                selectionPosition = SelectionPosition.fromStored(o.optString("selectionPosition", "")).stored,
+                selectionStyle = SelectionStyle.fromStored(o.optString("selectionStyle", "")).stored,
+                selectionSideCorner = SelectionSideCorner.fromStored(o.optString("selectionSideCorner", "")).stored,
+                selectionBgColor = if (!o.has("selectionBgColor") || o.isNull("selectionBgColor")) null else o.optInt("selectionBgColor"),
+                selectionTagColor = if (!o.has("selectionTagColor") || o.isNull("selectionTagColor")) null else o.optInt("selectionTagColor"),
+                selectionLockColor = if (!o.has("selectionLockColor") || o.isNull("selectionLockColor")) null else o.optInt("selectionLockColor"),
+                selectionMoveColor = if (!o.has("selectionMoveColor") || o.isNull("selectionMoveColor")) null else o.optInt("selectionMoveColor"),
+                selectionDeleteColor = if (!o.has("selectionDeleteColor") || o.isNull("selectionDeleteColor")) null else o.optInt("selectionDeleteColor"),
+                readerMenuStyle = ReaderMenuStyle.fromStored(o.optString("readerMenuStyle", "")).stored,
             )
         }.getOrNull()
     }
@@ -219,6 +299,29 @@ object UserTheme {
 
     var config by mutableStateOf<UserThemeConfig?>(null)
         private set
+
+    /** 2.6.0: the custom config only while the custom theme is the active palette; null otherwise,
+     *  so style settings never leak into built-in themes. */
+    fun currentCustomConfig(): UserThemeConfig? =
+        if (CangxiaPalettes.current.key == KEY) config else null
+
+    /** 2.6.0: persists the 可拖浮动型 toolbar spot into the active custom config (working slot only). */
+    fun saveToolbarFloatPosition(context: Context, x: Float, y: Float) {
+        val cfg = config ?: return
+        if (CangxiaPalettes.current.key != KEY) return
+        val next = cfg.copy(toolbarFloatX = x.coerceIn(0f, 1f), toolbarFloatY = y.coerceIn(0f, 1f))
+        if (next == cfg) return
+        context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE).edit()
+            .putString(PREF, next.encode()).apply()
+        config = next
+        // Keep an active saved copy in sync so re-applying it does not lose the spot.
+        activeSavedId?.let { id ->
+            savedThemes.firstOrNull { it.id == id }?.let { entry ->
+                replacedSavedTheme(savedThemes, entry.copy(config = next))?.let { savedThemes = it }
+                persistSavedThemes(context)
+            }
+        }
+    }
 
     /** 2.5.5.6: independently saved custom-theme copies (「另存」), in creation order. */
     var savedThemes by mutableStateOf<List<SavedUserTheme>>(emptyList())

@@ -1217,6 +1217,14 @@ fun HomeScreen(
             val paperSubtitle = if (CangxiaPalettes.current.isPaperMinimal) {
                 trPlural(R.plurals.home_paper_count, notes.size, LocalDate.now().formatAs(DateStyle.YEAR_MONTH), notes.size)
             } else null
+            // 2.6.0: custom-theme selection actions — style/position only while custom theme active.
+            val customSelCfg = com.zilo1002.cangxia.ui.theme.UserTheme.currentCustomConfig()
+            val customSelStyled = customSelCfg != null &&
+                (customSelCfg.selectionStyleEnum != com.zilo1002.cangxia.ui.theme.SelectionStyle.NORMAL ||
+                    customSelCfg.selectionPositionEnum != com.zilo1002.cangxia.ui.theme.SelectionPosition.TOP_RIGHT)
+            val customSelAtBottom = customSelStyled && customSelCfg != null &&
+                (customSelCfg.selectionPositionEnum == com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_LEFT ||
+                    customSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE)
             HomeTopBar(
                 onOpenDrawer = { scope.launch { drawerState.open() } },
                 searchOpen = searchOpen,
@@ -1256,9 +1264,10 @@ fun HomeScreen(
                 onUpdateBannerDismiss = { viewModel.dismissUpdateBanner() },
                 paperMinimalSubtitle = paperSubtitle,
                 showUpdateRedDot = showUpdateRedDot,
-                selectionActionsAtBottom = CangxiaPalettes.current.category ==
+                selectionActionsAtBottom = customSelAtBottom || (!customSelStyled && (CangxiaPalettes.current.category ==
                     com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL ||
-                    CangxiaPalettes.current.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE,
+                    CangxiaPalettes.current.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE)),
+                customSelectionCfg = if (customSelStyled && !customSelAtBottom) customSelCfg else null,
             )
         },
         floatingActionButton = {
@@ -1271,15 +1280,44 @@ fun HomeScreen(
             val fabInteraction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             val fabPressed by fabInteraction.collectIsPressedAsState()
             // 全局/护眼主题多选: the four actions ride in a bottom capsule left of the + button.
-            val selectionCapsule = selectionMode && (
+            val fabCustomSelCfg = com.zilo1002.cangxia.ui.theme.UserTheme.currentCustomConfig()
+            val fabCustomSelStyled = fabCustomSelCfg != null &&
+                (fabCustomSelCfg.selectionStyleEnum != com.zilo1002.cangxia.ui.theme.SelectionStyle.NORMAL ||
+                    fabCustomSelCfg.selectionPositionEnum != com.zilo1002.cangxia.ui.theme.SelectionPosition.TOP_RIGHT)
+            val fabCustomSelAtBottom = selectionMode && fabCustomSelStyled && fabCustomSelCfg != null &&
+                (fabCustomSelCfg.selectionPositionEnum == com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_LEFT ||
+                    fabCustomSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE)
+            val fabCustomSelRight = fabCustomSelAtBottom && fabCustomSelCfg != null &&
+                fabCustomSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE &&
+                fabCustomSelCfg.selectionSideCornerEnum == com.zilo1002.cangxia.ui.theme.SelectionSideCorner.BOTTOM_RIGHT
+            val selectionCapsule = selectionMode && !fabCustomSelStyled && (
                 fabPalette.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL ||
                     fabPalette.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE
                 )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = if (fabCustomSelAtBottom) Alignment.Bottom else Alignment.CenterVertically,
             ) {
-            if (selectionCapsule) {
+            if (fabCustomSelAtBottom && !fabCustomSelRight && fabCustomSelCfg != null) {
+                StyledSelectionActions(
+                    cfg = fabCustomSelCfg,
+                    onBulkTags = { if (selectedNoteIds.isNotEmpty()) bulkTagsOpen = true },
+                    onBulkLock = { if (selectedNoteIds.isNotEmpty()) bulkLockOpen = true },
+                    onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
+                    onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
+                )
+                Spacer(Modifier.weight(1f))
+            } else if (fabCustomSelRight && fabCustomSelCfg != null) {
+                Spacer(Modifier.weight(1f))
+                StyledSelectionActions(
+                    cfg = fabCustomSelCfg,
+                    onBulkTags = { if (selectedNoteIds.isNotEmpty()) bulkTagsOpen = true },
+                    onBulkLock = { if (selectedNoteIds.isNotEmpty()) bulkLockOpen = true },
+                    onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
+                    onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
+                )
+                Spacer(Modifier.size(12.dp))
+            } else if (selectionCapsule) {
                 SelectionActionCapsule(
                     modifier = Modifier.weight(1f),
                     onBulkTags = { if (selectedNoteIds.isNotEmpty()) bulkTagsOpen = true },

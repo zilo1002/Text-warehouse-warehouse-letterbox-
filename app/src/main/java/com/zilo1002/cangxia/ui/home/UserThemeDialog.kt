@@ -68,6 +68,11 @@ import com.zilo1002.cangxia.ui.theme.ThemeCardMaterial
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import com.zilo1002.cangxia.ui.theme.UserTheme
 import com.zilo1002.cangxia.ui.theme.UserThemeConfig
+import com.zilo1002.cangxia.ui.theme.ToolbarStyle
+import com.zilo1002.cangxia.ui.theme.SelectionStyle
+import com.zilo1002.cangxia.ui.theme.SelectionPosition
+import com.zilo1002.cangxia.ui.theme.SelectionSideCorner
+import com.zilo1002.cangxia.ui.theme.ReaderMenuStyle
 import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
 import com.zilo1002.cangxia.ui.theme.glassWashAlpha
 import com.zilo1002.cangxia.ui.theme.opaqueOver
@@ -266,8 +271,39 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                 ThemeText(tr(R.string.user_theme_sample_title), color = readableInk(previewNoteInk, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (16 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
                                 ThemeText(tr(R.string.user_theme_sample_body), color = readableInk(previewNoteMuted, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (13 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
                             }
+                            if (cfg.toolbarStyleEnum != ToolbarStyle.NORMAL) {
+                                ThemeText(
+                                    tr(when (cfg.toolbarStyleEnum) {
+                                        ToolbarStyle.CAPSULE -> R.string.user_theme_toolbar_capsule
+                                        ToolbarStyle.TWO_ROW -> R.string.user_theme_toolbar_two_row
+                                        ToolbarStyle.TABS -> R.string.user_theme_toolbar_tabs
+                                        ToolbarStyle.PANEL -> R.string.user_theme_toolbar_panel
+                                        ToolbarStyle.DOCK -> R.string.user_theme_toolbar_dock
+                                        ToolbarStyle.SIDE -> R.string.user_theme_toolbar_side
+                                        ToolbarStyle.FAN -> R.string.user_theme_toolbar_fan
+                                        ToolbarStyle.DRAG -> R.string.user_theme_toolbar_drag
+                                        ToolbarStyle.DUAL -> R.string.user_theme_toolbar_dual
+                                        else -> R.string.user_theme_toolbar_normal
+                                    }),
+                                    fontSize = (11 * scale).sp, color = previewInkOnBackground,
+                                    fontFamily = previewFontFamily,
+                                    backgroundsForOutline = previewToolbarGrounds,
+                                    chosenOutline = palette.outlineColor ?: palette.accentDark,
+                                    outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
+                                    modifier = Modifier.padding(horizontal = (14 * scale).dp, vertical = (4 * scale).dp)
+                                        .clip(RoundedCornerShape((10 * scale).dp)).background(previewToolbarSurface)
+                                        .padding(horizontal = (10 * scale).dp, vertical = (3 * scale).dp),
+                                )
+                            }
                             Row(
-                                Modifier.fillMaxWidth().background(previewToolbarSurface)
+                                Modifier.fillMaxWidth()
+                                    .then(
+                                        if (cfg.toolbarStyleEnum == ToolbarStyle.CAPSULE || cfg.toolbarStyleEnum == ToolbarStyle.DRAG)
+                                            Modifier.padding(horizontal = (14 * scale).dp, vertical = (6 * scale).dp)
+                                                .clip(RoundedCornerShape(50.dp))
+                                        else Modifier,
+                                    )
+                                    .background(previewToolbarSurface)
                                     .padding(horizontal = (14 * scale).dp, vertical = (10 * scale).dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -447,6 +483,96 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         onResetColor = { cfg = cfg.copy(toolbarColor = null) },
                         onIntensity = { cfg = cfg.copy(toolbarGlassIntensity = it) },
                     )
+                    // 2.6.0 自定义工具栏样式
+                    ThemeText(tr(R.string.user_theme_toolbar_style), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    ThemeText(tr(R.string.user_theme_toolbar_style_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    StyleChips(
+                        options = listOf(
+                            ToolbarStyle.NORMAL.stored to R.string.user_theme_toolbar_normal,
+                            ToolbarStyle.CAPSULE.stored to R.string.user_theme_toolbar_capsule,
+                            ToolbarStyle.TWO_ROW.stored to R.string.user_theme_toolbar_two_row,
+                            ToolbarStyle.TABS.stored to R.string.user_theme_toolbar_tabs,
+                            ToolbarStyle.PANEL.stored to R.string.user_theme_toolbar_panel,
+                            ToolbarStyle.DOCK.stored to R.string.user_theme_toolbar_dock,
+                            ToolbarStyle.SIDE.stored to R.string.user_theme_toolbar_side,
+                            ToolbarStyle.FAN.stored to R.string.user_theme_toolbar_fan,
+                            ToolbarStyle.DRAG.stored to R.string.user_theme_toolbar_drag,
+                            ToolbarStyle.DUAL.stored to R.string.user_theme_toolbar_dual,
+                        ),
+                        selected = cfg.toolbarStyle, palette = palette,
+                    ) { cfg = cfg.copy(toolbarStyle = it) }
+                    if (cfg.toolbarStyleEnum == ToolbarStyle.DRAG) {
+                        ThemeText(tr(R.string.user_theme_toolbar_drag_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    }
+                }
+                // ---- 选中操作组 (2.6.0) ----
+                ThemeGroup(title = tr(R.string.user_theme_selection_group), palette = palette) {
+                    ThemeText(tr(R.string.user_theme_selection_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    ThemeText(tr(R.string.user_theme_selection_position), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    StyleChips(
+                        options = listOf(
+                            SelectionPosition.TOP_RIGHT.stored to R.string.user_theme_selection_top_right,
+                            SelectionPosition.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
+                        ),
+                        selected = cfg.selectionPosition, palette = palette,
+                    ) { cfg = cfg.copy(selectionPosition = it) }
+                    ThemeText(tr(R.string.user_theme_selection_style), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    StyleChips(
+                        options = listOf(
+                            SelectionStyle.NORMAL.stored to R.string.user_theme_selection_normal,
+                            SelectionStyle.CAPSULE.stored to R.string.user_theme_selection_capsule,
+                            SelectionStyle.BUBBLE.stored to R.string.user_theme_selection_bubble,
+                            SelectionStyle.PANEL.stored to R.string.user_theme_selection_panel,
+                            SelectionStyle.SIDE.stored to R.string.user_theme_selection_side,
+                        ),
+                        selected = cfg.selectionStyle, palette = palette,
+                    ) { cfg = cfg.copy(selectionStyle = it) }
+                    if (cfg.selectionStyleEnum == SelectionStyle.SIDE) {
+                        ThemeText(tr(R.string.user_theme_selection_side_corner), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                        StyleChips(
+                            options = listOf(
+                                SelectionSideCorner.BOTTOM_RIGHT.stored to R.string.user_theme_selection_bottom_right,
+                                SelectionSideCorner.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
+                            ),
+                            selected = cfg.selectionSideCorner, palette = palette,
+                        ) { cfg = cfg.copy(selectionSideCorner = it) }
+                    }
+                    // Live four-button preview at the chosen corner.
+                    ThemeText(tr(R.string.user_theme_selection_preview), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    Box(
+                        Modifier.fillMaxWidth().height(215.dp).clip(RoundedCornerShape(12.dp))
+                            .background(previewGrounds.first())
+                            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                            .padding(10.dp),
+                    ) {
+                        val align = when {
+                            cfg.selectionStyleEnum == SelectionStyle.SIDE &&
+                                cfg.selectionSideCornerEnum == SelectionSideCorner.BOTTOM_LEFT -> Alignment.BottomStart
+                            cfg.selectionStyleEnum == SelectionStyle.SIDE -> Alignment.BottomEnd
+                            cfg.selectionPositionEnum == SelectionPosition.BOTTOM_LEFT -> Alignment.BottomStart
+                            else -> Alignment.TopEnd
+                        }
+                        Box(Modifier.align(align)) {
+                            StyledSelectionActions(cfg = cfg, onBulkTags = {}, onBulkLock = {}, onMoveSelected = {}, onDeleteSelected = {}, preview = true)
+                        }
+                    }
+                    if (cfg.selectionStyleEnum != SelectionStyle.NORMAL) {
+                        SelectionColorRow(tr(R.string.user_theme_selection_bg_color), cfg.selectionBgColor, palette) { cfg = cfg.copy(selectionBgColor = it) }
+                        SelectionColorRow(tr(R.string.user_theme_selection_tag_color), cfg.selectionTagColor, palette) { cfg = cfg.copy(selectionTagColor = it) }
+                        SelectionColorRow(tr(R.string.user_theme_selection_lock_color), cfg.selectionLockColor, palette) { cfg = cfg.copy(selectionLockColor = it) }
+                        SelectionColorRow(tr(R.string.user_theme_selection_move_color), cfg.selectionMoveColor, palette) { cfg = cfg.copy(selectionMoveColor = it) }
+                        SelectionColorRow(tr(R.string.user_theme_selection_delete_color), cfg.selectionDeleteColor, palette) { cfg = cfg.copy(selectionDeleteColor = it) }
+                    }
+                }
+                // ---- 阅读菜单组 (2.6.0) ----
+                ThemeGroup(title = tr(R.string.user_theme_reader_menu), palette = palette) {
+                    StyleChips(
+                        options = listOf(
+                            ReaderMenuStyle.SCROLL.stored to R.string.user_theme_reader_menu_scroll,
+                            ReaderMenuStyle.FULL.stored to R.string.user_theme_reader_menu_full,
+                        ),
+                        selected = cfg.readerMenuStyle, palette = palette,
+                    ) { cfg = cfg.copy(readerMenuStyle = it) }
                 }
                 // ---- 按钮组 ----
                 ThemeGroup(title = tr(R.string.user_theme_buttons), palette = palette) {
@@ -724,4 +850,71 @@ private fun SurfaceOverrideControls(
         onValueChange = onIntensity,
     )
     ReferenceColorsRow(main = color?.let { Color(it) } ?: fallbackColor, palette = palette) { tone -> onColor(tone.toArgb()) }
+}
+
+/** 2.6.0: selectable style chips (scrollable row), shared by toolbar/selection/reader-menu styles. */
+@Composable
+private fun StyleChips(
+    options: List<Pair<String, Int>>,
+    selected: String,
+    palette: CangxiaPaletteOption,
+    onPick: (String) -> Unit,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+    ) {
+        options.forEach { (key, labelRes) ->
+            val isSel = selected == key
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (isSel) palette.accent else MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onPick(key) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                ThemeText(
+                    tr(labelRes), fontSize = 13.sp,
+                    color = if (isSel) palette.card.onAccent ?: palette.ink else MaterialTheme.colorScheme.onSurface,
+                    backgroundForOutline = if (isSel) palette.accent else MaterialTheme.colorScheme.surfaceVariant,
+                    chosenOutline = palette.outlineColor ?: palette.accentDark,
+                )
+            }
+        }
+    }
+}
+
+/** 2.6.0: one selection-action colour — preset circles plus the custom colour picker. */
+@Composable
+private fun SelectionColorRow(
+    label: String,
+    color: Int?,
+    palette: CangxiaPaletteOption,
+    onPick: (Int?) -> Unit,
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ThemeText(label, fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        ) {
+            (UserTheme.PRESETS + listOf(0xFF1F1E1D.toInt(), 0xFFFFFFFF.toInt(), 0xFFD64541.toInt())).forEach { c ->
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).background(Color(c))
+                        .border(if (color == c) 3.dp else 1.dp, if (color == c) palette.ink else palette.border, CircleShape)
+                        .clickable { onPick(c) },
+                )
+            }
+            CustomFontColor(
+                currentColorHex = color?.let { Color(it).toHexRgb() } ?: palette.paper.toHexRgb(),
+                onColor = { hex -> onPick(runCatching { android.graphics.Color.parseColor(hex) }.getOrNull()) },
+            )
+            if (color != null) {
+                TextButton(onClick = { onPick(null) }) {
+                    ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                }
+            }
+        }
+    }
 }

@@ -2093,10 +2093,10 @@ fun PreviewScreen(
                     IconButton(onClick = { menuExpanded = true }) {
                         OutlinedThemeIcon(Icons.Default.MoreVert, contentDescription = tr(R.string.more_actions), tint = if (readerSceneChrome) sceneTint else chromeColor, background = if (christmasBand) Color(0xFF14342A) else chromeBackground)
                     }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
-                                containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
-                                tonalElevation = 0.dp,
-                    ) {
+                    // 2.6.0: reader menu 上下滑动 (default, capped + scrollable) or 全显 (all items at once).
+                    val readerMenuFull = com.zilo1002.cangxia.ui.theme.UserTheme.currentCustomConfig()
+                        ?.readerMenuStyleEnum == com.zilo1002.cangxia.ui.theme.ReaderMenuStyle.FULL
+                    val readerMenuItems: @Composable () -> Unit = {
                         if (readerSceneChrome) {
                             // 2.5.5.8 场景主题顶栏按设计稿精简：编辑 / 护眼 / 历史版本收进这里，入口不丢。
                             DropdownMenuItem(text = { ThemeText(tr(R.string.edit), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; if (note != null) onEdit(currentReaderOffsetPx()) })
@@ -2165,6 +2165,31 @@ fun PreviewScreen(
                             }
                         })
                         DropdownMenuItem(text = { ThemeText(tr(R.string.delete_this_letter), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; showDeleteDialog = true })
+                    }
+                    if (readerMenuFull) {
+                        if (menuExpanded) {
+                            androidx.compose.ui.window.Popup(
+                                alignment = Alignment.TopEnd,
+                                onDismissRequest = { menuExpanded = false },
+                                properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+                            ) {
+                                androidx.compose.material3.Surface(
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                                    color = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                                    shadowElevation = 8.dp,
+                                ) {
+                                    Column(Modifier.padding(vertical = 8.dp)) { readerMenuItems() }
+                                }
+                            }
+                        }
+                    } else {
+                        DropdownMenu(
+                            expanded = menuExpanded, onDismissRequest = { menuExpanded = false },
+                            // 上下滑动版: five items visible (5 x 48dp + menu padding), scroll for the rest.
+                            modifier = Modifier.heightIn(max = 256.dp),
+                            containerColor = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current),
+                            tonalElevation = 0.dp,
+                        ) { readerMenuItems() }
                     }
                 }
             }

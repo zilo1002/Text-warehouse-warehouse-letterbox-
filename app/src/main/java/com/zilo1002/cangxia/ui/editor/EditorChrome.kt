@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -284,6 +289,18 @@ internal fun EditorToolbar(
     /** 2.5.5.8: 落日邮筒底部焦橙宽 Save 钮。 */
     onSave: () -> Unit = {},
 ) {
+    // 2.6.0: a non-normal custom toolbar style replaces the bar (custom theme only).
+    val customCfg = com.zilo1002.cangxia.ui.theme.UserTheme.currentCustomConfig()
+    if (customCfg != null && customCfg.toolbarStyleEnum != com.zilo1002.cangxia.ui.theme.ToolbarStyle.NORMAL) {
+        StyledEditorToolbar(
+            style = customCfg.toolbarStyleEnum, cfg = customCfg,
+            onVoice = onVoice, onMediaPicked = onMediaPicked, onToggleTags = onToggleTags,
+            onOpenSheet = onOpenSheet, photoPalette = photoPalette,
+            canUndo = canUndo, canRedo = canRedo, onUndo = onUndo, onRedo = onRedo,
+            onChangeTemplate = onChangeTemplate, tagsActive = tagsActive,
+        )
+        return
+    }
     val scenePalette = CangxiaPalettes.current
     if (sceneChrome && photoPalette == null && (scenePalette.isLighthouseLetter || scenePalette.isSunsetPostbox || scenePalette.isChristmasB)) {
         SceneEditorToolbar(
@@ -606,5 +623,334 @@ private fun SceneEditorToolbar(
                 ThemeText(stringResource(R.string.save), style = MaterialTheme.typography.titleMedium, color = Color.White, backgroundForOutline = palette.accent)
             }
         }
+    }
+}
+
+/** 2.6.0 自定义工具栏样式: one tool in the styled bars (same actions/sheets as the normal bar). */
+private data class StyledTool(
+    val glyph: EditorToolGlyph,
+    val label: String,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val active: Boolean = false,
+)
+
+/** 2.6.0: tool groups shared by 分组页签型 and 联动双层型 — a partition, every tool in exactly one group. */
+internal fun styledToolGroupOf(glyph: EditorToolGlyph): Int = when (glyph) {
+    EditorToolGlyph.UNDO, EditorToolGlyph.REDO, EditorToolGlyph.VOICE, EditorToolGlyph.DRAW,
+    EditorToolGlyph.IMAGE, EditorToolGlyph.EMOJI, EditorToolGlyph.TAG -> 0
+    EditorToolGlyph.TEMPLATE, EditorToolGlyph.DIVIDER, EditorToolGlyph.TABLE,
+    EditorToolGlyph.TABLE_STYLE, EditorToolGlyph.STICKER -> 1
+    EditorToolGlyph.BACKGROUND, EditorToolGlyph.PAPER, EditorToolGlyph.FOLD,
+    EditorToolGlyph.BULLET, EditorToolGlyph.FONT, EditorToolGlyph.PARAGRAPH -> 2
+}
+
+@Composable
+private fun StyledToolCell(tool: StyledTool, tint: Color, detailTint: Color, background: Color, compact: Boolean = false) {
+    EditorToolButton(
+        glyph = tool.glyph, label = tool.label, onClick = tool.onClick,
+        tint = tint, detailTint = detailTint, background = background,
+        enabled = tool.enabled, active = tool.active, compact = compact,
+    )
+}
+
+@Composable
+private fun StyledScrollRow(tools: List<StyledTool>, tint: Color, detailTint: Color, background: Color) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { tools.forEach { StyledToolCell(it, tint, detailTint, background) } }
+}
+
+@Composable
+private fun StyledGrid(tools: List<StyledTool>, tint: Color, detailTint: Color, background: Color, columns: Int = 6) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        tools.chunked(columns).forEach { rowTools ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                rowTools.forEach { tool ->
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        StyledToolCell(tool, tint, detailTint, background, compact = true)
+                    }
+                }
+                repeat(columns - rowTools.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyledGroupChips(selected: Int, palette: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption, background: Color, onPick: (Int) -> Unit) {
+    val labels = listOf(
+        tr(R.string.user_theme_tool_group_common),
+        tr(R.string.user_theme_tool_group_insert),
+        tr(R.string.user_theme_tool_group_style),
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        labels.forEachIndexed { index, label ->
+            val isSel = index == selected
+            Box(
+                Modifier.clip(RoundedCornerShape(50.dp))
+                    .background(if (isSel) palette.accent else background)
+                    .clickable { onPick(index) }
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
+            ) {
+                ThemeText(
+                    label, fontSize = 13.sp,
+                    color = if (isSel) palette.card.onAccent ?: palette.ink else palette.ink,
+                    backgroundForOutline = if (isSel) palette.accent else background,
+                    chosenOutline = palette.outlineColor,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 2.6.0: the nine custom toolbar styles. Only reached while the custom theme is active and a
+ * non-normal style is chosen; the normal bar above is untouched. Every tool stays reachable.
+ */
+@Composable
+internal fun StyledEditorToolbar(
+    style: com.zilo1002.cangxia.ui.theme.ToolbarStyle,
+    cfg: com.zilo1002.cangxia.ui.theme.UserThemeConfig,
+    onVoice: () -> Unit,
+    onMediaPicked: (List<Uri>) -> Unit,
+    onToggleTags: () -> Unit,
+    onOpenSheet: (String) -> Unit,
+    photoPalette: com.zilo1002.cangxia.ui.photo.PhotoPalette?,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onChangeTemplate: (() -> Unit)?,
+    tagsActive: Boolean,
+) {
+    val palette = CangxiaPalettes.current
+    val tint = photoPalette?.text ?: CangxiaInk
+    val detailTint = editorToolbarDetailTint(palette, photoPalette?.text)
+    val background = themeEditorToolbarSurfaceColor(palette)
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
+    ) { uris -> if (uris.isNotEmpty()) onMediaPicked(uris) }
+    val pickMedia = {
+        launcher.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+    }
+    val tools = buildList {
+        add(StyledTool(EditorToolGlyph.UNDO, tr(R.string.tool_undo), onUndo, enabled = canUndo))
+        add(StyledTool(EditorToolGlyph.REDO, tr(R.string.tool_redo), onRedo, enabled = canRedo))
+        add(StyledTool(EditorToolGlyph.VOICE, stringResource(R.string.m2_tool_voice), onVoice))
+        add(StyledTool(EditorToolGlyph.DRAW, stringResource(R.string.m2_tool_draw)) { onOpenSheet("drawChooser") })
+        add(StyledTool(EditorToolGlyph.IMAGE, tr(R.string.media_library), pickMedia))
+        if (onChangeTemplate != null) add(StyledTool(EditorToolGlyph.TEMPLATE, tr(R.string.tool_change_template), onChangeTemplate))
+        add(StyledTool(EditorToolGlyph.BACKGROUND, tr(R.string.tool_background)) { onOpenSheet("noteBackground") })
+        add(StyledTool(EditorToolGlyph.PAPER, tr(R.string.tool_paper)) { onOpenSheet("paper") })
+        add(StyledTool(EditorToolGlyph.FOLD, tr(R.string.tool_fold)) { onOpenSheet("fold") })
+        add(StyledTool(EditorToolGlyph.BULLET, stringResource(R.string.m2_tool_bullet)) { onOpenSheet("bullet") })
+        add(StyledTool(EditorToolGlyph.EMOJI, stringResource(R.string.m2_tool_emoji)) { onOpenSheet("emoji") })
+        add(StyledTool(EditorToolGlyph.DIVIDER, tr(R.string.tool_divider)) { onOpenSheet("divider") })
+        add(StyledTool(EditorToolGlyph.TABLE, tr(R.string.table_insert)) { onOpenSheet("table") })
+        add(StyledTool(EditorToolGlyph.TABLE_STYLE, tr(R.string.table_style)) { onOpenSheet("tableStyle") })
+        add(StyledTool(EditorToolGlyph.TAG, stringResource(R.string.m2_tool_tag), onToggleTags, active = tagsActive))
+        add(StyledTool(EditorToolGlyph.FONT, stringResource(R.string.m2_tool_font)) { onOpenSheet("font") })
+        add(StyledTool(EditorToolGlyph.PARAGRAPH, tr(R.string.para_title)) { onOpenSheet("paragraph") })
+        add(StyledTool(EditorToolGlyph.STICKER, stringResource(R.string.m2_tool_sticker)) { onOpenSheet("sticker") })
+    }
+    var expanded by androidx.compose.runtime.remember(style) { androidx.compose.runtime.mutableStateOf(false) }
+    var group by androidx.compose.runtime.remember(style) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val moreLabel = tr(R.string.media_tool_more)
+
+    when (style) {
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.CAPSULE -> {
+            // 气囊型: the scroll row inside a floating pill.
+            Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(50.dp)).background(background)
+                        .then(if (photoPalette == null) Modifier else Modifier),
+                ) { StyledScrollRow(tools, tint, detailTint, background) }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.TWO_ROW -> {
+            // 双行全显型: two rows, every tool shown, no scrolling.
+            val half = (tools.size + 1) / 2
+            Column(Modifier.fillMaxWidth().background(background).padding(vertical = 2.dp)) {
+                listOf(tools.take(half), tools.drop(half)).forEach { rowTools ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        rowTools.forEach { tool ->
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                StyledToolCell(tool, tint, detailTint, background, compact = true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.TABS -> {
+            // 分组页签型: tabs switch the tool group shown below.
+            Column(Modifier.fillMaxWidth().background(background)) {
+                StyledGroupChips(group, palette, background) { group = it }
+                StyledScrollRow(tools.filter { styledToolGroupOf(it.glyph) == group }, tint, detailTint, background)
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.PANEL -> {
+            // 面板展开型: a slim bar; tapping 更多 expands the full tool panel grid.
+            Column(Modifier.fillMaxWidth().background(background)) {
+                if (expanded) StyledGrid(tools, tint, detailTint, background)
+                Row(
+                    Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 10.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ThemeText(
+                        if (expanded) tr(R.string.tag_bar_collapse) else moreLabel,
+                        fontSize = 13.sp, color = tint, backgroundForOutline = background,
+                        chosenOutline = palette.outlineColor,
+                    )
+                }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.DOCK -> {
+            // 常用坞加更多型: common tools docked, 更多 expands the rest above.
+            val dockGlyphs = setOf(
+                EditorToolGlyph.UNDO, EditorToolGlyph.REDO, EditorToolGlyph.VOICE,
+                EditorToolGlyph.IMAGE, EditorToolGlyph.EMOJI, EditorToolGlyph.FONT,
+            )
+            Column(Modifier.fillMaxWidth().background(background)) {
+                if (expanded) StyledGrid(tools.filter { it.glyph !in dockGlyphs }, tint, detailTint, background)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    tools.filter { it.glyph in dockGlyphs }.forEach { tool ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            StyledToolCell(tool, tint, detailTint, background, compact = true)
+                        }
+                    }
+                    Box(
+                        Modifier.weight(1f).clickable { expanded = !expanded }.padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ThemeText(moreLabel, fontSize = 13.sp, color = tint, backgroundForOutline = background, chosenOutline = palette.outlineColor)
+                    }
+                }
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.DUAL -> {
+            // 联动双层型: the upper layer picks a group, the lower layer shows its tools.
+            Column(Modifier.fillMaxWidth().background(background)) {
+                StyledGroupChips(group, palette, background) { group = it }
+                StyledGrid(tools.filter { styledToolGroupOf(it.glyph) == group }, tint, detailTint, background, columns = 7)
+            }
+        }
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.SIDE,
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.FAN,
+        com.zilo1002.cangxia.ui.theme.ToolbarStyle.DRAG -> {
+            // Floating styles live in a non-focusable popup above the bottom bar so they
+            // overlay the page instead of shrinking it; the bar itself keeps a slim spacer.
+            Spacer(Modifier.fillMaxWidth().height(6.dp))
+            androidx.compose.ui.window.Popup(
+                alignment = Alignment.BottomCenter,
+                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+            ) {
+                when (style) {
+                    com.zilo1002.cangxia.ui.theme.ToolbarStyle.SIDE -> {
+                        // 竖边收纳型: vertical side bar, slide up/down through every tool.
+                        Box(Modifier.fillMaxWidth().padding(end = 8.dp), contentAlignment = Alignment.BottomEnd) {
+                            Column(
+                                Modifier.width(68.dp).height(320.dp).clip(RoundedCornerShape(24.dp)).background(background)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) { tools.forEach { StyledToolCell(it, tint, detailTint, background, compact = true) } }
+                        }
+                    }
+                    com.zilo1002.cangxia.ui.theme.ToolbarStyle.FAN -> {
+                        // 扇面展开型: tools fan out on two arcs from the centre button.
+                        Box(Modifier.fillMaxWidth().height(if (expanded) 230.dp else 64.dp)) {
+                            if (expanded) {
+                                val outer = tools.take(10)
+                                val inner = tools.drop(10)
+                                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    val w = maxWidth.value
+                                    fun place(list: List<StyledTool>, radius: Float, yBase: Float) {
+                                        list.forEachIndexed { i, tool ->
+                                            val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
+                                            val angle = Math.PI * (1.0 - t)
+                                            val x = (w / 2f + radius * kotlin.math.cos(angle).toFloat() - 24f).dp
+                                            val y = (yBase - radius * kotlin.math.sin(angle).toFloat()).dp
+                                            Box(Modifier.offset(x = x, y = y)) {
+                                                StyledToolCell(tool, tint, detailTint, background, compact = true)
+                                            }
+                                        }
+                                    }
+                                    place(outer, (w / 2f - 30f).coerceAtLeast(60f), 168f)
+                                    place(inner, (w / 4f).coerceAtLeast(40f), 168f)
+                                }
+                            }
+                            Box(
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(52.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape).background(palette.accent)
+                                    .clickable { expanded = !expanded },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ThemeText(
+                                    if (expanded) "×" else "+",
+                                    fontSize = 22.sp, color = palette.card.onAccent ?: palette.ink,
+                                    backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
+                                )
+                            }
+                        }
+                    }
+                    else -> {
+                        // 可拖浮动型: a capsule the writer drags anywhere in the lower area;
+                        // the spot is persisted in the theme config.
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        var fx by androidx.compose.runtime.remember(cfg.toolbarFloatX) {
+                            androidx.compose.runtime.mutableFloatStateOf(cfg.toolbarFloatX ?: .5f)
+                        }
+                        var fy by androidx.compose.runtime.remember(cfg.toolbarFloatY) {
+                            androidx.compose.runtime.mutableFloatStateOf(cfg.toolbarFloatY ?: 1f)
+                        }
+                        androidx.compose.foundation.layout.BoxWithConstraints(
+                            Modifier.fillMaxWidth().height(300.dp),
+                        ) {
+                            val areaW = maxWidth.value
+                            val areaH = 300f
+                            val barW = (areaW - 28f).coerceAtLeast(120f)
+                            Box(
+                                Modifier.offset(
+                                    x = (fx * (areaW - barW)).dp,
+                                    y = (fy * (areaH - 64f)).dp,
+                                ).width(barW.dp).clip(RoundedCornerShape(50.dp)).background(background),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        Modifier.size(width = 34.dp, height = 52.dp)
+                                            .pointerInput(areaW) {
+                                                androidx.compose.foundation.gestures.detectDragGestures(
+                                                    onDragEnd = {
+                                                        com.zilo1002.cangxia.ui.theme.UserTheme.saveToolbarFloatPosition(context, fx, fy)
+                                                    },
+                                                ) { change, drag ->
+                                                    change.consume()
+                                                    fx = (fx + drag.x / density / (areaW - barW).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                                    fy = (fy + drag.y / density / (areaH - 64f)).coerceIn(0f, 1f)
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        ThemeText("⠿", fontSize = 18.sp, color = tint, backgroundForOutline = background, chosenOutline = palette.outlineColor)
+                                    }
+                                    Box(Modifier.weight(1f)) { StyledScrollRow(tools, tint, detailTint, background) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        else -> StyledScrollRow(tools, tint, detailTint, background)
     }
 }
