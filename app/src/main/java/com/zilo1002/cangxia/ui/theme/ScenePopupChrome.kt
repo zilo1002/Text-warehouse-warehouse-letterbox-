@@ -1,5 +1,17 @@
 package com.zilo1002.cangxia.ui.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -196,6 +208,63 @@ fun CleanDialogWindow() {
     val view = LocalView.current
     SideEffect {
         (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0)
+    }
+}
+
+
+/**
+ * Same-window opaque dialog overlay (no platform Dialog window): the whole
+ * screen is covered by an opaque ground in the same frame the dialog opens,
+ * so no home/drawer text can ghost through a semi-transparent scrim or a
+ * window fade. Used for every drawer-opened dialog. Tap outside / Back
+ * dismisses, like AlertDialog did.
+ */
+@Composable
+fun OpaqueOverlayDialog(
+    onDismissRequest: () -> Unit,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    zIndex: Float = 20f,
+) {
+    androidx.activity.compose.BackHandler { onDismissRequest() }
+    val ground = CangxiaBackground.copy(alpha = 1f)
+    val card = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
+    Box(
+        Modifier.fillMaxSize().zIndex(zIndex).background(ground)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismissRequest() }
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = card,
+            shadowElevation = 6.dp,
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        ) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.padding(24.dp).heightIn(max = 760.dp),
+            ) {
+                if (title != null) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.headlineSmall,
+                    ) { title() }
+                    Spacer(Modifier.height(16.dp))
+                }
+                if (text != null) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+                    ) { text() }
+                    Spacer(Modifier.height(24.dp))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (dismissButton != null) dismissButton()
+                    confirmButton()
+                }
+            }
+        }
     }
 }
 

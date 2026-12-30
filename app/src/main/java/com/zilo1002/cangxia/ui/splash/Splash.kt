@@ -1,6 +1,6 @@
 package com.zilo1002.cangxia.ui.splash
 
-import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+import com.zilo1002.cangxia.ui.theme.OpaqueOverlayDialog
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.app.Activity
@@ -23,6 +23,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -58,7 +59,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -110,8 +110,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
 import com.zilo1002.cangxia.data.UserFontStore
@@ -1182,8 +1180,8 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
     val density = LocalDensity.current
     val canvasAspect = rememberSplashCanvasAspect(initial)
     fun save() = onSave(initial.copy(scale = scale, ratio = ratio, offsetX = offsetX, offsetY = offsetY))
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CleanDialogWindow()
+    androidx.activity.compose.BackHandler { onCancel() }
+    Box(Modifier.fillMaxSize().zIndex(40f).background(CangxiaBackground.copy(alpha = 1f))) {
         Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1393,15 +1391,13 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         // 2.4.8.9: edge-to-edge like actual playback in MainActivity (decorFitsSystemWindows
         // false there, transparent status bar), so the preview media area SplashOverlay measures
         // is the same size as the real one instead of an inset Dialog rectangle below the bars.
-        Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            CleanDialogWindow()
-            SplashOverlay(cfg) { previewing = false }
-        }
+        androidx.activity.compose.BackHandler { previewing = false }
+        Box(Modifier.fillMaxSize().zIndex(40f)) { SplashOverlay(cfg) { previewing = false } }
     }
     if (fontPickerOpen) {
-        Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            CleanDialogWindow()
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        androidx.activity.compose.BackHandler { fontPickerOpen = false }
+        Box(Modifier.fillMaxSize().zIndex(40f).background(MaterialTheme.colorScheme.surface.copy(alpha = 1f))) {
+            Box(Modifier.fillMaxSize()) {
                 FontPicker(
                     currentFamily = cfg.fontFamily,
                     onFamily = { cfg = cfg.copy(fontFamily = it); fontPickerOpen = false },
@@ -1417,9 +1413,10 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         SplashCropScreen(bmp, cfg, onCancel = { cropOpen = false }) { updated -> cfg = updated; cropOpen = false }
     }
     if (durationOpen) {
-        AlertDialog(
+        OpaqueOverlayDialog(
+            zIndex = 40f,
             onDismissRequest = { durationOpen = false },
-            title = { CleanDialogWindow(); ThemeText(tr(R.string.splash_duration, cfg.durationSec), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { ThemeText(tr(R.string.splash_duration, cfg.durationSec), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (sec in SplashConfig.MIN_SEC..SplashConfig.MAX_SEC) {
@@ -1439,28 +1436,9 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
             confirmButton = { TextButton(onClick = { durationOpen = false }) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         )
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        CleanDialogWindow()
-        // 2.5.1.8 开屏设置页闪一下: 窗口首帧底色与页面底对齐 (默认窗口白底会在内容画上前闪一帧),
-        // 并把下方预览区固定为同高舞台 (见 BoxWithConstraints), 两处一起消除进页时的闪烁。
-        val settingsView = LocalView.current
-        // 2.5.5.3: 同一窗口底色在首帧组合期就设好；SideEffect 在首帧提交后才跑，仍会晚一帧
-        // 露出默认窗口白底（进开屏设置页时跳一下）。下方 SideEffect 保留作纠偏。
-        remember(settingsView) {
-            runCatching {
-                (settingsView.parent as? DialogWindowProvider)?.window?.setBackgroundDrawable(
-                    android.graphics.drawable.ColorDrawable(CangxiaBackground.toArgb())
-                )
-            }
-            settingsView
-        }
-        SideEffect {
-            runCatching {
-                (settingsView.parent as? DialogWindowProvider)?.window?.setBackgroundDrawable(
-                    android.graphics.drawable.ColorDrawable(CangxiaBackground.toArgb())
-                )
-            }
-        }
+    // Direct same-window page like 使用手册: no Dialog window, no home frame.
+    androidx.activity.compose.BackHandler { onDismiss() }
+    Box(Modifier.fillMaxSize().zIndex(20f).background(CangxiaBackground.copy(alpha = 1f))) {
         Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),

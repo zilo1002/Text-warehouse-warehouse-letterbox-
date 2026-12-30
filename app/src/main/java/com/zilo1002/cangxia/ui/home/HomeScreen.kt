@@ -1,6 +1,6 @@
 package com.zilo1002.cangxia.ui.home
 
-import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+import com.zilo1002.cangxia.ui.theme.OpaqueOverlayDialog
 
 import com.zilo1002.cangxia.util.formatAs
 
@@ -438,7 +438,7 @@ fun HomeScreen(
     // 2.2.6: in multi-select the system back key / gesture leaves selection (clears it, stays on the list); the bar has ✘ at its top left.
     androidx.activity.compose.BackHandler(enabled = selectionMode) { selectionMode = false; selectedNoteIds = emptySet() }
     // Drawer open: back closes it and stays on home instead of leaving the app.
-    androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
+    androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.snapTo(DrawerValue.Closed) } }
     // 2.0.9: letters deleted or moved elsewhere drop out of the selection.
     LaunchedEffect(notes) {
         if (notes.isNotEmpty() && selectedNoteIds.isNotEmpty()) {
@@ -716,9 +716,9 @@ fun HomeScreen(
 
     // 2.2.9 清理缓存: asks first (with the size), then frees only cache files and says how much.
     clearCacheSize?.let { bytes ->
-        androidx.compose.material3.AlertDialog(
+        OpaqueOverlayDialog(
             onDismissRequest = { clearCacheSize = null },
-            title = { CleanDialogWindow(); ThemeText(tr(R.string.clear_cache), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.clear_cache_confirm, android.text.format.Formatter.formatShortFileSize(context, bytes)), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
@@ -735,9 +735,9 @@ fun HomeScreen(
     // 2.5.1.2: timeline weather/place source chooser, opened only by tapping the timeline header
     // row (never on entering the timeline). Phone location asks its permission only here, on tap.
     if (placeChooserOpen) {
-        androidx.compose.material3.AlertDialog(
+        OpaqueOverlayDialog(
             onDismissRequest = { placeChooserOpen = false },
-            title = { CleanDialogWindow(); ThemeText(tr(R.string.timeline_place_chooser_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { ThemeText(tr(R.string.timeline_place_chooser_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
                     androidx.compose.material3.TextButton(onClick = {
@@ -770,9 +770,9 @@ fun HomeScreen(
         )
     }
     if (placeManualOpen) {
-        androidx.compose.material3.AlertDialog(
+        OpaqueOverlayDialog(
             onDismissRequest = { if (!placeManualBusy) placeManualOpen = false },
-            title = { CleanDialogWindow(); ThemeText(tr(R.string.timeline_place_manual_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { ThemeText(tr(R.string.timeline_place_manual_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
@@ -827,8 +827,8 @@ fun HomeScreen(
         SettingsDialog(
             section = settingsSection,
             onPaletteChange = onPaletteChange,
-            onCustomTheme = { settingsOpen = false; userThemeSavedIdState.value = null; scope.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState.value = true } },
-            onCustomThemeForSaved = { id -> settingsOpen = false; userThemeSavedIdState.value = id; scope.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState.value = true } },
+            onCustomTheme = { userThemeSavedIdState.value = null; userThemeOpenState.value = true; settingsOpen = false },
+            onCustomThemeForSaved = { id -> userThemeSavedIdState.value = id; userThemeOpenState.value = true; settingsOpen = false },
             onApplySavedTheme = { id -> if (com.zilo1002.cangxia.ui.theme.UserTheme.applySavedTheme(context, id)) onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
             eyeAutoEnabled = eyeAutoEnabled,
             onEyeAutoEnabledChange = viewModel::setEyeAutoEnabled,
@@ -1062,7 +1062,10 @@ fun HomeScreen(
     ModalNavigationDrawer(
         drawerState = drawerState,
         // Only the ☰ button opens the menu; edge swipes don't. Once open, swipe/tap-outside still closes it.
-        gesturesEnabled = drawerState.isOpen,
+        // Instant drawer, no slide/drag: sliding overlapped drawer text over
+        // home text every frame (ghosting). Opaque scrim hides home fully.
+        gesturesEnabled = false,
+        scrimColor = com.zilo1002.cangxia.ui.theme.CangxiaBackground.copy(alpha = 1f),
         drawerContent = {
             HomeDrawerContent(
                 allNotesSelected = viewMode in PersistedLayoutModes && query.isBlank(),
@@ -1074,28 +1077,28 @@ fun HomeScreen(
                 // 分享是系统选择器盖屏，均不在此列。
                 onAllNotes = {
                     scope.launch {
-                        drawerState.close()
+                        drawerState.snapTo(DrawerValue.Closed)
                         viewMode = layoutPreference.get(); query = ""; selectedTag = null; searchOpen = false
                         viewModel.selectWarehouse(0L)
                     }
                 },
                 onCalendar = { onCalendarClick() },
-                onMedia = { scope.launch { drawerState.close(); viewMode = "media" } },
-                onAppearance = { scope.launch { drawerState.close(); settingsSection = "appearance"; settingsOpen = true } },
-                onSecurity = { scope.launch { drawerState.close(); settingsSection = "security"; settingsOpen = true } },
-                onTags = { scope.launch { drawerState.close(); tagBrowserOpen = true } },
-                onBackup = { scope.launch { drawerState.close(); viewModel.refreshBackupStatus(); backupDialogOpen = true } },
+                onMedia = { scope.launch { drawerState.snapTo(DrawerValue.Closed); viewMode = "media" } },
+                onAppearance = { scope.launch { drawerState.snapTo(DrawerValue.Closed); settingsSection = "appearance"; settingsOpen = true } },
+                onSecurity = { scope.launch { drawerState.snapTo(DrawerValue.Closed); settingsSection = "security"; settingsOpen = true } },
+                onTags = { scope.launch { drawerState.snapTo(DrawerValue.Closed); tagBrowserOpen = true } },
+                onBackup = { scope.launch { drawerState.snapTo(DrawerValue.Closed); viewModel.refreshBackupStatus(); backupDialogOpen = true } },
                 onManual = { onManualClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
                 onTrash = { onTrashClick() },
                 onClearCache = {
                     scope.launch {
-                        drawerState.close()
+                        drawerState.snapTo(DrawerValue.Closed)
                         clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) }
                     }
                 },
-                onSplash = { scope.launch { drawerState.close(); splashOpenState.value = true } },
+                onSplash = { scope.launch { drawerState.snapTo(DrawerValue.Closed); splashOpenState.value = true } },
                 onShare = {
-                    scope.launch { drawerState.close() }
+                    scope.launch { drawerState.snapTo(DrawerValue.Closed) }
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, tr(R.string.share_app_text))
@@ -1108,33 +1111,33 @@ fun HomeScreen(
                 warehouses = warehouses,
                 notes = notes,
                 selectedWarehouseId = selectedWarehouseId,
-                onOpenNote = { note -> scope.launch { drawerState.close(); handleNoteClick(note) } },
+                onOpenNote = { note -> scope.launch { drawerState.snapTo(DrawerValue.Closed); handleNoteClick(note) } },
                 onNewDiary = { warehouseId ->
                     scope.launch {
-                        drawerState.close()
+                        drawerState.snapTo(DrawerValue.Closed)
                         viewModel.selectWarehouse(warehouseId)
                         onCreateClick()
                     }
                 },
                 onSelectWarehouse = { id ->
                     scope.launch {
-                        drawerState.close()
+                        drawerState.snapTo(DrawerValue.Closed)
                         viewModel.selectWarehouse(id)
                     }
                 },
                 onNewWarehouse = { parentId ->
-                    scope.launch { drawerState.close(); newWarehouseParent = parentId }
+                    scope.launch { drawerState.snapTo(DrawerValue.Closed); newWarehouseParent = parentId }
                 },
                 onRenameWarehouse = { w ->
-                    scope.launch { drawerState.close(); renameWarehouseTarget = w }
+                    scope.launch { drawerState.snapTo(DrawerValue.Closed); renameWarehouseTarget = w }
                 },
                 onDeleteWarehouse = { w ->
-                    scope.launch { drawerState.close(); deleteWarehouseTarget = w }
+                    scope.launch { drawerState.snapTo(DrawerValue.Closed); deleteWarehouseTarget = w }
                 },
                 signature = displayAuthor(signature, stringResource(R.string.feed_default_author)),
                 avatarFileName = profileAvatarFile,
                 // 头像在抽屉头里：原来不关抽屉直接开设置，抽屉还开着就叠上弹窗同样跳一下，一并收完再开。
-                onAvatarClick = { scope.launch { drawerState.close(); settingsSection = "appearance"; settingsOpen = true } },
+                onAvatarClick = { scope.launch { drawerState.snapTo(DrawerValue.Closed); settingsSection = "appearance"; settingsOpen = true } },
             )
         },
     ) {
@@ -1214,7 +1217,7 @@ fun HomeScreen(
                 (customSelCfg.selectionPositionEnum == com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_LEFT ||
                     customSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE)
             HomeTopBar(
-                onOpenDrawer = { scope.launch { drawerState.open() } },
+                onOpenDrawer = { scope.launch { drawerState.snapTo(DrawerValue.Open) } },
                 searchOpen = searchOpen,
                 onToggleSearch = { searchOpen = !searchOpen; if (!searchOpen) query = "" },
                 query = query,
@@ -1415,7 +1418,7 @@ fun HomeScreen(
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.clickable {
-                                        if (dest == "mine") scope.launch { drawerState.open() }
+                                        if (dest == "mine") scope.launch { drawerState.snapTo(DrawerValue.Open) }
                                         else paperMinimalNavMode(dest)?.let { chooseViewMode(it) }
                                     }.padding(horizontal = 14.dp, vertical = 2.dp),
                                 ) {
@@ -1452,7 +1455,7 @@ fun HomeScreen(
                                     when (dest) {
                                         "calendar" -> onCalendarClick()
                                         "tags" -> tagBrowserOpen = true
-                                        "mine" -> scope.launch { drawerState.open() }
+                                        "mine" -> scope.launch { drawerState.snapTo(DrawerValue.Open) }
                                         else -> chooseViewMode(HomeViewMode.LIST)
                                     }
                                 }.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -1492,7 +1495,7 @@ fun HomeScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.clickable {
                                     when (dest) {
-                                        "mine" -> scope.launch { drawerState.open() }
+                                        "mine" -> scope.launch { drawerState.snapTo(DrawerValue.Open) }
                                         "media" -> chooseViewMode(HomeViewMode.MEDIA)
                                         "bookmark" -> tagBrowserOpen = true
                                         else -> chooseViewMode(HomeViewMode.LIST)

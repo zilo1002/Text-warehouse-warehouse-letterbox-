@@ -1184,7 +1184,7 @@ class SplashAndThemeSettingsTest {
         // it and tapping 编辑 does nothing; dialog windows have no fade ghost.
         val home = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
         assertTrue(home.indexOf("UserThemeOverlayHost(userThemeOpenState") > home.indexOf("ModalNavigationDrawer("))
-        assertTrue(dialog.contains("zIndex(10f)"))
+        assertTrue(dialog.contains("zIndex(30f)"))
         // Entry jank, staged: entry frame is header + preview shell only,
         // preview fills next frame, controls the frame after, lazily per
         // group - never the preview paint or all eight groups on entry.
@@ -1201,7 +1201,16 @@ class SplashAndThemeSettingsTest {
         val chrome = File("src/main/java/com/zilo1002/cangxia/ui/theme/ScenePopupChrome.kt").readText()
         assertTrue(chrome.contains("setWindowAnimations(0)"))
         val dialogs = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDialogs.kt").readText()
-        assertTrue(dialogs.contains("CleanDialogWindow()"))
+        assertTrue(dialogs.contains("OpaqueOverlayDialog("))
+        assertFalse(dialogs.contains("AlertDialog("))
+        // Instant opaque drawer: no slide/drag overlap, scrim hides home.
+        assertTrue(home.contains("gesturesEnabled = false"))
+        assertTrue(home.contains("scrimColor = com.zilo1002.cangxia.ui.theme.CangxiaBackground.copy(alpha = 1f)"))
+        assertFalse(home.contains("drawerState.close()"))
+        assertFalse(home.contains("drawerState.open()"))
+        // Theme entry direct like manual: editor opens same frame, no home frame.
+        assertTrue(home.contains("userThemeOpenState.value = true; settingsOpen = false"))
+        assertFalse(home.contains("withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState"))
         val theme = File("src/main/java/com/zilo1002/cangxia/ui/theme/UserTheme.kt").readText()
         assertTrue(theme.contains("fun peekPicture("))
         // Bubble selection: one row, uniform 32dp bubbles around 18dp icons, no stagger.
@@ -1250,6 +1259,9 @@ class SplashAndThemeSettingsTest {
         assertTrue(splash.contains("if (entryStage >= 2)"))
         assertTrue(splash.contains("if (entryStage >= 3) AndroidView("))
         assertFalse(splash.contains("entryFrameDrawn"))
+        // Splash settings is a direct same-window opaque page (feature intact).
+        assertTrue(splash.contains("zIndex(20f).background(CangxiaBackground.copy(alpha = 1f))"))
+        assertFalse(splash.contains("Dialog(onDismissRequest = onDismiss"))
         // Canvas aspect prefs read is memoized per key, not per recomposition.
         assertTrue(splash.contains("return remember(key) {"))
         assertTrue(splash.contains("SplashStore.loadMeasuredMediaAspect(context, key) ?: run {"))

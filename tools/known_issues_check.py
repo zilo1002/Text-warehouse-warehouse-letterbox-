@@ -49,16 +49,24 @@ print("== 1 screen flash / ghost transitions ==")
 # Editor overlay composed AFTER drawer/home content (was before -> hidden/ghost)
 check('theme overlay host after drawer content',
       home.rfind('UserThemeOverlayHost(') > home.find('ModalNavigationDrawer') > 0)
-check('theme overlay zIndex(10f)', 'zIndex(10f)' in dlg)
+check('theme overlay zIndex(30f)', 'zIndex(30f)' in dlg)
 # Dialog closed + two frames before editor opens (no same-frame stacking)
-check('custom theme: close dialog, 2 frames, then open (both entries)',
-      home.count('settingsOpen = false; userThemeSavedIdState') == 2
-      and home.count('withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState.value = true') == 2)
+check('custom theme direct same-frame entry, no home frame (both entries)',
+      home.count('userThemeOpenState.value = true; settingsOpen = false') == 2
+      and 'withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; userThemeOpenState' not in home)
+check('instant opaque drawer: no slide/drag, opaque scrim',
+      'gesturesEnabled = false' in home and 'scrimColor = com.zilo1002.cangxia.ui.theme.CangxiaBackground.copy(alpha = 1f)' in home
+      and 'drawerState.close()' not in home and 'drawerState.open()' not in home)
+check('drawer dialogs are opaque overlays, no AlertDialog window',
+      'OpaqueOverlayDialog(' in dialogs and 'AlertDialog(' not in dialogs and 'AlertDialog(' not in home)
+check('splash settings direct opaque page, feature intact',
+      'zIndex(20f).background(CangxiaBackground.copy(alpha = 1f))' in splash
+      and 'Dialog(onDismissRequest = onDismiss' not in splash and 'SplashOverlay(cfg)' in splash)
 # Drawer targets open only after drawer closes
 drawer_targets = ['onAppearance', 'onSecurity', 'onTags', 'onBackup', 'onSplash', 'onMedia']
-check('drawer entries await drawerState.close() first',
-      all(re.search(rf'{t} = \{{ scope\.launch \{{ drawerState\.close\(\)', home) for t in drawer_targets),
-      str([t for t in drawer_targets if not re.search(rf'{t} = \{{ scope\.launch \{{ drawerState\.close\(\)', home)]))
+check('drawer entries snap drawer shut first',
+      all(re.search(rf'{t} = \{{ scope\.launch \{{ drawerState\.snapTo', home) for t in drawer_targets),
+      str([t for t in drawer_targets if not re.search(rf'{t} = \{{ scope\.launch \{{ drawerState\.snapTo', home)]))
 check('NavHost transitions None present', main_act.count('EnterTransition.None') >= 3
       and main_act.count('ExitTransition.None') >= 3)
 check('theme editor first frame seeded with picture (peekPicture)',

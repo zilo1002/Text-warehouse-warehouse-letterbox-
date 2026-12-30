@@ -1,6 +1,5 @@
 package com.zilo1002.cangxia.ui.home
 
-import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -63,8 +62,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
@@ -221,7 +218,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     // in one frame; Back dismisses like the dialog did.
     androidx.activity.compose.BackHandler { onDismiss() }
     Box(
-        Modifier.fillMaxSize().zIndex(10f).background(surface)
+        Modifier.fillMaxSize().zIndex(30f).background(surface)
             // Consume every touch on the overlay itself: background() alone is not a
             // hit target, so taps on the preview fell through to the home note below.
             .pointerInput(Unit) {
@@ -793,9 +790,9 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     }
     // 2.4.9.8: 同笔记 / 开屏那套字体选择器，单独一层全屏 Dialog；选中即存进 cfg，选系统默认存 ""（跟随基础）。
     if (fontPickerOpen) {
-        Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            CleanDialogWindow()
-            Box(Modifier.fillMaxSize().background(surface)) {
+        androidx.activity.compose.BackHandler { fontPickerOpen = false }
+        Box(Modifier.fillMaxSize().zIndex(40f).background(surface.copy(alpha = 1f))) {
+            Box(Modifier.fillMaxSize()) {
                 FontPicker(
                     currentFamily = cfg.fontFamily.ifBlank { "default" },
                     onFamily = { key -> cfg = cfg.copy(fontFamily = if (key == "default") "" else key); fontPickerOpen = false },
