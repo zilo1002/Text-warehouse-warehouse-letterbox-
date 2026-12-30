@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.lock
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -172,7 +174,7 @@ fun AppLockSettingsDialog(
     while (answerTexts.size < 3) answerTexts = answerTexts + ""
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.app_lock_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.app_lock_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 when (phase) {

@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import com.zilo1002.cangxia.util.trPlural
 
 import com.zilo1002.cangxia.util.tr
@@ -70,7 +72,7 @@ import androidx.compose.material3.Checkbox
 internal fun DeleteSelectionDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.delete_selection_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.delete_selection_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(trPlural(R.plurals.delete_selection_body, count), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete), color = MaterialTheme.colorScheme.error, backgroundForOutline = MaterialTheme.colorScheme.surface) }
@@ -92,7 +94,7 @@ internal fun TagBrowserDialog(
     val tagCounts = remember(notes) { com.zilo1002.cangxia.data.TagText.counts(notes.map(::tagsOf)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.tags_manage), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.tags_manage), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.heightIn(min = 180.dp)) {
             if (tags.isEmpty()) ThemeText(tr(R.string.tags_none), backgroundForOutline = MaterialTheme.colorScheme.surface)
@@ -122,7 +124,7 @@ internal fun TagBrowserDialog(
 internal fun RenameTagDialog(input: String, onInputChange: (String) -> Unit, onSave: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.rename_tag), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.rename_tag), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { OutlinedTextField(value = input, onValueChange = onInputChange, singleLine = true, label = { ThemeText(tr(R.string.new_tag_name), backgroundForOutline = MaterialTheme.colorScheme.surface) }) },
         confirmButton = {
             androidx.compose.material3.TextButton(
@@ -138,7 +140,7 @@ internal fun RenameTagDialog(input: String, onInputChange: (String) -> Unit, onS
 internal fun DeleteTagDialog(tag: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.remove_tag_title, tag), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.remove_tag_title, tag), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(tr(R.string.remove_tag_body), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onConfirm) { ThemeText(tr(R.string.remove_tag), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
@@ -185,7 +187,7 @@ internal fun SettingsDialog(
     renameSaved?.let { saved ->
         AlertDialog(
             onDismissRequest = { renameSaved = null },
-            title = { ThemeText(tr(R.string.user_theme_rename), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.user_theme_rename), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 OutlinedTextField(value = renameText, onValueChange = { renameText = it }, label = { ThemeText(tr(R.string.user_theme_name), backgroundForOutline = MaterialTheme.colorScheme.surface) }, singleLine = true)
             },
@@ -200,7 +202,7 @@ internal fun SettingsDialog(
     deleteSaved?.let { saved ->
         AlertDialog(
             onDismissRequest = { deleteSaved = null },
-            title = { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(context.getString(R.string.user_theme_delete_confirm, saved.name), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 TextButton(onClick = { UserTheme.deleteSavedTheme(context, saved.id); deleteSaved = null }) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) }
@@ -212,7 +214,7 @@ internal fun SettingsDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(when (section) { "appearance" -> tr(R.string.settings_appearance); "security" -> tr(R.string.settings_diary_lock); else -> tr(R.string.about_title) }, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(when (section) { "appearance" -> tr(R.string.settings_appearance); "security" -> tr(R.string.settings_diary_lock); else -> tr(R.string.about_title) }, backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             when (section) {
                 "appearance" -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
@@ -562,7 +564,7 @@ internal fun BackupDialog(
     val autoEnabled = status?.autoEnabled == true
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.backup_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.backup_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             // 2.5.5.3: 最小高度兜住自动备份多出的三行，弹窗首帧不再因状态行出现而长高跳一下。
             Column(Modifier.heightIn(min = 250.dp)) {
@@ -622,7 +624,7 @@ internal fun RestoreSummaryDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.restore_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.restore_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(tr(R.string.restore_summary, summary.formatVersion, summary.noteCount, summary.mediaCount, summary.conflictCount), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = {
             Row {
@@ -639,7 +641,7 @@ internal fun RestoreSummaryDialog(
 internal fun MultiImportSummaryDialog(body: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.import_batch_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.import_batch_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                 ThemeText(body, backgroundForOutline = MaterialTheme.colorScheme.surface)
@@ -679,7 +681,7 @@ internal fun ExportBackupDialog(
     var selected by remember { mutableStateOf(notes.map { it.id }.toSet()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(if (step == 0) R.string.export_choose_files else R.string.export_format_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(if (step == 0) R.string.export_choose_files else R.string.export_format_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.fillMaxWidth()) {
                 if (step == 0) {
@@ -736,7 +738,7 @@ internal fun WarehouseNameDialog(
     var name by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(title, backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(title, backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
@@ -760,7 +762,7 @@ internal fun WarehouseDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.warehouse_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.warehouse_delete_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { ThemeText(body, color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface) },
         confirmButton = { TextButton(onClick = onConfirm) { ThemeText(tr(R.string.delete), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
         dismissButton = { TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = MaterialTheme.colorScheme.surface) } },
@@ -777,7 +779,7 @@ internal fun WarehouseMoveDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.warehouse_move_title, count), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.warehouse_move_title, count), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
                 items(targets, key = { it.first }) { (id, label) ->
@@ -804,7 +806,7 @@ internal fun BatchTagsDialog(existingTags: List<String>, onDismiss: () -> Unit, 
     val options = com.zilo1002.cangxia.data.TagSelection.options(existingTags, input)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { ThemeText(tr(R.string.bulk_add_tags), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+        title = { CleanDialogWindow(); ThemeText(tr(R.string.bulk_add_tags), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = { Column(Modifier.fillMaxWidth()) {
             OutlinedTextField(value = input, onValueChange = { input = it }, label = { ThemeText(tr(R.string.m2_tag_hint), backgroundForOutline = MaterialTheme.colorScheme.surface) }, modifier = Modifier.fillMaxWidth())
             LazyColumn(Modifier.heightIn(max = 280.dp)) { items(options) { tag -> Row(Modifier.fillMaxWidth().clickable { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Checkbox(checked = tag in selected, onCheckedChange = { selected = com.zilo1002.cangxia.data.TagSelection.toggle(selected, tag) }); ThemeText("#$tag", backgroundForOutline = MaterialTheme.colorScheme.surface) } } }

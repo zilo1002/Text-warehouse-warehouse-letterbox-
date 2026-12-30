@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -200,7 +203,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     // = ghost overlap and stutter on entry. Same-window overlay appears clean
     // in one frame; Back dismisses like the dialog did.
     androidx.activity.compose.BackHandler { onDismiss() }
-    Box(Modifier.fillMaxSize().background(surface)) {
+    Box(Modifier.fillMaxSize().zIndex(10f).background(surface)) {
         Column(
             Modifier.fillMaxSize().background(surface).statusBarsPadding().navigationBarsPadding(),
         ) {
@@ -733,6 +736,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     // 2.4.9.8: 同笔记 / 开屏那套字体选择器，单独一层全屏 Dialog；选中即存进 cfg，选系统默认存 ""（跟随基础）。
     if (fontPickerOpen) {
         Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            CleanDialogWindow()
             Box(Modifier.fillMaxSize().background(surface)) {
                 FontPicker(
                     currentFamily = cfg.fontFamily.ifBlank { "default" },

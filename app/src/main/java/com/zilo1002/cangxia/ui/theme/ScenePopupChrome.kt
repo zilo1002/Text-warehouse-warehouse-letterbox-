@@ -17,6 +17,9 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Typography
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -180,6 +183,21 @@ fun scenePopupBorder(): BorderStroke? = scenePopupStyle(CangxiaPalettes.current)
 /** 2.5.5.9 场景下拉菜单 / 对话框底色（其它主题 null）。 */
 @Composable
 fun scenePopupPanelColor(): Color? = scenePopupStyle(CangxiaPalettes.current)?.panel
+
+/**
+ * Kill the platform Dialog window enter/exit animation (fade + scale). The
+ * default animation left the dialog text ghosted over the home cards for
+ * ~0.5s after closing (and semi-transparent on entry). Call as the first
+ * statement inside a Dialog/AlertDialog slot; the window then appears and
+ * disappears in one clean frame, dim included.
+ */
+@Composable
+fun CleanDialogWindow() {
+    val view = LocalView.current
+    SideEffect {
+        (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0)
+    }
+}
 
 /**
  * 2.5.5.9 编辑页弹出底板的统一外壳。三套场景主题：面板色、主题圆角、主题罩色，

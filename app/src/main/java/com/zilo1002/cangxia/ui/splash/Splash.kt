@@ -1,4 +1,6 @@
 package com.zilo1002.cangxia.ui.splash
+
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
 import com.zilo1002.cangxia.ui.theme.ThemeText
 
 import android.app.Activity
@@ -1166,6 +1168,7 @@ private fun SplashCropScreen(bitmap: ImageBitmap, initial: SplashConfig, onCance
     val canvasAspect = rememberSplashCanvasAspect(initial)
     fun save() = onSave(initial.copy(scale = scale, ratio = ratio, offsetX = offsetX, offsetY = offsetY))
     Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CleanDialogWindow()
         Column(Modifier.fillMaxSize().background(CangxiaBackground)) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -1376,11 +1379,13 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         // false there, transparent status bar), so the preview media area SplashOverlay measures
         // is the same size as the real one instead of an inset Dialog rectangle below the bars.
         Dialog(onDismissRequest = { previewing = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            CleanDialogWindow()
             SplashOverlay(cfg) { previewing = false }
         }
     }
     if (fontPickerOpen) {
         Dialog(onDismissRequest = { fontPickerOpen = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            CleanDialogWindow()
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                 FontPicker(
                     currentFamily = cfg.fontFamily,
@@ -1399,7 +1404,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
     if (durationOpen) {
         AlertDialog(
             onDismissRequest = { durationOpen = false },
-            title = { ThemeText(tr(R.string.splash_duration, cfg.durationSec), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.splash_duration, cfg.durationSec), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     for (sec in SplashConfig.MIN_SEC..SplashConfig.MAX_SEC) {
@@ -1420,6 +1425,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
         )
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CleanDialogWindow()
         // 2.5.1.8 开屏设置页闪一下: 窗口首帧底色与页面底对齐 (默认窗口白底会在内容画上前闪一帧),
         // 并把下方预览区固定为同高舞台 (见 BoxWithConstraints), 两处一起消除进页时的闪烁。
         val settingsView = LocalView.current

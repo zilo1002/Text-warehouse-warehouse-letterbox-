@@ -1180,6 +1180,15 @@ class SplashAndThemeSettingsTest {
         // Entry flash: no dialog window animation/dim, first frame seeded with the picture.
         assertTrue(dialog.contains("BackHandler"))
         assertTrue(dialog.contains("UserTheme.peekPicture"))
+        // Editor overlay must compose AFTER the drawer/home or home draws over
+        // it and tapping 编辑 does nothing; dialog windows have no fade ghost.
+        val home = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
+        assertTrue(home.indexOf("if (userThemeOpen) UserThemeDialog") > home.indexOf("ModalNavigationDrawer("))
+        assertTrue(dialog.contains("zIndex(10f)"))
+        val chrome = File("src/main/java/com/zilo1002/cangxia/ui/theme/ScenePopupChrome.kt").readText()
+        assertTrue(chrome.contains("setWindowAnimations(0)"))
+        val dialogs = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDialogs.kt").readText()
+        assertTrue(dialogs.contains("CleanDialogWindow()"))
         val theme = File("src/main/java/com/zilo1002/cangxia/ui/theme/UserTheme.kt").readText()
         assertTrue(theme.contains("fun peekPicture("))
         // Bubble selection: one row, uniform 40dp bubbles around 24dp icons, no stagger.

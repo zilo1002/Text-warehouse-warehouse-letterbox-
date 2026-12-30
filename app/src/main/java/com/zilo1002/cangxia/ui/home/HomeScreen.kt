@@ -1,5 +1,7 @@
 package com.zilo1002.cangxia.ui.home
 
+import com.zilo1002.cangxia.ui.theme.CleanDialogWindow
+
 import com.zilo1002.cangxia.util.formatAs
 
 import com.zilo1002.cangxia.util.DateStyle
@@ -729,7 +731,7 @@ fun HomeScreen(
     clearCacheSize?.let { bytes ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { clearCacheSize = null },
-            title = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.clear_cache), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.clear_cache_confirm, android.text.format.Formatter.formatShortFileSize(context, bytes)), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
@@ -748,7 +750,7 @@ fun HomeScreen(
     if (placeChooserOpen) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { placeChooserOpen = false },
-            title = { ThemeText(tr(R.string.timeline_place_chooser_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.timeline_place_chooser_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
                     androidx.compose.material3.TextButton(onClick = {
@@ -783,7 +785,7 @@ fun HomeScreen(
     if (placeManualOpen) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { if (!placeManualBusy) placeManualOpen = false },
-            title = { ThemeText(tr(R.string.timeline_place_manual_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+            title = { CleanDialogWindow(); ThemeText(tr(R.string.timeline_place_manual_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = {
                 Column {
                     androidx.compose.material3.OutlinedTextField(
@@ -834,7 +836,6 @@ fun HomeScreen(
         )
     }
     if (splashOpen) com.zilo1002.cangxia.ui.splash.SplashSettingsScreen(onDismiss = { splashOpen = false })
-    if (userThemeOpen) UserThemeDialog(savedThemeId = userThemeSavedId, onSaved = { userThemeOpen = false; userThemeSavedId = null; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false; userThemeSavedId = null })
     if (settingsOpen) {
         SettingsDialog(
             section = settingsSection,
@@ -1974,6 +1975,11 @@ fun HomeScreen(
     }
     }
     }
+    // The custom-theme editor is a same-window overlay (not a Dialog window),
+    // so it must be composed AFTER the drawer/home content or the home page
+    // draws over it and tapping 编辑 appears to do nothing (2.6.2 regression:
+    // it sat with the Dialog-window declarations before ModalNavigationDrawer).
+    if (userThemeOpen) UserThemeDialog(savedThemeId = userThemeSavedId, onSaved = { userThemeOpen = false; userThemeSavedId = null; onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) }, onDismiss = { userThemeOpen = false; userThemeSavedId = null })
 }
 
 /** 2.5.1.1 timeline group header: the group label, then the weather+place line when there is one.
