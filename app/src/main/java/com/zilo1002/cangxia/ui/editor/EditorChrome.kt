@@ -11,6 +11,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -742,21 +743,21 @@ internal fun StyledEditorToolbar(
         add(StyledTool(EditorToolGlyph.UNDO, tr(R.string.tool_undo), onUndo, enabled = canUndo))
         add(StyledTool(EditorToolGlyph.REDO, tr(R.string.tool_redo), onRedo, enabled = canRedo))
         add(StyledTool(EditorToolGlyph.VOICE, stringResource(R.string.m2_tool_voice), onVoice))
-        add(StyledTool(EditorToolGlyph.DRAW, stringResource(R.string.m2_tool_draw)) { onOpenSheet("drawChooser") })
+        add(StyledTool(EditorToolGlyph.DRAW, stringResource(R.string.m2_tool_draw), onClick = { onOpenSheet("drawChooser") }))
         add(StyledTool(EditorToolGlyph.IMAGE, tr(R.string.media_library), pickMedia))
         if (onChangeTemplate != null) add(StyledTool(EditorToolGlyph.TEMPLATE, tr(R.string.tool_change_template), onChangeTemplate))
-        add(StyledTool(EditorToolGlyph.BACKGROUND, tr(R.string.tool_background)) { onOpenSheet("noteBackground") })
-        add(StyledTool(EditorToolGlyph.PAPER, tr(R.string.tool_paper)) { onOpenSheet("paper") })
-        add(StyledTool(EditorToolGlyph.FOLD, tr(R.string.tool_fold)) { onOpenSheet("fold") })
-        add(StyledTool(EditorToolGlyph.BULLET, stringResource(R.string.m2_tool_bullet)) { onOpenSheet("bullet") })
-        add(StyledTool(EditorToolGlyph.EMOJI, stringResource(R.string.m2_tool_emoji)) { onOpenSheet("emoji") })
-        add(StyledTool(EditorToolGlyph.DIVIDER, tr(R.string.tool_divider)) { onOpenSheet("divider") })
-        add(StyledTool(EditorToolGlyph.TABLE, tr(R.string.table_insert)) { onOpenSheet("table") })
-        add(StyledTool(EditorToolGlyph.TABLE_STYLE, tr(R.string.table_style)) { onOpenSheet("tableStyle") })
+        add(StyledTool(EditorToolGlyph.BACKGROUND, tr(R.string.tool_background), onClick = { onOpenSheet("noteBackground") }))
+        add(StyledTool(EditorToolGlyph.PAPER, tr(R.string.tool_paper), onClick = { onOpenSheet("paper") }))
+        add(StyledTool(EditorToolGlyph.FOLD, tr(R.string.tool_fold), onClick = { onOpenSheet("fold") }))
+        add(StyledTool(EditorToolGlyph.BULLET, stringResource(R.string.m2_tool_bullet), onClick = { onOpenSheet("bullet") }))
+        add(StyledTool(EditorToolGlyph.EMOJI, stringResource(R.string.m2_tool_emoji), onClick = { onOpenSheet("emoji") }))
+        add(StyledTool(EditorToolGlyph.DIVIDER, tr(R.string.tool_divider), onClick = { onOpenSheet("divider") }))
+        add(StyledTool(EditorToolGlyph.TABLE, tr(R.string.table_insert), onClick = { onOpenSheet("table") }))
+        add(StyledTool(EditorToolGlyph.TABLE_STYLE, tr(R.string.table_style), onClick = { onOpenSheet("tableStyle") }))
         add(StyledTool(EditorToolGlyph.TAG, stringResource(R.string.m2_tool_tag), onToggleTags, active = tagsActive))
-        add(StyledTool(EditorToolGlyph.FONT, stringResource(R.string.m2_tool_font)) { onOpenSheet("font") })
-        add(StyledTool(EditorToolGlyph.PARAGRAPH, tr(R.string.para_title)) { onOpenSheet("paragraph") })
-        add(StyledTool(EditorToolGlyph.STICKER, stringResource(R.string.m2_tool_sticker)) { onOpenSheet("sticker") })
+        add(StyledTool(EditorToolGlyph.FONT, stringResource(R.string.m2_tool_font), onClick = { onOpenSheet("font") }))
+        add(StyledTool(EditorToolGlyph.PARAGRAPH, tr(R.string.para_title), onClick = { onOpenSheet("paragraph") }))
+        add(StyledTool(EditorToolGlyph.STICKER, stringResource(R.string.m2_tool_sticker), onClick = { onOpenSheet("sticker") }))
     }
     var expanded by androidx.compose.runtime.remember(style) { androidx.compose.runtime.mutableStateOf(false) }
     var group by androidx.compose.runtime.remember(style) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -874,7 +875,7 @@ internal fun StyledEditorToolbar(
                                 val inner = tools.drop(10)
                                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                                     val w = maxWidth.value
-                                    fun place(list: List<StyledTool>, radius: Float, yBase: Float) {
+                                    @Composable fun place(list: List<StyledTool>, radius: Float, yBase: Float) {
                                         list.forEachIndexed { i, tool ->
                                             val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
                                             val angle = Math.PI * (1.0 - t)
@@ -929,7 +930,7 @@ internal fun StyledEditorToolbar(
                                     Box(
                                         Modifier.size(width = 34.dp, height = 52.dp)
                                             .pointerInput(areaW) {
-                                                androidx.compose.foundation.gestures.detectDragGestures(
+                                                detectDragGestures(
                                                     onDragEnd = {
                                                         com.zilo1002.cangxia.ui.theme.UserTheme.saveToolbarFloatPosition(context, fx, fy)
                                                     },
