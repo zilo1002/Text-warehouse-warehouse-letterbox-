@@ -6,7 +6,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -227,34 +228,41 @@ fun WrapTextField(
                     }
                     .pointerInput(lines, value.selection) {
                         // Drag a selection handle (start or end) across the boundary.
-                        var draggingStart: Boolean? = null
-                        detectDragGestures(
-                            onDragStart = { pos ->
-                                val sel = value.selection
-                                draggingStart = if (sel.collapsed) null else {
-                                    val hs = handlePos(sel.start)
-                                    val he = handlePos(sel.end)
-                                    val ds = if (hs == null) Float.MAX_VALUE else (pos - hs).getDistance()
-                                    val de = if (he == null) Float.MAX_VALUE else (pos - he).getDistance()
-                                    val touch = 44.dp.toPx()
-                                    when {
-                                        ds < touch && ds <= de -> true
-                                        de < touch -> false
-                                        else -> null
-                                    }
+                        // ONLY engage when the finger lands on a handle; every other
+                        // drag is left completely unconsumed so the editor page
+                        // scrolls naturally (detectDragGestures here claimed every
+                        // vertical drag past slop = stiff/stuck scrolling, 2.5.8.9).
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val sel = value.selection
+                            if (sel.collapsed) return@awaitEachGesture
+                            val hs = handlePos(sel.start)
+                            val he = handlePos(sel.end)
+                            val ds = if (hs == null) Float.MAX_VALUE else (down.position - hs).getDistance()
+                            val de = if (he == null) Float.MAX_VALUE else (down.position - he).getDistance()
+                            val touch = 44.dp.toPx()
+                            val draggingStart = when {
+                                ds < touch && ds <= de -> true
+                                de < touch -> false
+                                else -> return@awaitEachGesture
+                            }
+                            down.consume()
+                            var pressed = true
+                            while (pressed) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.pressed) {
+                                    change.consume()
+                                    val off = offsetAt(change.position)
+                                    val cur = value.selection
+                                    val next = if (draggingStart) TextRange(minOf(off, cur.end), cur.end)
+                                    else TextRange(cur.start, maxOf(off, cur.start))
+                                    onValueChange(value.copy(selection = next))
                                 }
-                            },
-                            onDrag = { change, _ ->
-                                val start = draggingStart ?: return@detectDragGestures
-                                change.consume()
-                                val off = offsetAt(change.position)
-                                val sel = value.selection
-                                val next = if (start) TextRange(minOf(off, sel.end), sel.end)
-                                else TextRange(sel.start, maxOf(off, sel.start))
-                                onValueChange(value.copy(selection = next))
-                            },
-                            onDragEnd = { if (draggingStart != null) showToolbar(); draggingStart = null },
-                        )
+                                pressed = change.pressed
+                            }
+                            showToolbar()
+                        }
                     }
                     .pointerInput(lines, value.text) {
                         // Long-press then drag extends the selection continuously.

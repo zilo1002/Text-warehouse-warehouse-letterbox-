@@ -51,6 +51,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -111,6 +113,7 @@ fun EditableMedia(
 ) {
     var showMore by remember { mutableStateOf(false) }
     var showFull by remember { mutableStateOf(false) }
+    var mediaSize by remember { mutableStateOf(IntSize.Zero) }
     val shape = mediaShape(layout)
     Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         LaidOutMedia(
@@ -122,6 +125,7 @@ fun EditableMedia(
             overlay = {
                 Box(
                     Modifier.matchParentSize()
+                        .onSizeChanged { mediaSize = it }
                         .onGloballyPositioned { onPositioned(it) }
                         .then(if (selected) Modifier.border(2.dp, MediaToolbarColor, shape) else Modifier)
                         // 2.5.1.1: while selected, this picture / GIF can be sized with the fingers
@@ -134,7 +138,10 @@ fun EditableMedia(
                 MagnifierBadge(Modifier.align(Alignment.TopEnd)) { showFull = true }
                 if (selected) {
                     MediaToolbarPopup(
-                        overlayOnMedia = fillWidth && (layout.wrap == MediaWrap.SQUARE || layout.wrap == MediaWrap.TIGHT),
+                        // Wrap mode: toolbar sits BELOW the picture, inside the
+                        // picture column width — never over the picture, never
+                        // over the beside text (Jin 2026-12-30).
+                        maxWidthPx = if (fillWidth && (layout.wrap == MediaWrap.SQUARE || layout.wrap == MediaWrap.TIGHT)) mediaSize.width else 0,
                         layout = layout,
                         onFit = { onLayoutChange(MediaTools.fit(layout)); onRotationChange(0f) },
                         onZoomIn = { onLayoutChange(MediaTools.zoomIn(layout)) },
@@ -184,35 +191,45 @@ private fun Modifier.mediaResizeGestures(
     val currentLayout by rememberUpdatedState(layout)
     val change by rememberUpdatedState(onLayoutChange)
     pointerInput(Unit) {
+        val slop = viewConfiguration.touchSlop
         awaitEachGesture {
-            // 2.5.1.2: listen on the Initial pass and consume the down there. The editor page is a
-            // scrolling column whose scroll detector reads the main pass first, so a main-pass
-            // gesture lost one-finger drags to page scrolling (the 2.5.1.1 真机 "拖不动");
-            // consuming in Initial keeps the drag for the selected picture instead. Factors come
-            // from the shared pure rules in MediaTools (unit-tested).
+            // Do NOT consume the down: a vertical drag starting on the selected
+            // picture must scroll the editor page (consuming in Initial made
+            // scrolling stiff/stuck after inserting a picture, Jin 2026-12-30).
+            // Decide after touch slop: vertical-dominant = page scroll (release,
+            // consume nothing); pinch or diagonal/horizontal = resize.
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            down.consume()
             val startLayout = currentLayout
             var cumulative = 1f
-            var singleFrom: androidx.compose.ui.geometry.Offset? = null
             var multi = false
+            var decided = false
             var pressedNow = true
             while (pressedNow) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val pressed = event.changes.count { it.pressed }
                 if (pressed >= 2) {
                     multi = true
+                    decided = true
                     cumulative = MediaTools.pinchCumulative(cumulative, event.calculateZoom())
                     change(MediaTools.zoomSteps(startLayout, cumulative))
+                    event.changes.forEach { if (it.pressed) it.consume() }
                 } else if (!multi && pressed == 1) {
-                    val ch = event.changes.firstOrNull { it.pressed } ?: event.changes.firstOrNull()
+                    val ch = event.changes.firstOrNull { it.id == down.id }
                     if (ch != null) {
-                        if (singleFrom == null) singleFrom = ch.position
-                        val d = ch.position - singleFrom!!
-                        change(MediaTools.zoomSteps(startLayout, MediaTools.dragFactor(d.x, d.y)))
+                        val d = ch.position - down.position
+                        if (!decided && d.getDistance() > slop) {
+                            if (kotlin.math.abs(d.y) > kotlin.math.abs(d.x) * 1.5f) {
+                                // Vertical scroll intent: hands off entirely.
+                                return@awaitEachGesture
+                            }
+                            decided = true
+                        }
+                        if (decided) {
+                            ch.consume()
+                            change(MediaTools.zoomSteps(startLayout, MediaTools.dragFactor(d.x, d.y)))
+                        }
                     }
                 }
-                event.changes.forEach { if (it.pressed) it.consume() }
                 pressedNow = event.changes.any { it.pressed }
             }
         }
@@ -235,37 +252,35 @@ private fun MagnifierBadge(modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** Below the picture when there is room, otherwise above it; kept inside the window horizontally. */
-private class NextToAnchor(private val gapPx: Int) : PopupPositionProvider {
+/**
+ * Toolbar BELOW the picture (Jin 2026-12-30: 不压在图片上), inside the picture
+ * column when [maxWidthPx] constrains it, so it covers neither the picture
+ * nor the beside text. Only when there is no room below does it go above the
+ * picture — still never on it.
+ */
+internal class BelowAnchor(private val gapPx: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-        val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, maxX)
+        // Left-align with the picture column when constrained to its width,
+        // centre on the picture otherwise.
+        val x = if (popupContentSize.width <= anchorBounds.width) {
+            (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, maxX)
+        } else anchorBounds.left.coerceIn(0, maxX)
         val below = anchorBounds.bottom + gapPx
         val above = anchorBounds.top - gapPx - popupContentSize.height
         val y = when {
             below + popupContentSize.height <= windowSize.height -> below
             above >= 0 -> above
-            // Tall picture filling the screen: float over its lower edge.
-            else -> (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+            else -> below.coerceAtMost((windowSize.height - popupContentSize.height).coerceAtLeast(0))
         }
-        return IntOffset(x, y)
-    }
-}
-
-/** Toolbar over the anchor's lower edge (wrap mode: covers picture, not text). */
-private class OverlayBottomAnchor(private val gapPx: Int) : PopupPositionProvider {
-    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-        val x = (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, maxX)
-        val y = (anchorBounds.bottom - gapPx - popupContentSize.height).coerceAtLeast(anchorBounds.top)
         return IntOffset(x, y)
     }
 }
 
 @Composable
 private fun MediaToolbarPopup(
-    /** Wrap mode: float over the picture's lower edge, never over beside/below text. */
-    overlayOnMedia: Boolean = false,
+    /** Wrap mode: cap toolbar width to the picture column (px); 0 = unconstrained. */
+    maxWidthPx: Int = 0,
     layout: MediaLayout,
     onFit: () -> Unit,
     onZoomIn: () -> Unit,
@@ -278,12 +293,12 @@ private fun MediaToolbarPopup(
     onClose: () -> Unit,
 ) {
     val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val provider = remember(gap, overlayOnMedia) {
-        if (overlayOnMedia) OverlayBottomAnchor(gap) else NextToAnchor(gap)
-    }
+    val provider = remember(gap) { BelowAnchor(gap) }
+    val maxWidth = with(LocalDensity.current) { if (maxWidthPx > 0) maxWidthPx.toDp() else 0.dp }
     // Not focusable: the keyboard and the text field under it keep working; outside taps are handled by the editor.
     Popup(popupPositionProvider = provider, onDismissRequest = onClose, properties = PopupProperties(focusable = false)) {
-        MediaToolbar(layout, onFit, onZoomIn, onZoomOut, onRotate, onDelete, onLeft, onRight, onMore, onClose)
+        MediaToolbar(layout, onFit, onZoomIn, onZoomOut, onRotate, onDelete, onLeft, onRight, onMore, onClose,
+            modifier = if (maxWidthPx > 0) Modifier.widthIn(max = maxWidth) else Modifier)
     }
 }
 
@@ -299,8 +314,9 @@ fun MediaToolbar(
     onRight: () -> Unit,
     onMore: () -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Box(Modifier.padding(horizontal = 8.dp)) {
+    Box(modifier.padding(horizontal = 8.dp)) {
         Row(
             Modifier
                 .padding(top = 10.dp, end = 10.dp)
