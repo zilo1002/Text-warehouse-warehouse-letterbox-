@@ -86,7 +86,10 @@ fun CalendarScreen(
     onBack: () -> Unit,
 ) {
     var month by remember { mutableStateOf(YearMonth.now()) }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
+    val selectedDateState = remember { mutableStateOf(LocalDate.now()) }
+    var selectedDate by selectedDateState
+    // Stable across recompositions so unchanged day cells can skip recomposing.
+    val onDayClick = remember(selectedDateState) { { date: LocalDate -> selectedDateState.value = date } }
     val daysWithNotes by viewModel.daysWithNotes.collectAsState()
     // 1.8.1: one query per picked day (not a new one on every recomposition).
     val dayNotesFlow = remember(selectedDate) { viewModel.notesOnDay(selectedDate) }
@@ -113,11 +116,35 @@ fun CalendarScreen(
     )
 
     val today = LocalDate.now()
-    val firstDay = month.atDay(1)
-    // Monday-first grid: Monday = 1 … Sunday = 7.
-    val leadingBlanks = (firstDay.dayOfWeek.value - 1) % 7
-    val daysInMonth = month.lengthOfMonth()
-    val cells = (0 until leadingBlanks + daysInMonth).toList()
+    // Memoized month grid (at most 6 weeks x 7 = 42 cells, Monday-first): each cell's date,
+    // today flag and has-notes lookup (incl. the date-string key) are computed once per
+    // month / days-with-notes / day change, not per cell on every recomposition.
+    // Selection is deliberately not a key: tapping a day only flips two cells' isSelected.
+    val weeks = remember(month, daysWithNotes, today) {
+        val firstDay = month.atDay(1)
+        // Monday-first grid: Monday = 1 … Sunday = 7.
+        val leadingBlanks = (firstDay.dayOfWeek.value - 1) % 7
+        val daysInMonth = month.lengthOfMonth()
+        val cells = List(leadingBlanks + daysInMonth) { index ->
+            val dayNumber = index - leadingBlanks + 1
+            if (dayNumber in 1..daysInMonth) {
+                val date = month.atDay(dayNumber)
+                CalendarCell(dayNumber, date, isToday = date == today, hasNotes = daysWithNotes.contains(date.toString()))
+            } else null
+        }
+        // Pad a short final week to 7 cells, as before.
+        cells.chunked(7).map { week -> if (week.size == 7) week else week + List(7 - week.size) { null } }
+    }
+    val weekdayHeaderTexts = remember(java.util.Locale.getDefault()) { weekdayHeaders(java.util.Locale.getDefault()) }
+    val monthTitle = remember(month, java.util.Locale.getDefault()) { formatYearMonth(month.year, month.monthValue) }
+    val selectedDateTitle = remember(selectedDate, java.util.Locale.getDefault(), java.time.ZoneId.systemDefault()) {
+        formatDate(selectedDate.atStartOfDay().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }
+    // Day-list filtering for the select-all toggle, computed once per list/selection change
+    // instead of twice (click handler + label) on every recomposition.
+    val allDayNotesSelected = remember(dayNotes, selectedIds) {
+        dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }
+    }
 
     Scaffold(
         containerColor = CangxiaBackground,
@@ -148,8 +175,8 @@ fun CalendarScreen(
                 backgroundForOutline = CangxiaBackground,)
                 if (selectionMode) {
                     androidx.compose.material3.TextButton(onClick = {
-                        selectedIds = if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) emptySet() else selectAllNotes(dayNotes.map { it.id })
-                    }) { ThemeText(if (dayNotes.isNotEmpty() && dayNotes.all { it.id in selectedIds }) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundForOutline = CangxiaBackground) }
+                        selectedIds = if (allDayNotesSelected) emptySet() else selectAllNotes(dayNotes.map { it.id })
+                    }) { ThemeText(if (allDayNotesSelected) tr(R.string.deselect_all) else tr(R.string.select_all), backgroundForOutline = CangxiaBackground) }
                     IconButton(onClick = { if (selectedIds.isNotEmpty()) confirmDelete = true }) { Icon(Icons.Default.Delete, tr(R.string.delete_selected), tint = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -162,7 +189,7 @@ fun CalendarScreen(
                 .readableWidth()
                 .padding(horizontal = 16.dp),
         ) {
-            item {
+            item(key = "calendar-header") {
                 // Month switcher.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -176,7 +203,7 @@ fun CalendarScreen(
                         )
                     }
                     ThemeText(
-                        text = formatYearMonth(month.year, month.monthValue),
+                        text = monthTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = CangxiaInk,
                         modifier = Modifier.weight(1f),
@@ -193,7 +220,7 @@ fun CalendarScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 // Weekday header.
                 Row(modifier = Modifier.fillMaxWidth()) {
-                    weekdayHeaders(java.util.Locale.getDefault()).forEach { day ->
+                    weekdayHeaderTexts.forEach { day ->
                         ThemeText(
                             text = day,
                             style = MaterialTheme.typography.labelMedium,
@@ -204,81 +231,32 @@ fun CalendarScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                // Day grid.
+                // Day grid: precomputed cells; a cell recomposes only when its own
+                // model/selection changes (see CalendarDayCell).
                 Column {
-                    cells.chunked(7).forEach { week ->
+                    weeks.forEach { week ->
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            week.forEach { index ->
-                                val dayNumber = index - leadingBlanks + 1
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(1f),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (dayNumber in 1..daysInMonth) {
-                                        val date = month.atDay(dayNumber)
-                                        val isToday = date == today
-                                        val isSelected = date == selectedDate
-                                        val hasNotes = daysWithNotes.contains(date.toString())
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(
-                                                    when {
-                                                        isSelected -> CangxiaAccent
-                                                        isToday -> CangxiaAccentSoft
-                                                        else -> CangxiaBackground
-                                                    },
-                                                )
-                                                .clickable { selectedDate = date }
-                                                .padding(6.dp),
-                                        ) {
-                                            ThemeText(
-                                                text = dayNumber.toString(),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = if (isToday || isSelected) {
-                                                    FontWeight.Bold
-                                                } else {
-                                                    FontWeight.Normal
-                                                },
-                                                color = CangxiaInk,
-                                            backgroundForOutline = when { isSelected -> CangxiaAccent; isToday -> CangxiaAccentSoft; else -> CangxiaBackground },)
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(5.dp)
-                                                    .clip(CircleShape)
-                                                    .background(
-                                                        if (hasNotes) CangxiaAccentDark
-                                                        else CangxiaBackground,
-                                                    ),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            // Pad a short final week to 7 cells.
-                            repeat(7 - week.size) {
-                                Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
+                            week.forEach { cell ->
+                                CalendarDayCell(
+                                    cell = cell,
+                                    isSelected = cell != null && cell.date == selectedDate,
+                                    onDayClick = onDayClick,
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 ThemeText(
-                    text = formatDate(
-                        selectedDate.atStartOfDay()
-                            .atZone(java.time.ZoneId.systemDefault())
-                            .toInstant().toEpochMilli(),
-                    ),
+                    text = selectedDateTitle,
                     style = MaterialTheme.typography.titleMedium,
                     color = CangxiaInk,
                 backgroundForOutline = CangxiaBackground,)
                 Spacer(modifier = Modifier.height(8.dp))
             }
             if (dayNotes.isEmpty()) {
-                item {
+                item(key = "calendar-empty") {
                     ThemeText(
                         text = stringResource(R.string.calendar_empty),
                         style = MaterialTheme.typography.bodyLarge,
@@ -288,12 +266,13 @@ fun CalendarScreen(
                 }
             } else {
                 items(dayNotes, key = { it.id }) { note ->
+                    val isNoteSelected = note.id in selectedIds
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(CangxiaPaper)
-                            .border(if (note.id in selectedIds) 2.dp else 1.dp, if (note.id in selectedIds) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
+                            .border(if (isNoteSelected) 2.dp else 1.dp, if (isNoteSelected) CangxiaAccent else CangxiaBorder, RoundedCornerShape(12.dp))
                             .combinedClickable(onClick = {
                                 if (selectionMode) selectedIds = toggleSelectedNote(selectedIds, note.id) else onNoteClick(note)
                             }, onLongClick = { selectionMode = true; selectedIds = toggleSelectedNote(selectedIds, note.id) })
@@ -319,7 +298,69 @@ fun CalendarScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                 }
             }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
+            item(key = "calendar-bottom-spacer") { Spacer(modifier = Modifier.height(24.dp)) }
+        }
+    }
+}
+
+/** One precomputed day cell of the month grid; null cells are the leading/trailing blanks. */
+private data class CalendarCell(
+    val dayNumber: Int,
+    val date: LocalDate,
+    val isToday: Boolean,
+    val hasNotes: Boolean,
+)
+
+/**
+ * A single day cell. Its inputs are the memoized [CalendarCell], its own selection flag and a
+ * stable click callback, so unchanged cells skip recomposition when the screen recomposes
+ * (selection mode, day list loading, dialogs, …). Rendering is unchanged from the inline grid.
+ */
+@Composable
+private fun CalendarDayCell(
+    cell: CalendarCell?,
+    isSelected: Boolean,
+    onDayClick: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.aspectRatio(1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (cell != null) {
+            val cellBackground = when {
+                isSelected -> CangxiaAccent
+                cell.isToday -> CangxiaAccentSoft
+                else -> CangxiaBackground
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(cellBackground)
+                    .clickable { onDayClick(cell.date) }
+                    .padding(6.dp),
+            ) {
+                ThemeText(
+                    text = cell.dayNumber.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (cell.isToday || isSelected) {
+                        FontWeight.Bold
+                    } else {
+                        FontWeight.Normal
+                    },
+                    color = CangxiaInk,
+                backgroundForOutline = cellBackground,)
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (cell.hasNotes) CangxiaAccentDark
+                            else CangxiaBackground,
+                        ),
+                )
+            }
         }
     }
 }

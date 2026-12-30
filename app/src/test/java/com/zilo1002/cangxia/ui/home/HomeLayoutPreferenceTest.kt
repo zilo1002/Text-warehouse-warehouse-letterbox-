@@ -271,7 +271,7 @@ class HomeLayoutPreferenceTest {
     @Test
     fun drawerAndMomentsKeepSignatureImmediatelyBeforeSharedAvatarAtCoverSeam() {
         val drawer = java.io.File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDrawer.kt").readText()
-        val header = drawer.substringAfter("val title = tr(R.string.drawer_title_postal)").substringBefore("androidx.compose.foundation.layout.Column(")
+        val header = drawer.substringAfter("val title = tr(R.string.drawer_title_postal)").substringBefore("androidx.compose.foundation.lazy.LazyColumn(")
         val titleIndex = header.indexOf("title, modifier = Modifier.weight(1f)")
         val nameIndex = header.indexOf("signature, modifier = Modifier.widthIn(max = 96.dp)")
         val avatarIndex = header.indexOf("ProfileAvatar(author = signature, fileName = avatarFileName")

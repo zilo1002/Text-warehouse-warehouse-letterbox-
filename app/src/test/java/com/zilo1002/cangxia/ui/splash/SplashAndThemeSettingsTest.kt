@@ -1185,6 +1185,13 @@ class SplashAndThemeSettingsTest {
         val home = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeScreen.kt").readText()
         assertTrue(home.indexOf("if (userThemeOpen) UserThemeDialog") > home.indexOf("ModalNavigationDrawer("))
         assertTrue(dialog.contains("zIndex(10f)"))
+        // Entry jank: controls defer one frame and compose lazily per group,
+        // never all eight groups in the entry frame.
+        assertTrue(dialog.contains("controlsReady"))
+        assertTrue(dialog.contains("withFrameNanos"))
+        assertTrue(dialog.contains("LazyColumn(Modifier.weight(1f)"))
+        assertTrue(dialog.contains("item(key = \"theme-group-background\")"))
+        assertTrue(dialog.contains("item(key = \"theme-group-font\")"))
         val chrome = File("src/main/java/com/zilo1002/cangxia/ui/theme/ScenePopupChrome.kt").readText()
         assertTrue(chrome.contains("setWindowAnimations(0)"))
         val dialogs = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDialogs.kt").readText()

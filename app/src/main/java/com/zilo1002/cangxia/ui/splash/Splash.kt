@@ -30,6 +30,7 @@ import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +83,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -1459,9 +1462,25 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     OutlinedThemeIcon(Icons.Default.Check, contentDescription = tr(R.string.save), tint = CangxiaInk, background = CangxiaBackground, chosenOutline = CangxiaPalettes.current.outlineColor)
                 }
             }
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            // Frame-skip fix (entry): the old Column+verticalScroll composed every
+            // control (sliders, swatch row, colour picker, text field) plus the
+            // 300dp preview in the entry frame. Now the page is a LazyColumn of
+            // keyed sections (only visible sections compose), and the control
+            // sections - and the small-preview video player below - are held
+            // back until after the first frame has drawn (withFrameNanos, the
+            // UserThemeDialog pattern), so entry paints header + preview stage
+            // first and the rest lands a frame later with no layout shift (the
+            // preview is top-anchored and its 300dp stage height is fixed).
+            // The preview picture itself was already async: produceState above
+            // decodes on Dispatchers.IO (capped at 1600px in UserTheme.decode)
+            // behind the SplashPreload cache, so no decode runs on this frame.
+            var entryFrameDrawn by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { withFrameNanos { }; entryFrameDrawn = true }
+            LazyColumn(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
+            item(key = "splash-preview") {
                 // 2.4.8.1: the preview hugs the crop frame instead of a fixed 300dp black box - with
                 // a picture the preview area is exactly its frame box (at most 300dp tall), so no
                 // canvas shows above/below or at the sides of the picture at scale 1. Empty/video
@@ -1541,7 +1560,7 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                                                 Modifier.size(vGeometry.boxW, vGeometry.boxH).clip(RoundedCornerShape(18.dp)).background(splashCanvasColor(cfg.bgColor), RoundedCornerShape(18.dp)),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                AndroidView(
+                                                if (entryFrameDrawn) AndroidView(
                                                     factory = { ctx ->
                                                         TextureView(ctx).apply {
                                                             splashSmallPreviewPlayer.attach(
@@ -1593,6 +1612,9 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+            }
+            if (entryFrameDrawn) {
+            item(key = "splash-controls-enable") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.splash_enable), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
                     Switch(checked = cfg.enabled, onCheckedChange = { cfg = cfg.copy(enabled = it) }, enabled = cfg.file.isNotEmpty())
@@ -1608,12 +1630,16 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     Switch(checked = cfg.sound, onCheckedChange = { cfg = cfg.copy(sound = it) })
                 }
                 Spacer(Modifier.height(8.dp))
+            }
+            item(key = "splash-controls-duration") {
                 ThemeText(tr(R.string.splash_duration, cfg.durationSec), backgroundForOutline = CangxiaBackground)
                 Slider(
                     value = cfg.durationSec.toFloat(), valueRange = SplashConfig.MIN_SEC.toFloat()..SplashConfig.MAX_SEC.toFloat(),
                     steps = SplashConfig.MAX_SEC - SplashConfig.MIN_SEC - 1,
                     onValueChange = { cfg = cfg.copy(durationSec = it.toInt().coerceIn(SplashConfig.MIN_SEC, SplashConfig.MAX_SEC)) },
                 )
+            }
+            item(key = "splash-controls-scale-bg") {
                 // 2.5.6.4 (video path only): the scale readout, the crop button and the canvas
                 // colour are the very fields fullscreen playback applies to a video (cover and
                 // live frame alike), so a video shows this block too once a file is picked -
@@ -1655,6 +1681,8 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     CustomFontColor(currentColorHex = cfg.bgColor, onColor = { cfg = cfg.copy(bgColor = it) }, ground = CangxiaBackground)
                     ThemeText(tr(R.string.splash_bg_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
                 }
+            }
+            item(key = "splash-controls-text") {
                 // 2.5.1.8: 输入值走主题墨色; 在浅页面底上看不见时才换自选描边色 (等价细描边), 不写死深色。
                 val splashFieldInk = themeFieldTextColor(CangxiaInk, CangxiaBackground, CangxiaPalettes.current.outlineColor)
                 OutlinedTextField(
@@ -1704,6 +1732,8 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                     ThemeText(tr(R.string.splash_text_height_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
                 }
                 if (cfg.file.isNotEmpty()) TextButton(onClick = { previewing = true }) { ThemeText(tr(R.string.splash_preview), backgroundForOutline = CangxiaBackground) }
+            }
+            }
             }
         }
     }

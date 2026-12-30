@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -95,30 +95,38 @@ fun ManualScreen(onBack: () -> Unit) {
             }
         },
     ) { padding ->
-        Column(
+        // LazyColumn: group headers are keyed items and an expanded group's entries are
+        // separate keyed items, so only visible headers/entries are composed — collapsed
+        // groups and off-screen entries cost nothing. Same order/spacing as before.
+        LazyColumn(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
                 .readableWidth()
                 .padding(horizontal = 20.dp),
         ) {
-            ThemeText(tr(R.string.manual_intro), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
-            Spacer(Modifier.height(8.dp))
+            item(key = "manual-intro") {
+                ThemeText(tr(R.string.manual_intro), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
+            }
+            item(key = "manual-intro-spacer") { Spacer(Modifier.height(8.dp)) }
             MANUAL_GROUPS.forEachIndexed { g, group ->
                 val open = g in expanded
-                HorizontalDivider(color = CangxiaBorder, modifier = Modifier.padding(top = 8.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { expanded = if (open) expanded - g else expanded + g }
-                        .padding(vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ThemeText(tr(group.title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
-                    ThemeText(if (open) "\u25BE" else "\u25B8", color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
+                item(key = "manual-group-$g") {
+                    Column {
+                        HorizontalDivider(color = CangxiaBorder, modifier = Modifier.padding(top = 8.dp))
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { expanded = if (open) expanded - g else expanded + g }
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ThemeText(tr(group.title), style = MaterialTheme.typography.titleMedium, color = CangxiaInk, modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                            ThemeText(if (open) "\u25BE" else "\u25B8", color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
+                        }
+                    }
                 }
-                if (open) group.items.forEach { (title, body) ->
+                if (open) items(group.items, key = { (title, _) -> "manual-item-$g-$title" }) { (title, body) ->
                     Column(Modifier.padding(start = 10.dp, bottom = 12.dp)) {
                         ThemeText("\u00B7 " + tr(title), style = MaterialTheme.typography.titleSmall, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
                         Spacer(Modifier.height(4.dp))
@@ -126,7 +134,7 @@ fun ManualScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            Spacer(Modifier.height(32.dp))
+            item(key = "manual-bottom-spacer") { Spacer(Modifier.height(32.dp)) }
         }
     }
 }

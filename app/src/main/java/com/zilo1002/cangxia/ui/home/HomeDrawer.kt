@@ -7,13 +7,14 @@ import com.zilo1002.cangxia.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -38,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zilo1002.cangxia.data.Warehouse
 import com.zilo1002.cangxia.data.Note
-import com.zilo1002.cangxia.data.WarehouseTree
 import com.zilo1002.cangxia.ui.theme.CangxiaBackground
 import com.zilo1002.cangxia.ui.theme.CangxiaInk
 import com.zilo1002.cangxia.ui.theme.CangxiaMuted
@@ -162,11 +162,80 @@ internal fun HomeDrawerContent(
             }
             ProfileAvatar(author = signature, fileName = avatarFileName, size = 52.dp, onClick = onAvatarClick)
         }
-        androidx.compose.foundation.layout.Column(
-            Modifier.weight(1f, fill = false)
-                // 2.5.2.8 上班猫奶油粉: 微倾改在每条上做（DeskDrawerEntryRow 与 WarehouseDrawerRow 各自小幅倾斜），整列不再统一旋转。
-                .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(bottom = 16.dp),
+        // Frame-skip fix: the entries used to sit in a verticalScroll Column, so opening the
+        // drawer (and expanding 日记) composed the whole warehouse tree plus every menu item in
+        // one frame, however far off-screen. Now a LazyColumn composes only the visible rows;
+        // the tree is first flattened into a remembered row list (expanded warehouses only),
+        // each row keyed, so expanding 日记 adds rows to the list instead of composing them all.
+        // (2.5.2.8 上班猫奶油粉: 微倾仍在每条上做，整列不统一旋转——LazyColumn 同样不旋转。)
+        val treeRows = remember(diaryExpanded, expandedIds, warehouses, notes) {
+            if (!diaryExpanded) emptyList() else buildList {
+                val childrenByParent = warehouses.groupBy { it.parentId }
+                val notesByWarehouse = notes.groupBy { it.warehouseId }
+                add(DrawerTreeRow.All)
+                for (level1 in childrenByParent[0L].orEmpty()) {
+                    val expanded = level1.id in expandedIds
+                    add(DrawerTreeRow.WarehouseRow(level1, indentDp = 12, expanded = expanded))
+                    if (expanded) {
+                        val level1Notes = notesByWarehouse[level1.id].orEmpty()
+                        level1Notes.forEach { add(DrawerTreeRow.NoteRow(it, indentDp = 36)) }
+                        if (level1Notes.isEmpty()) add(DrawerTreeRow.NewNote(level1.id, indentDp = 36))
+                        for (level2 in childrenByParent[level1.id].orEmpty()) {
+                            val childExpanded = level2.id in expandedIds
+                            add(DrawerTreeRow.WarehouseRow(level2, indentDp = 36, expanded = childExpanded))
+                            if (childExpanded) {
+                                val childNotes = notesByWarehouse[level2.id].orEmpty()
+                                childNotes.forEach { add(DrawerTreeRow.NoteRow(it, indentDp = 60)) }
+                                if (childNotes.isEmpty()) add(DrawerTreeRow.NewNote(level2.id, indentDp = 60))
+                            }
+                        }
+                        // This button always creates the second-level warehouse; the label stays simply “New warehouse”.
+                        add(DrawerTreeRow.NewWarehouse(level1.id, indentDp = 36))
+                    }
+                }
+                // Keep root-level “New warehouse” after existing warehouses, as requested.
+                add(DrawerTreeRow.NewWarehouse(0L, indentDp = 12))
+            }
+        }
+        val entryLabel: (String) -> String = { id ->
+            tr(
+                when (id) {
+                    "calendar" -> R.string.calendar_title
+                    "media" -> R.string.drawer_media
+                    "appearance" -> R.string.settings_appearance
+                    "splash" -> R.string.splash_title
+                    "security" -> R.string.settings_diary_lock
+                    "tags" -> R.string.tags_manage
+                    "trash" -> R.string.trash_title
+                    "manual" -> R.string.manual_title
+                    "backup" -> R.string.backup_title
+                    "clearCache" -> R.string.clear_cache
+                    "share" -> R.string.drawer_share
+                    else -> R.string.about_title
+                },
+            )
+        }
+        val entryAction: (String) -> () -> Unit = { id ->
+            when (id) {
+                "calendar" -> onCalendar
+                "media" -> onMedia
+                "appearance" -> onAppearance
+                "splash" -> onSplash
+                "security" -> onSecurity
+                "tags" -> onTags
+                "trash" -> onTrash
+                "manual" -> onManual
+                "backup" -> onBackup
+                "clearCache" -> onClearCache
+                "share" -> onShare
+                else -> onAbout
+            }
+        }
+        androidx.compose.foundation.lazy.LazyColumn(
+            modifier = Modifier.weight(1f, fill = false),
+            contentPadding = PaddingValues(bottom = 16.dp),
         ) {
+        item(key = "drawer-diary", contentType = "drawer-diary") {
         NavigationDrawerItem(
             label = { DrawerThemeText(tr(R.string.drawer_diary), color = if (selectedWarehouseId == 0L && sceneDrawer != null) sceneDrawer.selectedText else CangxiaInk, backgroundForOutline = if (selectedWarehouseId == 0L && sceneDrawer != null) sceneDrawer.selectedContainer else MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) },
             selected = selectedWarehouseId == 0L,
@@ -188,141 +257,94 @@ internal fun HomeDrawerContent(
             },
             colors = drawerItemColors,
         )
+        }
         if (diaryExpanded) {
           // 2.5.2.8 新粗野主义: 邮仓列表是一整块黑框（当前邮仓黄底+左侧红条见 WarehouseDrawerRow）。
-          Box(Modifier.then(if (drawerPalette.isNeoBrutalism) Modifier.border(2.5.dp, NeoOutline) else Modifier)) {
-          Column {
-            // 2.5.1.8: 「全部记录」不要选中药丸/阴影块——它与父级「日记✉️」共用同一条 selected 条件时会
-            // 叠出两层 secondaryContainer 药丸; 这里只去子级这层 (selected=false, 平底), 字色仍按
-            // 是否选中该仓: 选中用墨色、未选中用 muted。父级保留它自己的展开/选中指示。
-            NavigationDrawerItem(
-                label = {
-                    DrawerThemeText(
-                        tr(R.string.drawer_all),
-                        color = CangxiaInk,
-                        backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current),
-                        chosenOutline = CangxiaPalettes.current.outlineColor,
+          // The frame is drawn per row (sides on every row, top on the first, bottom on the
+          // last) so the tree can stay lazy instead of one bordered Column composing it all.
+          itemsIndexed(treeRows, key = { _, row -> row.key }, contentType = { _, row -> row.contentType }) { index, row ->
+          Box(
+              Modifier.fillMaxWidth().then(
+                  if (drawerPalette.isNeoBrutalism) Modifier.drawBehind {
+                      val w = 2.5.dp.toPx()
+                      drawRect(NeoOutline, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
+                      drawRect(NeoOutline, topLeft = androidx.compose.ui.geometry.Offset(size.width - w, 0f), size = androidx.compose.ui.geometry.Size(w, size.height))
+                      if (index == 0) drawRect(NeoOutline, topLeft = androidx.compose.ui.geometry.Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(size.width, w))
+                      if (index == treeRows.lastIndex) drawRect(NeoOutline, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - w), size = androidx.compose.ui.geometry.Size(size.width, w))
+                  } else Modifier,
+              ),
+          ) {
+            when (row) {
+                DrawerTreeRow.All -> {
+                    // 2.5.1.8: 「全部记录」不要选中药丸/阴影块——它与父级「日记✉️」共用同一条 selected 条件时会
+                    // 叠出两层 secondaryContainer 药丸; 这里只去子级这层 (selected=false, 平底), 字色仍按
+                    // 是否选中该仓: 选中用墨色、未选中用 muted。父级保留它自己的展开/选中指示。
+                    NavigationDrawerItem(
+                        label = {
+                            DrawerThemeText(
+                                tr(R.string.drawer_all),
+                                color = CangxiaInk,
+                                backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current),
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                            )
+                        },
+                        selected = false, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp),
+                        colors = drawerItemColors,
                     )
-                },
-                selected = false, onClick = onAllNotes, modifier = Modifier.padding(horizontal = 12.dp),
-                colors = drawerItemColors,
-            )
-            WarehouseTree.childrenOf(warehouses, 0L).forEach { level1 ->
-                val expanded = level1.id in expandedIds
-                WarehouseDrawerRow(
-                    name = level1.name,
-                    selected = selectedWarehouseId == level1.id,
-                    indentDp = 12,
-                    onClick = { onSelectWarehouse(level1.id) },
-                    onRename = { onRenameWarehouse(level1) },
-                    onDelete = { onDeleteWarehouse(level1) },
-                    trailing = {
-                        IconButton(onClick = { expandedIds = if (expanded) expandedIds - level1.id else expandedIds + level1.id }) {
-                            Icon(if (expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight, contentDescription = null, tint = CangxiaMuted)
-                        }
-                    },
-                )
-                if (expanded) {
-                    val level1Notes = notes.filter { it.warehouseId == level1.id }
-                    level1Notes.forEach { note ->
-                        NavigationDrawerItem(
-                            label = { DrawerThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
-                            selected = false, onClick = { onOpenNote(note) },
-                            modifier = Modifier.padding(start = 36.dp, end = 12.dp),
-                            colors = drawerItemColors,
-                        )
-                    }
-                    if (level1Notes.isEmpty()) {
-                        NavigationDrawerItem(
-                            label = { DrawerThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
-                            selected = false, onClick = { onNewDiary(level1.id) },
-                            modifier = Modifier.padding(start = 36.dp, end = 12.dp),
-                            icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
-
-                            colors = drawerItemColors,
-                        )
-                    }
-                    WarehouseTree.childrenOf(warehouses, level1.id).forEach { level2 ->
-                        val childExpanded = level2.id in expandedIds
-                        WarehouseDrawerRow(
-                            name = level2.name,
-                            selected = selectedWarehouseId == level2.id,
-                            indentDp = 36,
-                            onClick = { onSelectWarehouse(level2.id) },
-                            onRename = { onRenameWarehouse(level2) },
-                            onDelete = { onDeleteWarehouse(level2) },
-                            trailing = {
-                                IconButton(onClick = { expandedIds = if (childExpanded) expandedIds - level2.id else expandedIds + level2.id }) {
-                                    Icon(if (childExpanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight, contentDescription = null, tint = CangxiaMuted)
-                                }
-                            },
-                        )
-                        if (childExpanded) {
-                            val childNotes = notes.filter { it.warehouseId == level2.id }
-                            childNotes.forEach { note ->
-                                NavigationDrawerItem(
-                                    label = { DrawerThemeText("✉️ " + note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
-                                    selected = false, onClick = { onOpenNote(note) },
-                                    modifier = Modifier.padding(start = 60.dp, end = 12.dp),
-
-                                    colors = drawerItemColors,
-                                )
+                }
+                is DrawerTreeRow.WarehouseRow -> {
+                    val warehouse = row.warehouse
+                    WarehouseDrawerRow(
+                        name = warehouse.name,
+                        selected = selectedWarehouseId == warehouse.id,
+                        indentDp = row.indentDp,
+                        onClick = { onSelectWarehouse(warehouse.id) },
+                        onRename = { onRenameWarehouse(warehouse) },
+                        onDelete = { onDeleteWarehouse(warehouse) },
+                        trailing = {
+                            IconButton(onClick = { expandedIds = if (row.expanded) expandedIds - warehouse.id else expandedIds + warehouse.id }) {
+                                Icon(if (row.expanded) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowRight, contentDescription = null, tint = CangxiaMuted)
                             }
-                            if (childNotes.isEmpty()) {
-                                NavigationDrawerItem(
-                                    label = { DrawerThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
-                                    selected = false, onClick = { onNewDiary(level2.id) },
-                                    modifier = Modifier.padding(start = 60.dp, end = 12.dp),
-                                    icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
-
-                                    colors = drawerItemColors,
-                                )
-                            }
-                        }
-                    }
-                    // This button always creates the second-level warehouse; the label stays simply “New warehouse”.
+                        },
+                    )
+                }
+                is DrawerTreeRow.NoteRow -> {
+                    NavigationDrawerItem(
+                        label = { DrawerThemeText("✉️ " + row.note.title.ifBlank { tr(R.string.untitled_short) }, backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor, maxLines = 1) },
+                        selected = false, onClick = { onOpenNote(row.note) },
+                        modifier = Modifier.padding(start = row.indentDp.dp, end = 12.dp),
+                        colors = drawerItemColors,
+                    )
+                }
+                is DrawerTreeRow.NewNote -> {
+                    NavigationDrawerItem(
+                        label = { DrawerThemeText(tr(R.string.warehouse_new_note), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        selected = false, onClick = { onNewDiary(row.warehouseId) },
+                        modifier = Modifier.padding(start = row.indentDp.dp, end = 12.dp),
+                        icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
+                        colors = drawerItemColors,
+                    )
+                }
+                is DrawerTreeRow.NewWarehouse -> {
                     NavigationDrawerItem(
                         label = { DrawerThemeText(tr(R.string.warehouse_new), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
-                        selected = false, onClick = { onNewWarehouse(level1.id) },
-                        modifier = Modifier.padding(start = 36.dp, end = 12.dp),
+                        selected = false, onClick = { onNewWarehouse(row.parentId) },
+                        modifier = Modifier.padding(start = row.indentDp.dp, end = 12.dp),
                         icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
-
                         colors = drawerItemColors,
                     )
                 }
             }
-            // Keep root-level “New warehouse” after existing warehouses, as requested.
-            NavigationDrawerItem(
-                label = { DrawerThemeText(tr(R.string.warehouse_new), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
-                selected = false, onClick = { onNewWarehouse(0L) }, modifier = Modifier.padding(horizontal = 12.dp),
-                icon = { Icon(Icons.Default.Add, contentDescription = null, tint = CangxiaMuted) },
-
-                colors = drawerItemColors,
-            )
           }
           }
         }
         // 2.5.2.8 毛绒/粗野主义抽屉入口双列：毛绒奶蓝药丸（按压变粉凹陷），粗野主义双列小键帽（按压变黄）；
         // 其它主题（含奶油粉的微斜便利贴列与圣诞）保持原来的单列 NavigationDrawerItem。
         if (drawerPalette.isPlushStarBlue || drawerPalette.isNeoBrutalism) {
-            val gridEntries: List<Triple<String, Boolean, () -> Unit>> = listOf(
-                Triple(tr(R.string.calendar_title), false, onCalendar),
-                Triple(tr(R.string.drawer_media), mediaSelected, onMedia),
-                Triple(tr(R.string.settings_appearance), false, onAppearance),
-                Triple(tr(R.string.splash_title), false, onSplash),
-                Triple(tr(R.string.settings_diary_lock), false, onSecurity),
-                Triple(tr(R.string.tags_manage), false, onTags),
-                Triple(tr(R.string.trash_title), false, onTrash),
-                Triple(tr(R.string.manual_title), false, onManual),
-                Triple(tr(R.string.backup_title), false, onBackup),
-                Triple(tr(R.string.clear_cache), false, onClearCache),
-                Triple(tr(R.string.drawer_share), false, onShare),
-                Triple(tr(R.string.about_title), false, onAbout),
-            )
-            gridEntries.chunked(2).forEach { rowEntries ->
+            itemsIndexed(drawerEntryRows, key = { index, _ -> "menu-row-$index" }, contentType = { _, _ -> "menu-row" }) { _, rowEntries ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    rowEntries.forEach { (label, sel, act) ->
-                        DrawerThemeEntryCell(label = label, selected = sel, onClick = act, modifier = Modifier.weight(1f))
+                    rowEntries.forEach { id ->
+                        DrawerThemeEntryCell(label = entryLabel(id), selected = id == "media" && mediaSelected, onClick = entryAction(id), modifier = Modifier.weight(1f))
                         androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
                     }
                     if (rowEntries.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
@@ -330,59 +352,56 @@ internal fun HomeDrawerContent(
             }
         } else if (drawerPalette.isDeskCreamPink) {
             // 2.5.2.8 上班猫奶油粉抽屉入口：暖白便利贴条逐条微倾、左缘小彩色贴纸头轮换色，当前项玫红胶囊带小爱心（设计稿抽屉页）。
-            val deskEntries: List<Triple<String, Boolean, () -> Unit>> = listOf(
-                Triple(tr(R.string.calendar_title), false, onCalendar),
-                Triple(tr(R.string.drawer_media), mediaSelected, onMedia),
-                Triple(tr(R.string.settings_appearance), false, onAppearance),
-                Triple(tr(R.string.splash_title), false, onSplash),
-                Triple(tr(R.string.settings_diary_lock), false, onSecurity),
-                Triple(tr(R.string.tags_manage), false, onTags),
-                Triple(tr(R.string.trash_title), false, onTrash),
-                Triple(tr(R.string.manual_title), false, onManual),
-                Triple(tr(R.string.backup_title), false, onBackup),
-                Triple(tr(R.string.clear_cache), false, onClearCache),
-                Triple(tr(R.string.drawer_share), false, onShare),
-                Triple(tr(R.string.about_title), false, onAbout),
-            )
-            deskEntries.forEachIndexed { index, (label, sel, act) ->
+            itemsIndexed(drawerEntryIds, key = { _, id -> "menu-$id" }, contentType = { _, _ -> "menu-entry" }) { index, id ->
                 DeskDrawerEntryRow(
-                    label = label,
-                    selected = sel,
-                    showDot = index == deskEntries.lastIndex && showUpdateRedDot,
+                    label = entryLabel(id),
+                    selected = id == "media" && mediaSelected,
+                    showDot = index == drawerEntryIds.lastIndex && showUpdateRedDot,
                     index = index,
-                    onClick = act,
+                    onClick = entryAction(id),
                 )
             }
         } else {
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.calendar_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onCalendar, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.drawer_media), color = if (mediaSelected && sceneDrawer != null) sceneDrawer.selectedText else CangxiaInk, backgroundForOutline = if (mediaSelected && sceneDrawer != null) sceneDrawer.selectedContainer else MaterialTheme.colorScheme.secondaryContainer, chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = mediaSelected, onClick = onMedia, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.settings_appearance), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onAppearance, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.splash_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSplash, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.settings_diary_lock), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onSecurity, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.tags_manage), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTags, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.trash_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onTrash, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.manual_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onManual, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.backup_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onBackup, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.clear_cache), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onClearCache, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(label = { DrawerThemeText(tr(R.string.drawer_share), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) }, selected = false, onClick = onShare, modifier = Modifier.padding(horizontal = 12.dp), colors = drawerItemColors)
-        NavigationDrawerItem(
-            label = { DrawerThemeText(tr(R.string.about_title), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
-            selected = false,
-            onClick = onAbout,
-            modifier = Modifier.padding(horizontal = 12.dp),
-            badge = {
-                if (showUpdateRedDot) {
-                    androidx.compose.foundation.layout.Box(
-                        Modifier.size(9.dp).background(
-                            androidx.compose.ui.graphics.Color(0xFFD92D20),
-                            androidx.compose.foundation.shape.CircleShape,
-                        ),
+            items(drawerEntryIds, key = { "menu-$it" }, contentType = { "menu-entry" }) { id ->
+                if (id == "about") {
+                    NavigationDrawerItem(
+                        label = { DrawerThemeText(entryLabel(id), backgroundForOutline = themeMenuSurfaceColor(CangxiaPalettes.current), chosenOutline = CangxiaPalettes.current.outlineColor) },
+                        selected = false,
+                        onClick = entryAction(id),
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        badge = {
+                            if (showUpdateRedDot) {
+                                androidx.compose.foundation.layout.Box(
+                                    Modifier.size(9.dp).background(
+                                        androidx.compose.ui.graphics.Color(0xFFD92D20),
+                                        androidx.compose.foundation.shape.CircleShape,
+                                    ),
+                                )
+                            }
+                        },
+                        colors = drawerItemColors,
+                    )
+                } else {
+                    NavigationDrawerItem(
+                        label = {
+                            DrawerThemeText(
+                                entryLabel(id),
+                                color = if (id == "media" && mediaSelected && sceneDrawer != null) sceneDrawer.selectedText else CangxiaInk,
+                                backgroundForOutline = when {
+                                    id == "media" && mediaSelected && sceneDrawer != null -> sceneDrawer.selectedContainer
+                                    id == "media" -> MaterialTheme.colorScheme.secondaryContainer
+                                    else -> themeMenuSurfaceColor(CangxiaPalettes.current)
+                                },
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                            )
+                        },
+                        selected = id == "media" && mediaSelected,
+                        onClick = entryAction(id),
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        colors = drawerItemColors,
                     )
                 }
-            },
-
-            colors = drawerItemColors,
-        )
+            }
         }
         }
     }
@@ -612,5 +631,46 @@ private fun DrawerThemeEntryCell(
             backgroundForOutline = if (plush) (if (pressed || selected) PlushEarPink else PlushMilky) else (if (pressed || selected) NeoKeyYellow else androidx.compose.ui.graphics.Color.White),
             chosenOutline = palette.outlineColor,
         )
+    }
+}
+
+/** Drawer menu entries in display order; labels/actions resolve per visible row in [HomeDrawerContent]. */
+private val drawerEntryIds = listOf(
+    "calendar", "media", "appearance", "splash", "security", "tags",
+    "trash", "manual", "backup", "clearCache", "share", "about",
+)
+private val drawerEntryRows = drawerEntryIds.chunked(2)
+
+/**
+ * One flattened warehouse-tree row for the drawer's LazyColumn. Only expanded warehouses
+ * contribute their notes/children, so a collapsed tree is just the first-level rows.
+ */
+private sealed interface DrawerTreeRow {
+    val key: String
+    val contentType: String
+
+    data object All : DrawerTreeRow {
+        override val key = "diary-all"
+        override val contentType = "diary-all"
+    }
+
+    data class WarehouseRow(val warehouse: Warehouse, val indentDp: Int, val expanded: Boolean) : DrawerTreeRow {
+        override val key = "warehouse-${warehouse.id}"
+        override val contentType = "warehouse"
+    }
+
+    data class NoteRow(val note: Note, val indentDp: Int) : DrawerTreeRow {
+        override val key = "note-${note.id}"
+        override val contentType = "note"
+    }
+
+    data class NewNote(val warehouseId: Long, val indentDp: Int) : DrawerTreeRow {
+        override val key = "new-note-$warehouseId"
+        override val contentType = "new-note"
+    }
+
+    data class NewWarehouse(val parentId: Long, val indentDp: Int) : DrawerTreeRow {
+        override val key = "new-warehouse-$parentId"
+        override val contentType = "new-warehouse"
     }
 }

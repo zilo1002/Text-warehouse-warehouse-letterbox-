@@ -1584,14 +1584,30 @@ fun HomeScreen(
             }
         } else if (viewMode == "media") {
             // 1.8.1: grouped once per change of letters / media, and laid out lazily (only visible tiles compose).
-            val mediaGroups = remember(visibleNotes, galleryAttachments) {
-                val visibleNoteIds = visibleNotes.mapTo(HashSet()) { it.id }
-                galleryAttachments.filter { it.noteId in visibleNoteIds }.groupBy { attachment ->
-                    Instant.ofEpochMilli(attachment.createdAt).atZone(ZoneId.systemDefault()).toLocalDate().withDayOfMonth(1)
+            // Frame-skip fix: that grouping (every attachment, plus the notes-by-id map) used to run
+            // synchronously on the main thread in the first media frame. It now runs on
+            // Dispatchers.Default via produceState; the first frame shows the plain background
+            // instead of the empty text, and later input changes keep showing the previous groups
+            // until the new ones land (produceState retains its value across key changes).
+            // Thumbnails were already off-main: MediaTile -> rememberAttachmentThumbnail decodes
+            // on Dispatchers.IO through the shared WaterfallThumbCache LRU.
+            val mediaData by produceState<Pair<Map<LocalDate, List<com.zilo1002.cangxia.data.Attachment>>, Map<Long, Note>>?>(
+                null, visibleNotes, galleryAttachments, notes,
+            ) {
+                value = withContext(Dispatchers.Default) {
+                    val zone = ZoneId.systemDefault()
+                    val visibleNoteIds = visibleNotes.mapTo(HashSet()) { it.id }
+                    val groups = galleryAttachments.filter { it.noteId in visibleNoteIds }.groupBy { attachment ->
+                        Instant.ofEpochMilli(attachment.createdAt).atZone(zone).toLocalDate().withDayOfMonth(1)
+                    }
+                    groups to notes.associateBy { it.id }
                 }
             }
-            val notesById = remember(notes) { notes.associateBy { it.id } }
-            if (mediaGroups.isEmpty()) {
+            val mediaGroups = mediaData?.first
+            val notesById = mediaData?.second ?: emptyMap()
+            if (mediaGroups == null) {
+                Box(Modifier.fillMaxSize().padding(padding))
+            } else if (mediaGroups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                     ThemeText(tr(R.string.media_empty), color = CangxiaMuted, backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(), chosenOutline = CangxiaPalettes.current.outlineColor)
                 }

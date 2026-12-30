@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
@@ -169,7 +171,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     }
     // hasImage follows the config, not the decode state, so the preview pattern
     // does not swap a frame after entry while the picture is still decoding.
-    val palette = UserTheme.palette(cfg)
+    val palette = remember(cfg) { UserTheme.palette(cfg) }
     // 2.5.1.4: 预览与首页同口径——主题字体在笔记外不再按背景/纸色翻色，预览里选中色原样显示，
     // 哪怕白字落在浅底上看不清（用户新取舍）；保存值不受影响。
     val previewInkOnBackground = palette.ink
@@ -186,17 +188,19 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     // alone passed a white title over a dark photo while it vanished on a light cookie corner).
     // With glass on, the wash sits over background+picture (the new bottom stack), so it is
     // composited over each blended ground, exactly like the home backdrop grounds.
-    val previewGrounds = backdropOutlineGrounds(palette.background, pictureAverage, pictureLight, pictureDark, cfg.transparency).let { grounds ->
-        if (palette.glassEnabled) grounds.map { opaqueOver(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)), it) }.distinct() else grounds
+    val previewGrounds = remember(palette, pictureAverage, pictureLight, pictureDark, cfg.transparency) {
+        backdropOutlineGrounds(palette.background, pictureAverage, pictureLight, pictureDark, cfg.transparency).let { grounds ->
+            if (palette.glassEnabled) grounds.map { opaqueOver(palette.paper.copy(alpha = glassWashAlpha(palette.glassIntensity)), it) }.distinct() else grounds
+        }
     }
-    val previewCardSurface = themeCardSurfaceColor(palette)
-    val previewCardGrounds = previewGrounds.map { opaqueOver(previewCardSurface, it) }
+    val previewCardSurface = remember(palette) { themeCardSurfaceColor(palette) }
+    val previewCardGrounds = remember(previewGrounds, previewCardSurface) { previewGrounds.map { opaqueOver(previewCardSurface, it) } }
     // 2.5.6.7: menu/toolbar preview surfaces resolve through the same functions the real drawer
     // and editor toolbar use, so material, colour and strength all show as they will render.
-    val previewMenuSurface = themeMenuSurfaceColor(palette)
-    val previewToolbarSurface = themeEditorToolbarSurfaceColor(palette)
-    val previewMenuGrounds = previewGrounds.map { opaqueOver(previewMenuSurface, it) }
-    val previewToolbarGrounds = previewGrounds.map { opaqueOver(previewToolbarSurface, it) }
+    val previewMenuSurface = remember(palette) { themeMenuSurfaceColor(palette) }
+    val previewToolbarSurface = remember(palette) { themeEditorToolbarSurfaceColor(palette) }
+    val previewMenuGrounds = remember(previewGrounds, previewMenuSurface) { previewGrounds.map { opaqueOver(previewMenuSurface, it) } }
+    val previewToolbarGrounds = remember(previewGrounds, previewToolbarSurface) { previewGrounds.map { opaqueOver(previewToolbarSurface, it) } }
     val surface = MaterialTheme.colorScheme.surface
     // Full-screen overlay in the SAME window, not a platform Dialog: a second
     // dialog window over the settings dialog stacked dimming + window animation
@@ -450,7 +454,17 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     }
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            // Entry frame stays light: header + preview first, the control groups
+            // compose on the next frame and only the visible groups after that
+            // (LazyColumn items) — composing all eight groups (swatch grids,
+            // sliders, chips) in the entry frame was the jank on tapping edit.
+            var controlsReady by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { withFrameNanos { }; controlsReady = true }
+            if (!controlsReady) {
+                Spacer(Modifier.weight(1f))
+            } else {
+            LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp)) {
+                item(key = "theme-group-background") {
                 // ---- 背景组: 背景颜色 / 背景图片 / 透明度 / 玻璃效果 / 浓度 ----
                 ThemeGroup(title = tr(R.string.user_theme_group_background), palette = palette, first = true) {
                     ThemeText(tr(R.string.user_theme_background_color), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
@@ -489,6 +503,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     ) { cfg = cfg.copy(glassIntensity = it) }
                     ReferenceColorsRow(main = palette.background, palette = palette) { tone -> cfg = cfg.copy(backgroundColor = tone.toArgb()) }
                 }
+                }
+                item(key = "theme-group-card") {
                 // ---- 卡片组: 材质 / 卡片颜色 / 卡片浓度 ----
                 ThemeGroup(title = tr(R.string.user_theme_group_card), palette = palette) {
                     ThemeText(tr(R.string.user_theme_card_material), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
@@ -521,6 +537,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     ) { cfg = cfg.copy(cardGlassIntensity = it) }
                     ReferenceColorsRow(main = cfg.cardColor?.let { Color(it) } ?: palette.paper, palette = palette) { tone -> cfg = cfg.copy(cardColor = tone.toArgb()) }
                 }
+                }
+                item(key = "theme-group-menu") {
                 // ---- 菜单组 / 工具栏组 ----
                 ThemeGroup(title = tr(R.string.user_theme_group_menu), palette = palette) {
                     SurfaceOverrideControls(
@@ -536,6 +554,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         onIntensity = { cfg = cfg.copy(menuGlassIntensity = it) },
                     )
                 }
+                }
+                item(key = "theme-group-toolbar") {
                 ThemeGroup(title = tr(R.string.user_theme_group_toolbar), palette = palette) {
                     SurfaceOverrideControls(
                         colorTitle = tr(R.string.user_theme_toolbar_color),
@@ -571,6 +591,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         ThemeText(tr(R.string.user_theme_toolbar_drag_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                     }
                 }
+                }
+                item(key = "theme-group-selection") {
                 // ---- 选中操作组 (2.6.0) ----
                 ThemeGroup(title = tr(R.string.user_theme_selection_group), palette = palette) {
                     ThemeText(tr(R.string.user_theme_selection_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
@@ -624,6 +646,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         SelectionColorRow(tr(R.string.user_theme_selection_delete_color), cfg.selectionDeleteColor, palette) { cfg = cfg.copy(selectionDeleteColor = it) }
                     }
                 }
+                }
+                item(key = "theme-group-reader") {
                 // ---- 阅读菜单组 (2.6.0) ----
                 ThemeGroup(title = tr(R.string.user_theme_reader_menu), palette = palette) {
                     StyleChips(
@@ -634,6 +658,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         selected = cfg.readerMenuStyle, palette = palette,
                     ) { cfg = cfg.copy(readerMenuStyle = it); previewPage = 4 }
                 }
+                }
+                item(key = "theme-group-buttons") {
                 // ---- 按钮组 ----
                 ThemeGroup(title = tr(R.string.user_theme_buttons), palette = palette) {
                     ThemeText(tr(R.string.user_theme_buttons_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
@@ -662,6 +688,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         main = Color(cfg.accent), palette = palette,
                     ) { tone -> cfg = cfg.copy(accent = tone.toArgb()) }
                 }
+                }
+                item(key = "theme-group-font") {
                 // ---- 字体组: 字体 / 字色 / 描边 ----
                 ThemeGroup(title = tr(R.string.user_theme_font), palette = palette, last = true) {
                     ThemeText(tr(R.string.user_theme_font_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
@@ -730,6 +758,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     }
                     ReferenceColorsRow(main = cfg.textColor?.let { Color(it) } ?: palette.ink, palette = palette) { tone -> cfg = cfg.copy(textColor = tone.toArgb()) }
                 }
+                }
+            }
             }
         }
     }

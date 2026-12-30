@@ -26,8 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
@@ -294,44 +293,63 @@ fun AboutScreen(
             }
         },
     ) { padding ->
-        Column(
+        // LazyColumn with keyed items: only the rows on screen are composed/measured,
+        // instead of the whole page at once in a scrolling Column. Same order/spacing.
+        LazyColumn(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
                 .readableWidth()
                 .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(16.dp))
+            item(key = "about-top-spacer") { Spacer(Modifier.height(16.dp)) }
             // The adaptive launcher icon (信堆) drawn by the platform, masked to the launcher's shape.
-            AndroidView(
-                factory = { ImageView(it).apply { setImageResource(R.mipmap.ic_launcher) } },
-                modifier = Modifier.size(96.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            ThemeText(tr(R.string.app_display_name), style = MaterialTheme.typography.headlineMedium, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
-            ThemeText(tr(R.string.about_version, version.first, version.second), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
-            Spacer(Modifier.height(12.dp))
-            ThemeText(
-                tr(R.string.about_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = CangxiaInk,
-                textAlign = TextAlign.Center,
-            backgroundForOutline = CangxiaBackground,)
-            Spacer(Modifier.height(20.dp))
-            AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub), showDot = showUpdateRedDot) { checkForUpdate() }
-            HorizontalDivider()
+            item(key = "about-icon") {
+                AndroidView(
+                    factory = { ImageView(it).apply { setImageResource(R.mipmap.ic_launcher) } },
+                    modifier = Modifier.size(96.dp),
+                )
+            }
+            item(key = "about-icon-spacer") { Spacer(Modifier.height(12.dp)) }
+            item(key = "about-name") {
+                ThemeText(tr(R.string.app_display_name), style = MaterialTheme.typography.headlineMedium, color = CangxiaInk, backgroundForOutline = CangxiaBackground)
+            }
+            item(key = "about-version") {
+                ThemeText(tr(R.string.about_version, version.first, version.second), style = MaterialTheme.typography.bodyMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
+            }
+            item(key = "about-version-spacer") { Spacer(Modifier.height(12.dp)) }
+            item(key = "about-intro") {
+                ThemeText(
+                    tr(R.string.about_intro),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CangxiaInk,
+                    textAlign = TextAlign.Center,
+                backgroundForOutline = CangxiaBackground,)
+            }
+            item(key = "about-intro-spacer") { Spacer(Modifier.height(20.dp)) }
+            item(key = "about-entry-update") {
+                AboutEntry(Icons.Default.SystemUpdate, tr(R.string.install_update), tr(R.string.install_update_sub), showDot = showUpdateRedDot) { checkForUpdate() }
+            }
+            item(key = "about-divider-update") { HorizontalDivider() }
             // 1.9.0 更新日志: what each version changed.
-            HorizontalDivider()
-            AboutEntry(Icons.Default.Policy, tr(LegalDoc.PRIVACY.titleRes), tr(R.string.privacy_policy_sub)) { onOpenDocument(LegalDoc.PRIVACY) }
-            HorizontalDivider()
-            AboutEntry(Icons.Default.Description, tr(LegalDoc.TERMS.titleRes), tr(R.string.terms_sub)) { onOpenDocument(LegalDoc.TERMS) }
-            HorizontalDivider()
-            AboutEntry(Icons.Default.Email, tr(R.string.contact_developer), DEVELOPER_EMAIL) { emailDeveloper(context) }
-            Spacer(Modifier.height(24.dp))
-            ThemeText(tr(R.string.developer_line, DEVELOPER_NAME), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
-            Spacer(Modifier.height(32.dp))
+            item(key = "about-divider-changelog") { HorizontalDivider() }
+            item(key = "about-entry-privacy") {
+                AboutEntry(Icons.Default.Policy, tr(LegalDoc.PRIVACY.titleRes), tr(R.string.privacy_policy_sub)) { onOpenDocument(LegalDoc.PRIVACY) }
+            }
+            item(key = "about-divider-privacy") { HorizontalDivider() }
+            item(key = "about-entry-terms") {
+                AboutEntry(Icons.Default.Description, tr(LegalDoc.TERMS.titleRes), tr(R.string.terms_sub)) { onOpenDocument(LegalDoc.TERMS) }
+            }
+            item(key = "about-divider-terms") { HorizontalDivider() }
+            item(key = "about-entry-contact") {
+                AboutEntry(Icons.Default.Email, tr(R.string.contact_developer), DEVELOPER_EMAIL) { emailDeveloper(context) }
+            }
+            item(key = "about-contact-spacer") { Spacer(Modifier.height(24.dp)) }
+            item(key = "about-developer") {
+                ThemeText(tr(R.string.developer_line, DEVELOPER_NAME), style = MaterialTheme.typography.labelMedium, color = CangxiaMuted, backgroundForOutline = CangxiaBackground)
+            }
+            item(key = "about-bottom-spacer") { Spacer(Modifier.height(32.dp)) }
         }
     }
 }

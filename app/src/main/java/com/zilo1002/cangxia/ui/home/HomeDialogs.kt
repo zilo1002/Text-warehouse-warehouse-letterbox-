@@ -37,6 +37,7 @@ import androidx.compose.material3.Switch
 import com.zilo1002.cangxia.ui.theme.ThemeText
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +68,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import com.zilo1002.cangxia.data.AutoBackup
 import androidx.compose.material3.Checkbox
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun DeleteSelectionDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -89,25 +92,45 @@ internal fun TagBrowserDialog(
     onDeleteTag: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val tags = notes.flatMap(::tagsOf).distinct().sorted()
-    // 2.0.8: the number beside a tag is how many letters carry it.
-    val tagCounts = remember(notes) { com.zilo1002.cangxia.data.TagText.counts(notes.map(::tagsOf)) }
+    // Frame-skip fix: parsing/counting tags over every note used to run synchronously
+    // (twice: flatMap/distinct/sorted on every recomposition, plus TagText.counts) in
+    // the dialog's entry frame. One pass on Dispatchers.Default instead; results are
+    // identical (distinct-per-note counts, keys sorted). Null = still computing: the
+    // reserved-height box below stays empty for that frame rather than flashing
+    // tags_none; on a notes change the previous list stays until the new one lands.
+    // Empty notes resolve immediately so tags_none still shows on the first frame.
+    val tagData by produceState<Pair<List<String>, Map<String, Int>>?>(
+        if (notes.isEmpty()) emptyList<String>() to emptyMap() else null,
+        notes,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val counts = HashMap<String, Int>()
+            for (note in notes) {
+                // 2.0.8: the number beside a tag is how many letters carry it.
+                for (tag in tagsOf(note).distinct()) counts[tag] = (counts[tag] ?: 0) + 1
+            }
+            counts.keys.sorted() to counts
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { CleanDialogWindow(); ThemeText(tr(R.string.tags_manage), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             Column(Modifier.heightIn(min = 180.dp)) {
-            if (tags.isEmpty()) ThemeText(tr(R.string.tags_none), backgroundForOutline = MaterialTheme.colorScheme.surface)
+            val data = tagData
+            if (data == null) {
+                // Still counting (see above): keep the reserved height, show nothing yet.
+            } else if (data.first.isEmpty()) ThemeText(tr(R.string.tags_none), backgroundForOutline = MaterialTheme.colorScheme.surface)
             else Column {
                 ThemeText(tr(R.string.tags_manage_hint), color = CangxiaMuted, backgroundForOutline = MaterialTheme.colorScheme.surface)
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.heightIn(min = 180.dp, max = 360.dp)) {
-                    items(tags, key = { it }) { tag ->
+                    items(data.first, key = { it }) { tag ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.TextButton(
                                 onClick = { onOpenTag(tag) },
                                 modifier = Modifier.weight(1f),
-                            ) { ThemeText("#$tag · ${tagCounts[tag] ?: 0}", backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            ) { ThemeText("#$tag · ${data.second[tag] ?: 0}", backgroundForOutline = MaterialTheme.colorScheme.surface) }
                             androidx.compose.material3.TextButton(onClick = { onRenameTag(tag) }) { ThemeText(tr(R.string.rename), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                             androidx.compose.material3.TextButton(onClick = { onDeleteTag(tag) }) { ThemeText(tr(R.string.remove), backgroundForOutline = MaterialTheme.colorScheme.surface) }
                         }
@@ -180,6 +203,8 @@ internal fun SettingsDialog(
     onDismiss: () -> Unit,
 ) {
     val selectedPalette = CangxiaPalettes.current.key
+    // Read here (composition), not in the LazyColumn DSL, so save/rename/delete recomposes the list.
+    val savedThemes = UserTheme.savedThemes
     val context = LocalContext.current
     var renameSaved by remember { mutableStateOf<SavedUserTheme?>(null) }
     var renameText by remember { mutableStateOf("") }
@@ -217,42 +242,50 @@ internal fun SettingsDialog(
         title = { CleanDialogWindow(); ThemeText(when (section) { "appearance" -> tr(R.string.settings_appearance); "security" -> tr(R.string.settings_diary_lock); else -> tr(R.string.about_title) }, backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {
             when (section) {
-                "appearance" -> Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                    ThemeText(tr(R.string.appearance_hint), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(8.dp))
-                    ThemeText(tr(R.string.palette_group_custom), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(4.dp))
-                    // 2.2.9 自定义主题: the writer's own theme first (choose it, or open its editor).
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val user = CangxiaPalettes.userPalette
-                        RadioButton(selected = selectedPalette == com.zilo1002.cangxia.ui.theme.UserTheme.KEY, enabled = user != null,
-                            onClick = {
-                                if (selectedPalette != com.zilo1002.cangxia.ui.theme.UserTheme.KEY) {
-                                    onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
+                // Frame-skip fix: was Column+verticalScroll composing every section at once
+                // (~29 palette swatches, switches, signature, avatar) in the entry frame.
+                // LazyColumn composes only the sections in the 460dp viewport; keyed items
+                // keep each section's state/scroll identity. Same height cap and order.
+                "appearance" -> LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                    item(key = "appearance-custom") {
+                        Column {
+                            ThemeText(tr(R.string.appearance_hint), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            Spacer(Modifier.height(8.dp))
+                            ThemeText(tr(R.string.palette_group_custom), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            Spacer(Modifier.height(4.dp))
+                            // 2.2.9 自定义主题: the writer's own theme first (choose it, or open its editor).
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val user = CangxiaPalettes.userPalette
+                                RadioButton(selected = selectedPalette == com.zilo1002.cangxia.ui.theme.UserTheme.KEY, enabled = user != null,
+                                    onClick = {
+                                        if (selectedPalette != com.zilo1002.cangxia.ui.theme.UserTheme.KEY) {
+                                            onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY)
+                                        }
+                                    })
+                                if (user != null) PaletteSwatch(user)
+                                ThemeText(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                androidx.compose.material3.TextButton(onClick = onCustomTheme) { ThemeText(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            }
+                            // 2.5.5.6: saved「另存」copies — apply, edit, rename or delete each one independently.
+                            // 2.5.5.7: 选择器里也能直接「另存」当前「我的主题」整套存成独立副本（自定义主题N），
+                            // 不用进编辑器去找按钮；存下后副本立刻出现在下面的列表里，点圆圈即可选用。
+                            // 2.5.5.8: 另存按钮单独一行、提示小字在它下面，不再和按钮挤在同一行。
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                                if (UserTheme.config != null) {
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        val created = UserTheme.saveAs(context, UserTheme.config!!)
+                                        android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
+                                    }) { ThemeText(tr(R.string.user_theme_save_as_current), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                                    ThemeText(tr(R.string.user_theme_save_as_hint_short), fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                } else {
+                                    ThemeText(tr(R.string.user_theme_save_as_need_edit), modifier = Modifier.padding(start = 10.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
                                 }
-                            })
-                        if (user != null) PaletteSwatch(user)
-                        ThemeText(tr(R.string.palette_user), modifier = Modifier.padding(start = 10.dp).weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        androidx.compose.material3.TextButton(onClick = onCustomTheme) { ThemeText(tr(if (user == null) R.string.user_theme_create else R.string.user_theme_edit), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                    }
-                    // 2.5.5.6: saved「另存」copies — apply, edit, rename or delete each one independently.
-                    // 2.5.5.7: 选择器里也能直接「另存」当前「我的主题」整套存成独立副本（自定义主题N），
-                    // 不用进编辑器去找按钮；存下后副本立刻出现在下面的列表里，点圆圈即可选用。
-                    // 2.5.5.8: 另存按钮单独一行、提示小字在它下面，不再和按钮挤在同一行。
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                        if (UserTheme.config != null) {
-                            androidx.compose.material3.TextButton(onClick = {
-                                val created = UserTheme.saveAs(context, UserTheme.config!!)
-                                android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
-                            }) { ThemeText(tr(R.string.user_theme_save_as_current), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                            ThemeText(tr(R.string.user_theme_save_as_hint_short), fontSize = 12.sp, modifier = Modifier.padding(start = 12.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        } else {
-                            ThemeText(tr(R.string.user_theme_save_as_need_edit), modifier = Modifier.padding(start = 10.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            }
                         }
                     }
                     // 2.5.5.8: 另存副本一行 = 单选圈 + 小色样 + 名字（占满剩余宽度、过长省略）+ 编辑笔 + ⋮（改名 / 删除）。
                     // 旧版三个文字按钮把名字挤成 0 宽，所以名字看不见；整行点一下即选用。
-                    UserTheme.savedThemes.forEach { saved ->
+                    items(savedThemes, key = { "saved-theme-${it.id}" }) { saved ->
                         var rowMenu by remember(saved.id) { mutableStateOf(false) }
                         Row(
                             modifier = Modifier.fillMaxWidth().clickable { onApplySavedTheme(saved.id) }.padding(vertical = 6.dp),
@@ -291,171 +324,208 @@ internal fun SettingsDialog(
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                    // 2.4.9.5 主题分类: 纯色 is warm..matcha, 系列主题 is kraft..hark_echo plus the two cat themes;
-                    // the existing 全局主题 and 护眼主题 groups stay below so no theme is lost. Two per row in each group.
-                    PaletteChoiceGroup(
-                        titleRes = R.string.palette_group_solid,
-                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.SOLID },
-                        selectedPalette = selectedPalette,
-                        onPaletteChange = onPaletteChange,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    PaletteChoiceGroup(
-                        titleRes = R.string.palette_group_series,
-                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.SERIES },
-                        selectedPalette = selectedPalette,
-                        onPaletteChange = onPaletteChange,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    PaletteChoiceGroup(
-                        titleRes = R.string.palette_group_global,
-                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL },
-                        selectedPalette = selectedPalette,
-                        onPaletteChange = onPaletteChange,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    PaletteChoiceGroup(
-                        titleRes = R.string.palette_group_eye,
-                        palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE },
-                        selectedPalette = selectedPalette,
-                        onPaletteChange = onPaletteChange,
-                    )
-                    // 2.5.1.7 夜间模式: 放在主题Palette下面, 整体暖暗助眠; 与护眼共用覆盖层避免双重过暗.
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.night_mode), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = nightMode, onCheckedChange = onNightModeChange)
-                    }
-                    ThemeText(tr(R.string.night_mode_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    // 2.4.0 定时护眼: eye protection follows this window instead of the manual switch.
-                    Spacer(Modifier.height(16.dp))
-                    ThemeText(tr(R.string.eye_schedule_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(4.dp))
-                    ThemeText(tr(R.string.eye_schedule_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.eye_schedule_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = eyeAutoEnabled, onCheckedChange = onEyeAutoEnabledChange)
-                    }
-                    if (eyeAutoEnabled) {
-                        val eyeContext = androidx.compose.ui.platform.LocalContext.current
-                        fun fmtMinute(minute: Int): String = "%02d:%02d".format(minute.coerceIn(0, 1439) / 60, minute.coerceIn(0, 1439) % 60)
-                        ThemeText(
-                            tr(R.string.eye_schedule_start, fmtMinute(eyeAutoStartMinute)),
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                android.app.TimePickerDialog(eyeContext, { _, h, m -> onEyeAutoStartChange(h * 60 + m) },
-                                    eyeAutoStartMinute.coerceIn(0, 1439) / 60, eyeAutoStartMinute.coerceIn(0, 1439) % 60, true).show()
-                            }.padding(vertical = 10.dp),
-                         backgroundForOutline = MaterialTheme.colorScheme.surface,)
-                        ThemeText(
-                            tr(R.string.eye_schedule_end, fmtMinute(eyeAutoEndMinute)),
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                android.app.TimePickerDialog(eyeContext, { _, h, m -> onEyeAutoEndChange(h * 60 + m) },
-                                    eyeAutoEndMinute.coerceIn(0, 1439) / 60, eyeAutoEndMinute.coerceIn(0, 1439) % 60, true).show()
-                            }.padding(vertical = 10.dp),
-                         backgroundForOutline = MaterialTheme.colorScheme.surface,)
-                    }
-                    // 2.3.0 时间显示: how note dates and times are written everywhere (cards, reader, table, calendar, feed).
-                    Spacer(Modifier.height(16.dp))
-                    ThemeText(tr(R.string.time_format_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    val timeContext = androidx.compose.ui.platform.LocalContext.current
-                    val sampleMillis = androidx.compose.runtime.remember {
-                        java.time.LocalDateTime.of(2000, 10, 10, 11, 20).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                    }
-                    val timeLocale = java.util.Locale.getDefault()
-                    val tf = com.zilo1002.cangxia.util.NoteTimeFormat
-                    com.zilo1002.cangxia.util.NoteDateStyle.entries.forEach { st ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable { tf.set(timeContext, newStyle = st) }.padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = tf.style == st, onClick = { tf.set(timeContext, newStyle = st) })
-                            val example = tf.dateTime(sampleMillis, timeLocale, st, tf.hour12)
-                            ThemeText(if (st == com.zilo1002.cangxia.util.NoteDateStyle.AUTO) tr(R.string.time_format_auto, example) else example,
-                                modifier = Modifier.padding(start = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                    item(key = "palette-solid") {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            // 2.4.9.5 主题分类: 纯色 is warm..matcha, 系列主题 is kraft..hark_echo plus the two cat themes;
+                            // the existing 全局主题 and 护眼主题 groups stay below so no theme is lost. Two per row in each group.
+                            PaletteChoiceGroup(
+                                titleRes = R.string.palette_group_solid,
+                                palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.SOLID },
+                                selectedPalette = selectedPalette,
+                                onPaletteChange = onPaletteChange,
+                            )
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.time_format_12h), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = tf.hour12, onCheckedChange = { tf.set(timeContext, newHour12 = it) })
+                    item(key = "palette-series") {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            PaletteChoiceGroup(
+                                titleRes = R.string.palette_group_series,
+                                palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.SERIES },
+                                selectedPalette = selectedPalette,
+                                onPaletteChange = onPaletteChange,
+                            )
+                        }
                     }
-                    // 2.5.1.1 短年份: with the date format, in the same 时间显示 section. On shows 24年,
-                    // off shows 2024年; 今年 / 去年 labels never change.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.time_format_short_year), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = tf.shortYear, onCheckedChange = { tf.set(timeContext, newShortYear = it) })
+                    item(key = "palette-global") {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            PaletteChoiceGroup(
+                                titleRes = R.string.palette_group_global,
+                                palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL },
+                                selectedPalette = selectedPalette,
+                                onPaletteChange = onPaletteChange,
+                            )
+                        }
                     }
-                    ThemeText(tr(R.string.time_format_short_year_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    // 2.5.1.1 插入图片自动填入定位 (default off: the editor asks each time instead).
-                    Spacer(Modifier.height(12.dp))
-                    var photoAutoFill by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.PhotoLocationStore.autoFillEnabled(timeContext)) }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.photo_location_auto_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = photoAutoFill, onCheckedChange = {
-                            photoAutoFill = it
-                            com.zilo1002.cangxia.data.PhotoLocationStore.setAutoFillEnabled(timeContext, it)
-                        })
+                    item(key = "palette-eye") {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            PaletteChoiceGroup(
+                                titleRes = R.string.palette_group_eye,
+                                palettes = CangxiaPalettes.options.filter { it.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE },
+                                selectedPalette = selectedPalette,
+                                onPaletteChange = onPaletteChange,
+                            )
+                        }
                     }
-                    ThemeText(tr(R.string.photo_location_auto_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    // 2.5.1.1 时间轴同步手机位置; 2.5.1.2: the timeline's own weather/place row also
-                    // offers this (tap → 使用手机定位). Permission is asked only from those two places,
-                    // never just by opening the timeline; declining keeps it off and nothing asks again.
-                    Spacer(Modifier.height(12.dp))
-                    var timelineSyncPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(timeContext)) }
-                    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-                        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
-                    ) { grants ->
-                        val granted = grants.values.any { it }
-                        timelineSyncPlace = granted
-                        com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, granted)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ThemeText(tr(R.string.timeline_sync_place), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
-                        Switch(checked = timelineSyncPlace, onCheckedChange = { want ->
-                            if (!want) {
-                                timelineSyncPlace = false
-                                com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, false)
-                            } else if (com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(timeContext)) {
-                                timelineSyncPlace = true
-                                com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, true)
-                            } else {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        android.Manifest.permission.ACCESS_COARSE_LOCATION,
-                                        android.Manifest.permission.ACCESS_FINE_LOCATION,
-                                    ),
-                                )
+                    item(key = "appearance-night") {
+                        Column {
+                            // 2.5.1.7 夜间模式: 放在主题Palette下面, 整体暖暗助眠; 与护眼共用覆盖层避免双重过暗.
+                            Spacer(Modifier.height(16.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThemeText(tr(R.string.night_mode), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                Switch(checked = nightMode, onCheckedChange = onNightModeChange)
                             }
-                        })
+                            ThemeText(tr(R.string.night_mode_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        }
                     }
-                    ThemeText(tr(R.string.timeline_sync_place_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    // 1.6.3 「署名」: the name the 动态 view shows. Stored only on this device.
-                    Spacer(Modifier.height(16.dp))
-                    ThemeText(tr(R.string.signature_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(4.dp))
-                    ThemeText(tr(R.string.signature_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
-                    Spacer(Modifier.height(6.dp))
-                    androidx.compose.material3.OutlinedTextField(
-                        value = signature,
-                        onValueChange = onSignatureChange,
-                        singleLine = true,
-                        label = { ThemeText(tr(R.string.signature_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
-                        placeholder = { ThemeText(tr(R.string.feed_default_author), color = Color(0xFF6B6761)) },
-                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color(0xFF1F1E1D), unfocusedTextColor = Color(0xFF1F1E1D),
-                            cursorColor = Color(0xFF1F1E1D), focusedContainerColor = Color(0xFFFBFAF6),
-                            unfocusedContainerColor = Color(0xFFFBFAF6), focusedLabelColor = Color(0xFF1F1E1D),
-                            unfocusedLabelColor = Color(0xFF1F1E1D), focusedBorderColor = Color(0xFF6B6761),
-                            unfocusedBorderColor = Color(0xFF8A867F),
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ProfileAvatar(author = signature, fileName = avatarFileName, size = 44.dp)
-                        Spacer(Modifier.width(12.dp))
-                        TextButton(onClick = onChooseAvatar) { ThemeText(tr(R.string.profile_avatar_choose), backgroundForOutline = MaterialTheme.colorScheme.surface) }
-                        if (avatarFileName != null) TextButton(onClick = onRemoveAvatar) { ThemeText(tr(R.string.remove), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                    item(key = "appearance-eye-schedule") {
+                        Column {
+                            // 2.4.0 定时护眼: eye protection follows this window instead of the manual switch.
+                            Spacer(Modifier.height(16.dp))
+                            ThemeText(tr(R.string.eye_schedule_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            Spacer(Modifier.height(4.dp))
+                            ThemeText(tr(R.string.eye_schedule_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThemeText(tr(R.string.eye_schedule_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                Switch(checked = eyeAutoEnabled, onCheckedChange = onEyeAutoEnabledChange)
+                            }
+                            if (eyeAutoEnabled) {
+                                val eyeContext = androidx.compose.ui.platform.LocalContext.current
+                                fun fmtMinute(minute: Int): String = "%02d:%02d".format(minute.coerceIn(0, 1439) / 60, minute.coerceIn(0, 1439) % 60)
+                                ThemeText(
+                                    tr(R.string.eye_schedule_start, fmtMinute(eyeAutoStartMinute)),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        android.app.TimePickerDialog(eyeContext, { _, h, m -> onEyeAutoStartChange(h * 60 + m) },
+                                            eyeAutoStartMinute.coerceIn(0, 1439) / 60, eyeAutoStartMinute.coerceIn(0, 1439) % 60, true).show()
+                                    }.padding(vertical = 10.dp),
+                                 backgroundForOutline = MaterialTheme.colorScheme.surface,)
+                                ThemeText(
+                                    tr(R.string.eye_schedule_end, fmtMinute(eyeAutoEndMinute)),
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        android.app.TimePickerDialog(eyeContext, { _, h, m -> onEyeAutoEndChange(h * 60 + m) },
+                                            eyeAutoEndMinute.coerceIn(0, 1439) / 60, eyeAutoEndMinute.coerceIn(0, 1439) % 60, true).show()
+                                    }.padding(vertical = 10.dp),
+                                 backgroundForOutline = MaterialTheme.colorScheme.surface,)
+                            }
+                        }
+                    }
+                    item(key = "appearance-time-format") {
+                        Column {
+                            // 2.3.0 时间显示: how note dates and times are written everywhere (cards, reader, table, calendar, feed).
+                            Spacer(Modifier.height(16.dp))
+                            ThemeText(tr(R.string.time_format_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            val timeContext = androidx.compose.ui.platform.LocalContext.current
+                            val sampleMillis = androidx.compose.runtime.remember {
+                                java.time.LocalDateTime.of(2000, 10, 10, 11, 20).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            }
+                            val timeLocale = java.util.Locale.getDefault()
+                            val tf = com.zilo1002.cangxia.util.NoteTimeFormat
+                            com.zilo1002.cangxia.util.NoteDateStyle.entries.forEach { st ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { tf.set(timeContext, newStyle = st) }.padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = tf.style == st, onClick = { tf.set(timeContext, newStyle = st) })
+                                    val example = tf.dateTime(sampleMillis, timeLocale, st, tf.hour12)
+                                    ThemeText(if (st == com.zilo1002.cangxia.util.NoteDateStyle.AUTO) tr(R.string.time_format_auto, example) else example,
+                                        modifier = Modifier.padding(start = 6.dp), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThemeText(tr(R.string.time_format_12h), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                Switch(checked = tf.hour12, onCheckedChange = { tf.set(timeContext, newHour12 = it) })
+                            }
+                            // 2.5.1.1 短年份: with the date format, in the same 时间显示 section. On shows 24年,
+                            // off shows 2024年; 今年 / 去年 labels never change.
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThemeText(tr(R.string.time_format_short_year), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                Switch(checked = tf.shortYear, onCheckedChange = { tf.set(timeContext, newShortYear = it) })
+                            }
+                            ThemeText(tr(R.string.time_format_short_year_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        }
+                    }
+                    item(key = "appearance-photo-timeline") {
+                        Column {
+                            val timeContext = androidx.compose.ui.platform.LocalContext.current
+                            // 2.5.1.1 插入图片自动填入定位 (default off: the editor asks each time instead).
+                            Spacer(Modifier.height(12.dp))
+                            var photoAutoFill by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.PhotoLocationStore.autoFillEnabled(timeContext)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThemeText(tr(R.string.photo_location_auto_title), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                Switch(checked = photoAutoFill, onCheckedChange = {
+                                    photoAutoFill = it
+                                    com.zilo1002.cangxia.data.PhotoLocationStore.setAutoFillEnabled(timeContext, it)
+                                })
+                            }
+                            ThemeText(tr(R.string.photo_location_auto_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            // 2.5.1.1 时间轴同步手机位置; 2.5.1.2: the timeline's own weather/place row also
+                            // offers this (tap → 使用手机定位). Permission is asked only from those two places,
+                            // never just by opening the timeline; declining keeps it off and nothing asks again.
+                            Spacer(Modifier.height(12.dp))
+                            var timelineSyncPlace by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.zilo1002.cangxia.data.DevicePlaceStore.syncEnabled(timeContext)) }
+                            val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                                androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+                            ) { grants ->
+                                val granted = grants.values.any { it }
+                                timelineSyncPlace = granted
+                                com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, granted)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ThemeText(tr(R.string.timeline_sync_place), modifier = Modifier.weight(1f), backgroundForOutline = MaterialTheme.colorScheme.surface)
+                                Switch(checked = timelineSyncPlace, onCheckedChange = { want ->
+                                    if (!want) {
+                                        timelineSyncPlace = false
+                                        com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, false)
+                                    } else if (com.zilo1002.cangxia.data.DevicePlaceStore.hasPermission(timeContext)) {
+                                        timelineSyncPlace = true
+                                        com.zilo1002.cangxia.data.DevicePlaceStore.setDeviceEnabled(timeContext, true)
+                                    } else {
+                                        locationPermissionLauncher.launch(
+                                            arrayOf(
+                                                android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                            ),
+                                        )
+                                    }
+                                })
+                            }
+                            ThemeText(tr(R.string.timeline_sync_place_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                        }
+                    }
+                    item(key = "appearance-signature") {
+                        Column {
+                            // 1.6.3 「署名」: the name the 动态 view shows. Stored only on this device.
+                            Spacer(Modifier.height(16.dp))
+                            ThemeText(tr(R.string.signature_title), style = MaterialTheme.typography.titleSmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            Spacer(Modifier.height(4.dp))
+                            ThemeText(tr(R.string.signature_hint), color = CangxiaMuted, style = MaterialTheme.typography.bodySmall, backgroundForOutline = MaterialTheme.colorScheme.surface)
+                            Spacer(Modifier.height(6.dp))
+                            androidx.compose.material3.OutlinedTextField(
+                                value = signature,
+                                onValueChange = onSignatureChange,
+                                singleLine = true,
+                                label = { ThemeText(tr(R.string.signature_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
+                                placeholder = { ThemeText(tr(R.string.feed_default_author), color = Color(0xFF6B6761)) },
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Color(0xFF1F1E1D), unfocusedTextColor = Color(0xFF1F1E1D),
+                                    cursorColor = Color(0xFF1F1E1D), focusedContainerColor = Color(0xFFFBFAF6),
+                                    unfocusedContainerColor = Color(0xFFFBFAF6), focusedLabelColor = Color(0xFF1F1E1D),
+                                    unfocusedLabelColor = Color(0xFF1F1E1D), focusedBorderColor = Color(0xFF6B6761),
+                                    unfocusedBorderColor = Color(0xFF8A867F),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                ProfileAvatar(author = signature, fileName = avatarFileName, size = 44.dp)
+                                Spacer(Modifier.width(12.dp))
+                                TextButton(onClick = onChooseAvatar) { ThemeText(tr(R.string.profile_avatar_choose), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                                if (avatarFileName != null) TextButton(onClick = onRemoveAvatar) { ThemeText(tr(R.string.remove), backgroundForOutline = MaterialTheme.colorScheme.surface) }
+                            }
+                        }
                     }
                 }
                 "security" -> Column {
