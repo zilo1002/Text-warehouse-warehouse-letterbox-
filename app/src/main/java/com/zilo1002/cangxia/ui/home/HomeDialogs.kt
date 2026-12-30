@@ -631,12 +631,13 @@ internal fun BackupDialog(
     onDismiss: () -> Unit,
 ) {
     val autoEnabled = status?.autoEnabled == true
+    // 2.6.5.4: back in the normal in-activity layer (2.6.5.3's own window hid the sub-dialogs and
+    // flashed home). While open, the activity is adjustNothing and the frame ignores the IME, so
+    // the stale keyboard height after the export file picker no longer clips it.
+    com.zilo1002.cangxia.ui.theme.SuspendImeResizeWhileShown()
     OpaqueOverlayDialog(
         onDismissRequest = onDismiss,
-        // 2.6.5.3: back from the export file picker (renamed with the keyboard) the activity
-        // window stays keyboard-short for ~2s; this dialog now has its own full-screen window
-        // so it is never clipped. Sits a little above centre so the 「备份已导出」 Toast clears 完成.
-        ownWindow = true,
+        // Sits a little above centre so the 「备份已导出」 Toast clears 完成.
         verticalBias = -0.35f,
         title = { ThemeText(tr(R.string.backup_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {

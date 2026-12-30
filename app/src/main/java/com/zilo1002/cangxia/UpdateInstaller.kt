@@ -87,12 +87,9 @@ class UpdateInstallResultReceiver : BroadcastReceiver() {
                 val started = confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     ?.let { runCatching { context.startActivity(it) }.isSuccess } == true
                 if (started) {
-                    // 2.6.5.3: the installer runs in its own task; once it is up, close the old
-                    // app's task so the old version is not left in the background / recents.
-                    val pending = goAsync()
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                        try { removeAppTasks(context) } finally { pending.finish() }
-                    }, 800L)
+                    // 2.6.5.4: the installer runs in its own task (NEW_TASK); close every task of ours
+                    // right away (no delay) so no old-version card / snapshot is left in recents.
+                    removeAppTasks(context)
                 }
             }
             else -> {
@@ -103,8 +100,14 @@ class UpdateInstallResultReceiver : BroadcastReceiver() {
     }
 
     private fun removeAppTasks(context: Context) {
-        runCatching {
+        removeAppTasksOf(context)
+    }
+
+    companion object {
+        /** Finishes and removes every task of this app from recents, except [keepTaskId]. */
+        fun removeAppTasksOf(context: Context, keepTaskId: Int = -1) = runCatching {
             context.getSystemService(android.app.ActivityManager::class.java)?.appTasks?.forEach {
+                if (keepTaskId != -1 && runCatching { it.taskInfo.taskId }.getOrNull() == keepTaskId) return@forEach
                 runCatching { it.finishAndRemoveTask() }
             }
         }

@@ -132,6 +132,17 @@ class MainActivity : ComponentActivity() {
         // UI text follows this activity's configuration; a system-language change recreates the activity.
         com.zilo1002.cangxia.util.L10n.attach(this)
         val preferences = getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        // 2.6.5.4: first launch after an in-app update: drop any task of ours other than this one,
+        // so no old-version card (stale snapshot) stays in recents. Snapshots stay enabled.
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(true)
+        runCatching {
+            val current = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0))
+            val last = preferences.getLong("last_launched_version_code", -1L)
+            if (last != current) {
+                if (last != -1L) com.zilo1002.cangxia.UpdateInstallResultReceiver.removeAppTasksOf(this, taskId)
+                preferences.edit().putLong("last_launched_version_code", current).apply()
+            }
+        }
         // 2.2.9 自定义主题: read first, so "user" can be selected.
         com.zilo1002.cangxia.ui.theme.UserTheme.load(applicationContext)
         // Splash first frame: decode synchronously when fast (image / cached video cover)
