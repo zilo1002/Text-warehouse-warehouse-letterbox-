@@ -113,7 +113,6 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     // 2.6.5.5: the cream frame before 开屏动画 was the system launch window (manifest theme, cream
     // windowBackground) shown before onCreate can paint the splash colour. On Android 13+ the
     // system lets the app pick the launch theme for the next start: black, no icon, while the
@@ -133,6 +132,7 @@ class MainActivity : ComponentActivity() {
         syncLaunchSplashTheme()
     }
 
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) readOpenRequest(intent)
