@@ -80,7 +80,7 @@ class ImportanceEverywhereTest {
         assertTrue(main.contains("SplashPreload.preloadSync(applicationContext, splashCfg)"))
         // Reader -> editor must not fade over the splash-canvas window background, and
         // the window background returns to theme paper after the splash.
-        assertTrue(main.contains("route = \"editor?noteId={noteId}&returnView={returnView}&template={template}\",\n                        // Reading -> editing is instant"))
+        assertTrue(main.contains("route = \"editor?noteId={noteId}&returnView={returnView}&template={template}&scroll={scroll}\""))
         val editor = src("src/main/java/com/zilo1002/cangxia/ui/editor/EditorScreen.kt")
         assertTrue(editor.contains("EditorTextToolbar(editorView)"))
         assertTrue(editor.contains("Lifecycle.Event.ON_PAUSE) {"))
