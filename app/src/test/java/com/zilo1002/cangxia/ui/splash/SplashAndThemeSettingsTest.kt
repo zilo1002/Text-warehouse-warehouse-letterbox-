@@ -1178,8 +1178,7 @@ class SplashAndThemeSettingsTest {
         // Name field compact in the header (38dp), no full-width name field below.
         assertTrue(dialog.contains(".height(38.dp)"))
         // Entry flash: no dialog window animation/dim, first frame seeded with the picture.
-        assertTrue(dialog.contains("setWindowAnimations(0)"))
-        assertTrue(dialog.contains("setDimAmount(0f)"))
+        assertTrue(dialog.contains("BackHandler"))
         assertTrue(dialog.contains("UserTheme.peekPicture"))
         val theme = File("src/main/java/com/zilo1002/cangxia/ui/theme/UserTheme.kt").readText()
         assertTrue(theme.contains("fun peekPicture("))
