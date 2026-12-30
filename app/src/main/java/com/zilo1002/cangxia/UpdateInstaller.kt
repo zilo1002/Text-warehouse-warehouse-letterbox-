@@ -79,14 +79,33 @@ class UpdateInstallResultReceiver : BroadcastReceiver() {
                 val removed = source?.let { UpdateInstaller.deleteSelectedApk(context.contentResolver, it) } ?: false
                 val message = if (removed) context.getString(R.string.update_installed_cleaned) else context.getString(R.string.update_installed_not_cleaned)
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                // 2.6.5.3: the update killed the old process, but its task could stay in recents.
+                removeAppTasks(context)
             }
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = getConfirmationIntent(intent)
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { context.startActivity(it) }
+                val started = confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    ?.let { runCatching { context.startActivity(it) }.isSuccess } == true
+                if (started) {
+                    // 2.6.5.3: the installer runs in its own task; once it is up, close the old
+                    // app's task so the old version is not left in the background / recents.
+                    val pending = goAsync()
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        try { removeAppTasks(context) } finally { pending.finish() }
+                    }, 800L)
+                }
             }
             else -> {
                 val details = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
                 Toast.makeText(context, if (details.isBlank()) context.getString(R.string.update_not_installed) else context.getString(R.string.update_not_installed_detail, details), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun removeAppTasks(context: Context) {
+        runCatching {
+            context.getSystemService(android.app.ActivityManager::class.java)?.appTasks?.forEach {
+                runCatching { it.finishAndRemoveTask() }
             }
         }
     }

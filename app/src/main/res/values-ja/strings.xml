@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">フォルダにバックアップしました</string>
     <string name="backup_auto">フォルダへ自動バックアップ</string>
     <string name="backup_auto_hint">週に 1 回、Cangxia を開いたときに選んだフォルダへ自動でバックアップします。自動バックアップは最新の 5 件だけを残します。</string>
-    <string name="backup_contents_hint">バックアップにはすべての記録・添付ファイル・履歴、ダウンロード済みの全体テーマ、アイコン、署名、モーメンツ背景が含まれ、1 つの zip ファイルとして保存されます。</string>
+    <string name="backup_contents_hint">バックアップにはすべての記録・添付ファイル・履歴、ダウンロード済みの全体テーマ、アイコン、署名、モーメンツ背景、起動アニメーションが含まれ、1 つの zip ファイルとして保存されます。</string>
     <string name="backup_err_attachment">バックアップ内の添付ファイル情報が正しくありません</string>
     <string name="backup_err_attachment_kind">バックアップに対応していない種類の添付ファイルがあります</string>
     <string name="backup_err_duplicate_entry">バックアップに重複したファイルがあります</string>

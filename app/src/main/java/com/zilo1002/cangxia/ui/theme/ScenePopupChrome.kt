@@ -13,12 +13,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.BiasAlignment
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -235,37 +236,64 @@ fun OpaqueOverlayDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     zIndex: Float = 20f,
     /**
-     * 2.6.5.2: for dialogs with no text field (备份与恢复). The home frame pads by the IME
-     * inset; coming back from the system file picker (renamed with the keyboard up) that
-     * inset stays stale for ~2s, so the overlay was laid out keyboard-short and the dialog
-     * squashed/clipped, then jumped to full height. With this on, the overlay adds the IME
-     * part of that padding back (it extends down over the stale keyboard area), so the
-     * dialog keeps its full-screen size and never re-measures shorter.
+     * 2.6.5.3: draw in its own full-screen window (备份与恢复). The activity is adjustResize and
+     * the home frame pads by the IME; back from the system file picker (renamed with the keyboard
+     * up) the activity's window/content stays keyboard-short for ~2s, and anything drawn inside
+     * it (2.6.5.2's ignoreIme included) is clipped to that short area. A separate dialog window
+     * with adjustNothing is sized from the screen, not from the stale activity window.
      */
-    ignoreIme: Boolean = false,
+    ownWindow: Boolean = false,
     /** 2.6.5.2: -1 top .. 0 centre; a dialog set a little above centre keeps its bottom buttons clear of a Toast. */
     verticalBias: Float = 0f,
 ) {
-    androidx.activity.compose.BackHandler { onDismissRequest() }
-    val ground = CangxiaBackground.copy(alpha = 1f)
-    val card = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
-    val imeExtraPx = if (ignoreIme) {
-        WindowInsets.ime.exclude(WindowInsets.navigationBars).getBottom(LocalDensity.current)
-    } else 0
-    Box(
-        Modifier.zIndex(zIndex)
-            .layout { measurable, constraints ->
-                // Measure the overlay as tall as the frame would be without the IME padding;
-                // report the parent's own size so nothing around it moves.
-                val h = if (constraints.hasBoundedHeight) constraints.maxHeight + imeExtraPx else constraints.maxHeight
-                val placeable = measurable.measure(
-                    if (constraints.hasBoundedHeight) constraints.copy(minHeight = h, maxHeight = h) else constraints,
-                )
-                layout(placeable.width, if (constraints.hasBoundedHeight) constraints.maxHeight else placeable.height) {
-                    placeable.place(0, 0)
+    if (ownWindow) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            val dialogWindow = (LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            SideEffect {
+                dialogWindow?.let { w ->
+                    w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                    w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                    w.setDimAmount(0f)
+                    w.setWindowAnimations(0)
                 }
             }
-            .fillMaxSize().background(ground)
+            OpaqueOverlayBody(
+                onDismissRequest, title, text, confirmButton, dismissButton,
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+                ground = CangxiaBackground.copy(alpha = 1f), verticalBias = verticalBias, scroll = true,
+            )
+        }
+        return
+    }
+    androidx.activity.compose.BackHandler { onDismissRequest() }
+    OpaqueOverlayBody(
+        onDismissRequest, title, text, confirmButton, dismissButton,
+        Modifier.zIndex(zIndex).fillMaxSize(),
+        ground = CangxiaBackground.copy(alpha = 1f), verticalBias = verticalBias, scroll = false,
+    )
+}
+
+@Composable
+private fun OpaqueOverlayBody(
+    onDismissRequest: () -> Unit,
+    title: (@Composable () -> Unit)?,
+    text: (@Composable () -> Unit)?,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)?,
+    modifier: Modifier,
+    ground: Color,
+    verticalBias: Float,
+    scroll: Boolean,
+) {
+    val card = MaterialTheme.colorScheme.surface.copy(alpha = 1f)
+    Box(
+        modifier.background(ground)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismissRequest() }
             .padding(24.dp),
         contentAlignment = BiasAlignment(0f, verticalBias),
@@ -278,7 +306,8 @@ fun OpaqueOverlayDialog(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
             androidx.compose.foundation.layout.Column(
-                Modifier.padding(24.dp).heightIn(max = 760.dp),
+                Modifier.padding(24.dp).heightIn(max = 760.dp)
+                    .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
             ) {
                 if (title != null) {
                     androidx.compose.runtime.CompositionLocalProvider(

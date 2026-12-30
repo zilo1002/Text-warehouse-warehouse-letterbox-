@@ -23,7 +23,7 @@
     <string name="backed_up_to_folder">폴더에 백업했습니다</string>
     <string name="backup_auto">폴더에 자동 백업</string>
     <string name="backup_auto_hint">일주일에 한 번 Cangxia를 열 때 선택한 폴더에 자동 백업합니다. 자동 백업은 최근 5개만 보관합니다.</string>
-    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전, 다운로드한 전체 테마, 프로필 사진, 서명, 모멘트 배경이 하나의 zip 파일로 들어 있습니다.</string>
+    <string name="backup_contents_hint">백업에는 모든 기록, 첨부 파일, 이전 버전, 다운로드한 전체 테마, 프로필 사진, 서명, 모멘트 배경, 시작 애니메이션이 하나의 zip 파일로 들어 있습니다.</string>
     <string name="backup_err_attachment">백업의 첨부 파일 정보가 올바르지 않습니다</string>
     <string name="backup_err_attachment_kind">백업에 지원하지 않는 첨부 파일 형식이 있습니다</string>
     <string name="backup_err_duplicate_entry">백업에 중복된 파일 항목이 있습니다</string>

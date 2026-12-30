@@ -422,4 +422,36 @@ class BackupManagerRoundTripTest {
             wipeCoverPrefs()
         }
     }
+
+    @Test
+    fun splashSettingsAndMediaSurviveBackupRoundTrip() = runBlocking {
+        // 2.6.5.3: 开屏动画设置与图片随备份往返；恢复时换成新文件名并保留设置。
+        val prefs = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+        val splashBytes = byteArrayOf(7, 8, 9, 10)
+        val dir = com.zilo1002.cangxia.ui.splash.SplashStore.dir(context)
+        try {
+            File(dir, "splash_img_1.img").writeBytes(splashBytes)
+            val cfg = com.zilo1002.cangxia.ui.splash.SplashConfig(enabled = true, type = "image", file = "splash_img_1.img", durationSec = 5, text = "你好")
+            prefs.edit().putString("splash_config", cfg.encode()).commit()
+            sourceDb.noteDao().insert(Note(id = 92, title = "开屏备份", body = "备份开屏动画", createdAt = 1000L, updatedAt = 1001L))
+            val archive = File(workDir, "splash-backup.cangxia")
+            BackupManager.export(context, sourceDb, Uri.fromFile(archive))
+            ZipFile(archive).use { zip ->
+                val manifest = JSONObject(zip.getInputStream(zip.getEntry("manifest.json")).readBytes().toString(Charsets.UTF_8))
+                assertNotNull(zip.getEntry(manifest.getJSONObject("splash").getString("fileEntry")))
+            }
+            // Fresh device: no splash.
+            prefs.edit().remove("splash_config").commit()
+            dir.listFiles().orEmpty().forEach { it.delete() }
+            assertEquals(1, BackupManager.restore(context, restoredDb, Uri.fromFile(archive)).imported)
+            val restored = com.zilo1002.cangxia.ui.splash.SplashStore.load(context)
+            assertTrue(restored.enabled)
+            assertEquals(5, restored.durationSec)
+            assertEquals("你好", restored.text)
+            assertArrayEquals(splashBytes, File(dir, restored.file).readBytes())
+        } finally {
+            prefs.edit().remove("splash_config").commit()
+            dir.listFiles().orEmpty().forEach { it.delete() }
+        }
+    }
 }

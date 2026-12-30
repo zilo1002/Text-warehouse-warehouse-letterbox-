@@ -633,10 +633,10 @@ internal fun BackupDialog(
     val autoEnabled = status?.autoEnabled == true
     OpaqueOverlayDialog(
         onDismissRequest = onDismiss,
-        // 2.6.5.2: back from the export file picker (renamed with the keyboard) the stale
-        // keyboard inset squashed this dialog for ~2s; it has no text field, so it ignores
-        // the IME, and sits a little above centre so the 「备份已导出」 Toast clears 完成.
-        ignoreIme = true,
+        // 2.6.5.3: back from the export file picker (renamed with the keyboard) the activity
+        // window stays keyboard-short for ~2s; this dialog now has its own full-screen window
+        // so it is never clipped. Sits a little above centre so the 「备份已导出」 Toast clears 完成.
+        ownWindow = true,
         verticalBias = -0.35f,
         title = { ThemeText(tr(R.string.backup_title), backgroundForOutline = MaterialTheme.colorScheme.surface) },
         text = {

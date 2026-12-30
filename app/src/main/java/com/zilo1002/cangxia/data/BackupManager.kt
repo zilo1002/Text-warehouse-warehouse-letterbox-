@@ -259,6 +259,26 @@ object BackupManager {
                     manifest.put("profile", JSONObject().put("signature", signature).put("avatarEntry", avatarEntry)
                         .put("momentsCover", momentsCover))
                 }
+                // 2.6.5.3: the 开屏动画 settings and its picture/video travel too. Only written
+                // once the splash was ever set up; older backups have no "splash" key and
+                // restore leaves the current splash untouched.
+                run {
+                    val raw = context.getSharedPreferences("cangxia_preferences", Context.MODE_PRIVATE)
+                        .getString("splash_config", null)
+                    if (!raw.isNullOrBlank()) {
+                        val cfg = com.zilo1002.cangxia.ui.splash.SplashConfig.parse(raw)
+                        val file = cfg.file.takeIf { it.matches(Regex("[A-Za-z0-9_.-]{1,180}")) }
+                            ?.let { com.zilo1002.cangxia.ui.splash.SplashStore.file(context, it) }
+                        var fileEntry = ""
+                        if (file?.isFile == true) {
+                            fileEntry = "splash/${file.name}"
+                            zip.putNextEntry(ZipEntry(fileEntry))
+                            file.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                        manifest.put("splash", JSONObject().put("config", JSONObject(cfg.encode())).put("fileEntry", fileEntry))
+                    }
+                }
                 zip.putNextEntry(ZipEntry("manifest.json"))
                 zip.write(manifest.toString().toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
@@ -295,6 +315,7 @@ object BackupManager {
         val themeFiles = mutableMapOf<String, File>()
         val userThemeFiles = mutableMapOf<String, File>()
         val profileFiles = mutableMapOf<String, File>()
+        val splashFiles = mutableMapOf<String, File>()
         val installedFiles = mutableListOf<File>()
         val installedPaths = mutableMapOf<String, String>()
         fun installMediaOrNull(entryName: String, originalName: String): String? {
@@ -339,6 +360,10 @@ object BackupManager {
                             val out = File(tempDir, UUID.randomUUID().toString())
                             out.outputStream().use { zip.copyTo(it) }
                             profileFiles[name] = out
+                        } else if (!entry.isDirectory && name.matches(SPLASH_ENTRY)) {
+                            val out = File(tempDir, UUID.randomUUID().toString())
+                            out.outputStream().use { zip.copyTo(it) }
+                            splashFiles[name] = out
                         }
                         zip.closeEntry()
                         entry = zip.nextEntry
@@ -590,6 +615,26 @@ object BackupManager {
                     }
                 }
             }
+            // 2.6.5.3: 开屏动画 settings + media (best effort, like the profile). A backup that
+            // carries a splash replaces the current one; older backups leave it untouched.
+            runCatching {
+                val splash = manifest.optJSONObject("splash")
+                if (splash != null) {
+                    var cfg = com.zilo1002.cangxia.ui.splash.SplashConfig.parse(splash.optJSONObject("config")?.toString())
+                    val entry = splash.optString("fileEntry")
+                    val temp = entry.takeIf { it.isNotBlank() }?.let { splashFiles[it] }?.takeIf { it.isFile }
+                    if (entry.isBlank() || temp != null) {
+                        val newName = if (temp != null) {
+                            val video = cfg.type == "video"
+                            val name = (if (video) "splash_" else "splash_img_") + System.currentTimeMillis() + if (video) ".mp4" else ".img"
+                            temp.copyTo(File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(context), name), overwrite = true)
+                            name
+                        } else ""
+                        cfg = cfg.copy(file = newName, enabled = cfg.enabled && newName.isNotEmpty())
+                        com.zilo1002.cangxia.ui.splash.SplashStore.save(context, cfg)
+                    }
+                }
+            }
             return RestoreResult(importedIds.size - replaced, skipped, replaced)
         } catch (failure: Throwable) {
             // Room rolls back database rows, but filesystem writes are outside its transaction.
@@ -761,6 +806,11 @@ object BackupManager {
                 }
             }
         }
+        // 2.6.5.3: splash, when present, must name a file really in the archive.
+        manifest.optJSONObject("splash")?.let { splash ->
+            val entry = splash.optString("fileEntry")
+            require(entry.isBlank() || (entry.matches(SPLASH_ENTRY) && entry in entries)) { tr(R.string.backup_err_media_missing) }
+        }
         return manifest
     }
 
@@ -794,6 +844,7 @@ object BackupManager {
     private val GLOBAL_THEME_ENTRY = Regex("global_themes/[A-Za-z0-9_.-]{1,180}")
     private val USER_THEME_ENTRY = Regex("user_theme_media/[A-Za-z0-9_.-]{1,180}")
     private val PROFILE_ENTRY = Regex("profile/[A-Za-z0-9_.-]{1,180}")
+    private val SPLASH_ENTRY = Regex("splash/[A-Za-z0-9_.-]{1,180}")
     private const val MAX_MANIFEST_BYTES = 32 * 1024 * 1024
     private val ALLOWED_ATTACHMENT_KINDS = setOf("voice", "drawing", "photo", "video", "gif", "sticker")
 
