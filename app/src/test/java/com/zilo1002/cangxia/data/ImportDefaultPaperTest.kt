@@ -18,7 +18,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * 2.5.4: a single-file import must take the same default paper as a new letter / diary (A3).
+ * 2.5.4: a single-file import must take the same default paper as a new letter / diary (原版输出).
  * Only the new-note default changes: an already-saved note keeps its saved paper, and the
  * Note entity / old-backup fallback (a4) is untouched for compatibility.
  */
@@ -65,24 +65,24 @@ class ImportDefaultPaperTest {
     }
 
     @Test
-    fun txtImportDefaultsToA3() {
-        assertEquals("a3", importOne("正文一段。\n\n第二段。".toByteArray(Charsets.UTF_8), "笔记.txt"))
+    fun txtImportDefaultsToOriginal() {
+        assertEquals("original", importOne("正文一段。\n\n第二段。".toByteArray(Charsets.UTF_8), "笔记.txt"))
     }
 
     @Test
-    fun markdownImportDefaultsToA3() {
-        assertEquals("a3", importOne("# 标题\n\n正文一段。".toByteArray(Charsets.UTF_8), "笔记.md"))
+    fun markdownImportDefaultsToOriginal() {
+        assertEquals("original", importOne("# 标题\n\n正文一段。".toByteArray(Charsets.UTF_8), "笔记.md"))
     }
 
     @Test
-    fun docxImportDefaultsToA3() {
+    fun docxImportDefaultsToOriginal() {
         val xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>正文一段。</w:t></w:r></w:p></w:body></w:document>"
-        assertEquals("a3", importOne(zipBytes(mapOf("word/document.xml" to xml)), "笔记.docx"))
+        assertEquals("original", importOne(zipBytes(mapOf("word/document.xml" to xml)), "笔记.docx"))
     }
 
     @Test
-    fun epubImportDefaultsToA3() {
+    fun epubImportDefaultsToOriginal() {
         val bytes = EpubCodec.buildEpub(listOf(EpubCodec.ChapterIn(title = "章节", paragraphs = listOf("正文一段。"))))
-        assertEquals("a3", importOne(bytes, "笔记.epub"))
+        assertEquals("original", importOne(bytes, "笔记.epub"))
     }
 }

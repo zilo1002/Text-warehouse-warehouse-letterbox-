@@ -10,6 +10,24 @@ class FoldPanelTest {
         assertTrue(FoldPaperSizes.take(5).all { it.dimensions.contains("mm") })
     }
 
+    @Test fun newLettersDefaultToOriginalPaper() {
+        // 纸张默认就是原版输出; existing notes keep their own size.
+        assertEquals(ORIGINAL_PAPER_SIZE, DEFAULT_PAPER_SIZE)
+        assertTrue(FoldPaperSizes.any { it.key == DEFAULT_PAPER_SIZE })
+    }
+
+    @Test fun insertingMediaDoesNotChangePaperOrTextWidth() {
+        // Reader plain text spans the full paper width (0 inset), so the wrap
+        // flow a picture joins must keep that exact width on every paper size.
+        val screenPx = 1080
+        for (size in FoldPaperSizes.map { it.key }) {
+            val paperPx = (screenPx * foldPaperWidthFraction(size)).toInt()
+            assertEquals(paperPx, wrapFlowContentWidthPx(paperPx, 0f))
+        }
+        // Editor plain field inset is 16dp a side; the flow matches it.
+        assertEquals(1080 - 96, wrapFlowContentWidthPx(1080, 48f))
+    }
+
     @Test fun sizesChangeTheRenderedFoldedSheet() {
         assertTrue(foldPaperHeightDp("a5") < foldPaperHeightDp("a4"))
         assertTrue(foldPaperWidthFraction("a5") < foldPaperWidthFraction("a4"))

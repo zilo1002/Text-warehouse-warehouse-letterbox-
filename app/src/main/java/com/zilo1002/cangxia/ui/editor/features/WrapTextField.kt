@@ -47,6 +47,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
 
@@ -105,6 +106,16 @@ fun WrapTextField(
     placeholder: (@Composable () -> Unit)? = null,
     onToggleChoice: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /**
+     * Inset of the flow text inside its box. MUST match the inset of the
+     * plain text around it (editor ParaTextField: 16 dp; reader ParaText:
+     * 0, text spans the paper width) — otherwise inserting a picture
+     * switches the run to this flow and the text column (and with it the
+     * apparent paper size/scale, whatever the paper) narrows by the
+     * difference. Media must never change the paper or the text width.
+     */
+    horizontalPadDp: Dp = 16.dp,
+    verticalPadDp: Dp = 16.dp,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -117,7 +128,8 @@ fun WrapTextField(
     val transformed = remember(value.text, firstLine, segmentStart, align, para, soft) {
         formattedTransformed(value.text, firstLine, segmentStart, align, para, soft)
     }
-    val padPx = with(density) { 16.dp.toPx() }
+    val padXPx = with(density) { horizontalPadDp.toPx() }
+    val padYPx = with(density) { verticalPadDp.toPx() }
     val lineHeightPx = with(density) {
         val lh = textStyle.lineHeight
         if (lh.isSp) lh.toPx() else textStyle.fontSize.toPx() * 1.5f
@@ -125,7 +137,7 @@ fun WrapTextField(
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fullWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
-        val contentWidth = (fullWidthPx - padPx * 2).toInt().coerceAtLeast(1)
+        val contentWidth = wrapFlowContentWidthPx(fullWidthPx, padXPx)
         val mapping = transformed.offsetMapping
         val drawnExclusions = exclusions.map {
             WrapExclusion(
@@ -134,15 +146,15 @@ fun WrapTextField(
             )
         }
         val flow = remember(transformed, textStyle, contentWidth, drawnExclusions, lineHeightPx) {
-            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, drawnExclusions, padPx, lineHeightPx)
+            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, drawnExclusions, padXPx, lineHeightPx)
         }
         val lines = flow.lines
-        val totalHeightPx = flow.heightPx + padPx * 2
+        val totalHeightPx = flow.heightPx + padYPx * 2
         fun toDrawn(original: Int) = mapping.originalToTransformed(original.coerceIn(0, value.text.length))
         fun toOriginal(drawn: Int) = mapping.transformedToOriginal(drawn.coerceIn(0, transformed.text.length))
 
         fun offsetAt(pos: Offset): Int {
-            val y = pos.y - padPx
+            val y = pos.y - padYPx
             val line = lines.minByOrNull { kotlin.math.abs((it.top + it.height / 2) - y) } ?: return 0
             val layout = line.layout ?: return toOriginal(line.start)
             val localX = (pos.x - line.x).coerceIn(0f, line.width.toFloat())
@@ -163,7 +175,7 @@ fun WrapTextField(
             if (sel.collapsed) return
             val startLine = lines.firstOrNull { toDrawn(sel.start) in it.start..it.end } ?: lines.firstOrNull()
             val rect = Rect(
-                offset = Offset(padPx, padPx + (startLine?.top ?: 0f)),
+                offset = Offset(padXPx, padYPx + (startLine?.top ?: 0f)),
                 size = Size(contentWidth.toFloat(), lineHeightPx),
             )
             textToolbar.showMenu(
@@ -196,7 +208,7 @@ fun WrapTextField(
             val line = lines.lastOrNull { drawn >= it.start } ?: return null
             val layout = line.layout
             val x = if (layout == null) line.x else line.x + layout.getHorizontalPosition((drawn - line.start).coerceIn(0, line.end - line.start), true)
-            return Offset(x, padPx + line.top + line.height)
+            return Offset(x, padYPx + line.top + line.height)
         }
 
         val blink = rememberInfiniteTransition(label = "wrapCursor")
@@ -319,7 +331,7 @@ fun WrapTextField(
                     para.backgrounds[bodyLine]?.let { hex ->
                         drawRoundRect(
                             color = paragraphColorOf(hex, soft),
-                            topLeft = Offset(line.x - 6.dp.toPx(), padPx + line.top),
+                            topLeft = Offset(line.x - 6.dp.toPx(), padYPx + line.top),
                             size = Size(line.width + 12.dp.toPx(), line.height),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
                         )
@@ -330,11 +342,11 @@ fun WrapTextField(
                         if (e > s) {
                             val x1 = line.x + line.layout.getHorizontalPosition(s - line.start, true)
                             val x2 = line.x + line.layout.getHorizontalPosition(e - line.start, true)
-                            drawRect(selectionColor, Offset(minOf(x1, x2), padPx + line.top), Size(kotlin.math.abs(x2 - x1), line.height))
+                            drawRect(selectionColor, Offset(minOf(x1, x2), padYPx + line.top), Size(kotlin.math.abs(x2 - x1), line.height))
                         }
                     }
                     line.layout?.let { layout ->
-                        translate(left = line.x, top = padPx + line.top) {
+                        translate(left = line.x, top = padYPx + line.top) {
                             drawText(layout)
                             paintChoiceMarks(layout, textStyle.color)
                         }
@@ -351,7 +363,7 @@ fun WrapTextField(
                         if (e > s) {
                             val x1 = line.x + layout.getHorizontalPosition(s - line.start, true)
                             val x2 = line.x + layout.getHorizontalPosition(e - line.start, true)
-                            drawLine(cursorColor, Offset(x1, padPx + line.top + line.height - 2f), Offset(x2, padPx + line.top + line.height - 2f), 2f)
+                            drawLine(cursorColor, Offset(x1, padYPx + line.top + line.height - 2f), Offset(x2, padYPx + line.top + line.height - 2f), 2f)
                         }
                     }
                 }
@@ -364,8 +376,8 @@ fun WrapTextField(
                         else line.x + line.layout.getHorizontalPosition((drawn - line.start).coerceIn(0, line.end - line.start), true)
                         drawLine(
                             cursorColor.copy(alpha = cursorAlpha),
-                            Offset(x, padPx + line.top + 2f),
-                            Offset(x, padPx + line.top + line.height - 2f),
+                            Offset(x, padYPx + line.top + 2f),
+                            Offset(x, padYPx + line.top + line.height - 2f),
                             2.5f,
                         )
                     }
@@ -383,7 +395,7 @@ fun WrapTextField(
             // Floats sit over the canvas at their insertion line; they take
             // their own touches, the text beside/above/below stays tappable.
             exclusions.indices.forEach { index ->
-                mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+                mediaSlot(index, padYPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
             }
             if (value.text.isEmpty() && placeholder != null) {
                 Box(Modifier.fillMaxWidth()) { placeholder() }
@@ -415,7 +427,7 @@ private fun breakFlowLines(
     style: TextStyle,
     contentWidth: Int,
     exclusions: List<WrapExclusion>,
-    padPx: Float,
+    padXPx: Float,
     lineHeightPx: Float,
 ): FlowLayout {
     val lines = ArrayList<FlowLine>()
@@ -435,7 +447,7 @@ private fun breakFlowLines(
             if (a.mediaOnRight) rightW = maxOf(rightW, a.widthPx) else leftW = maxOf(leftW, a.widthPx)
         }
         val avail = (contentWidth - leftW - rightW).coerceAtLeast(48)
-        return (padPx + leftW) to avail
+        return (padXPx + leftW) to avail
     }
 
     // Measure one visual line at [pos] with [avail] width, never past
@@ -555,6 +567,15 @@ fun wrapBesideLineCount(exclusionHeightPx: Int, lineHeightPx: Float): Int =
     if (exclusionHeightPx <= 0 || lineHeightPx <= 0f) 0 else ceil(exclusionHeightPx / lineHeightPx).toInt()
 
 /**
+ * Text width of a wrap flow inside a box [fullWidthPx] wide. The reader
+ * passes a 0 inset (its plain text spans the whole paper width), so a
+ * picture joining the flow leaves the text width — and the paper size
+ * it sits on, A3/A4/A5/原版输出 alike — exactly as it was without one.
+ */
+fun wrapFlowContentWidthPx(fullWidthPx: Int, horizontalPadPx: Float): Int =
+    (fullWidthPx - horizontalPadPx * 2).toInt().coerceAtLeast(1)
+
+/**
  * Read-only twin of [WrapTextField] for the reader: the same one-flow
  * line breaking (before / beside / below each float), drawn on canvas.
  * Search matches highlight in merged-text coordinates; a tap on a ☐ / ○
@@ -576,6 +597,9 @@ fun WrapFlowText(
     onToggleChoice: ((Int) -> Unit)? = null,
     mediaSlot: @Composable BoxScope.(Int, Float) -> Unit,
     modifier: Modifier = Modifier,
+    /** See [WrapTextField]: match the surrounding plain text inset (reader ParaText: 0). */
+    horizontalPadDp: Dp = 16.dp,
+    verticalPadDp: Dp = 16.dp,
 ) {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -583,14 +607,15 @@ fun WrapFlowText(
     val transformed = remember(text, firstLine, align, para, soft) {
         formattedTransformed(text, firstLine, 0, align, para, soft)
     }
-    val padPx = with(density) { 16.dp.toPx() }
+    val padXPx = with(density) { horizontalPadDp.toPx() }
+    val padYPx = with(density) { verticalPadDp.toPx() }
     val lineHeightPx = with(density) {
         val lh = textStyle.lineHeight
         if (lh.isSp) lh.toPx() else textStyle.fontSize.toPx() * 1.5f
     }.coerceAtLeast(1f)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val fullWidthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
-        val contentWidth = (fullWidthPx - padPx * 2).toInt().coerceAtLeast(1)
+        val contentWidth = wrapFlowContentWidthPx(fullWidthPx, padXPx)
         val mapping = transformed.offsetMapping
         val drawnExclusions = exclusions.map {
             WrapExclusion(
@@ -599,10 +624,10 @@ fun WrapFlowText(
             )
         }
         val flow = remember(transformed, textStyle, contentWidth, drawnExclusions, lineHeightPx) {
-            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, drawnExclusions, padPx, lineHeightPx)
+            breakFlowLines(measurer, transformed.text, textStyle, contentWidth, drawnExclusions, padXPx, lineHeightPx)
         }
         val lines = flow.lines
-        val totalHeightPx = flow.heightPx + padPx * 2
+        val totalHeightPx = flow.heightPx + padYPx * 2
         var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
         if (currentMatch in matches.indices && onCurrentMatchTop != null) {
             val at = mapping.originalToTransformed(matches[currentMatch].first.coerceIn(0, text.length))
@@ -610,7 +635,7 @@ fun WrapFlowText(
             val c = coords
             androidx.compose.runtime.LaunchedEffect(currentMatch, matches, line?.top, c != null) {
                 if (line != null && c != null && c.isAttached) {
-                    onCurrentMatchTop(c.localToRoot(Offset(0f, padPx + line.top)).y)
+                    onCurrentMatchTop(c.localToRoot(Offset(0f, padYPx + line.top)).y)
                 }
             }
         }
@@ -622,13 +647,13 @@ fun WrapFlowText(
             exclusions.indices
                 .filter { exclusions[it].kind == com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BEHIND }
                 .forEach { index ->
-                    mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+                    mediaSlot(index, padYPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
                 }
             Canvas(
                 Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })
                     .then(if (onToggleChoice == null) Modifier else Modifier.pointerInput(lines, text) {
                         detectTapGestures { pos ->
-                            val y = pos.y - padPx
+                            val y = pos.y - padYPx
                             val line = lines.minByOrNull { kotlin.math.abs((it.top + it.height / 2) - y) }
                                 ?: return@detectTapGestures
                             val layout = line.layout ?: return@detectTapGestures
@@ -653,7 +678,7 @@ fun WrapFlowText(
                     para.backgrounds[bodyLine]?.let { hex ->
                         drawRoundRect(
                             color = paragraphColorOf(hex, soft),
-                            topLeft = Offset(line.x - 6.dp.toPx(), padPx + line.top),
+                            topLeft = Offset(line.x - 6.dp.toPx(), padYPx + line.top),
                             size = Size(line.width + 12.dp.toPx(), line.height),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
                         )
@@ -667,14 +692,14 @@ fun WrapFlowText(
                                 val x2 = line.x + line.layout.getHorizontalPosition(e - line.start, true)
                                 drawRect(
                                     if (i == currentMatch) SearchCurrentColor else SearchMatchColor,
-                                    Offset(minOf(x1, x2), padPx + line.top),
+                                    Offset(minOf(x1, x2), padYPx + line.top),
                                     Size(kotlin.math.abs(x2 - x1), line.height),
                                 )
                             }
                         }
                     }
                     line.layout?.let { layout ->
-                        translate(left = line.x, top = padPx + line.top) {
+                        translate(left = line.x, top = padYPx + line.top) {
                             drawText(layout)
                             paintChoiceMarks(layout, textStyle.color)
                         }
@@ -684,7 +709,7 @@ fun WrapFlowText(
             exclusions.indices
                 .filter { exclusions[it].kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BEHIND }
                 .forEach { index ->
-                    mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+                    mediaSlot(index, padYPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
                 }
         }
     }

@@ -168,6 +168,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -239,7 +240,10 @@ fun PreviewScreen(
     noteId: Long,
     viewModel: CangxiaViewModel,
     onBack: () -> Unit,
-    onEdit: () -> Unit,
+    /** Opens the editor, carrying the reader's current scroll offset (px) so it lands on this passage. */
+    onEdit: (Int) -> Unit,
+    /** The editor's scroll offset (px) when saving opened this reader; null = the saved reading place. */
+    initialScrollPx: Int? = null,
     onDeleted: () -> Unit,
     /** True in the right-hand pane of 双栏阅读: the back arrow becomes a close button that empties the pane. */
     inPane: Boolean = false,
@@ -467,7 +471,18 @@ fun PreviewScreen(
     var rememberPosition by remember { mutableStateOf(readerPrefs.getBoolean("reader_remember_position", true)) }
     var showReaderSettings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var showNoteInfo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var readerPage by remember(noteId) { mutableStateOf(0) }
+    // Saving into a paged mode: seed the page from the editor's offset (page height estimated
+    // from the window; the anchor effect below corrects it once measured) so the first frame is
+    // already the passage being edited instead of page 0 flashing before the landing.
+    var readerPage by remember(noteId) {
+        mutableStateOf(
+            if (initialScrollPx != null && initialScrollPx > 0 && readingMode != ReaderFlipMode.SCROLL) {
+                val metrics = context.resources.displayMetrics
+                val estPageHeightPx = (metrics.heightPixels - 120f * metrics.density).toInt().coerceAtLeast(1)
+                initialScrollPx / estPageHeightPx
+            } else 0,
+        )
+    }
     var readerTotalHeightPx by remember(noteId) { mutableStateOf(0) }
     var readerPageHeightPx by remember(noteId) { mutableStateOf(0) }
     var readerPageWidthPx by remember(noteId) { mutableStateOf(0) }
@@ -477,7 +492,9 @@ fun PreviewScreen(
     var primarySliceTopY by remember(noteId) { mutableStateOf(0f) }
     // 2.4.8.9: px offset to carry into the next reading mode (set by onMode below); applied once
     // the new mode has measured, so switching modes lands on the same passage.
-    var readerAnchorOffset by remember(noteId) { mutableStateOf<Int?>(null) }
+    // Seeded with the editor's offset after a save: paged modes land on it via the anchor effect,
+    // the long reader restores from it, and the plain scroll column seeds from it below.
+    var readerAnchorOffset by remember(noteId) { mutableStateOf(initialScrollPx) }
     // 2.4.9.2: switches land page-top aligned (ReadingPaging.landPage) with no in-page shift, so the
     // slice grid stays exact for every flip after a switch and the last page always shows its tail.
     var readerTurnJob by remember { mutableStateOf<Job?>(null) }
@@ -551,18 +568,38 @@ fun PreviewScreen(
         }
     }
     LaunchedEffect(readerScroll.maxValue, readerPageHeightPx, readerTotalHeightPx, readingMode, rememberPosition) {
-        if (!readerPosRestored && rememberPosition && readingMode == ReaderFlipMode.SCROLL && readerScroll.maxValue > 0) {
-            val saved = readerPrefs.getInt(readerPosKey(), 0)
+        // After a save the editor's offset wins over the saved place (and applies even when
+        // 记住位置 is off — it is switch continuity, not a remembered place); it also becomes
+        // the saved place, so leaving and reopening does not jump back to the pre-edit spot.
+        val carried = initialScrollPx
+        if (!readerPosRestored && (rememberPosition || carried != null) && readingMode == ReaderFlipMode.SCROLL && readerScroll.maxValue > 0) {
+            val saved = carried ?: readerPrefs.getInt(readerPosKey(), 0)
             if (saved > 0) readerScroll.scrollTo(saved.coerceIn(0, readerScroll.maxValue))
+            if (carried != null && rememberPosition) readerPrefs.edit().putInt(readerPosKey(), carried).apply()
             readerPosRestored = true
         }
-        if (!readerPosRestored && rememberPosition && readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
+        if (!readerPosRestored && (rememberPosition || carried != null) && readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 && readerTotalHeightPx > 0) {
             // 2.4.9.2: seed the pending anchor instead of landing once here; the anchor effect below
             // owns the landing and recomputes it whenever the measured heights change, until the
             // reader turns a page.
-            readerAnchorOffset = readerPrefs.getInt(readerPosKey(), 0)
+            readerAnchorOffset = carried ?: readerPrefs.getInt(readerPosKey(), 0)
+            if (carried != null && rememberPosition) readerPrefs.edit().putInt(readerPosKey(), carried).apply()
             readerPosRestored = true
         }
+    }
+    // The scroll seed can be clamped by an early short layout (media still settling); once the
+    // column is tall enough to hold the carried offset, settle on it exactly. One-shot, and only
+    // for the plain scroll column — paged/long readers land via the anchor above.
+    LaunchedEffect(noteId, initialScrollPx) {
+        val target = initialScrollPx ?: return@LaunchedEffect
+        if (target <= 0 || readingMode != ReaderFlipMode.SCROLL) return@LaunchedEffect
+        val reached = kotlinx.coroutines.withTimeoutOrNull(1_500) {
+            // maxValue starts at Int.MAX_VALUE before the first layout; that sentinel must not
+            // count as "tall enough" or the settle fires before the column exists.
+            androidx.compose.runtime.snapshotFlow { readerScroll.maxValue }.first { it >= target && it != Int.MAX_VALUE }
+            true
+        }
+        if (reached == true && readerScroll.value != target) readerScroll.scrollTo(target)
     }
     // 2.4.8.9: carry the reading place across a mode switch (anchor set in onMode). The one-shot
     // restore above only runs on first open, so switching SCROLL/paged used to land at page 0 /
@@ -608,6 +645,19 @@ fun PreviewScreen(
         val (loadedNote, loadedAttachments) = viewModel.loadNoteWithAttachments(noteId)
         note = loadedNote
         attachments = loadedAttachments
+    }
+    // A just-saved letter may not be in the seed yet (new letter: no row in the loaded list;
+    // edited letter: the pre-edit copy), so the first frame would show the "…" placeholder or
+    // the old text and then pop to the saved one. The live streams carry the saved row as soon
+    // as the write lands — adopt it whenever it is newer than what is showing.
+    val liveSeedNotes by viewModel.notes.collectAsState()
+    val liveSeedAttachments by viewModel.allAttachments.collectAsState()
+    LaunchedEffect(liveSeedNotes, liveSeedAttachments) {
+        val fresh = seedNoteFor(noteId, liveSeedNotes) ?: return@LaunchedEffect
+        if (note == null || fresh.updatedAt > (note?.updatedAt ?: 0L)) {
+            note = fresh
+            attachments = seedAttachmentsFor(noteId, liveSeedAttachments)
+        }
     }
 
     val current = note
@@ -799,6 +849,14 @@ fun PreviewScreen(
         if (isLongPlainReader) com.zilo1002.cangxia.data.LongReaderItems.build(searchSegments, segmentMatches) else emptyList()
     }
     val scrollScope = rememberCoroutineScope()
+    /** Where the reader is now, in content px, for handing to the editor so it opens on this passage. */
+    fun currentReaderOffsetPx(): Int = when {
+        readingMode == ReaderFlipMode.SCROLL && !isLongPlainReader -> readerScroll.value
+        readingMode != ReaderFlipMode.SCROLL && readerPageHeightPx > 0 -> readerPage * readerPageHeightPx
+        // Long scroll reader: its place is kept in prefs on every scroll stop (the lazy list's
+        // pixel offset is only known inside longReaderContent).
+        else -> readerPrefs.getInt(readerPosKey(), 0)
+    }
     BackHandler(enabled = searchOpen) { searchOpen = false; searchQuery = ""; searchIndex = 0 }
     // 2.2.9 笔记密码: a locked letter opens only with its own pattern. 2.3.0: it stays open only while a screen of this
     // letter is showing; leaving it locks it again.
@@ -1240,6 +1298,12 @@ fun PreviewScreen(
                                                     viewModel.toggleChoice(id, at, snapshot)?.let { saved -> note = saved }
                                                 }
                                             },
+                                            // Reader plain text (ParaText) spans the full paper
+                                            // width, no inset: the wrap flow must too, or
+                                            // inserting a picture narrows the text column and
+                                            // the paper (A3/A4/A5/原版输出 alike) looks resized.
+                                            horizontalPadDp = 0.dp,
+                                            verticalPadDp = 0.dp,
                                             mediaSlot = { index, topPx ->
                                                 val media = runMedias[index]
                                                 val att = media.attachment
@@ -2005,7 +2069,7 @@ fun PreviewScreen(
                 }) {
                     OutlinedThemeIcon(Icons.Default.History, contentDescription = tr(R.string.history_cd), tint = chromeColor, background = chromeBackground)
                 }
-                IconButton(onClick = { if (note != null) onEdit() }) {
+                IconButton(onClick = { if (note != null) onEdit(currentReaderOffsetPx()) }) {
                     OutlinedThemeIcon(Icons.Default.Edit, contentDescription = tr(R.string.edit), tint = if (hasPhoto) chromeColor else CangxiaAccentDark, background = chromeBackground)
                 }
                 }
@@ -2019,7 +2083,7 @@ fun PreviewScreen(
                     ) {
                         if (readerSceneChrome) {
                             // 2.5.5.8 场景主题顶栏按设计稿精简：编辑 / 护眼 / 历史版本收进这里，入口不丢。
-                            DropdownMenuItem(text = { ThemeText(tr(R.string.edit), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; if (note != null) onEdit() })
+                            DropdownMenuItem(text = { ThemeText(tr(R.string.edit), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = { menuExpanded = false; if (note != null) onEdit(currentReaderOffsetPx()) })
                             DropdownMenuItem(text = { ThemeText(stringResource(R.string.eye_protection), backgroundForOutline = com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor(com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current)) }, onClick = {
                                 menuExpanded = false
                                 viewModel.toggleEyeProtection()
@@ -2299,7 +2363,9 @@ fun PreviewScreen(
             // carried passage (the saved place on first open); publishes itself as readerScroll.
             val scrollState = remember(scrollSession) {
                 ScrollState(
-                    if (scrollSession == 0 && rememberPosition) readerPrefs.getInt(readerPosKey(), 0).coerceAtLeast(0)
+                    // First entry after a save seeds from the editor's offset, ahead of the saved place.
+                    if (scrollSession == 0 && initialScrollPx != null) initialScrollPx.coerceAtLeast(0)
+                    else if (scrollSession == 0 && rememberPosition) readerPrefs.getInt(readerPosKey(), 0).coerceAtLeast(0)
                     else scrollSessionInitial.coerceAtLeast(0)
                 )
             }

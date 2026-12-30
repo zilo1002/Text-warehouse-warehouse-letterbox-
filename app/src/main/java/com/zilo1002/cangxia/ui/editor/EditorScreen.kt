@@ -8,6 +8,7 @@ import com.zilo1002.cangxia.ui.editor.features.EditorDividerBlock
 import com.zilo1002.cangxia.ui.editor.features.ParaTextField
 import com.zilo1002.cangxia.ui.editor.features.WrapTextField
 import com.zilo1002.cangxia.ui.editor.features.WrapExclusion
+import com.zilo1002.cangxia.ui.editor.features.DEFAULT_PAPER_SIZE
 import androidx.compose.foundation.layout.offset
 import com.zilo1002.cangxia.ui.editor.features.formattedTransformation
 import com.zilo1002.cangxia.data.PastedAlignment
@@ -135,6 +136,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.heightIn
@@ -204,7 +206,10 @@ private fun sameEditorContent(a: EditorSnapshot, b: EditorSnapshot): Boolean =
 fun EditorScreen(
     noteId: Long?,
     viewModel: CangxiaViewModel,
-    onSaved: (Long) -> Unit,
+    /** Saved letter id + the editor's scroll offset (px), so the reader opens where writing left off. */
+    onSaved: (Long, Int) -> Unit,
+    /** The reader's scroll offset (px) when editing was opened from it; null = start at the top. */
+    initialScrollPx: Int? = null,
     onBack: () -> Unit,
     /** 1.9.1: the letter was emptied and deleted for good on leaving. */
     onDeleted: () -> Unit = onBack,
@@ -276,6 +281,26 @@ fun EditorScreen(
     var saving by remember { mutableStateOf(false) }
     // 2.5.2.8 上班猫奶油粉: 保存喷发只在保存瞬间播一次（爱心/星星/爪印），播完自动关。
     var deskSaveBurst by remember { mutableStateOf(false) }
+    // The letter column's scroll, seeded with the reader's offset when editing was opened from
+    // the reader so the switch lands on the same passage instead of jumping back to the top.
+    // Declared here (not beside the column) so save() can hand the offset back to the reader.
+    val editorScroll = rememberScrollState(initialScrollPx?.coerceAtLeast(0) ?: 0)
+    // The seed alone is not enough: the body loads async, and the first (near-empty) layout
+    // clamps the scroll value to that short content's range. Once loaded, wait until the column
+    // is tall enough to hold the carried offset, then settle on it; a letter shorter than the
+    // offset simply lands at its end. One-shot per editor entry.
+    LaunchedEffect(loaded, initialScrollPx) {
+        val target = initialScrollPx ?: return@LaunchedEffect
+        if (!loaded || target <= 0) return@LaunchedEffect
+        val reached = kotlinx.coroutines.withTimeoutOrNull(1_500) {
+            // maxValue starts at Int.MAX_VALUE before the first layout; that sentinel must not
+            // count as "tall enough" or the settle fires before the loaded column exists.
+            snapshotFlow { editorScroll.maxValue }.first { it >= target && it != Int.MAX_VALUE }
+            true
+        }
+        if (reached == true) editorScroll.scrollTo(target)
+        else if (editorScroll.maxValue > 0) editorScroll.scrollTo(minOf(target, editorScroll.maxValue))
+    }
 
     var mood by remember { mutableStateOf("") }
     // 2.5.1.1 照片定位/天气: the note's one place (first filled wins) and its cached weather word.
@@ -300,8 +325,8 @@ fun EditorScreen(
     // 2.2.0 模板市集: the template this letter is laid out with ("" = plain letter).
     var templateId by remember { mutableStateOf("") }
     var fold by remember { mutableStateOf("none") }
-    // 2.5.2.8: new letters default to A3; a letter being edited keeps its own size (loaded below).
-    var foldPaperSize by remember { mutableStateOf("a3") }
+    // New letters default to 原版输出; a letter being edited keeps its own size (loaded below).
+    var foldPaperSize by remember { mutableStateOf(DEFAULT_PAPER_SIZE) }
     val attachments = remember { mutableStateListOf<EditorAttachment>() }
     // 1.6.7: which inserted picture / video shows the floating toolbar, and where each one is on screen.
     var selectedMedia by remember { mutableStateOf<String?>(null) }
@@ -888,7 +913,7 @@ fun EditorScreen(
                     deskSaveBurst = true
                     kotlinx.coroutines.delay(650)
                 }
-                onSaved(id)
+                onSaved(id, editorScroll.value)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 saving = false
                 throw e
@@ -1396,7 +1421,6 @@ fun EditorScreen(
         )
         return
     }
-    val editorScroll = rememberScrollState()
     val editorView = androidx.compose.ui.platform.LocalView.current
     CompositionLocalProvider(
         LocalEditorScroll provides EditorScrollRef(editorScroll) { layoutRefs[2]?.takeIf { it.isAttached } },
@@ -1976,8 +2000,11 @@ fun EditorScreen(
                                 exclusions = medias.mapIndexed { i, media -> val item = media.item; val frac = media.fraction; val gapDp = media.gapDp; val onRight = media.onRight
                                     WrapExclusion(
                                         insertionOffset = insertions[i],
+                                        // Media slot is at the paper edge, flow text starts 16dp in:
+                                        // subtract that inset or beside-text is 16dp narrower than
+                                        // the same text in the plain field (paper must not shrink).
                                         widthPx = if (media.kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE) 0
-                                            else if (rowW > 0) (rowW * frac).toInt() + with(wrapDensity) { gapDp.dp.toPx() }.toInt() else 0,
+                                            else if (rowW > 0) ((rowW * frac).toInt() + with(wrapDensity) { (gapDp - 16).dp.toPx() }.toInt()).coerceAtLeast(0) else 0,
                                         heightPx = wrapMediaHeights[item.anchorId ?: "seg${media.segmentIndex}"] ?: 0,
                                         mediaOnRight = onRight,
                                         kind = media.kind,
@@ -1994,6 +2021,10 @@ fun EditorScreen(
                                         bodyState = bodyState.copy(text = ticked)
                                     }
                                 },
+                                // Same inset as ParaTextField, so inserting media never
+                                // changes the text width / paper scale (any paper size).
+                                horizontalPadDp = 16.dp,
+                                verticalPadDp = if (rulingSpec == null) 16.dp else 0.dp,
                             )
                         }
                         @Composable

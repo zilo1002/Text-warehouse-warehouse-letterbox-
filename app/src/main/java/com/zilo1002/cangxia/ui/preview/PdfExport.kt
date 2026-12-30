@@ -76,7 +76,8 @@ enum class PdfPaper(val label: Int, val widthPt: Int, val heightPt: Int) {
             "a5" -> A5
             "letter" -> LETTER
             "legal" -> LEGAL
-            // 2.2.7: 原版输出 is no longer offered for PDF; letters on that size export on the default paper.
+            // 2.2.7: 原版输出 (now the default paper for new letters) is not offered for PDF;
+            // letters on that size export on the default A4 unless another paper is picked.
             else -> A4
         }
 

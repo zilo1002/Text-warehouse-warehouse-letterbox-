@@ -136,7 +136,7 @@ object FormatRestore {
                     envelopeStyle = "plain",
                     // 2.5.4: imported files take the same default paper as new letters / diaries (A3).
                     // Only this new-note default changes; saved notes and old backups keep their paper.
-                    foldPaperSize = "a3",
+                    foldPaperSize = "original", // imported letters default to 原版输出, like new letters
                     createdAt = createdAt,
                     updatedAt = now,
                     tags = r.tags,

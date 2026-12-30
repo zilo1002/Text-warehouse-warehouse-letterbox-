@@ -21,7 +21,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * 2.5.5.1: "恢复备份/导入文件" accepts a multi-file selection. Single files each import as
- * their own note (default A3, same as one-by-one), one bad file never stops the rest, every
+ * their own note (default 原版输出, same as one-by-one), one bad file never stops the rest, every
  * failure keeps its file name + categorized reason, and backup zips keep their separate
  * single-backup manifest path instead of being imported as notes or silently dropped.
  */
@@ -99,7 +99,7 @@ class MultiFileImportTest {
     }
 
     @Test
-    fun restoreSinglesBatchImportsEveryGoodFileAsItsOwnA3Note() = runBlocking {
+    fun restoreSinglesBatchImportsEveryGoodFileAsItsOwnOriginalNote() = runBlocking {
         val plan = FormatRestore.planBatch(context, listOf(
             fileUri(txtBytes(), "one.txt"),
             fileUri(mdBytes(), "two.md"),
@@ -113,7 +113,7 @@ class MultiFileImportTest {
         assertTrue(outcome.failures.isEmpty())
         val notes = db.noteDao().getAllOnce()
         assertEquals(4, notes.size)
-        assertTrue("every batch-imported note defaults to A3", notes.all { it.foldPaperSize == "a3" })
+        assertTrue("every batch-imported note defaults to 原版输出", notes.all { it.foldPaperSize == "original" })
         assertEquals(setOf("one", "标题二", "three", "章节四"), notes.map { it.title }.toSet())
     }
 
@@ -136,7 +136,7 @@ class MultiFileImportTest {
         assertTrue(outcome.failures.all { it.message.isNotBlank() && it.source != null })
         val notes = db.noteDao().getAllOnce()
         assertEquals(2, notes.size)
-        assertTrue(notes.all { it.foldPaperSize == "a3" })
+        assertTrue(notes.all { it.foldPaperSize == "original" })
     }
 
     @Test

@@ -294,7 +294,7 @@ class CangxiaViewModel(application: Application) : AndroidViewModel(application)
         fontColorHex: String,
         textAlign: String,
         fold: String,
-        foldPaperSize: String = "a3", // 2.5.2.8: A3 is the default for new letters
+        foldPaperSize: String = com.zilo1002.cangxia.ui.editor.features.DEFAULT_PAPER_SIZE, // 原版输出 is the default for new letters
         envelopeColorHex: String,
         envelopeBackgroundPath: String,
         envelopeCropX: Float,

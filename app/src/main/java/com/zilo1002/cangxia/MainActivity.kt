@@ -269,10 +269,16 @@ class MainActivity : ComponentActivity() {
                 NavHost(
                     navController = navController,
                     startDestination = "home",
-                    enterTransition = { com.zilo1002.cangxia.ui.theme.navEnter },
-                    exitTransition = { com.zilo1002.cangxia.ui.theme.navExit },
-                    popEnterTransition = { com.zilo1002.cangxia.ui.theme.navEnter },
-                    popExitTransition = { com.zilo1002.cangxia.ui.theme.navExit },
+                    // No cross-fade anywhere: every screen here is opaque and full-size, so fading
+                    // one over another draws both top bars and both texts at once for the fade's
+                    // whole length (the 保存会跳一下 ghost frame), and a half-fade (one side None,
+                    // the other fading) flashes the window background instead. Routes that used
+                    // to fade (home <-> editor, editor <-> market, market <-> template, legal)
+                    // were exactly those mismatched pairs, so the default is instant for all.
+                    enterTransition = { androidx.compose.animation.EnterTransition.None },
+                    exitTransition = { androidx.compose.animation.ExitTransition.None },
+                    popEnterTransition = { androidx.compose.animation.EnterTransition.None },
+                    popExitTransition = { androidx.compose.animation.ExitTransition.None },
                 ) {
                     composable(
                         "home",
@@ -385,7 +391,7 @@ class MainActivity : ComponentActivity() {
                                             noteId = open,
                                             viewModel = viewModel,
                                             onBack = { readingNoteId = null },
-                                            onEdit = { navController.navigate("editor?noteId=$open&returnView=home") },
+                                            onEdit = { scrollPx -> navController.navigate("editor?noteId=$open&returnView=home&scroll=$scrollPx") },
                                             onDeleted = { readingNoteId = null },
                                             inPane = true,
                                             showFold = readingFromStack,
@@ -498,7 +504,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     composable(
-                        route = "editor?noteId={noteId}&returnView={returnView}&template={template}",
+                        route = "editor?noteId={noteId}&returnView={returnView}&template={template}&scroll={scroll}",
                         // Reading -> editing is instant like opening a letter: the default
                         // 120ms fade-in played over the window background (still painted
                         // the splash canvas colour), flashing a rust-red background frame.
@@ -519,6 +525,12 @@ class MainActivity : ComponentActivity() {
                                 type = NavType.StringType
                                 defaultValue = "home"
                             },
+                            // Reading -> editing carries the reader's scroll offset (px) so the
+                            // editor opens on the passage being read, not back at the top.
+                            navArgument("scroll") {
+                                type = NavType.IntType
+                                defaultValue = -1
+                            },
                         ),
                     ) { backStackEntry ->
                         val noteId = backStackEntry.arguments?.getLong("noteId") ?: -1L
@@ -527,17 +539,23 @@ class MainActivity : ComponentActivity() {
                         EditorScreen(
                             noteId = noteId.takeIf { it > 0 },
                             template = backStackEntry.arguments?.getString("template").orEmpty(),
+                            initialScrollPx = backStackEntry.arguments?.getInt("scroll")?.takeIf { it >= 0 },
                             viewModel = viewModel,
-                            onSaved = { id ->
+                            onSaved = { id, scrollPx ->
                                 // 1.9.1: saving opens the letter in the reader. Back from there returns to where the
                                 // editor was opened from (home / calendar keep their selection and scroll).
                                 val previous = navController.previousBackStackEntry
                                 val fromReader = previous?.destination?.route?.startsWith("preview/") == true && previous.arguments?.getLong("noteId") == id
                                 val originView = if (fromReader) previous?.arguments?.getString("originView") ?: returnView else returnView
-                                // The editor (and the reader it was opened from) make way for a fresh reader.
-                                if (fromReader) navController.popBackStack()
-                                navController.navigate("preview/$id?originView=$originView") {
-                                    popUpTo(navController.currentBackStackEntry?.destination?.id ?: backStackEntry.destination.id) { inclusive = true }
+                                // One navigation only: the editor (and the reader it was opened from) make way
+                                // for a fresh reader in the same step. Popping the editor first revealed the old
+                                // reader for a frame before the fresh one replaced it — the save jump. The fresh
+                                // reader also opens at the editor's scroll offset, not the stale saved place.
+                                navController.navigate("preview/$id?originView=$originView&scroll=$scrollPx") {
+                                    popUpTo(
+                                        if (fromReader) previous?.destination?.id ?: backStackEntry.destination.id
+                                        else backStackEntry.destination.id,
+                                    ) { inclusive = true }
                                 }
                             },
                             onBack = { navController.popBackStack() },
@@ -552,10 +570,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(
-                        route = "preview/{noteId}?originView={originView}",
+                        route = "preview/{noteId}?originView={originView}&scroll={scroll}",
                         arguments = listOf(
                             navArgument("noteId") { type = NavType.LongType },
                             navArgument("originView") { type = NavType.StringType; defaultValue = "home" },
+                            // Saving carries the editor's scroll offset (px); -1 = open at the saved place.
+                            navArgument("scroll") { type = NavType.IntType; defaultValue = -1 },
                         ),
                         // 2.4.9.6: opening a letter is instant too — the 120ms cross-fade showed the
                         // leaving screen over the reader's first frame and read as a flash.
@@ -568,11 +588,12 @@ class MainActivity : ComponentActivity() {
                         val originView = backStackEntry.arguments?.getString("originView") ?: "home"
                         PreviewScreen(
                             noteId = noteId,
+                            initialScrollPx = backStackEntry.arguments?.getInt("scroll")?.takeIf { it >= 0 },
                             viewModel = viewModel,
                             onBack = { navController.popBackStack() },
-                            onEdit = {
+                            onEdit = { scrollPx ->
                                 navController.navigate(
-                                    "editor?noteId=$noteId&returnView=$originView",
+                                    "editor?noteId=$noteId&returnView=$originView&scroll=$scrollPx",
                                 )
                             },
                             onDeleted = { navController.popBackStack("home", inclusive = false) },
@@ -695,7 +716,7 @@ class AppLockSession : ViewModel() {
 
 /** 2.2.0 换模板: where the market hands the chosen template back to the editor. */
 private const val PICKED_TEMPLATE = "picked_template"
-private const val EDITOR_ROUTE = "editor?noteId={noteId}&returnView={returnView}&template={template}"
+private const val EDITOR_ROUTE = "editor?noteId={noteId}&returnView={returnView}&template={template}&scroll={scroll}"
 
 /** Back to the editor that opened the market (picking), carrying the chosen template id. */
 private fun returnPickedTemplate(navController: androidx.navigation.NavHostController, id: String) {
@@ -707,4 +728,4 @@ private fun returnPickedTemplate(navController: androidx.navigation.NavHostContr
 /** 1.8.8: the 关于 page route ("about?update={update}"). */
 /** Screens opened from the drawer that appear at once, with no cross-fade over home (关于, 使用手册). */
 internal fun String?.isInstantRoute(): Boolean =
-    this?.startsWith("about") == true || this == "manual" || this == "trash" || this == "calendar" || this?.startsWith("preview/") == true
+    this?.startsWith("about") == true || this == "manual" || this == "trash" || this == "calendar" || this?.startsWith("preview/") == true || this?.startsWith("editor?") == true

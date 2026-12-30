@@ -71,7 +71,7 @@ data class FoldPaperSizeOption(val key: String, private val fixedLabel: String, 
     }
 }
 
-/** Standard portrait sheet sizes; 2.5.2.8: new letters default to A3, existing notes keep their own size. */
+/** Standard portrait sheet sizes; new letters default to 原版输出 ([DEFAULT_PAPER_SIZE]), existing notes keep their own size. */
 val FoldPaperSizes = listOf(
     FoldPaperSizeOption("a3", "A3", "297 × 420 mm"),
     FoldPaperSizeOption("a4", "A4", "210 × 297 mm"),
@@ -86,6 +86,9 @@ val FoldPaperSizes = listOf(
 
 /** 2.2.6: the 原版输出 paper size key (kept in Note.foldPaperSize like the others; older versions read it as A4). */
 const val ORIGINAL_PAPER_SIZE = "original"
+
+/** Default paper for a new letter: 原版输出. Existing notes keep their own foldPaperSize. */
+const val DEFAULT_PAPER_SIZE = ORIGINAL_PAPER_SIZE
 
 /** 2.2.6: height ÷ width of each paper size (the picker draws the page at these proportions). */
 fun paperSizeRatio(size: String): Float = when (size) {

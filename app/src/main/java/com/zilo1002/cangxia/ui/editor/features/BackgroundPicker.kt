@@ -221,7 +221,7 @@ fun paperMinimalPaperColors(key: String, palette: CangxiaPaletteOption, panel: B
 @Composable
 fun BackgroundPickerSheet(
     selectedKey: String,
-    selectedPaperSize: String = "a3", // 2.5.2.8: A3 is the default for new letters
+    selectedPaperSize: String = DEFAULT_PAPER_SIZE, // 原版输出 is the default for new letters
     onSelected: (key: String) -> Unit,
     onPaperSizeSelected: (String) -> Unit = {},
     onDismiss: () -> Unit,

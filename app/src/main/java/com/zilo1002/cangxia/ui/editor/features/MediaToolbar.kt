@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +54,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -137,10 +139,12 @@ fun EditableMedia(
                 MagnifierBadge(Modifier.align(Alignment.TopEnd)) { showFull = true }
                 if (selected) {
                     MediaToolbarPopup(
-                        // Wrap mode: toolbar sits BELOW the picture, inside the
-                        // picture column width — never over the picture, never
-                        // over the beside text (Jin 2026-12-30).
-                        maxWidthPx = if (fillWidth) mediaSize.width else 0,
+                        // Toolbar sits BELOW the picture and its width follows the
+                        // picture's rendered width in every mode (Jin 2026-12-30:
+                        // 图片下方悬浮工具栏不随着图片的大小而改变) — in wrap modes
+                        // that also keeps it inside the picture column, never over
+                        // the picture or the beside text.
+                        imageWidthPx = mediaSize.width,
                         layout = layout,
                         onFit = { onLayoutChange(MediaTools.fit(layout)); onRotationChange(0f) },
                         onZoomIn = { onLayoutChange(MediaTools.zoomIn(layout)) },
@@ -252,19 +256,33 @@ private fun MagnifierBadge(modifier: Modifier, onClick: () -> Unit) {
 }
 
 /**
- * Toolbar BELOW the picture (Jin 2026-12-30: 不压在图片上), inside the picture
- * column when [maxWidthPx] constrains it, so it covers neither the picture
- * nor the beside text. Only when there is no room below does it go above the
- * picture — still never on it.
+ * Toolbar container width for a picture rendered [imageWidthPx] wide: exactly
+ * the picture's width (wider picture = wider bar, narrower = narrower, icons
+ * scroll horizontally inside it), clamped only so the bar keeps [marginPx]
+ * clear of both screen edges. No minimum floor: a floor would spill over the
+ * beside text in wrap modes, and the smallest picture (25% column) still
+ * leaves a scrollable bar. 0 = not measured yet.
  */
-internal class BelowAnchor(private val gapPx: Int) : PopupPositionProvider {
+internal fun mediaToolbarWidthPx(imageWidthPx: Int, windowWidthPx: Int, marginPx: Int): Int =
+    imageWidthPx.coerceIn(0, (windowWidthPx - 2 * marginPx).coerceAtLeast(0))
+
+/**
+ * Toolbar BELOW the picture (Jin 2026-12-30: 不压在图片上), as wide as the
+ * picture itself, so it covers neither the picture nor the beside text.
+ * Only when there is no room below does it go above the picture — still
+ * never on it. [marginPx] keeps it clear of the screen edges when a
+ * full-bleed picture is wider than the screen minus margins.
+ */
+internal class BelowAnchor(private val gapPx: Int, private val marginPx: Int = 0) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
         val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
-        // Left-align with the picture column when constrained to its width,
-        // centre on the picture otherwise.
+        val loX = marginPx.coerceAtMost(maxX)
+        val hiX = (windowSize.width - marginPx - popupContentSize.width).coerceIn(loX, maxX)
+        // Same width as the picture: edges line up with it. Narrower only
+        // when screen-clamped: centre on the picture, inside the margins.
         val x = if (popupContentSize.width <= anchorBounds.width) {
-            (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(0, maxX)
-        } else anchorBounds.left.coerceIn(0, maxX)
+            (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2).coerceIn(loX, hiX)
+        } else anchorBounds.left.coerceIn(loX, hiX)
         val below = anchorBounds.bottom + gapPx
         val above = anchorBounds.top - gapPx - popupContentSize.height
         val y = when {
@@ -278,8 +296,8 @@ internal class BelowAnchor(private val gapPx: Int) : PopupPositionProvider {
 
 @Composable
 private fun MediaToolbarPopup(
-    /** Wrap mode: cap toolbar width to the picture column (px); 0 = unconstrained. */
-    maxWidthPx: Int = 0,
+    /** The picture's rendered width (px); the toolbar takes exactly this width. 0 = not measured yet. */
+    imageWidthPx: Int = 0,
     layout: MediaLayout,
     onFit: () -> Unit,
     onZoomIn: () -> Unit,
@@ -291,13 +309,24 @@ private fun MediaToolbarPopup(
     onMore: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
-    val provider = remember(gap) { BelowAnchor(gap) }
-    val maxWidth = with(LocalDensity.current) { if (maxWidthPx > 0) maxWidthPx.toDp() else 0.dp }
+    val density = LocalDensity.current
+    val gap = with(density) { 6.dp.roundToPx() }
+    val margin = with(density) { 8.dp.roundToPx() }
+    val provider = remember(gap, margin) { BelowAnchor(gap, margin) }
+    // Exact width, not a cap: widthIn(max=…) left the bar at its intrinsic
+    // ~8-icon width whenever the picture was wider than that, and the
+    // non-wrap modes passed no width at all, so the bar never followed the
+    // picture size. Clamped to the window (screenWidthDp tracks the app
+    // window, incl. split screen) minus margins for full-bleed pictures.
+    val windowWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
+    val toolbarWidthPx = mediaToolbarWidthPx(imageWidthPx, windowWidthPx, margin)
+    val toolbarWidth = with(density) { toolbarWidthPx.toDp() }
     // Not focusable: the keyboard and the text field under it keep working; outside taps are handled by the editor.
     Popup(popupPositionProvider = provider, onDismissRequest = onClose, properties = PopupProperties(focusable = false)) {
         MediaToolbar(layout, onFit, onZoomIn, onZoomOut, onRotate, onDelete, onLeft, onRight, onMore, onClose,
-            modifier = if (maxWidthPx > 0) Modifier.widthIn(max = maxWidth) else Modifier)
+            // Unmeasured (0) keeps the intrinsic width for that one frame;
+            // selection happens after layout, so the real width is in by then.
+            modifier = if (toolbarWidthPx > 0) Modifier.width(toolbarWidth) else Modifier)
     }
 }
 
@@ -318,6 +347,10 @@ fun MediaToolbar(
     Box(modifier.padding(horizontal = 8.dp)) {
         Row(
             Modifier
+                // Stretch to the container (= picture width) like the table
+                // bar's fillMaxWidth; without it the row stays at its
+                // intrinsic icon width. Icons scroll inside when narrower.
+                .fillMaxWidth()
                 .padding(top = 10.dp, end = 10.dp)
                 .shadow(6.dp, RoundedCornerShape(10.dp))
                 .background(MediaToolbarColor, RoundedCornerShape(10.dp))
