@@ -118,6 +118,10 @@ data class UserThemeConfig(
     val selectionLockColor: Int? = null,
     val selectionMoveColor: Int? = null,
     val selectionDeleteColor: Int? = null,
+    /** 选中操作背景材质: ""/"solid" = 实色 (old look), "glass" = 毛玻璃, "transparent" = 透明. */
+    val selectionBgMaterial: String = "",
+    /** 透明背景的不透明度 0..1; null = default .35. Only used when material is transparent. */
+    val selectionBgOpacity: Float? = null,
     /** 2.6.0: 阅读模式右上角菜单 stored word (see [ReaderMenuStyle]); "" = 上下滑动. */
     val readerMenuStyle: String = "",
 ) {
@@ -151,6 +155,8 @@ data class UserThemeConfig(
         .apply { if (selectionLockColor != null) put("selectionLockColor", selectionLockColor) }
         .apply { if (selectionMoveColor != null) put("selectionMoveColor", selectionMoveColor) }
         .apply { if (selectionDeleteColor != null) put("selectionDeleteColor", selectionDeleteColor) }
+        .apply { if (selectionBgMaterial.isNotEmpty() && selectionBgMaterial != "solid") put("selectionBgMaterial", selectionBgMaterial) }
+        .apply { if (selectionBgOpacity != null) put("selectionBgOpacity", selectionBgOpacity.toDouble()) }
         .apply { if (readerMenuStyle.isNotEmpty()) put("readerMenuStyle", readerMenuStyle) }.toString()
 
     companion object {
@@ -197,6 +203,8 @@ data class UserThemeConfig(
                 selectionLockColor = if (!o.has("selectionLockColor") || o.isNull("selectionLockColor")) null else o.optInt("selectionLockColor"),
                 selectionMoveColor = if (!o.has("selectionMoveColor") || o.isNull("selectionMoveColor")) null else o.optInt("selectionMoveColor"),
                 selectionDeleteColor = if (!o.has("selectionDeleteColor") || o.isNull("selectionDeleteColor")) null else o.optInt("selectionDeleteColor"),
+                selectionBgMaterial = o.optString("selectionBgMaterial", "").takeIf { it in CARD_MATERIALS }.orEmpty(),
+                selectionBgOpacity = if (!o.has("selectionBgOpacity") || o.isNull("selectionBgOpacity")) null else o.optDouble("selectionBgOpacity", .35).toFloat().coerceIn(0f, 1f),
                 readerMenuStyle = ReaderMenuStyle.fromStored(o.optString("readerMenuStyle", "")).stored,
             )
         }.getOrNull()

@@ -1651,6 +1651,8 @@
     <string name="user_theme_selection_side_corner">Side corner</string>
     <string name="user_theme_selection_bottom_right">Bottom right</string>
     <string name="user_theme_selection_bg_color">Background colour</string>
+    <string name="user_theme_selection_bg_material">Background material</string>
+    <string name="user_theme_selection_bg_opacity">Background opacity: %1$d%%</string>
     <string name="user_theme_selection_tag_color">Tags button colour</string>
     <string name="user_theme_selection_lock_color">Lock button colour</string>
     <string name="user_theme_selection_move_color">Move button colour</string>

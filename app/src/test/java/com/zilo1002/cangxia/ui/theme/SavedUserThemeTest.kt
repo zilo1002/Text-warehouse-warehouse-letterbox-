@@ -49,6 +49,8 @@ class SavedUserThemeTest {
         selectionLockColor = 0xFF334455.toInt(),
         selectionMoveColor = 0xFF445566.toInt(),
         selectionDeleteColor = 0xFF556677.toInt(),
+        selectionBgMaterial = "transparent",
+        selectionBgOpacity = .42f,
         readerMenuStyle = "full",
     )
 
@@ -183,6 +185,9 @@ class SavedUserThemeTest {
         assertEquals(ReaderMenuStyle.SCROLL, old.readerMenuStyleEnum)
         assertNull(old.toolbarFloatX)
         assertNull(old.selectionBgColor)
+        assertEquals("", old.selectionBgMaterial)
+        assertNull(old.selectionBgOpacity)
+        assertTrue(!UserThemeConfig().encode().contains("selectionBgMaterial"))
         // Defaults are not written, so re-saving an old theme keeps its archive clean.
         assertTrue(!UserThemeConfig().encode().contains("toolbarStyle"))
         assertTrue(!UserThemeConfig().encode().contains("readerMenuStyle"))

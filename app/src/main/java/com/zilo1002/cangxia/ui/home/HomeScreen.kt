@@ -839,8 +839,8 @@ fun HomeScreen(
         SettingsDialog(
             section = settingsSection,
             onPaletteChange = onPaletteChange,
-            onCustomTheme = { userThemeSavedId = null; userThemeOpen = true },
-            onCustomThemeForSaved = { id -> userThemeSavedId = id; userThemeOpen = true },
+            onCustomTheme = { settingsOpen = false; userThemeSavedId = null; userThemeOpen = true },
+            onCustomThemeForSaved = { id -> settingsOpen = false; userThemeSavedId = id; userThemeOpen = true },
             onApplySavedTheme = { id -> if (com.zilo1002.cangxia.ui.theme.UserTheme.applySavedTheme(context, id)) onPaletteChange(com.zilo1002.cangxia.ui.theme.UserTheme.KEY) },
             eyeAutoEnabled = eyeAutoEnabled,
             onEyeAutoEnabledChange = viewModel::setEyeAutoEnabled,

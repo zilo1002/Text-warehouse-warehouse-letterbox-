@@ -1644,6 +1644,8 @@
     <string name="user_theme_selection_side_corner">サイド位置</string>
     <string name="user_theme_selection_bottom_right">右下</string>
     <string name="user_theme_selection_bg_color">背景色</string>
+    <string name="user_theme_selection_bg_material">背景の素材</string>
+    <string name="user_theme_selection_bg_opacity">背景の不透明度：%1$d%%</string>
     <string name="user_theme_selection_tag_color">タグボタン色</string>
     <string name="user_theme_selection_lock_color">ロックボタン色</string>
     <string name="user_theme_selection_move_color">移動ボタン色</string>

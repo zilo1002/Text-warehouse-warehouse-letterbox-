@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
@@ -196,16 +195,12 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     val previewMenuGrounds = previewGrounds.map { opaqueOver(previewMenuSurface, it) }
     val previewToolbarGrounds = previewGrounds.map { opaqueOver(previewToolbarSurface, it) }
     val surface = MaterialTheme.colorScheme.surface
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // Entering the theme page flashed: the platform dialog window animated (fade/scale)
-        // and dimmed over the settings page. Kill both, and paint the window the editor
-        // surface colour so no transparent frame shows through.
-        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.setWindowAnimations(0)
-            dialogWindow?.setDimAmount(0f)
-            dialogWindow?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(surface.toArgb()))
-        }
+    // Full-screen overlay in the SAME window, not a platform Dialog: a second
+    // dialog window over the settings dialog stacked dimming + window animation
+    // = ghost overlap and stutter on entry. Same-window overlay appears clean
+    // in one frame; Back dismisses like the dialog did.
+    androidx.activity.compose.BackHandler { onDismiss() }
+    Box(Modifier.fillMaxSize().background(surface)) {
         Column(
             Modifier.fillMaxSize().background(surface).statusBarsPadding().navigationBarsPadding(),
         ) {
@@ -220,7 +215,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             .clip(RoundedCornerShape(10.dp))
                             .border(1.dp, palette.border, RoundedCornerShape(10.dp))
                             .padding(horizontal = 10.dp),
-                        contentAlignment = Alignment.CenterStart,
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (savedName.isEmpty()) {
                             ThemeText(tr(R.string.user_theme_name), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark, maxLines = 1)
@@ -229,7 +224,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             value = savedName,
                             onValueChange = { savedName = it },
                             singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -325,7 +320,9 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     3 -> {
                         // Selection-actions preview: home backdrop, a selected card, and the
                         // four buttons in their chosen style at their chosen corner.
-                        Column(Modifier.padding((14 * scale).dp), verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
+                        // Card sits lower so the selection bar (top-right or bottom)
+                        // is fully shown, never clipped by the preview edge.
+                        Column(Modifier.padding(horizontal = (14 * scale).dp).padding(top = (52 * scale).dp), verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
                             ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = (18 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true, maxLines = 1)
                             Column(
                                 Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(previewCardSurface)
@@ -605,6 +602,18 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     }
                     // The four-button preview is preview page 4 at the top, with the others.
                     if (cfg.selectionStyleEnum != SelectionStyle.NORMAL) {
+                        ThemeText(tr(R.string.user_theme_selection_bg_material), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                        MaterialChips(
+                            material = cfg.selectionBgMaterial.ifBlank { "solid" },
+                            palette = palette,
+                        ) { cfg = cfg.copy(selectionBgMaterial = it); previewPage = 3 }
+                        if (cfg.selectionBgMaterial == "transparent") {
+                            val opacity = cfg.selectionBgOpacity ?: .35f
+                            LabeledSlider(
+                                label = tr(R.string.user_theme_selection_bg_opacity, (opacity * 100).toInt()),
+                                value = opacity, palette = palette,
+                            ) { cfg = cfg.copy(selectionBgOpacity = it) }
+                        }
                         SelectionColorRow(tr(R.string.user_theme_selection_bg_color), cfg.selectionBgColor, palette) { cfg = cfg.copy(selectionBgColor = it) }
                         SelectionColorRow(tr(R.string.user_theme_selection_tag_color), cfg.selectionTagColor, palette) { cfg = cfg.copy(selectionTagColor = it) }
                         SelectionColorRow(tr(R.string.user_theme_selection_lock_color), cfg.selectionLockColor, palette) { cfg = cfg.copy(selectionLockColor = it) }
@@ -1151,26 +1160,46 @@ private fun ToolbarStylePreview(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) { tools.forEach { cell(it, 48f) } }
         }
-        ToolbarStyle.FAN -> BoxWithConstraints(Modifier.fillMaxWidth().height((178 * scale).dp)) {
+        ToolbarStyle.FAN -> BoxWithConstraints(Modifier.fillMaxWidth().height((196 * scale).dp)) {
+            // Same fan as the editor, scaled: two even arcs of round chips over
+            // guide arcs, span stopping short of the horizontal, centre button.
             val w = maxWidth.value
-            @Composable
-            fun place(list: List<Pair<EditorToolGlyph, Int>>, radius: Float, yBase: Float) {
-                list.forEachIndexed { i, tool ->
-                    val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
-                    val angle = Math.PI * (1.0 - t)
-                    val x = (w / 2f + radius * kotlin.math.cos(angle).toFloat() - 20f * scale).dp
-                    val y = (yBase - radius * kotlin.math.sin(angle).toFloat()).dp
-                    Box(
-                        Modifier.offset(x = x, y = y)
-                            .clip(CircleShape).background(toolbarSurface),
-                    ) { cell(tool, 40f) }
+            val cx = w / 2f
+            val cy = 168f * scale
+            val outerR = (w / 2f - 30f * scale).coerceIn(70f * scale, 150f * scale)
+            val innerR = (outerR - 50f * scale).coerceAtLeast(44f * scale)
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                listOf(outerR, innerR).forEach { r ->
+                    drawArc(
+                        color = palette.border.copy(alpha = .5f),
+                        startAngle = 198f, sweepAngle = 144f, useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset((cx - r) * density, (cy - r) * density),
+                        size = androidx.compose.ui.geometry.Size(r * 2 * density, r * 2 * density),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1f * density),
+                    )
                 }
             }
-            place(tools.take(10), (w / 2f - 34f).coerceAtLeast(60f), 150f * scale)
-            place(tools.drop(10), (w / 4f).coerceAtLeast(40f), 150f * scale)
+            @Composable
+            fun place(list: List<Pair<EditorToolGlyph, Int>>, radius: Float, chip: Float) {
+                list.forEachIndexed { i, tool ->
+                    val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
+                    val angle = Math.toRadians(162.0 - 144.0 * t)
+                    val x = (cx + radius * kotlin.math.cos(angle).toFloat() - chip * scale / 2f).dp
+                    val y = (cy - radius * kotlin.math.sin(angle).toFloat() - chip * scale / 2f).dp
+                    Box(
+                        Modifier.offset(x = x, y = y).size((chip * scale).dp)
+                            .clip(CircleShape).background(toolbarSurface)
+                            .border(1.dp, palette.border.copy(alpha = .6f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { cell(tool, chip - 4f) }
+                }
+            }
+            place(tools.take(10), outerR, 42f)
+            place(tools.drop(10), innerR, 38f)
             Box(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = (8 * scale).dp).size((48 * scale).dp)
-                    .clip(CircleShape).background(palette.accent),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = (6 * scale).dp).size((46 * scale).dp)
+                    .clip(CircleShape).background(palette.accent)
+                    .border(2.dp, palette.border.copy(alpha = .5f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 ThemeText(

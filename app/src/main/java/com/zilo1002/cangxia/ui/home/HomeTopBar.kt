@@ -677,7 +677,15 @@ internal fun StyledSelectionActions(
     preview: Boolean = false,
 ) {
     val palette = paletteOverride ?: CangxiaPalettes.current
-    val bg = cfg.selectionBgColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.paper
+    val bgBase = cfg.selectionBgColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.paper
+    // 背景材质: 实色 (old look) / 毛玻璃 (frosted alpha + hairline edge) / 透明 (writer-set opacity).
+    val bg = when (cfg.selectionBgMaterial) {
+        "glass" -> bgBase.copy(alpha = com.zilo1002.cangxia.ui.theme.glassFillAlpha(cfg.glassIntensity))
+        "transparent" -> bgBase.copy(alpha = (cfg.selectionBgOpacity ?: .35f).coerceIn(0f, 1f))
+        else -> bgBase
+    }
+    val bgEdge = if (cfg.selectionBgMaterial == "glass" || cfg.selectionBgMaterial == "transparent")
+        Modifier.border(1.dp, palette.border.copy(alpha = .55f), RoundedCornerShape(50.dp)) else Modifier
     val actions = listOf(
         Triple(Icons.Default.Label, tr(R.string.bulk_add_tags), onBulkTags) to
             (cfg.selectionTagColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.ink),
@@ -690,7 +698,7 @@ internal fun StyledSelectionActions(
     )
     when (cfg.selectionStyleEnum) {
         com.zilo1002.cangxia.ui.theme.SelectionStyle.CAPSULE -> {
-            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp) {
+            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp, modifier = bgEdge) {
                 Row(
                     Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -715,6 +723,7 @@ internal fun StyledSelectionActions(
                     Box(
                         Modifier.size(40.dp)
                             .clip(CircleShape).background(bg)
+                            .then(if (cfg.selectionBgMaterial == "solid" || cfg.selectionBgMaterial.isEmpty()) Modifier else Modifier.border(1.dp, palette.border.copy(alpha = .55f), CircleShape))
                             .clickable { action.third() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -729,7 +738,10 @@ internal fun StyledSelectionActions(
                 if (expanded) {
                     Surface(
                         shape = RoundedCornerShape(18.dp), color = bg, shadowElevation = 8.dp,
-                        modifier = Modifier.padding(bottom = 8.dp),
+                        modifier = Modifier.padding(bottom = 8.dp).then(
+                            if (cfg.selectionBgMaterial == "glass" || cfg.selectionBgMaterial == "transparent")
+                                Modifier.border(1.dp, palette.border.copy(alpha = .55f), RoundedCornerShape(18.dp)) else Modifier
+                        ),
                     ) {
                         Column(Modifier.padding(8.dp)) {
                             actions.chunked(2).forEach { rowActions ->
@@ -769,7 +781,7 @@ internal fun StyledSelectionActions(
             }
         }
         com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE -> {
-            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp) {
+            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp, modifier = bgEdge) {
                 Column(
                     Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

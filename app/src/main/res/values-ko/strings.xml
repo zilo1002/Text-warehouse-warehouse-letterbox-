@@ -1644,6 +1644,8 @@
     <string name="user_theme_selection_side_corner">사이드 위치</string>
     <string name="user_theme_selection_bottom_right">오른쪽 아래</string>
     <string name="user_theme_selection_bg_color">배경 색상</string>
+    <string name="user_theme_selection_bg_material">배경 재질</string>
+    <string name="user_theme_selection_bg_opacity">배경 불투명도: %1$d%%</string>
     <string name="user_theme_selection_tag_color">태그 버튼 색상</string>
     <string name="user_theme_selection_lock_color">잠금 버튼 색상</string>
     <string name="user_theme_selection_move_color">이동 버튼 색상</string>

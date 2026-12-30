@@ -1644,6 +1644,8 @@
     <string name="user_theme_selection_side_corner">豎邊位置</string>
     <string name="user_theme_selection_bottom_right">右下角</string>
     <string name="user_theme_selection_bg_color">背景顏色</string>
+    <string name="user_theme_selection_bg_material">背景材質</string>
+    <string name="user_theme_selection_bg_opacity">背景不透明度：%1$d%%</string>
     <string name="user_theme_selection_tag_color">標籤按鈕顏色</string>
     <string name="user_theme_selection_lock_color">上鎖按鈕顏色</string>
     <string name="user_theme_selection_move_color">移動按鈕顏色</string>

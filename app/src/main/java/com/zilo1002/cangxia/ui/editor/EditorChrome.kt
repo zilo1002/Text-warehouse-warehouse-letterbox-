@@ -10,6 +10,7 @@ import com.zilo1002.cangxia.ui.theme.CangxiaMuted
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -868,37 +869,60 @@ internal fun StyledEditorToolbar(
                         }
                     }
                     com.zilo1002.cangxia.ui.theme.ToolbarStyle.FAN -> {
-                        // 扇面展开型: tools fan out on two arcs from the centre button.
-                        Box(Modifier.fillMaxWidth().height(if (expanded) 230.dp else 64.dp)) {
+                        // 扇面展开型: two even arcs of round tool chips over faint guide
+                        // arcs, fanning from one centre button. Span stops short of the
+                        // horizontal so end chips never clip the screen edge.
+                        Box(Modifier.fillMaxWidth().height(if (expanded) 252.dp else 68.dp)) {
                             if (expanded) {
                                 val outer = tools.take(10)
                                 val inner = tools.drop(10)
                                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                                     val w = maxWidth.value
-                                    @Composable fun place(list: List<StyledTool>, radius: Float, yBase: Float) {
-                                        list.forEachIndexed { i, tool ->
-                                            val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
-                                            val angle = Math.PI * (1.0 - t)
-                                            val x = (w / 2f + radius * kotlin.math.cos(angle).toFloat() - 24f).dp
-                                            val y = (yBase - radius * kotlin.math.sin(angle).toFloat()).dp
-                                            Box(Modifier.offset(x = x, y = y)) {
-                                                StyledToolCell(tool, tint, detailTint, background, compact = true)
-                                            }
+                                    val cx = w / 2f
+                                    val cy = 216f
+                                    val outerR = (w / 2f - 34f).coerceIn(96f, 190f)
+                                    val innerR = (outerR - 62f).coerceAtLeast(58f)
+                                    // Guide arcs behind the chips.
+                                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                        listOf(outerR, innerR).forEach { r ->
+                                            drawArc(
+                                                color = palette.border.copy(alpha = .5f),
+                                                startAngle = 180f + 18f, sweepAngle = 144f, useCenter = false,
+                                                topLeft = androidx.compose.ui.geometry.Offset((cx - r) * density, (cy - r) * density),
+                                                size = androidx.compose.ui.geometry.Size(r * 2 * density, r * 2 * density),
+                                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2f * density),
+                                            )
                                         }
                                     }
-                                    place(outer, (w / 2f - 30f).coerceAtLeast(60f), 168f)
-                                    place(inner, (w / 4f).coerceAtLeast(40f), 168f)
+                                    @Composable fun place(list: List<StyledTool>, radius: Float, chip: Float) {
+                                        list.forEachIndexed { i, tool ->
+                                            val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
+                                            val angle = Math.toRadians(162.0 - 144.0 * t)
+                                            val x = (cx + radius * kotlin.math.cos(angle).toFloat() - chip / 2f).dp
+                                            val y = (cy - radius * kotlin.math.sin(angle).toFloat() - chip / 2f).dp
+                                            Box(
+                                                Modifier.offset(x = x, y = y).size(chip.dp)
+                                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                                    .background(background)
+                                                    .border(1.dp, palette.border.copy(alpha = .6f), androidx.compose.foundation.shape.CircleShape),
+                                                contentAlignment = Alignment.Center,
+                                            ) { StyledToolCell(tool, tint, detailTint, background, compact = true) }
+                                        }
+                                    }
+                                    place(outer, outerR, 50f)
+                                    place(inner, innerR, 46f)
                                 }
                             }
                             Box(
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(52.dp)
+                                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(56.dp)
                                     .clip(androidx.compose.foundation.shape.CircleShape).background(palette.accent)
+                                    .border(2.dp, palette.border.copy(alpha = .5f), androidx.compose.foundation.shape.CircleShape)
                                     .clickable { expanded = !expanded },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 ThemeText(
                                     if (expanded) "×" else "+",
-                                    fontSize = 22.sp, color = palette.card.onAccent ?: palette.ink,
+                                    fontSize = 24.sp, color = palette.card.onAccent ?: palette.ink,
                                     backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor,
                                 )
                             }

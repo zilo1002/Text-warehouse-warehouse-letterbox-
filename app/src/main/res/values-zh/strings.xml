@@ -1644,6 +1644,8 @@
     <string name="user_theme_selection_side_corner">竖边位置</string>
     <string name="user_theme_selection_bottom_right">右下角</string>
     <string name="user_theme_selection_bg_color">背景颜色</string>
+    <string name="user_theme_selection_bg_material">背景材质</string>
+    <string name="user_theme_selection_bg_opacity">背景不透明度：%1$d%%</string>
     <string name="user_theme_selection_tag_color">标签按钮颜色</string>
     <string name="user_theme_selection_lock_color">上锁按钮颜色</string>
     <string name="user_theme_selection_move_color">移动按钮颜色</string>
