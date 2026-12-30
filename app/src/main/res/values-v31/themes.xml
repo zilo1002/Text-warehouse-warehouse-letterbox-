@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 2.6.5.5: black system splash with no icon while 开屏动画 is on (picked at runtime). -->
-    <style name="Theme.Cangxia.SplashDark">
-        <item name="android:windowBackground">@android:color/black</item>
+    <!-- 2.6.5.6: as values-v30; if a system still draws a splash for the translucent launch window,
+         it is black with no icon, never cream. -->
+    <style name="Theme.Cangxia.Launch">
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">@android:color/black</item>
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>

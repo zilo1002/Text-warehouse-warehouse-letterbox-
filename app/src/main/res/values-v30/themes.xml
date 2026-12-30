@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 2.6.5.6: translucent launch window: the launcher stays until the app's first frame
+         (MainActivity calls setTranslucent(false) right after it). -->
+    <style name="Theme.Cangxia.Launch">
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

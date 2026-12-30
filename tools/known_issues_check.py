@@ -111,7 +111,11 @@ check('theme state isolated in overlay host', 'UserThemeOverlayHost' in home
       and 'userThemeOpenState' in home)
 check('theme dialog appearance LazyColumn (460dp)',
       '"appearance" -> LazyColumn(Modifier.heightIn(max = 460.dp))' in dialogs)
-check('launch theme black while splash on (2.6.5.5)', 'setSplashScreenTheme(if (on) R.style.Theme_Cangxia_SplashDark' in open('app/src/main/java/com/zilo1002/cangxia/MainActivity.kt', encoding='utf-8').read())
+_main = open('app/src/main/java/com/zilo1002/cangxia/MainActivity.kt', encoding='utf-8').read()
+check('no system starting window before 开屏动画 (2.6.5.6)',
+      'android:theme="@style/Theme.Cangxia.Launch"' in open('app/src/main/AndroidManifest.xml', encoding='utf-8').read()
+      and 'windowIsTranslucent' in open('app/src/main/res/values-v30/themes.xml', encoding='utf-8').read()
+      and 'setTranslucent(false)' in _main and 'setSplashScreenTheme' not in _main)
 check('splash text input right under preview (2.6.5.5)', splash.index('item(key = "splash-preview")') < splash.index('item(key = "splash-controls-text")') < splash.index('item(key = "splash-controls-enable")'))
 check('splash settings controls in first frame', 'var entryStage by remember { mutableIntStateOf(2) }' in splash)
 check('splash settings LazyColumn', 'LazyColumn' in splash)

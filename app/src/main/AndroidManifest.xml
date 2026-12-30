@@ -72,6 +72,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Cangxia.Launch"
             android:exported="true"
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
