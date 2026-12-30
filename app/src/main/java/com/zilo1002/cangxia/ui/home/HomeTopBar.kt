@@ -669,13 +669,14 @@ internal fun SelectionActionCapsule(
 @Composable
 internal fun StyledSelectionActions(
     cfg: com.zilo1002.cangxia.ui.theme.UserThemeConfig,
+    paletteOverride: com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption? = null,
     onBulkTags: () -> Unit,
     onBulkLock: () -> Unit,
     onMoveSelected: () -> Unit,
     onDeleteSelected: () -> Unit,
     preview: Boolean = false,
 ) {
-    val palette = CangxiaPalettes.current
+    val palette = paletteOverride ?: CangxiaPalettes.current
     val bg = cfg.selectionBgColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.paper
     val actions = listOf(
         Triple(Icons.Default.Label, tr(R.string.bulk_add_tags), onBulkTags) to
@@ -704,19 +705,20 @@ internal fun StyledSelectionActions(
             }
         }
         com.zilo1002.cangxia.ui.theme.SelectionStyle.BUBBLE -> {
+            // 气泡型: four bubbles in ONE row, all the same size, each bubble just
+            // enclosing its 24dp icon with one ring to spare (40dp bubble).
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
-                actions.forEachIndexed { index, (action, tint) ->
-                    val size = if (index % 2 == 0) 50.dp else 42.dp
+                actions.forEach { (action, tint) ->
                     Box(
-                        Modifier.offset(y = if (index % 2 == 0) 0.dp else 6.dp).size(size)
+                        Modifier.size(40.dp)
                             .clip(CircleShape).background(bg)
                             .clickable { action.third() },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(action.first, contentDescription = action.second, tint = tint)
+                        Icon(action.first, contentDescription = action.second, tint = tint, modifier = Modifier.size(24.dp))
                     }
                 }
             }

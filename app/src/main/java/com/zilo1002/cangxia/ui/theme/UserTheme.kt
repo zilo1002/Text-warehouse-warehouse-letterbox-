@@ -354,6 +354,16 @@ object UserTheme {
         private set
 
     /**
+     * Decoded theme pictures by file name (small process cache). Entering the custom-theme
+     * editor for a saved copy used to start with no picture and pop it in after an async
+     * decode — the entry flash. The editor now seeds its first frame from here.
+     */
+    private val pictureCache = java.util.concurrent.ConcurrentHashMap<String, Triple<ImageBitmap, Color, Pair<Color, Color>>>()
+
+    fun peekPicture(fileName: String): Triple<ImageBitmap, Color, Pair<Color, Color>>? =
+        if (fileName.isEmpty()) null else pictureCache[fileName]
+
+    /**
      * 2.5.1.5: the colour actually behind text that sits directly on the home backdrop right now —
      * the current palette's background with the user picture's average colour blended over it at
      * its real transparency (built-in themes have no picture). Used to judge whether outside-note
@@ -460,11 +470,12 @@ object UserTheme {
     }
 
     private fun loadImageFor(context: Context, cfg: UserThemeConfig?) {
-        image = null
-        imageAverageColor = null
-        imageLightColor = null
-        imageDarkColor = null
-        if (cfg != null && cfg.image.isNotEmpty()) Thread {
+        val cached = cfg?.image?.let { peekPicture(it) }
+        image = cached?.first
+        imageAverageColor = cached?.second
+        imageLightColor = cached?.third?.first
+        imageDarkColor = cached?.third?.second
+        if (cfg != null && cfg.image.isNotEmpty() && cached == null) Thread {
             val decoded = decodeDetailedExtremes(File(dir(context), cfg.image))
             // A newer apply/save may have switched the picture meanwhile; publish only when still current.
             if (config?.image == cfg.image) {
@@ -664,6 +675,10 @@ object UserTheme {
         small.getPixels(pixels, 0, 24, 0, 0, 24, 24)
         if (small !== bitmap) small.recycle()
         Triple(bitmap.asImageBitmap(), averageColorOfPixels(pixels), extremeColorsOfPixels(pixels))
+            .also { decoded ->
+                if (pictureCache.size > 4) pictureCache.clear()
+                pictureCache[file.name] = decoded
+            }
     }.getOrNull()
 
     private fun averageColorOfBitmap(bitmap: Bitmap): Color {

@@ -1544,6 +1544,8 @@
     <string name="user_theme_preview_home">홈 미리보기</string>
     <string name="user_theme_preview_menu">메뉴 미리보기</string>
     <string name="user_theme_preview_toolbar">도구 모음 미리보기</string>
+    <string name="user_theme_preview_selection">선택 작업 미리보기</string>
+    <string name="user_theme_preview_reader">읽기 메뉴 미리보기</string>
     <string name="moments_play_audio">소리 재생</string>
     <string name="moments_mute_audio">음소거</string>
     <string name="moments_no_audio">오디오 트랙 없음</string>

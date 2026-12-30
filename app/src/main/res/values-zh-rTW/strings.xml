@@ -1544,6 +1544,8 @@
     <string name="user_theme_preview_home">主頁預覽</string>
     <string name="user_theme_preview_menu">選單預覽</string>
     <string name="user_theme_preview_toolbar">工具列預覽</string>
+    <string name="user_theme_preview_selection">選取操作預覽</string>
+    <string name="user_theme_preview_reader">閱讀選單預覽</string>
     <string name="moments_play_audio">播放聲音</string>
     <string name="moments_mute_audio">靜音</string>
     <string name="moments_no_audio">此影片沒有音軌</string>

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,11 +29,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,6 +40,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,12 +55,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.zilo1002.cangxia.R
 import com.zilo1002.cangxia.ui.theme.CangxiaPaletteOption
 import com.zilo1002.cangxia.ui.theme.CangxiaPalettes
@@ -86,6 +86,9 @@ import com.zilo1002.cangxia.ui.theme.themeGlassWash
 import com.zilo1002.cangxia.ui.theme.themeMenuSurfaceColor
 import com.zilo1002.cangxia.ui.theme.themePicture
 import com.zilo1002.cangxia.ui.theme.toHexRgb
+import com.zilo1002.cangxia.ui.editor.EditorToolGlyph
+import com.zilo1002.cangxia.ui.editor.EditorToolGlyphIcon
+import com.zilo1002.cangxia.ui.editor.styledToolGroupOf
 import com.zilo1002.cangxia.ui.editor.features.CustomFontColor
 import com.zilo1002.cangxia.ui.editor.features.FONT_COLOR_ROW
 import com.zilo1002.cangxia.ui.editor.features.FontColors
@@ -122,18 +125,33 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     val editingSaved = remember(savedThemeId) { savedThemeId?.let { id -> UserTheme.savedThemes.firstOrNull { it.id == id } } }
     var cfg by remember(savedThemeId) { mutableStateOf(editingSaved?.config ?: UserTheme.config ?: UserThemeConfig(base = CangxiaPalettes.current.key.takeIf { k -> CangxiaPalettes.options.any { it.key == k } } ?: "warm")) }
     var savedName by remember(savedThemeId) { mutableStateOf(editingSaved?.name ?: "") }
-    var picture by remember(savedThemeId) { mutableStateOf<ImageBitmap?>(if (editingSaved == null) UserTheme.image else null) }
+    // First frame carries the picture (process cache / the live theme's own decode), so
+    // entering the editor never flashes an empty preview that pops the picture in later.
+    val seedPicture = remember(savedThemeId) {
+        val name = (editingSaved?.config ?: UserTheme.config)?.image.orEmpty()
+        UserTheme.peekPicture(name)
+            ?: if (name.isNotEmpty() && name == UserTheme.config?.image && UserTheme.image != null)
+                Triple(UserTheme.image!!, UserTheme.imageAverageColor ?: Color.Gray,
+                    (UserTheme.imageLightColor ?: Color.Gray) to (UserTheme.imageDarkColor ?: Color.Gray))
+            else null
+    }
+    var picture by remember(savedThemeId) { mutableStateOf<ImageBitmap?>(seedPicture?.first) }
     // 2.4.9.9: the preview title sits on backdrop + picture, so it is judged against the picture's
     // average colour blended over the base background — a dark photo keeps a chosen white white.
-    var pictureAverage by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageAverageColor else null) }
-    var pictureLight by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageLightColor else null) }
-    var pictureDark by remember(savedThemeId) { mutableStateOf(if (editingSaved == null) UserTheme.imageDarkColor else null) }
+    var pictureAverage by remember(savedThemeId) { mutableStateOf(seedPicture?.second) }
+    var pictureLight by remember(savedThemeId) { mutableStateOf(seedPicture?.third?.first) }
+    var pictureDark by remember(savedThemeId) { mutableStateOf(seedPicture?.third?.second) }
     var fontPickerOpen by remember { mutableStateOf(false) }
     var saveAsNotice by remember { mutableStateOf<String?>(null) }
-    // 2.5.6.7: 0 = home, 1 = menu, 2 = toolbar preview page.
+    // Preview pages: 0 home, 1 menu, 2 toolbar, 3 selection actions, 4 reader menu.
     var previewPage by remember { mutableIntStateOf(0) }
     LaunchedEffect(cfg.image) {
-        if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null } else withContext(Dispatchers.IO) {
+        if (cfg.image.isEmpty()) { picture = null; pictureAverage = null; pictureLight = null; pictureDark = null }
+        else if (UserTheme.peekPicture(cfg.image) != null) {
+            val decoded = UserTheme.peekPicture(cfg.image)
+            picture = decoded?.first; pictureAverage = decoded?.second
+            pictureLight = decoded?.third?.first; pictureDark = decoded?.third?.second
+        } else withContext(Dispatchers.IO) {
             val decoded = UserTheme.decodeDetailedExtremes(File(UserTheme.dir(context), cfg.image))
             picture = decoded?.first
             pictureAverage = decoded?.second
@@ -147,7 +165,9 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
             if (name != null) cfg = cfg.copy(image = name)
         }
     }
-    val palette = UserTheme.palette(cfg, hasImage = picture != null)
+    // hasImage follows the config, not the decode state, so the preview pattern
+    // does not swap a frame after entry while the picture is still decoding.
+    val palette = UserTheme.palette(cfg)
     // 2.5.1.4: 预览与首页同口径——主题字体在笔记外不再按背景/纸色翻色，预览里选中色原样显示，
     // 哪怕白字落在浅底上看不清（用户新取舍）；保存值不受影响。
     val previewInkOnBackground = palette.ink
@@ -177,12 +197,45 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     val previewToolbarGrounds = previewGrounds.map { opaqueOver(previewToolbarSurface, it) }
     val surface = MaterialTheme.colorScheme.surface
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Entering the theme page flashed: the platform dialog window animated (fade/scale)
+        // and dimmed over the settings page. Kill both, and paint the window the editor
+        // surface colour so no transparent frame shows through.
+        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.setWindowAnimations(0)
+            dialogWindow?.setDimAmount(0f)
+            dialogWindow?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(surface.toArgb()))
+        }
         Column(
             Modifier.fillMaxSize().background(surface).statusBarsPadding().navigationBarsPadding(),
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onDismiss) { ThemeText(tr(R.string.cancel), backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark) }
-                ThemeText(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                ThemeText(tr(R.string.user_theme_title), style = MaterialTheme.typography.titleMedium, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark, maxLines = 1)
+                // The saved copy's name lives compactly in the header — right of the title,
+                // left of 保存 — instead of a full-width field pushing the preview down.
+                if (savedThemeId != null) {
+                    Box(
+                        Modifier.weight(1f).padding(horizontal = 10.dp).height(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (savedName.isEmpty()) {
+                            ThemeText(tr(R.string.user_theme_name), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark, maxLines = 1)
+                        }
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = savedName,
+                            onValueChange = { savedName = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 TextButton(onClick = {
                     if (savedThemeId != null) UserTheme.updateSavedTheme(context, savedThemeId, savedName, cfg) else UserTheme.save(context, cfg)
                     onSaved()
@@ -194,7 +247,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                 val created = UserTheme.saveAs(context, cfg)
                 saveAsNotice = created.name
                 android.widget.Toast.makeText(context, context.getString(R.string.user_theme_saved_as, created.name), android.widget.Toast.LENGTH_LONG).show()
-            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).height(38.dp)) {
                 ThemeText(tr(R.string.user_theme_save_as_full), backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
             }
             saveAsNotice?.let { notice ->
@@ -206,20 +259,11 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     chosenOutline = palette.outlineColor ?: palette.accentDark,
                 )
             }
-            if (savedThemeId != null) {
-                androidx.compose.material3.OutlinedTextField(
-                    value = savedName,
-                    onValueChange = { savedName = it },
-                    label = { ThemeText(tr(R.string.user_theme_name), backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    singleLine = true,
-                )
-            }
             // 2.5.6.7 live preview, three pages (home / menu / toolbar) switched with the side
             // arrows; everything inside scales with the preview width (a 360dp phone is 1.0), so
             // the + button and toolbar fit the picture on narrow screens instead of overflowing.
             BoxWithConstraints(
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().height(216.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(224.dp).clip(RoundedCornerShape(16.dp))
                     .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             ) {
                 val scale = (maxWidth / 360.dp).coerceIn(.78f, 1.05f)
@@ -260,68 +304,90 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         }
                     }
                     2 -> {
-                        // Toolbar preview: a letter page over the backdrop, editor toolbar along
-                        // the bottom in the toolbar surface, save pill in the button colour.
+                        // Toolbar preview: letter page over the backdrop, and the toolbar
+                        // drawn in full for the chosen style (all ten), as it really looks.
                         Column(Modifier.fillMaxSize()) {
                             Column(
                                 Modifier.weight(1f).fillMaxWidth()
-                                    .padding(horizontal = (18 * scale).dp, vertical = (14 * scale).dp),
+                                    .padding(horizontal = (18 * scale).dp, vertical = (12 * scale).dp),
                                 verticalArrangement = Arrangement.spacedBy((6 * scale).dp),
                             ) {
                                 ThemeText(tr(R.string.user_theme_sample_title), color = readableInk(previewNoteInk, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (16 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
                                 ThemeText(tr(R.string.user_theme_sample_body), color = readableInk(previewNoteMuted, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (13 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
                             }
-                            if (cfg.toolbarStyleEnum != ToolbarStyle.NORMAL) {
-                                ThemeText(
-                                    tr(when (cfg.toolbarStyleEnum) {
-                                        ToolbarStyle.CAPSULE -> R.string.user_theme_toolbar_capsule
-                                        ToolbarStyle.TWO_ROW -> R.string.user_theme_toolbar_two_row
-                                        ToolbarStyle.TABS -> R.string.user_theme_toolbar_tabs
-                                        ToolbarStyle.PANEL -> R.string.user_theme_toolbar_panel
-                                        ToolbarStyle.DOCK -> R.string.user_theme_toolbar_dock
-                                        ToolbarStyle.SIDE -> R.string.user_theme_toolbar_side
-                                        ToolbarStyle.FAN -> R.string.user_theme_toolbar_fan
-                                        ToolbarStyle.DRAG -> R.string.user_theme_toolbar_drag
-                                        ToolbarStyle.DUAL -> R.string.user_theme_toolbar_dual
-                                        else -> R.string.user_theme_toolbar_normal
-                                    }),
-                                    fontSize = (11 * scale).sp, color = previewInkOnBackground,
-                                    fontFamily = previewFontFamily,
-                                    backgroundsForOutline = previewToolbarGrounds,
-                                    chosenOutline = palette.outlineColor ?: palette.accentDark,
-                                    outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
-                                    modifier = Modifier.padding(horizontal = (14 * scale).dp, vertical = (4 * scale).dp)
-                                        .clip(RoundedCornerShape((10 * scale).dp)).background(previewToolbarSurface)
-                                        .padding(horizontal = (10 * scale).dp, vertical = (3 * scale).dp),
-                                )
-                            }
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .then(
-                                        if (cfg.toolbarStyleEnum == ToolbarStyle.CAPSULE || cfg.toolbarStyleEnum == ToolbarStyle.DRAG)
-                                            Modifier.padding(horizontal = (14 * scale).dp, vertical = (6 * scale).dp)
-                                                .clip(RoundedCornerShape(50.dp))
-                                        else Modifier,
-                                    )
-                                    .background(previewToolbarSurface)
-                                    .padding(horizontal = (14 * scale).dp, vertical = (10 * scale).dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ToolbarStylePreview(
+                                style = cfg.toolbarStyleEnum, palette = palette, scale = scale,
+                                ink = previewInkOnBackground, toolbarSurface = previewToolbarSurface,
+                                grounds = previewToolbarGrounds, outlineEnabled = cfg.outlineEnabled,
+                            )
+                        }
+                    }
+                    3 -> {
+                        // Selection-actions preview: home backdrop, a selected card, and the
+                        // four buttons in their chosen style at their chosen corner.
+                        Column(Modifier.padding((14 * scale).dp), verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
+                            ThemeText(tr(R.string.drawer_title), color = previewInkOnBackground, fontFamily = previewFontFamily, fontSize = (18 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true, maxLines = 1)
+                            Column(
+                                Modifier.fillMaxWidth(.78f).clip(RoundedCornerShape(palette.card.cornerDp.dp)).background(previewCardSurface)
+                                    .border((2 * scale).dp, palette.accent, RoundedCornerShape(palette.card.cornerDp.dp))
+                                    .padding((12 * scale).dp),
+                                verticalArrangement = Arrangement.spacedBy((4 * scale).dp),
                             ) {
-                                ThemeText("B", color = previewInkOnBackground, fontFamily = previewFontFamily, fontWeight = FontWeight.Bold, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
-                                ThemeText("I", color = previewInkOnBackground, fontFamily = previewFontFamily, fontStyle = FontStyle.Italic, fontSize = (17 * scale).sp, backgroundsForOutline = previewToolbarGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
-                                Icon(Icons.Outlined.Palette, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
-                                Icon(Icons.Default.Image, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
-                                Icon(Icons.Default.Mic, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((21 * scale).dp))
-                                ThemeText(
-                                    tr(R.string.save), color = palette.card.onAccent ?: palette.ink, fontFamily = previewFontFamily, fontSize = (13 * scale).sp,
-                                    backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor ?: palette.accentDark,
-                                    outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true,
-                                    modifier = Modifier.clip(RoundedCornerShape((14 * scale).dp)).background(palette.accent)
-                                        .padding(horizontal = (14 * scale).dp, vertical = (6 * scale).dp),
-                                )
+                                ThemeText(tr(R.string.user_theme_sample_title), color = readableInk(previewNoteInk, opaqueOver(previewCardSurface, previewGrounds.first())), fontFamily = previewNoteFontFamily, fontSize = (15 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
+                                ThemeText(tr(R.string.export_selected_count, 1), color = readableInk(previewNoteMuted, opaqueOver(previewCardSurface, previewGrounds.first())), fontFamily = previewNoteFontFamily, fontSize = (12 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
                             }
                         }
+                        val selAlign = when {
+                            cfg.selectionStyleEnum == SelectionStyle.SIDE &&
+                                cfg.selectionSideCornerEnum == SelectionSideCorner.BOTTOM_LEFT -> Alignment.BottomStart
+                            cfg.selectionStyleEnum == SelectionStyle.SIDE -> Alignment.BottomEnd
+                            cfg.selectionPositionEnum == SelectionPosition.BOTTOM_LEFT -> Alignment.BottomStart
+                            else -> Alignment.TopEnd
+                        }
+                        Box(Modifier.align(selAlign).padding((12 * scale).dp)) {
+                            StyledSelectionActions(
+                                cfg = cfg, paletteOverride = palette,
+                                onBulkTags = {}, onBulkLock = {}, onMoveSelected = {}, onDeleteSelected = {},
+                                preview = true,
+                            )
+                        }
+                        if (cfg.selectionStyleEnum != SelectionStyle.SIDE &&
+                            cfg.selectionPositionEnum != SelectionPosition.BOTTOM_LEFT
+                        ) {
+                            Box(
+                                Modifier.align(Alignment.BottomEnd).padding((14 * scale).dp).size((48 * scale).dp).clip(CircleShape).background(palette.accent),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ThemeText("+", color = palette.card.onAccent ?: palette.ink, fontSize = (24 * scale).sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
+                            }
+                        }
+                    }
+                    4 -> {
+                        // Reader-menu preview: reader page with the top-right menu open —
+                        // 上下滑动 shows five items and scrolls, 全显 shows every item.
+                        Column(Modifier.fillMaxSize()) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = (14 * scale).dp, vertical = (10 * scale).dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ThemeText(tr(R.string.user_theme_sample_title), color = readableInk(previewNoteInk, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (16 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false, modifier = Modifier.weight(1f), maxLines = 1)
+                                Icon(Icons.Default.MoreVert, contentDescription = null, tint = previewInkOnBackground, modifier = Modifier.size((22 * scale).dp))
+                            }
+                            Column(
+                                Modifier.padding(horizontal = (18 * scale).dp),
+                                verticalArrangement = Arrangement.spacedBy((6 * scale).dp),
+                            ) {
+                                ThemeText(tr(R.string.user_theme_sample_body), color = readableInk(previewNoteMuted, previewGrounds.first()), fontFamily = previewNoteFontFamily, fontSize = (13 * scale).sp, backgroundsForOutline = previewGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
+                            }
+                        }
+                        ReaderMenuPreview(
+                            style = cfg.readerMenuStyleEnum, palette = palette, scale = scale,
+                            menuSurface = previewMenuSurface, grounds = previewMenuGrounds,
+                            ink = previewInkOnBackground, fontFamily = previewFontFamily,
+                            outlineEnabled = cfg.outlineEnabled,
+                            modifier = Modifier.align(Alignment.TopEnd)
+                                .padding(top = (40 * scale).dp, end = (12 * scale).dp),
+                        )
                     }
                     else -> {
                         Column(Modifier.padding((14 * scale).dp), verticalArrangement = Arrangement.spacedBy((8 * scale).dp)) {
@@ -351,7 +417,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                 // Page label, side arrows and dots: the switcher the writer asked for — the
                 // right-hand button pages forward, the left-hand one back, wrapping around.
                 ThemeText(
-                    tr(when (previewPage) { 1 -> R.string.user_theme_preview_menu; 2 -> R.string.user_theme_preview_toolbar; else -> R.string.user_theme_preview_home }),
+                    tr(when (previewPage) { 1 -> R.string.user_theme_preview_menu; 2 -> R.string.user_theme_preview_toolbar; 3 -> R.string.user_theme_preview_selection; 4 -> R.string.user_theme_preview_reader; else -> R.string.user_theme_preview_home }),
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface,
                     backgroundForOutline = surface.copy(alpha = .88f), chosenOutline = palette.outlineColor ?: palette.accentDark,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
@@ -361,13 +427,13 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                 Box(
                     Modifier.align(Alignment.CenterStart).padding(start = 6.dp).size(32.dp).clip(CircleShape)
                         .background(surface.copy(alpha = .85f))
-                        .clickable { previewPage = (previewPage + 2) % 3 },
+                        .clickable { previewPage = (previewPage + 4) % 5 },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Default.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
                 Box(
                     Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(32.dp).clip(CircleShape)
                         .background(surface.copy(alpha = .85f))
-                        .clickable { previewPage = (previewPage + 1) % 3 },
+                        .clickable { previewPage = (previewPage + 1) % 5 },
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
                 Row(
@@ -375,7 +441,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    repeat(3) { index ->
+                    repeat(5) { index ->
                         Box(
                             Modifier.height(6.dp).width(if (index == previewPage) 16.dp else 6.dp)
                                 .clip(RoundedCornerShape(3.dp))
@@ -500,7 +566,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             ToolbarStyle.DUAL.stored to R.string.user_theme_toolbar_dual,
                         ),
                         selected = cfg.toolbarStyle, palette = palette,
-                    ) { cfg = cfg.copy(toolbarStyle = it) }
+                    ) { cfg = cfg.copy(toolbarStyle = it); previewPage = 2 }
                     if (cfg.toolbarStyleEnum == ToolbarStyle.DRAG) {
                         ThemeText(tr(R.string.user_theme_toolbar_drag_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                     }
@@ -515,7 +581,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             SelectionPosition.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
                         ),
                         selected = cfg.selectionPosition, palette = palette,
-                    ) { cfg = cfg.copy(selectionPosition = it) }
+                    ) { cfg = cfg.copy(selectionPosition = it); previewPage = 3 }
                     ThemeText(tr(R.string.user_theme_selection_style), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                     StyleChips(
                         options = listOf(
@@ -526,7 +592,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             SelectionStyle.SIDE.stored to R.string.user_theme_selection_side,
                         ),
                         selected = cfg.selectionStyle, palette = palette,
-                    ) { cfg = cfg.copy(selectionStyle = it) }
+                    ) { cfg = cfg.copy(selectionStyle = it); previewPage = 3 }
                     if (cfg.selectionStyleEnum == SelectionStyle.SIDE) {
                         ThemeText(tr(R.string.user_theme_selection_side_corner), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                         StyleChips(
@@ -535,27 +601,9 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                 SelectionSideCorner.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
                             ),
                             selected = cfg.selectionSideCorner, palette = palette,
-                        ) { cfg = cfg.copy(selectionSideCorner = it) }
+                        ) { cfg = cfg.copy(selectionSideCorner = it); previewPage = 3 }
                     }
-                    // Live four-button preview at the chosen corner.
-                    ThemeText(tr(R.string.user_theme_selection_preview), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
-                    Box(
-                        Modifier.fillMaxWidth().height(215.dp).clip(RoundedCornerShape(12.dp))
-                            .background(previewGrounds.first())
-                            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
-                            .padding(10.dp),
-                    ) {
-                        val align = when {
-                            cfg.selectionStyleEnum == SelectionStyle.SIDE &&
-                                cfg.selectionSideCornerEnum == SelectionSideCorner.BOTTOM_LEFT -> Alignment.BottomStart
-                            cfg.selectionStyleEnum == SelectionStyle.SIDE -> Alignment.BottomEnd
-                            cfg.selectionPositionEnum == SelectionPosition.BOTTOM_LEFT -> Alignment.BottomStart
-                            else -> Alignment.TopEnd
-                        }
-                        Box(Modifier.align(align)) {
-                            StyledSelectionActions(cfg = cfg, onBulkTags = {}, onBulkLock = {}, onMoveSelected = {}, onDeleteSelected = {}, preview = true)
-                        }
-                    }
+                    // The four-button preview is preview page 4 at the top, with the others.
                     if (cfg.selectionStyleEnum != SelectionStyle.NORMAL) {
                         SelectionColorRow(tr(R.string.user_theme_selection_bg_color), cfg.selectionBgColor, palette) { cfg = cfg.copy(selectionBgColor = it) }
                         SelectionColorRow(tr(R.string.user_theme_selection_tag_color), cfg.selectionTagColor, palette) { cfg = cfg.copy(selectionTagColor = it) }
@@ -572,7 +620,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             ReaderMenuStyle.FULL.stored to R.string.user_theme_reader_menu_full,
                         ),
                         selected = cfg.readerMenuStyle, palette = palette,
-                    ) { cfg = cfg.copy(readerMenuStyle = it) }
+                    ) { cfg = cfg.copy(readerMenuStyle = it); previewPage = 4 }
                 }
                 // ---- 按钮组 ----
                 ThemeGroup(title = tr(R.string.user_theme_buttons), palette = palette) {
@@ -915,6 +963,304 @@ private fun SelectionColorRow(
                     ThemeText(tr(R.string.user_theme_card_follow_base), backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                 }
             }
+        }
+    }
+}
+
+/** One mini tool cell in the toolbar-style preview: the real glyph, real label, scaled. */
+@Composable
+private fun PreviewToolCell(
+    glyph: EditorToolGlyph,
+    label: String,
+    scale: Float,
+    ink: Color,
+    detail: Color,
+    ground: Color,
+    palette: CangxiaPaletteOption,
+    outlineEnabled: Boolean,
+    cellWidth: Float = 40f,
+) {
+    Column(
+        Modifier.width((cellWidth * scale).dp).padding(vertical = (3 * scale).dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        EditorToolGlyphIcon(
+            glyph, ink, detail, Modifier.size((21 * scale).dp),
+            outline = if (outlineEnabled) palette.outlineColor ?: palette.accentDark else null,
+        )
+        ThemeText(
+            label, fontSize = (8.5f * scale).sp, color = ink, maxLines = 1,
+            backgroundForOutline = ground, chosenOutline = palette.outlineColor ?: palette.accentDark,
+            outlineEnabledOverride = outlineEnabled, forceOutline = true,
+        )
+    }
+}
+
+/**
+ * The toolbar preview page's lower half: every one of the ten toolbar styles drawn as it
+ * actually renders in the editor (same glyphs, same grouping, same containers), scaled to
+ * the preview box — not just the style name over a generic row.
+ */
+@Composable
+private fun ToolbarStylePreview(
+    style: ToolbarStyle,
+    palette: CangxiaPaletteOption,
+    scale: Float,
+    ink: Color,
+    toolbarSurface: Color,
+    grounds: List<Color>,
+    outlineEnabled: Boolean,
+) {
+    val ground = grounds.first()
+    val detail = palette.accentDark
+    val tools = listOf(
+        EditorToolGlyph.UNDO to R.string.tool_undo,
+        EditorToolGlyph.REDO to R.string.tool_redo,
+        EditorToolGlyph.VOICE to R.string.m2_tool_voice,
+        EditorToolGlyph.DRAW to R.string.m2_tool_draw,
+        EditorToolGlyph.IMAGE to R.string.media_library,
+        EditorToolGlyph.TEMPLATE to R.string.tool_change_template,
+        EditorToolGlyph.BACKGROUND to R.string.tool_background,
+        EditorToolGlyph.PAPER to R.string.tool_paper,
+        EditorToolGlyph.FOLD to R.string.tool_fold,
+        EditorToolGlyph.BULLET to R.string.m2_tool_bullet,
+        EditorToolGlyph.EMOJI to R.string.m2_tool_emoji,
+        EditorToolGlyph.DIVIDER to R.string.tool_divider,
+        EditorToolGlyph.TABLE to R.string.table_insert,
+        EditorToolGlyph.TABLE_STYLE to R.string.table_style,
+        EditorToolGlyph.TAG to R.string.m2_tool_tag,
+        EditorToolGlyph.FONT to R.string.m2_tool_font,
+        EditorToolGlyph.PARAGRAPH to R.string.para_title,
+        EditorToolGlyph.STICKER to R.string.m2_tool_sticker,
+    )
+    @Composable
+    fun cell(tool: Pair<EditorToolGlyph, Int>, cellWidth: Float = 40f) =
+        PreviewToolCell(tool.first, tr(tool.second), scale, ink, detail, ground, palette, outlineEnabled, cellWidth)
+    @Composable
+    fun scrollRow(list: List<Pair<EditorToolGlyph, Int>>) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(horizontal = (6 * scale).dp, vertical = (4 * scale).dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { list.forEach { cell(it, 44f) } }
+    }
+    @Composable
+    fun grid(list: List<Pair<EditorToolGlyph, Int>>, columns: Int = 6) {
+        Column(Modifier.fillMaxWidth().padding(vertical = (2 * scale).dp)) {
+            list.chunked(columns).forEach { rowTools ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    rowTools.forEach { tool ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { cell(tool, 44f) }
+                    }
+                    repeat(columns - rowTools.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+    @Composable
+    fun groupChips() {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = (12 * scale).dp, vertical = (6 * scale).dp),
+            horizontalArrangement = Arrangement.spacedBy((8 * scale).dp),
+        ) {
+            listOf(R.string.user_theme_tool_group_common, R.string.user_theme_tool_group_insert, R.string.user_theme_tool_group_style)
+                .forEachIndexed { index, labelRes ->
+                    val selected = index == 0
+                    Box(
+                        Modifier.clip(RoundedCornerShape(50.dp))
+                            .background(if (selected) palette.accent else toolbarSurface)
+                            .padding(horizontal = (16 * scale).dp, vertical = (6 * scale).dp),
+                    ) {
+                        ThemeText(
+                            tr(labelRes), fontSize = (12 * scale).sp,
+                            color = if (selected) palette.card.onAccent ?: palette.ink else ink,
+                            backgroundForOutline = if (selected) palette.accent else ground,
+                            chosenOutline = palette.outlineColor ?: palette.accentDark,
+                            outlineEnabledOverride = outlineEnabled, forceOutline = true, maxLines = 1,
+                        )
+                    }
+                }
+        }
+    }
+    @Composable
+    fun moreBar() {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = (8 * scale).dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ThemeText(
+                tr(R.string.media_tool_more), fontSize = (12 * scale).sp, color = ink,
+                backgroundForOutline = ground, chosenOutline = palette.outlineColor ?: palette.accentDark,
+                outlineEnabledOverride = outlineEnabled, forceOutline = true, maxLines = 1,
+            )
+        }
+    }
+    when (style) {
+        ToolbarStyle.CAPSULE -> Box(Modifier.fillMaxWidth().padding(horizontal = (14 * scale).dp, vertical = (8 * scale).dp)) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50.dp)).background(toolbarSurface)) { scrollRow(tools) }
+        }
+        ToolbarStyle.TWO_ROW -> Column(Modifier.fillMaxWidth().background(toolbarSurface).padding(vertical = (2 * scale).dp)) {
+            val half = (tools.size + 1) / 2
+            listOf(tools.take(half), tools.drop(half)).forEach { rowTools ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    rowTools.forEach { tool ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { cell(tool, 36f) }
+                    }
+                }
+            }
+        }
+        ToolbarStyle.TABS -> Column(Modifier.fillMaxWidth().background(toolbarSurface)) {
+            groupChips()
+            scrollRow(tools.filter { styledToolGroupOf(it.first) == 0 })
+        }
+        ToolbarStyle.PANEL -> Column(Modifier.fillMaxWidth().background(toolbarSurface)) {
+            grid(tools)
+            moreBar()
+        }
+        ToolbarStyle.DOCK -> {
+            val dockGlyphs = setOf(
+                EditorToolGlyph.UNDO, EditorToolGlyph.REDO, EditorToolGlyph.VOICE,
+                EditorToolGlyph.IMAGE, EditorToolGlyph.EMOJI, EditorToolGlyph.FONT,
+            )
+            Column(Modifier.fillMaxWidth().background(toolbarSurface)) {
+                grid(tools.filter { it.first !in dockGlyphs })
+                Row(Modifier.fillMaxWidth().padding(vertical = (2 * scale).dp), verticalAlignment = Alignment.CenterVertically) {
+                    tools.filter { it.first in dockGlyphs }.forEach { tool ->
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { cell(tool, 40f) }
+                    }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        ThemeText(
+                            tr(R.string.media_tool_more), fontSize = (12 * scale).sp, color = ink,
+                            backgroundForOutline = ground, chosenOutline = palette.outlineColor ?: palette.accentDark,
+                            outlineEnabledOverride = outlineEnabled, forceOutline = true, maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+        ToolbarStyle.DUAL -> Column(Modifier.fillMaxWidth().background(toolbarSurface)) {
+            groupChips()
+            grid(tools.filter { styledToolGroupOf(it.first) == 0 }, columns = 7)
+        }
+        ToolbarStyle.SIDE -> Box(Modifier.fillMaxWidth().height((178 * scale).dp).padding(end = (8 * scale).dp), contentAlignment = Alignment.BottomEnd) {
+            Column(
+                Modifier.width((58 * scale).dp).height((178 * scale).dp)
+                    .clip(RoundedCornerShape((22 * scale).dp)).background(toolbarSurface)
+                    .verticalScroll(rememberScrollState()).padding(vertical = (6 * scale).dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { tools.forEach { cell(it, 48f) } }
+        }
+        ToolbarStyle.FAN -> BoxWithConstraints(Modifier.fillMaxWidth().height((178 * scale).dp)) {
+            val w = maxWidth.value
+            @Composable
+            fun place(list: List<Pair<EditorToolGlyph, Int>>, radius: Float, yBase: Float) {
+                list.forEachIndexed { i, tool ->
+                    val t = if (list.size == 1) .5f else i.toFloat() / (list.size - 1)
+                    val angle = Math.PI * (1.0 - t)
+                    val x = (w / 2f + radius * kotlin.math.cos(angle).toFloat() - 20f * scale).dp
+                    val y = (yBase - radius * kotlin.math.sin(angle).toFloat()).dp
+                    Box(
+                        Modifier.offset(x = x, y = y)
+                            .clip(CircleShape).background(toolbarSurface),
+                    ) { cell(tool, 40f) }
+                }
+            }
+            place(tools.take(10), (w / 2f - 34f).coerceAtLeast(60f), 150f * scale)
+            place(tools.drop(10), (w / 4f).coerceAtLeast(40f), 150f * scale)
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = (8 * scale).dp).size((48 * scale).dp)
+                    .clip(CircleShape).background(palette.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                ThemeText(
+                    "×", fontSize = (20 * scale).sp, color = palette.card.onAccent ?: palette.ink,
+                    backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor ?: palette.accentDark,
+                    outlineEnabledOverride = outlineEnabled, forceOutline = true,
+                )
+            }
+        }
+        ToolbarStyle.DRAG -> Box(Modifier.fillMaxWidth().height((104 * scale).dp)) {
+            Box(
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(horizontal = (26 * scale).dp, vertical = (14 * scale).dp)
+                    .fillMaxWidth().clip(RoundedCornerShape(50.dp)).background(toolbarSurface),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(width = (30 * scale).dp, height = (48 * scale).dp), contentAlignment = Alignment.Center) {
+                        ThemeText(
+                            "⠿", fontSize = (17 * scale).sp, color = ink,
+                            backgroundForOutline = ground, chosenOutline = palette.outlineColor ?: palette.accentDark,
+                            outlineEnabledOverride = outlineEnabled, forceOutline = true,
+                        )
+                    }
+                    Box(Modifier.weight(1f)) { scrollRow(tools) }
+                }
+            }
+        }
+        else -> Column(Modifier.fillMaxWidth().background(toolbarSurface)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+            scrollRow(tools)
+        }
+    }
+}
+
+/**
+ * The reader-menu preview: the real top-right menu items in the menu surface —
+ * 上下滑动 capped at five visible items with a scroll thumb, 全显 with every item shown.
+ */
+@Composable
+private fun ReaderMenuPreview(
+    style: ReaderMenuStyle,
+    palette: CangxiaPaletteOption,
+    scale: Float,
+    menuSurface: Color,
+    grounds: List<Color>,
+    ink: Color,
+    fontFamily: androidx.compose.ui.text.font.FontFamily,
+    outlineEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val items = listOf(
+        R.string.search, R.string.reader_settings_title, R.string.note_info,
+        R.string.note_reminder_set, R.string.pin_note, R.string.share_card,
+        R.string.export_menu, R.string.note_lock_set, R.string.copy_all_text,
+        R.string.delete_this_letter,
+    )
+    val full = style == ReaderMenuStyle.FULL
+    Box(
+        modifier.width((152 * scale).dp)
+            .clip(RoundedCornerShape((12 * scale).dp)).background(menuSurface)
+            .border(1.dp, palette.border, RoundedCornerShape((12 * scale).dp)),
+    ) {
+        Column(Modifier.padding(vertical = (6 * scale).dp)) {
+            val shown = if (full) items else items.take(6)
+            shown.forEachIndexed { index, labelRes ->
+                val clipped = !full && index == 5
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(if (clipped) (15 * scale).dp else if (full) (18.5f * scale).dp else (30 * scale).dp)
+                        .clip(RoundedCornerShape(0.dp))
+                        .padding(horizontal = (14 * scale).dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    ThemeText(
+                        tr(labelRes), fontSize = ((if (full) 11.5f else 13f) * scale).sp, color = ink,
+                        fontFamily = fontFamily, maxLines = 1,
+                        backgroundsForOutline = grounds,
+                        chosenOutline = palette.outlineColor ?: palette.accentDark,
+                        outlineEnabledOverride = outlineEnabled, forceOutline = true,
+                    )
+                }
+            }
+        }
+        if (!full) {
+            // Scroll thumb: five of ten items visible, slide for the rest.
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = (4 * scale).dp)
+                    .width((3.5f * scale).dp).height((72 * scale).dp)
+                    .clip(RoundedCornerShape(50.dp)).background(palette.accent),
+            )
         }
     }
 }

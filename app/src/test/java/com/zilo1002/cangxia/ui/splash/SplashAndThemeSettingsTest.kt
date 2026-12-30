@@ -802,7 +802,7 @@ class SplashAndThemeSettingsTest {
         assertTrue(timeDialog.contains("forceOutline = com.zilo1002.cangxia.ui.theme.CangxiaPalettes.current.key"))
         // 主题预览里的样例笔记同样不是界面文字，不跟候选主题字体走。
         val dialog = File("src/main/java/com/zilo1002/cangxia/ui/home/UserThemeDialog.kt").readText()
-        assertEquals(4, Regex("fontFamily = previewNoteFontFamily").findAll(dialog).count())
+        assertEquals(8, Regex("fontFamily = previewNoteFontFamily").findAll(dialog).count())
     }
 
     @Test
@@ -1021,7 +1021,7 @@ class SplashAndThemeSettingsTest {
         val reader = File("src/main/java/com/zilo1002/cangxia/ui/preview/PreviewScreen.kt").readText()
         assertEquals(4, Regex("outlineEnabledOverride = false").findAll(reader).count())
         val dialog = File("src/main/java/com/zilo1002/cangxia/ui/home/UserThemeDialog.kt").readText()
-        assertEquals(4, dialog.lines().count { "previewNoteFontFamily" in it && "outlineEnabledOverride = false" in it })
+        assertEquals(8, dialog.lines().count { "previewNoteFontFamily" in it && "outlineEnabledOverride = false" in it })
     }
 
     @Test
@@ -1156,6 +1156,43 @@ class SplashAndThemeSettingsTest {
         assertEquals(1f, bad.layerScale, .001f)
         assertEquals(0.dp, bad.translationX)
         assertEquals(0.dp, bad.translationY)
+    }
+
+    @Test
+    fun customThemeEditorFivePreviewsBubbleRowAndNoEntryFlash() {
+        val dialog = File("src/main/java/com/zilo1002/cangxia/ui/home/UserThemeDialog.kt").readText()
+        // Five preview pages: home / menu / toolbar / selection / reader menu.
+        assertTrue(dialog.contains("(previewPage + 1) % 5"))
+        assertTrue(dialog.contains("repeat(5)"))
+        assertTrue(dialog.contains("R.string.user_theme_preview_selection"))
+        assertTrue(dialog.contains("R.string.user_theme_preview_reader"))
+        // Toolbar preview draws every style; reader preview shows five or all.
+        for (style in listOf("NORMAL", "CAPSULE", "TWO_ROW", "TABS", "PANEL", "DOCK", "SIDE", "FAN", "DRAG", "DUAL")) {
+            assertTrue(style, dialog.contains("ToolbarStyle.$style"))
+        }
+        assertTrue(dialog.contains("fun ToolbarStylePreview("))
+        assertTrue(dialog.contains("fun ReaderMenuPreview("))
+        assertTrue(dialog.contains("items.take(6)"))
+        // The selection preview lives in the top pager, not as a box in the settings group.
+        assertFalse(dialog.contains("height(215.dp)"))
+        // Name field compact in the header (38dp), no full-width name field below.
+        assertTrue(dialog.contains(".height(38.dp)"))
+        // Entry flash: no dialog window animation/dim, first frame seeded with the picture.
+        assertTrue(dialog.contains("setWindowAnimations(0)"))
+        assertTrue(dialog.contains("setDimAmount(0f)"))
+        assertTrue(dialog.contains("UserTheme.peekPicture"))
+        val theme = File("src/main/java/com/zilo1002/cangxia/ui/theme/UserTheme.kt").readText()
+        assertTrue(theme.contains("fun peekPicture("))
+        // Bubble selection: one row, uniform 40dp bubbles around 24dp icons, no stagger.
+        val topBar = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
+        assertTrue(topBar.contains("Modifier.size(40.dp)"))
+        assertFalse(topBar.contains("index % 2"))
+        // Six locales carry the two new preview labels.
+        for (folder in listOf("values", "values-zh", "values-zh-rTW", "values-zh-rHK", "values-ja", "values-ko")) {
+            val xml = File("src/main/res/$folder/strings.xml").readText()
+            assertTrue(folder, xml.contains("name=\"user_theme_preview_selection\""))
+            assertTrue(folder, xml.contains("name=\"user_theme_preview_reader\""))
+        }
     }
 
 }

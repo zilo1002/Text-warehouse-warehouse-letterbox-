@@ -1563,6 +1563,8 @@
     <string name="user_theme_preview_home">Home preview</string>
     <string name="user_theme_preview_menu">Menu preview</string>
     <string name="user_theme_preview_toolbar">Toolbar preview</string>
+    <string name="user_theme_preview_selection">Selection preview</string>
+    <string name="user_theme_preview_reader">Reader menu preview</string>
     <string name="moments_play_audio">Play sound</string>
     <string name="moments_mute_audio">Mute</string>
     <string name="moments_no_audio">No audio track</string>

@@ -1544,6 +1544,8 @@
     <string name="user_theme_preview_home">ホームプレビュー</string>
     <string name="user_theme_preview_menu">メニュープレビュー</string>
     <string name="user_theme_preview_toolbar">ツールバープレビュー</string>
+    <string name="user_theme_preview_selection">選択操作プレビュー</string>
+    <string name="user_theme_preview_reader">読書メニュープレビュー</string>
     <string name="moments_play_audio">音声を再生</string>
     <string name="moments_mute_audio">ミュート</string>
     <string name="moments_no_audio">音声トラックなし</string>

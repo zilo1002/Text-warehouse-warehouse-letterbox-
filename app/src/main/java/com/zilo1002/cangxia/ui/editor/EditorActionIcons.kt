@@ -263,7 +263,7 @@ internal fun EditorToolButton(
 }
 
 @Composable
-private fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, outline: Color? = null) {
+internal fun EditorToolGlyphIcon(glyph: EditorToolGlyph, ink: Color, detail: Color, modifier: Modifier, outline: Color? = null) {
     Canvas(modifier) {
         val s = minOf(size.width, size.height)
         fun p(x: Float, y: Float) = Offset(size.width * x, size.height * y)
