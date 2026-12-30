@@ -26,70 +26,67 @@ object MediaTools {
         return snapped * ROTATE_STEP
     }
 
-    /** Wrap （四周/紧密） size steps: every tap visibly resizes within the beside cap —
-     *  never FILL/BLEED, whose capped fraction made taps look dead then suddenly huge. */
-    fun wrapWidths(wrap: MediaWrap): List<Int>? = when (wrap) {
-        MediaWrap.SQUARE -> listOf(35, 45, 55)
-        MediaWrap.TIGHT -> listOf(35, 50, 65)
-        else -> null
+    /** Size steps for EVERY wrap mode （有环绕也可以放大缩小， Word-style):
+     *  explicit percents, every tap visibly resizes and the one continuous
+     *  flow reflows — never FILL/BLEED, whose capped/edge rendering inside
+     *  the flow made taps look dead. Beside modes keep a readable text
+     *  column (SQUARE ≤75%, TIGHT ≤80%); block/behind modes go to 100%. */
+    fun wrapWidths(wrap: MediaWrap): List<Int> = when (wrap) {
+        MediaWrap.SQUARE -> listOf(25, 35, 45, 55, 65, 75)
+        MediaWrap.TIGHT -> listOf(25, 35, 50, 65, 80)
+        MediaWrap.INLINE, MediaWrap.TOP_BOTTOM, MediaWrap.BEHIND ->
+            listOf(25, 33, 50, 65, 75, 90, 100)
     }
 
-    private fun wrapAlign(layout: MediaLayout) =
-        if (layout.align == MediaAlign.RIGHT) MediaAlign.RIGHT else MediaAlign.LEFT
+    /** The percent the picture actually renders at in the flow. */
+    fun effectivePercent(layout: MediaLayout): Int =
+        (MediaWrapLayout.flowFraction(layout) * 100).toInt()
+
+    private fun wrapAlign(layout: MediaLayout) = when (layout.wrap) {
+        MediaWrap.SQUARE, MediaWrap.TIGHT ->
+            if (layout.align == MediaAlign.RIGHT) MediaAlign.RIGHT else MediaAlign.LEFT
+        else -> if (layout.align.usesWidth) layout.align else MediaAlign.CENTER
+    }
 
     private fun wrapStep(layout: MediaLayout, dir: Int): MediaLayout {
-        val steps = wrapWidths(layout.wrap) ?: return layout
-        val current = (MediaWrapLayout.besideFraction(layout)!! * 100).toInt()
+        val steps = wrapWidths(layout.wrap)
+        val current = effectivePercent(layout)
         val next = if (dir > 0) steps.firstOrNull { it > current + 1 } else steps.lastOrNull { it < current - 1 }
-        return if (next == null) layout.copy(align = wrapAlign(layout), widthPercent = steps.let { if (dir > 0) it.last() else it.first() })
-        else layout.copy(align = wrapAlign(layout), widthPercent = next)
+        return layout.copy(
+            align = wrapAlign(layout),
+            widthPercent = next ?: if (dir > 0) steps.last() else steps.first(),
+        )
     }
 
     fun fit(layout: MediaLayout): MediaLayout =
-        wrapWidths(layout.wrap)?.let { layout.copy(align = wrapAlign(layout), widthPercent = it.last()) }
-            ?: layout.copy(align = MediaAlign.FILL, widthPercent = 100)
+        layout.copy(align = wrapAlign(layout), widthPercent = wrapWidths(layout.wrap).last())
 
     fun canZoomIn(layout: MediaLayout): Boolean =
-        wrapWidths(layout.wrap)?.let { (MediaWrapLayout.besideFraction(layout)!! * 100) < it.last() - 1 }
-            ?: (layout.align != MediaAlign.BLEED)
+        effectivePercent(layout) < wrapWidths(layout.wrap).last() - 1
 
     fun canZoomOut(layout: MediaLayout): Boolean =
-        wrapWidths(layout.wrap)?.let { (MediaWrapLayout.besideFraction(layout)!! * 100) > it.first() + 1 }
-            ?: !(layout.align.usesWidth && MediaLayout.snapWidth(layout.widthPercent) == WIDTHS.first())
+        effectivePercent(layout) > wrapWidths(layout.wrap).first() + 1
 
-    fun zoomIn(layout: MediaLayout): MediaLayout = if (wrapWidths(layout.wrap) != null) wrapStep(layout, 1) else when (layout.align) {
-        MediaAlign.BLEED -> layout
-        MediaAlign.FILL -> layout.copy(align = MediaAlign.BLEED, widthPercent = 100)
-        else -> {
-            val i = WIDTHS.indexOf(MediaLayout.snapWidth(layout.widthPercent))
-            if (i < WIDTHS.lastIndex) layout.copy(widthPercent = WIDTHS[i + 1])
-            else layout.copy(align = MediaAlign.FILL, widthPercent = 100)
-        }
-    }
+    fun zoomIn(layout: MediaLayout): MediaLayout = wrapStep(layout, 1)
 
-    fun zoomOut(layout: MediaLayout): MediaLayout = if (wrapWidths(layout.wrap) != null) wrapStep(layout, -1) else when (layout.align) {
-        MediaAlign.BLEED -> layout.copy(align = MediaAlign.FILL, widthPercent = 100)
-        MediaAlign.FILL -> layout.copy(align = MediaAlign.CENTER, widthPercent = 75)
-        else -> {
-            val i = WIDTHS.indexOf(MediaLayout.snapWidth(layout.widthPercent))
-            if (i > 0) layout.copy(widthPercent = WIDTHS[i - 1]) else layout
-        }
-    }
+    fun zoomOut(layout: MediaLayout): MediaLayout = wrapStep(layout, -1)
 
     fun moveLeft(layout: MediaLayout): MediaLayout =
-        if (wrapWidths(layout.wrap) != null) layout.copy(align = MediaAlign.LEFT, widthPercent = (MediaWrapLayout.besideFraction(layout)!! * 100).toInt())
+        if (layout.wrap == MediaWrap.SQUARE || layout.wrap == MediaWrap.TIGHT)
+            layout.copy(align = MediaAlign.LEFT, widthPercent = effectivePercent(layout))
         else when (layout.align) {
         MediaAlign.RIGHT -> layout.copy(align = MediaAlign.CENTER)
         MediaAlign.CENTER, MediaAlign.LEFT -> layout.copy(align = MediaAlign.LEFT)
-        MediaAlign.FILL, MediaAlign.BLEED -> layout.copy(align = MediaAlign.LEFT, widthPercent = 75)
+        MediaAlign.FILL, MediaAlign.BLEED -> layout.copy(align = MediaAlign.LEFT, widthPercent = effectivePercent(layout).coerceAtMost(90))
     }
 
     fun moveRight(layout: MediaLayout): MediaLayout =
-        if (wrapWidths(layout.wrap) != null) layout.copy(align = MediaAlign.RIGHT, widthPercent = (MediaWrapLayout.besideFraction(layout)!! * 100).toInt())
+        if (layout.wrap == MediaWrap.SQUARE || layout.wrap == MediaWrap.TIGHT)
+            layout.copy(align = MediaAlign.RIGHT, widthPercent = effectivePercent(layout))
         else when (layout.align) {
         MediaAlign.LEFT -> layout.copy(align = MediaAlign.CENTER)
         MediaAlign.CENTER, MediaAlign.RIGHT -> layout.copy(align = MediaAlign.RIGHT)
-        MediaAlign.FILL, MediaAlign.BLEED -> layout.copy(align = MediaAlign.RIGHT, widthPercent = 75)
+        MediaAlign.FILL, MediaAlign.BLEED -> layout.copy(align = MediaAlign.RIGHT, widthPercent = effectivePercent(layout).coerceAtMost(90))
     }
 
     /**

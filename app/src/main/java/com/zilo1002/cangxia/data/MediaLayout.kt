@@ -60,10 +60,28 @@ object MediaWrapLayout {
      *  readable minimum (≥45% / ≥35% before its own padding) and can never squeeze into
      *  a one-character vertical strip. A picture already smaller keeps its size. */
     fun besideFraction(layout: MediaLayout): Float? = when (layout.wrap) {
-        MediaWrap.SQUARE -> layout.widthFraction.coerceIn(0.35f, 0.55f)
-        MediaWrap.TIGHT -> layout.widthFraction.coerceIn(0.35f, 0.65f)
+        // Explicit sizes resize freely 25-75% / 25-80% (Word: 有环绕也可以放大缩小);
+        // an untouched FILL/BLEED picture keeps the old 55% / 65% beside cap.
+        MediaWrap.SQUARE -> if (layout.align.usesWidth) layout.widthFraction.coerceIn(0.25f, 0.75f) else 0.55f
+        MediaWrap.TIGHT -> if (layout.align.usesWidth) layout.widthFraction.coerceIn(0.25f, 0.80f) else 0.65f
         else -> null
     }
+
+    /** How a float sits in the ONE continuous flow, whatever the wrap mode:
+     *  BESIDE narrows lines, BLOCK reserves its own band between the text
+     *  above and below （上下式/嵌入式/满宽表格）, BEHIND lets text flow over
+     *  it （置底式）. No mode partitions the input. */
+    enum class FlowKind { BESIDE, BLOCK, BEHIND }
+
+    fun flowKind(layout: MediaLayout): FlowKind = when (layout.wrap) {
+        MediaWrap.SQUARE, MediaWrap.TIGHT -> FlowKind.BESIDE
+        MediaWrap.BEHIND -> FlowKind.BEHIND
+        MediaWrap.INLINE, MediaWrap.TOP_BOTTOM -> FlowKind.BLOCK
+    }
+
+    /** Width fraction of the text column the float occupies in the flow. */
+    fun flowFraction(layout: MediaLayout): Float =
+        besideFraction(layout) ?: layout.widthFraction.coerceIn(0.25f, 1f)
 
     /** Gap in dp between the media column and the text beside it: SQUARE breathes (12dp),
      *  TIGHT is flush against the picture (0dp — 紧密式 means tight). Editor and reader
@@ -218,9 +236,36 @@ object MediaWrapLayout {
  *    the point lands after the replacement text; the token survives.
  */
 object WrapFlowMerge {
-    /** Insertion offsets after [oldText] became [newText]; monotonic, in range. */
-    fun adjustInsertions(oldText: String, newText: String, insertions: List<Int>): List<Int> {
+    /** Insertion offsets after [oldText] became [newText]; monotonic, in range.
+     *  [cursor] (selection start in the NEW text) anchors the edit: with
+     *  repeated text a plain prefix/suffix diff attributes a beside-delete
+     *  to a far-away identical passage and the token/backfill jumps
+     *  (Jin: 删字补位方式不太对). Typing/deleting is cursor-local, so use
+     *  the cursor whenever the length changed. */
+    fun adjustInsertions(oldText: String, newText: String, insertions: List<Int>, cursor: Int? = null): List<Int> {
         if (insertions.isEmpty()) return insertions
+        val delta = newText.length - oldText.length
+        if (cursor != null && delta != 0 && cursor in 0..newText.length) {
+            var floor = 0
+            return insertions.map { raw ->
+                val ins = raw.coerceIn(0, oldText.length)
+                val moved = if (delta > 0) {
+                    // Inserted text ends at the cursor; inserting at the
+                    // point itself joins the text above the picture.
+                    if (cursor - delta <= ins) ins + delta else ins
+                } else {
+                    // Deleted old range [cursor, cursor-delta).
+                    when {
+                        cursor - delta <= ins -> ins + delta
+                        cursor >= ins -> ins
+                        else -> cursor // deletion spans the point: token at its start
+                    }
+                }
+                val clamped = moved.coerceIn(floor, newText.length)
+                floor = clamped
+                clamped
+            }
+        }
         var prefix = 0
         val maxPrefix = minOf(oldText.length, newText.length)
         while (prefix < maxPrefix && oldText[prefix] == newText[prefix]) prefix++
@@ -230,7 +275,6 @@ object WrapFlowMerge {
         ) suffix++
         val oldEditEnd = oldText.length - suffix
         val newEditLen = newText.length - suffix - prefix
-        val delta = newText.length - oldText.length
         var floor = 0
         return insertions.map { raw ->
             val ins = raw.coerceIn(0, oldText.length)
@@ -314,9 +358,9 @@ class WrapMergeTracker {
     }
 
     /** Body after replacing the run's merged text with [newMerged]. */
-    fun splice(capturedBody: String, newMerged: String): String {
+    fun splice(capturedBody: String, newMerged: String, cursor: Int? = null): String {
         val base = lastBody ?: capturedBody
-        val newInsertions = WrapFlowMerge.adjustInsertions(mergedText, newMerged, insertions)
+        val newInsertions = WrapFlowMerge.adjustInsertions(mergedText, newMerged, insertions, cursor)
         val runEnd = (runStart + mergedText.length + tokens.sumOf { it.length }).coerceIn(runStart, base.length)
         val updated = base.substring(0, runStart.coerceIn(0, base.length)) +
             WrapFlowMerge.interleave(newMerged, tokens, newInsertions) +

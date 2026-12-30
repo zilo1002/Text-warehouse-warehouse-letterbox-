@@ -123,9 +123,9 @@ class MediaLayoutTest {
         assertEquals(0.65f, MediaWrapLayout.besideFraction(MediaLayout(wrap = MediaWrap.TIGHT))!!, 0f)
         // 铺满/全屏宽/大尺寸都不能把旁边的文字挤成一列：图片封顶，文字留可读宽度。
         assertEquals(0.55f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.BLEED, wrap = MediaWrap.SQUARE))!!, 0f)
-        assertEquals(0.65f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.LEFT, widthPercent = 100, wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(0.80f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.LEFT, widthPercent = 100, wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(0.5f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 50, wrap = MediaWrap.SQUARE))!!, 0f)
-        assertEquals(0.35f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
+        assertEquals(0.33f, MediaWrapLayout.besideFraction(MediaLayout(align = MediaAlign.CENTER, widthPercent = 33, wrap = MediaWrap.TIGHT))!!, 0f)
         assertEquals(12, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.SQUARE)))
         assertEquals(0, MediaWrapLayout.besideGapDp(MediaLayout(wrap = MediaWrap.TIGHT)))
         assertEquals(MediaWrapLayout.Pairing.BESIDE, MediaWrapLayout.pairing(MediaLayout(wrap = MediaWrap.TIGHT)))
@@ -289,5 +289,56 @@ class MediaLayoutTest {
         assertEquals(450, MediaWrapLayout.flowLineWidth(1000, 550, 300f, 300f, 600f))
         assertEquals(450, MediaWrapLayout.flowLineWidth(1000, 550, 599f, 300f, 600f))
         assertEquals(1000, MediaWrapLayout.flowLineWidth(1000, 550, 600f, 300f, 600f))
+    }
+
+    @Test
+    fun everyWrapModeHasAFlowKindInTheOneFlow() {
+        assertEquals(MediaWrapLayout.FlowKind.BESIDE, MediaWrapLayout.flowKind(MediaLayout(wrap = MediaWrap.SQUARE)))
+        assertEquals(MediaWrapLayout.FlowKind.BESIDE, MediaWrapLayout.flowKind(MediaLayout(wrap = MediaWrap.TIGHT)))
+        assertEquals(MediaWrapLayout.FlowKind.BLOCK, MediaWrapLayout.flowKind(MediaLayout(wrap = MediaWrap.TOP_BOTTOM)))
+        assertEquals(MediaWrapLayout.FlowKind.BLOCK, MediaWrapLayout.flowKind(MediaLayout(wrap = MediaWrap.INLINE)))
+        assertEquals(MediaWrapLayout.FlowKind.BEHIND, MediaWrapLayout.flowKind(MediaLayout(wrap = MediaWrap.BEHIND)))
+        // Block/behind fractions follow the explicit size (resize reflows).
+        assertEquals(0.5f, MediaWrapLayout.flowFraction(
+            MediaLayout(align = MediaAlign.CENTER, widthPercent = 50, wrap = MediaWrap.TOP_BOTTOM)), 0f)
+        assertEquals(1f, MediaWrapLayout.flowFraction(MediaLayout(wrap = MediaWrap.BEHIND)), 0f)
+    }
+
+    @Test
+    fun deleteBackfillAnchoredAtCursorInRepeatedText() {
+        // Jin's note repeats the same passage; a diff-only adjustment
+        // attributes a beside-delete to an identical later passage.
+        val token = "〔媒体:图片:0123456789ab〕"
+        val passage = "嗯宝宝如果你介意"
+        val merged = passage + passage + passage
+        val ins = passage.length // picture after the first passage
+        val tracker = WrapMergeTracker()
+        tracker.sync(0, listOf(token), listOf(ins), merged, passage + token + passage + passage)
+        // Delete one char BESIDE the picture (cursor right after it):
+        // token stays, following text backfills beside immediately.
+        val afterBesideDelete = merged.removeRange(ins, ins + 1)
+        assertEquals(passage + token + passage.drop(1) + passage,
+            tracker.splice(passage + token + passage + passage, afterBesideDelete, ins))
+        assertEquals(listOf(ins), tracker.insertions)
+        // Delete one char ABOVE the picture: token moves up with the text.
+        val cur = afterBesideDelete
+        val bodyCur = passage + token + passage.drop(1) + passage
+        val afterAboveDelete = cur.removeRange(0, 1)
+        assertEquals(passage.drop(1) + token + passage.drop(1) + passage,
+            tracker.splice(bodyCur, afterAboveDelete, 0))
+        assertEquals(listOf(ins - 1), tracker.insertions)
+        // Delete BELOW (far after the picture): token unmoved.
+        val cur2 = afterAboveDelete
+        val body2 = passage.drop(1) + token + passage.drop(1) + passage
+        val afterBelowDelete = cur2.dropLast(1)
+        assertEquals(body2.dropLast(1), tracker.splice(body2, afterBelowDelete, afterBelowDelete.length))
+        assertEquals(listOf(ins - 1), tracker.insertions)
+        // Insert at the insertion point: joins the text above the picture
+        // (established rule), token travels after the new char.
+        val at = ins - 1
+        val afterInsert = afterBelowDelete.substring(0, at) + "新" + afterBelowDelete.substring(at)
+        assertEquals(passage.drop(1) + "新" + token + passage.drop(1) + passage.dropLast(1),
+            tracker.splice(body2.dropLast(1), afterInsert, at + 1))
+        assertEquals(listOf(at + 1), tracker.insertions)
     }
 }

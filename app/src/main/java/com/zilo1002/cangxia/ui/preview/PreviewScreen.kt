@@ -1125,22 +1125,26 @@ fun PreviewScreen(
                                     ?.takeIf { it.anchorId == null && it.divider == null } ?: return null
                                 val effKind = com.zilo1002.cangxia.data.MediaKinds.effectiveKind(att.kind, att.path)
                                 val layout = if (att.kind == "drawing") MediaLayout.DEFAULT else MediaLayout.parse(att.extra)
+                                // Every wrap mode, one flow (mirrors the editor).
                                 return when {
-                                    (effKind == "photo" || effKind == "gif") &&
-                                        com.zilo1002.cangxia.data.MediaWrapLayout.pairing(layout) ==
-                                        com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE -> ReaderWrapMedia(
+                                    effKind == "photo" || effKind == "gif" -> ReaderWrapMedia(
                                         index, att,
-                                        com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(layout) ?: 0.5f,
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.flowFraction(layout),
                                         com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(layout),
                                         com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(layout),
                                         layout,
+                                        com.zilo1002.cangxia.data.MediaWrapLayout.flowKind(layout),
                                     )
                                     effKind == "table" -> {
                                         val data = com.zilo1002.cangxia.data.NoteTableData.decode(
                                             com.zilo1002.cangxia.data.InlineMediaAnchors.semanticExtra(att.extra),
                                         ) ?: return null
-                                        if (data.widthFraction >= 0.999f) null
-                                        else ReaderWrapMedia(index, att, data.widthFraction, 12, false, layout)
+                                        ReaderWrapMedia(
+                                            index, att, data.widthFraction, 12, false, layout,
+                                            if (data.widthFraction >= 0.999f)
+                                                com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BLOCK
+                                            else com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE,
+                                        )
                                     }
                                     else -> null
                                 }
@@ -1202,10 +1206,12 @@ fun PreviewScreen(
                                             exclusions = runMedias.mapIndexed { i, media ->
                                                 com.zilo1002.cangxia.ui.editor.features.WrapExclusion(
                                                     insertionOffset = insertions[i],
-                                                    widthPx = if (rowW > 0) (rowW * media.fraction).toInt() +
-                                                        with(readerDensity) { media.gapDp.dp.toPx() }.toInt() else 0,
+                                                    widthPx = if (media.kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE) 0
+                                                        else if (rowW > 0) (rowW * media.fraction).toInt() +
+                                                            with(readerDensity) { media.gapDp.dp.toPx() }.toInt() else 0,
                                                     heightPx = wrapMediaHeights[inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}"] ?: 0,
                                                     mediaOnRight = media.onRight,
+                                                    kind = media.kind,
                                                 )
                                             },
                                             matches = mergedMatches,
@@ -1240,7 +1246,13 @@ fun PreviewScreen(
                                                 val mediaKey = inlineSegments[media.segmentIndex].anchorId ?: "seg${media.segmentIndex}"
                                                 Box(
                                                     Modifier.fillMaxWidth(media.fraction)
-                                                        .align(if (media.onRight) Alignment.TopEnd else Alignment.TopStart)
+                                                        .align(when {
+                                                            media.kind == com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE ->
+                                                                if (media.onRight) Alignment.TopEnd else Alignment.TopStart
+                                                            media.layout.align == com.zilo1002.cangxia.data.MediaAlign.RIGHT -> Alignment.TopEnd
+                                                            media.layout.align == com.zilo1002.cangxia.data.MediaAlign.LEFT -> Alignment.TopStart
+                                                            else -> Alignment.TopCenter
+                                                        })
                                                         .offset(y = with(readerDensity) { topPx.toDp() })
                                                         .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height },
                                                 ) {
@@ -3442,4 +3454,6 @@ internal data class ReaderWrapMedia(
     val gapDp: Int,
     val onRight: Boolean,
     val layout: MediaLayout,
+    val kind: com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind =
+        com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE,
 )

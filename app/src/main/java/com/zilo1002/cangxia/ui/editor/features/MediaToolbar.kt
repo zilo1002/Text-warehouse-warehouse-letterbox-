@@ -140,7 +140,7 @@ fun EditableMedia(
                         // Wrap mode: toolbar sits BELOW the picture, inside the
                         // picture column width — never over the picture, never
                         // over the beside text (Jin 2026-12-30).
-                        maxWidthPx = if (fillWidth && (layout.wrap == MediaWrap.SQUARE || layout.wrap == MediaWrap.TIGHT)) mediaSize.width else 0,
+                        maxWidthPx = if (fillWidth) mediaSize.width else 0,
                         layout = layout,
                         onFit = { onLayoutChange(MediaTools.fit(layout)); onRotationChange(0f) },
                         onZoomIn = { onLayoutChange(MediaTools.zoomIn(layout)) },

@@ -70,6 +70,10 @@ data class WrapExclusion(
     val widthPx: Int,
     val heightPx: Int,
     val mediaOnRight: Boolean,
+    /** BESIDE narrows lines; BLOCK reserves a full band （上下/嵌入）;
+     *  BEHIND lets the same flow run over the picture （置底）. */
+    val kind: com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind =
+        com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE,
 )
 
 private class FlowLine(
@@ -126,7 +130,7 @@ fun WrapTextField(
         val drawnExclusions = exclusions.map {
             WrapExclusion(
                 mapping.originalToTransformed(it.insertionOffset.coerceIn(0, value.text.length)),
-                it.widthPx, it.heightPx, it.mediaOnRight,
+                it.widthPx, it.heightPx, it.mediaOnRight, it.kind,
             )
         }
         val flow = remember(transformed, textStyle, contentWidth, drawnExclusions, lineHeightPx) {
@@ -420,6 +424,9 @@ private fun breakFlowLines(
     val active = ArrayList<ActiveExclusion>()
     var leftStackBottom = 0f
     var rightStackBottom = 0f
+    val kindBeside = com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE
+    val kindBlock = com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BLOCK
+    val kindBehind = com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BEHIND
 
     fun geometry(): Pair<Float, Int> {
         var leftW = 0
@@ -431,12 +438,13 @@ private fun breakFlowLines(
         return (padPx + leftW) to avail
     }
 
-    // Measure one visual line at [pos] with [avail] width: end offset
+    // Measure one visual line at [pos] with [avail] width, never past
+    // [maxEnd] (a BLOCK float's insertion cuts the line there): end offset
     // (exclusive, before any hard break), height, layout (null if empty).
-    fun measureLine(pos: Int, avail: Int): Triple<Int, Float, TextLayoutResult?> {
-        if (pos >= text.length || text.text[pos] == '\n') return Triple(pos, lineHeightPx, null)
+    fun measureLine(pos: Int, avail: Int, maxEnd: Int = text.length): Triple<Int, Float, TextLayoutResult?> {
+        if (pos >= text.length || pos >= maxEnd || text.text[pos] == '\n') return Triple(pos, lineHeightPx, null)
         val layout = measurer.measure(
-            text = text.subSequence(pos, text.length),
+            text = text.subSequence(pos, maxEnd),
             style = style,
             constraints = Constraints(maxWidth = avail),
             maxLines = 1,
@@ -445,67 +453,95 @@ private fun breakFlowLines(
         val nl = text.text.indexOf('\n', pos)
         if (nl in pos until end) end = nl
         if (end <= pos) end = pos + 1
-        return Triple(end, maxOf(layout.size.height.toFloat(), lineHeightPx * 0.9f), layout)
+        return Triple(end.coerceAtMost(maxEnd), maxOf(layout.size.height.toFloat(), lineHeightPx * 0.9f), layout)
     }
 
     var pos = 0
     var y = 0f
     while (true) {
         active.removeAll { it.bottom <= y }
-        // Candidate line with only the already-active floats: a pending
-        // float whose insertion falls in this line activates here.
-        val (_, candidateAvail) = geometry()
-        val candidate = measureLine(pos, candidateAvail)
-        val candidateEnd = candidate.first
-        var activated = false
-        val it = pending.iterator()
-        while (it.hasNext()) {
-            val index = it.next()
+        // Floats anchored at (or before) the current position activate
+        // before the next line: BEHIND records its top and the flow runs
+        // over it; BLOCK reserves its band — text above, picture, then
+        // the SAME flow resumes below; BESIDE narrows from here down.
+        var consumedBand = false
+        val due = pending.filter { exclusions[it].insertionOffset <= pos }
+        for (index in due) {
             val ex = exclusions[index]
-            val ins = ex.insertionOffset
-            val inLine = ins in pos until candidateEnd ||
-                ins == pos ||
-                (ins == candidateEnd && (candidateEnd >= text.length || text.text[candidateEnd] == '\n'))
-            if (!inLine) continue
-            val top = maxOf(y, if (ex.mediaOnRight) rightStackBottom else leftStackBottom)
-            tops[index] = top
-            if (ex.mediaOnRight) rightStackBottom = top + ex.heightPx else leftStackBottom = top + ex.heightPx
-            if (ex.widthPx > 0 && ex.heightPx > 0) {
-                active += ActiveExclusion(top, top + ex.heightPx, ex.widthPx, ex.mediaOnRight)
-            }
-            it.remove()
-            activated = true
-        }
-        val (x, avail) = geometry()
-        val (end, height, layout) = if (activated) measureLine(pos, avail) else candidate
-        lines += FlowLine(pos, end, y, x, avail, layout, height)
-        y += height
-        // Advance past the line and its hard break, if any.
-        pos = if (end < text.length && text.text[end] == '\n') end + 1 else end
-        if (pos > text.length) break
-        if (pos >= text.length) {
-            // Trailing empty line after a final hard break (or empty text):
-            // it is a real line, and a float anchored at the very end sits on it.
-            if (text.text.endsWith("\n") || text.length == 0) {
-                active.removeAll { a -> a.bottom <= y }
-                val it2 = pending.iterator()
-                while (it2.hasNext()) {
-                    val index = it2.next()
-                    val ex = exclusions[index]
+            pending.remove(index)
+            when (ex.kind) {
+                kindBehind -> tops[index] = y
+                kindBlock -> {
+                    val top = maxOf(y, leftStackBottom, rightStackBottom)
+                    tops[index] = top
+                    y = top + ex.heightPx
+                    leftStackBottom = maxOf(leftStackBottom, y)
+                    rightStackBottom = maxOf(rightStackBottom, y)
+                    consumedBand = true
+                }
+                else -> {
                     val top = maxOf(y, if (ex.mediaOnRight) rightStackBottom else leftStackBottom)
                     tops[index] = top
                     if (ex.mediaOnRight) rightStackBottom = top + ex.heightPx else leftStackBottom = top + ex.heightPx
                     if (ex.widthPx > 0 && ex.heightPx > 0) {
                         active += ActiveExclusion(top, top + ex.heightPx, ex.widthPx, ex.mediaOnRight)
                     }
-                    it2.remove()
                 }
+            }
+        }
+        if (consumedBand) continue
+        if (pos >= text.length) {
+            // Trailing empty line after a final hard break (or empty text):
+            // it is a real line the cursor can sit on.
+            if (text.text.endsWith("\n") || text.length == 0) {
                 val (x2, avail2) = geometry()
                 lines += FlowLine(pos, pos, y, x2, avail2, null, lineHeightPx)
                 y += lineHeightPx
             }
             break
         }
+        // Candidate line with only the already-active floats: a pending
+        // BESIDE/BEHIND float whose insertion falls in this line activates
+        // here; a pending BLOCK float inside the line cuts it at the
+        // insertion point (text before it, band, text after — one flow).
+        val (_, candidateAvail) = geometry()
+        val blockCut = pending
+            .filter { exclusions[it].kind == kindBlock && exclusions[it].insertionOffset > pos }
+            .minOfOrNull { exclusions[it].insertionOffset }
+        val candidate = measureLine(pos, candidateAvail, blockCut ?: text.length)
+        val candidateEnd = candidate.first
+        var activated = false
+        val it = pending.iterator()
+        while (it.hasNext()) {
+            val index = it.next()
+            val ex = exclusions[index]
+            if (ex.kind == kindBlock) continue // handled at its cut, next pass
+            val ins = ex.insertionOffset
+            val inLine = ins in pos until candidateEnd ||
+                ins == pos ||
+                (ins == candidateEnd && (candidateEnd >= text.length || text.text[candidateEnd] == '\n'))
+            if (!inLine) continue
+            if (ex.kind == kindBehind) {
+                tops[index] = y
+            } else {
+                val top = maxOf(y, if (ex.mediaOnRight) rightStackBottom else leftStackBottom)
+                tops[index] = top
+                if (ex.mediaOnRight) rightStackBottom = top + ex.heightPx else leftStackBottom = top + ex.heightPx
+                if (ex.widthPx > 0 && ex.heightPx > 0) {
+                    active += ActiveExclusion(top, top + ex.heightPx, ex.widthPx, ex.mediaOnRight)
+                }
+            }
+            it.remove()
+            activated = true
+        }
+        val (x, avail) = geometry()
+        val (end, height, layout) = if (activated) measureLine(pos, avail, blockCut ?: text.length) else candidate
+        lines += FlowLine(pos, end, y, x, avail, layout, height)
+        y += height
+        // Advance past the line and its hard break, if any. A block cut
+        // landing exactly at the line end activates on the next pass.
+        pos = if (end < text.length && text.text[end] == '\n' && (blockCut == null || end < blockCut)) end + 1 else end
+        if (pos > text.length) break
     }
     // Any float never reached (insertion past the end after an edit) sits
     // at the flow bottom rather than vanishing.
@@ -559,7 +595,7 @@ fun WrapFlowText(
         val drawnExclusions = exclusions.map {
             WrapExclusion(
                 mapping.originalToTransformed(it.insertionOffset.coerceIn(0, text.length)),
-                it.widthPx, it.heightPx, it.mediaOnRight,
+                it.widthPx, it.heightPx, it.mediaOnRight, it.kind,
             )
         }
         val flow = remember(transformed, textStyle, contentWidth, drawnExclusions, lineHeightPx) {
@@ -582,6 +618,12 @@ fun WrapFlowText(
             Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })
                 .then(if (onCurrentMatchTop != null) Modifier.onGloballyPositioned { coords = it } else Modifier),
         ) {
+            // 置底式： picture under the text, full opacity, same flow.
+            exclusions.indices
+                .filter { exclusions[it].kind == com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BEHIND }
+                .forEach { index ->
+                    mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+                }
             Canvas(
                 Modifier.fillMaxWidth().height(with(density) { totalHeightPx.toDp() })
                     .then(if (onToggleChoice == null) Modifier else Modifier.pointerInput(lines, text) {
@@ -639,9 +681,11 @@ fun WrapFlowText(
                     }
                 }
             }
-            exclusions.indices.forEach { index ->
-                mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
-            }
+            exclusions.indices
+                .filter { exclusions[it].kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BEHIND }
+                .forEach { index ->
+                    mediaSlot(index, padPx + (flow.exclusionTops.getOrNull(index) ?: 0f))
+                }
         }
     }
 }

@@ -161,7 +161,7 @@ fun LaidOutMedia(
         }
         val tap = if (onTap != null) Modifier.pointerInput(onTap) { detectTapGestures(onTap = { onTap() }) } else Modifier
         val turned = if (rotation != 0f) Modifier.graphicsLayer { rotationZ = rotation } else Modifier
-        Column(Modifier.fillMaxWidth(if (fillWidth || spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).then(turned).then(framed)) {
+        Column(Modifier.fillMaxWidth(if (fillWidth) 1f else spec.widthFraction).then(turned).then(framed)) {
             Box(Modifier.fillMaxWidth().clip(shape).then(tap)) {
                 content()
                 overlay?.invoke(this)
@@ -178,7 +178,7 @@ fun LaidOutMedia(
             Text(
                 spec.caption, color = captionColor, fontSize = 13.sp,
                 textAlign = when (spec.align) { MediaAlign.LEFT -> TextAlign.Start; MediaAlign.RIGHT -> TextAlign.End; else -> TextAlign.Center },
-                modifier = Modifier.fillMaxWidth(if (fillWidth || spec.align == MediaAlign.BLEED || spec.wrap == MediaWrap.TOP_BOTTOM) 1f else spec.widthFraction).padding(top = 6.dp, start = 4.dp, end = 4.dp),
+                modifier = Modifier.fillMaxWidth(if (fillWidth || spec.align == MediaAlign.BLEED) 1f else spec.widthFraction).padding(top = 6.dp, start = 4.dp, end = 4.dp),
             )
         }
     }

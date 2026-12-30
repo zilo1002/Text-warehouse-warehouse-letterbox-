@@ -1949,7 +1949,7 @@ fun EditorScreen(
                                     },
                                 ),
                                 onValueChange = { localValue ->
-                                    val updated = tracker.splice(bodyState.text, localValue.text)
+                                    val updated = tracker.splice(bodyState.text, localValue.text, localValue.selection.start)
                                     val selection = TextRange(
                                         tracker.bodyOffset(localValue.selection.start).coerceIn(0, updated.length),
                                         tracker.bodyOffset(localValue.selection.end).coerceIn(0, updated.length),
@@ -1976,9 +1976,11 @@ fun EditorScreen(
                                 exclusions = medias.mapIndexed { i, media -> val item = media.item; val frac = media.fraction; val gapDp = media.gapDp; val onRight = media.onRight
                                     WrapExclusion(
                                         insertionOffset = insertions[i],
-                                        widthPx = if (rowW > 0) (rowW * frac).toInt() + with(wrapDensity) { gapDp.dp.toPx() }.toInt() else 0,
+                                        widthPx = if (media.kind != com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE) 0
+                                            else if (rowW > 0) (rowW * frac).toInt() + with(wrapDensity) { gapDp.dp.toPx() }.toInt() else 0,
                                         heightPx = wrapMediaHeights[item.anchorId ?: "seg${media.segmentIndex}"] ?: 0,
                                         mediaOnRight = onRight,
+                                        kind = media.kind,
                                     )
                                 },
                                 mediaSlot = { index, topPx -> mediaSlot(index, topPx) },
@@ -2039,19 +2041,26 @@ fun EditorScreen(
                             val item = seg.anchorId?.let { attachmentsByAnchor[it] } ?: return null
                             bodySegments.getOrNull(index + 1)
                                 ?.takeIf { it.anchorId == null && it.divider == null } ?: return null
+                            // EVERY wrap mode joins the one continuous flow
+                            // （不论怎么环绕都不分区）: beside narrows, 上下/嵌入
+                            // reserve a band, 置底 runs text over the picture.
                             return when {
-                                item.kind in setOf("photo", "gif") &&
-                                    com.zilo1002.cangxia.data.MediaWrapLayout.pairing(item.layout) ==
-                                    com.zilo1002.cangxia.data.MediaWrapLayout.Pairing.BESIDE -> WrapRunMedia(
+                                item.kind in setOf("photo", "gif") -> WrapRunMedia(
                                     index, item,
-                                    com.zilo1002.cangxia.data.MediaWrapLayout.besideFraction(item.layout) ?: 0.5f,
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.flowFraction(item.layout),
                                     com.zilo1002.cangxia.data.MediaWrapLayout.besideGapDp(item.layout),
                                     com.zilo1002.cangxia.data.MediaWrapLayout.mediaOnRight(item.layout),
+                                    com.zilo1002.cangxia.data.MediaWrapLayout.flowKind(item.layout),
+                                    item.layout.align,
                                 )
                                 item.kind == "table" -> {
                                     val wf = com.zilo1002.cangxia.data.NoteTableData.decode(item.extra)
                                         ?.widthFraction ?: com.zilo1002.cangxia.data.NoteTableData.DEFAULT_WIDTH_FRACTION
-                                    if (wf >= 0.999f) null else WrapRunMedia(index, item, wf, 12, false)
+                                    WrapRunMedia(
+                                        index, item, wf, 12, false,
+                                        if (wf >= 0.999f) com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BLOCK
+                                        else com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE,
+                                    )
                                 }
                                 else -> null
                             }
@@ -2097,7 +2106,13 @@ fun EditorScreen(
                                                 val mediaKey = media.item.anchorId ?: "seg${media.segmentIndex}"
                                                 Box(
                                                     Modifier.fillMaxWidth(media.fraction)
-                                                        .align(if (media.onRight) Alignment.TopEnd else Alignment.TopStart)
+                                                        .align(when {
+                                                            media.kind == com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE ->
+                                                                if (media.onRight) Alignment.TopEnd else Alignment.TopStart
+                                                            media.align == com.zilo1002.cangxia.data.MediaAlign.RIGHT -> Alignment.TopEnd
+                                                            media.align == com.zilo1002.cangxia.data.MediaAlign.LEFT -> Alignment.TopStart
+                                                            else -> Alignment.TopCenter
+                                                        })
                                                         .offset(y = with(wrapDensity) { topPx.toDp() })
                                                         .onSizeChanged { if (kotlin.math.abs((wrapMediaHeights[mediaKey] ?: 0) - it.height) > 2) wrapMediaHeights[mediaKey] = it.height },
                                                 ) {
@@ -2730,6 +2745,9 @@ internal data class WrapRunMedia(
     val fraction: Float,
     val gapDp: Int,
     val onRight: Boolean,
+    val kind: com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind =
+        com.zilo1002.cangxia.data.MediaWrapLayout.FlowKind.BESIDE,
+    val align: com.zilo1002.cangxia.data.MediaAlign = com.zilo1002.cangxia.data.MediaAlign.LEFT,
 )
 
 internal class SegmentEditTracker(var start: Int = 0, var end: Int = 0) {
