@@ -1177,6 +1177,7 @@
     <string name="clear_cache_done">已清理 %1$s</string>
     <string name="splash_title">開屏動畫</string>
     <string name="splash_enable">開啟應用時播放</string>
+    <string name="splash_play_on_return">從背景返回時播放</string>
     <string name="splash_hint">可用圖片或影片（影片不超過 80 MB），輕點即可略過。</string>
     <string name="splash_pick">選擇圖片或影片</string>
     <string name="splash_replace">更換</string>

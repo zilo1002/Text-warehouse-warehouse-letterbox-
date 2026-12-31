@@ -164,9 +164,11 @@ data class SplashConfig(
     val textSize: Int = SplashConfig.TEXT_SIZE_MEDIUM,
     /** 2.4.8.3: splash text font key, the same keys notes use (system / bundled / "user:..."); serif keeps the current look. */
     val fontFamily: String = "serif",
+    /** 2.6.5.8 从后台返回时播放: replay (and arm on leave) when she comes back to a running app; cold start ignores it. */
+    val playOnReturn: Boolean = true,
 ) {
     fun encode(): String = JSONObject().put("enabled", enabled).put("type", type).put("file", file).put("sound", sound)
-        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).put("textVisible", textVisible).put("textSize", splashNormalizeTextSize(textSize)).put("fontFamily", splashNormalizeFontFamily(fontFamily)).toString()
+        .put("duration", durationSec).put("text", text).put("scale", scale).put("bgColor", bgColor).put("ratio", splashNormalizeRatio(ratio)).put("offsetX", splashClampOffset(offsetX)).put("offsetY", splashClampOffset(offsetY)).put("textStripDp", splashNormalizeTextStrip(textStripDp)).put("textVisible", textVisible).put("textSize", splashNormalizeTextSize(textSize)).put("fontFamily", splashNormalizeFontFamily(fontFamily)).put("playOnReturn", playOnReturn).toString()
 
     companion object {
         const val MIN_SEC = 1
@@ -201,6 +203,7 @@ data class SplashConfig(
                 textVisible = o.optBoolean("textVisible", true),
                 textSize = splashNormalizeTextSize(o.optInt("textSize", TEXT_SIZE_MEDIUM)),
                 fontFamily = splashNormalizeFontFamily(o.optString("fontFamily", "serif")),
+                playOnReturn = o.optBoolean("playOnReturn", true),
             )
         }.getOrDefault(SplashConfig())
     }
@@ -1699,6 +1702,11 @@ fun SplashSettingsScreen(onDismiss: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ThemeText(tr(R.string.splash_enable), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
                     Switch(checked = cfg.enabled, onCheckedChange = { cfg = cfg.copy(enabled = it) }, enabled = cfg.file.isNotEmpty())
+                }
+                // 2.6.5.8: 从后台返回时播放, right under 打开应用时播放.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ThemeText(tr(R.string.splash_play_on_return), modifier = Modifier.weight(1f), backgroundForOutline = CangxiaBackground)
+                    Switch(checked = cfg.playOnReturn, onCheckedChange = { cfg = cfg.copy(playOnReturn = it) }, enabled = cfg.enabled && cfg.file.isNotEmpty())
                 }
                 ThemeText(tr(R.string.splash_hint), fontSize = 12.sp, color = Color.Gray, backgroundForOutline = CangxiaBackground)
                 Spacer(Modifier.height(8.dp))

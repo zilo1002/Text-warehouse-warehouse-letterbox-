@@ -1177,6 +1177,7 @@
     <string name="clear_cache_done">%1$s を削除しました</string>
     <string name="splash_title">起動アニメーション</string>
     <string name="splash_enable">起動時に表示</string>
+    <string name="splash_play_on_return">バックグラウンドから戻ったときに表示</string>
     <string name="splash_hint">写真または動画（動画は 80 MB まで）。タップでスキップできます。</string>
     <string name="splash_pick">写真または動画を選ぶ</string>
     <string name="splash_replace">変更</string>

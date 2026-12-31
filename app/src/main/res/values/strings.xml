@@ -1185,6 +1185,7 @@
     <string name="clear_cache_done">Freed %1$s</string>
     <string name="splash_title">Opening animation</string>
     <string name="splash_enable">Show when the app opens</string>
+    <string name="splash_play_on_return">Show when returning from background</string>
     <string name="splash_hint">A picture or a video (up to 80 MB). Tap to skip it.</string>
     <string name="splash_pick">Choose picture or video</string>
     <string name="splash_replace">Replace</string>

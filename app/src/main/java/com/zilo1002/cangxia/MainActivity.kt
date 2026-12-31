@@ -160,7 +160,7 @@ class MainActivity : ComponentActivity() {
     private fun showSplashIfEnabled(paused: Boolean) {
         val cfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
         val file = java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), cfg.file)
-        if (!(cfg.enabled && cfg.file.isNotEmpty() && file.isFile)) return
+        if (!(cfg.enabled && cfg.playOnReturn && cfg.file.isNotEmpty() && file.isFile)) return
         coldSplashConfig = cfg
         runCatching { com.zilo1002.cangxia.ui.splash.SplashPreload.preloadSync(applicationContext, cfg) }
         val canvasArgb = runCatching { android.graphics.Color.parseColor(cfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK)
