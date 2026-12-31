@@ -87,6 +87,68 @@ class MainActivity : ComponentActivity() {
     private var coldSplashConfig: com.zilo1002.cangxia.ui.splash.SplashConfig? = null
     private var coldSplashShowing: Boolean = false
 
+    // 2.6.5.7 每次打开都播放开屏动画: the splash overlay's visibility lives on the activity so a warm /
+    // hot return (launcher icon or recents after the user left with Home / Recents / another app)
+    // can show it again. onUserLeaveHint marks a user-chosen leave; our own launches (SAF pickers,
+    // photo / video picker, camera, share sheet, settings, ...) set ownLaunchPending first so their
+    // leave hint is ignored. The replay happens on the next onStart (so only after a real stop:
+    // permission dialogs, rotation and screen off/on never replay it).
+    private var splashShowingState by mutableStateOf(false)
+    private var splashRunId by mutableStateOf(0)
+    private var ownLaunchPending = false
+    private var leftByUser = false
+    private var splashReplayPending = false
+
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun startActivityForResult(intent: android.content.Intent, requestCode: Int, options: Bundle?) {
+        ownLaunchPending = true
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!ownLaunchPending) leftByUser = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (leftByUser && !isChangingConfigurations) splashReplayPending = true
+        leftByUser = false
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ownLaunchPending = false
+        if (splashReplayPending) {
+            splashReplayPending = false
+            replaySplashIfEnabled()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ownLaunchPending = false
+        leftByUser = false
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_SPLASH_SHOWING, splashShowingState)
+    }
+
+    /** Show the 开屏动画 again from the beginning, exactly as at a cold start, when it is on with a valid file. */
+    private fun replaySplashIfEnabled() {
+        val cfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
+        val file = java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), cfg.file)
+        if (!(cfg.enabled && cfg.file.isNotEmpty() && file.isFile)) return
+        coldSplashConfig = cfg
+        runCatching { com.zilo1002.cangxia.ui.splash.SplashPreload.preloadSync(applicationContext, cfg) }
+        val canvasArgb = runCatching { android.graphics.Color.parseColor(cfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasArgb))
+        splashRunId += 1
+        splashShowingState = true
+    }
+
     private fun readOpenRequest(intent: android.content.Intent?) {
         val id = intent?.getLongExtra(com.zilo1002.cangxia.data.CountdownReminders.EXTRA_OPEN_NOTE, -1L) ?: -1L
         if (id > 0) openNoteRequest = id
@@ -96,6 +158,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         readOpenRequest(intent)
+        // 2.6.5.7: a launcher-icon tap delivered to the running activity also replays the splash
+        // (unless onStart already did for this return).
+        if (intent.action == android.content.Intent.ACTION_MAIN && intent.hasCategory(android.content.Intent.CATEGORY_LAUNCHER) && !splashShowingState) {
+            splashReplayPending = false
+            replaySplashIfEnabled()
+        }
     }
 
     // 2.4.0 音量键翻页: the reader registers VolumePageKeys.handler while it pages by volume keys.
@@ -167,6 +235,7 @@ class MainActivity : ComponentActivity() {
                 window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasArgb))
             }
         }
+        splashShowingState = coldSplashShowing || savedInstanceState?.getBoolean(KEY_SPLASH_SHOWING, false) == true
         // 2.5.2.8 可下载全局主题: load the downloaded set first, so a downloaded theme (incl. the
         // limited Christmas one) is selectable again and never falls back after its deadline.
         com.zilo1002.cangxia.ui.theme.GlobalThemeStore.init(applicationContext)
@@ -665,18 +734,18 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(argb)))
             }
             // 2.2.9 开屏动画: over everything at a cold start when it is on (a tap skips it).
-            var splashShowing by rememberSaveable { mutableStateOf(coldSplashShowing) }
-            if (splashShowing) {
+            // 2.6.5.7: also on every return to the app (see replaySplashIfEnabled); key restarts it from the beginning.
+            if (splashShowingState) {
                 val splashConfig = coldSplashConfig ?: remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
-                CangxiaTheme {
+                key(splashRunId) { CangxiaTheme {
                     com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig) {
-                        splashShowing = false
+                        splashShowingState = false
                         // The window background was painted the splash canvas colour for
                         // the launch gap; hand it back to the theme paper so no later
                         // transition or resume can flash that colour as a background frame.
                         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(paperArgb()))
                     }
-                }
+                } }
             }
         }
     }
@@ -733,6 +802,7 @@ class AppLockSession : ViewModel() {
     }
 }
 
+private const val KEY_SPLASH_SHOWING = "cangxia_splash_showing"
 /** 2.2.0 换模板: where the market hands the chosen template back to the editor. */
 private const val PICKED_TEMPLATE = "picked_template"
 private const val EDITOR_ROUTE = "editor?noteId={noteId}&returnView={returnView}&template={template}&scroll={scroll}"
