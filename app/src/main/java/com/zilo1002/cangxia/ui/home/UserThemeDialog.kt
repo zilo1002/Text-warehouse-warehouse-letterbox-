@@ -215,11 +215,15 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
     androidx.activity.compose.BackHandler { onDismiss() }
     Box(
         Modifier.fillMaxSize().zIndex(30f).background(surface)
-            // Consume every touch on the overlay itself: background() alone is not a
-            // hit target, so taps on the preview fell through to the home note below.
+            // Be a hit target so taps on the page never fall through to the home note below
+            // (background() alone is not one). 2.6.5.9: only LISTEN, never consume - the old
+            // consume-everything loop ran in the Main pass after the LazyColumn's drag detector,
+            // which then saw the move as consumed in its Final-pass check and gave up before
+            // touch slop: the page felt "covered by a shell" and slow drags would not scroll.
+            // Being the topmost hit sibling is already enough to keep home from getting the touch.
             .pointerInput(Unit) {
                 awaitPointerEventScope {
-                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                    while (true) awaitPointerEvent()
                 }
             }
     ) {

@@ -717,6 +717,7 @@ fun HomeScreen(
     // 2.2.9 清理缓存: asks first (with the size), then frees only cache files and says how much.
     clearCacheSize?.let { bytes ->
         OpaqueOverlayDialog(
+            ownWindow = true,
             onDismissRequest = { clearCacheSize = null },
             title = { ThemeText(tr(R.string.clear_cache), backgroundForOutline = MaterialTheme.colorScheme.surface) },
             text = { ThemeText(tr(R.string.clear_cache_confirm, android.text.format.Formatter.formatShortFileSize(context, bytes)), backgroundForOutline = MaterialTheme.colorScheme.surface) },
@@ -1093,8 +1094,9 @@ fun HomeScreen(
                 onManual = { onManualClick(); scope.launch { drawerState.snapTo(DrawerValue.Closed) } },
                 onTrash = { onTrashClick() },
                 onClearCache = {
+                    // 2.6.5.9: clear in place - the drawer stays open under the confirm dialog (its
+                    // own window), so home is never shown/redrawn between tap, confirm and toast.
                     scope.launch {
-                        drawerState.snapTo(DrawerValue.Closed)
                         clearCacheSize = withContext(Dispatchers.IO) { com.zilo1002.cangxia.util.CacheCleaner.size(context) }
                     }
                 },
