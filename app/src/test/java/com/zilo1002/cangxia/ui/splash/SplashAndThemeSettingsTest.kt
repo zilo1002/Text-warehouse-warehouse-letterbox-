@@ -1215,8 +1215,9 @@ class SplashAndThemeSettingsTest {
         val topBar = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeTopBar.kt").readText()
         assertTrue(topBar.contains("Modifier.size(32.dp)"))
         assertTrue(topBar.contains("Modifier.size(18.dp)"))
-        // Overlay consumes touches (no click-through to notes) and is opaque.
-        assertTrue(dialog.contains("awaitPointerEvent().changes.forEach { it.consume() }"))
+        // Overlay is a hit target (no click-through to notes) but never consumes, so the list scrolls (2.6.5.9); opaque.
+        assertTrue(dialog.contains("while (true) awaitPointerEvent()"))
+        assertFalse(dialog.contains("awaitPointerEvent().changes.forEach { it.consume() }"))
         assertTrue(dialog.contains("surface.copy(alpha = 1f)"))
         assertTrue(dialog.contains("import androidx.compose.ui.input.pointer.pointerInput"))
         val drawer = File("src/main/java/com/zilo1002/cangxia/ui/home/HomeDrawer.kt").readText()
