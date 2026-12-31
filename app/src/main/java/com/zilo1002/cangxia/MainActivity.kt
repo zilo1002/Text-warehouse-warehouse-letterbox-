@@ -98,6 +98,10 @@ class MainActivity : ComponentActivity() {
     private var ownLaunchPending = false
     private var leftByUser = false
     private var splashReplayPending = false
+    // 2.6.5.8 后台返回直接显示开屏动画: the splash is armed (opening frame on screen, paused) the moment
+    // she leaves, so the last frame drawn - and the Recents snapshot / warm-start starting window -
+    // is the splash itself, never the home list; it starts playing from the beginning on return.
+    private var splashPaused by mutableStateOf(false)
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun startActivityForResult(intent: android.content.Intent, requestCode: Int, options: Bundle?) {
@@ -107,12 +111,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!ownLaunchPending) leftByUser = true
+        if (!ownLaunchPending) {
+            leftByUser = true
+            // Before onPause, so the snapshot taken as she leaves already shows the splash.
+            armSplashIfEnabled()
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        if (leftByUser && !isChangingConfigurations) splashReplayPending = true
+        if (leftByUser && !isChangingConfigurations) {
+            splashReplayPending = true
+            if (!splashPaused) armSplashIfEnabled()
+        }
         leftByUser = false
     }
 
@@ -121,12 +132,16 @@ class MainActivity : ComponentActivity() {
         ownLaunchPending = false
         if (splashReplayPending) {
             splashReplayPending = false
-            replaySplashIfEnabled()
+            // Armed when she left: it is already on screen and starts playing in onResume.
+            if (!splashPaused) replaySplashIfEnabled()
         }
     }
 
     override fun onResume() {
         super.onResume()
+        // An armed splash (also after a leave hint with no stop, e.g. Recents opened and closed)
+        // now plays from its beginning.
+        if (splashPaused) splashPaused = false
         ownLaunchPending = false
         leftByUser = false
     }
@@ -137,7 +152,12 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Show the 开屏动画 again from the beginning, exactly as at a cold start, when it is on with a valid file. */
-    private fun replaySplashIfEnabled() {
+    private fun replaySplashIfEnabled() = showSplashIfEnabled(paused = false)
+
+    /** 2.6.5.8: put the splash's opening frame on screen, paused, as she leaves (see [splashPaused]). */
+    private fun armSplashIfEnabled() = showSplashIfEnabled(paused = true)
+
+    private fun showSplashIfEnabled(paused: Boolean) {
         val cfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
         val file = java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), cfg.file)
         if (!(cfg.enabled && cfg.file.isNotEmpty() && file.isFile)) return
@@ -146,6 +166,7 @@ class MainActivity : ComponentActivity() {
         val canvasArgb = runCatching { android.graphics.Color.parseColor(cfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(canvasArgb))
         splashRunId += 1
+        splashPaused = paused
         splashShowingState = true
     }
 
@@ -738,7 +759,7 @@ class MainActivity : ComponentActivity() {
             if (splashShowingState) {
                 val splashConfig = coldSplashConfig ?: remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
                 key(splashRunId) { CangxiaTheme {
-                    com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig) {
+                    com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig, paused = splashPaused) {
                         splashShowingState = false
                         // The window background was painted the splash canvas colour for
                         // the launch gap; hand it back to the theme paper so no later

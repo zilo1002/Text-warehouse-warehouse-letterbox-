@@ -937,7 +937,10 @@ internal fun SplashAdaptiveImage(
 
 /** The opening animation over everything; [onFinish] when its time is up or on a tap. 2.4.3: the picture/video area and the text strip below it are separate regions - the text no longer floats over (and hides part of) the picture; with no text there is no strip and the picture fills the screen as before. */
 @Composable
-fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
+// 2.6.5.8: [paused] draws the splash's opening frame only (cover / first picture on its canvas),
+// with no clock, no text reveal and no video player, so it can be armed when she leaves the app and
+// be the last frame (and the Recents snapshot); turning it false starts it from the beginning.
+fun SplashOverlay(cfg: SplashConfig, paused: Boolean = false, onFinish: () -> Unit) {
     val context = LocalContext.current
     val file = remember(cfg.file) { SplashStore.file(context, cfg.file) }
     val reveal = remember { Animatable(0f) }
@@ -949,7 +952,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     val density = LocalDensity.current
     val mediaKey = splashMediaAspectKey(displayMetrics.widthPixels, displayMetrics.heightPixels, cfg)
     fun finish() {
-        if (done) return
+        if (done || paused) return
         done = true
         scope.launch { fade.animateTo(0f, tween(260)); onFinish() }
     }
@@ -1011,7 +1014,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     // video's first frame actually renders, not at composition. Prepare latency no longer eats the
     // showing time; the seconds before readiness pass under the cover frame. The image path keeps
     // its long-standing clock (ready from the first composition) untouched.
-    val videoTimerReady = cfg.type != "video" || splashVideoTimerReady(videoReady, videoFailed)
+    val videoTimerReady = !paused && (cfg.type != "video" || splashVideoTimerReady(videoReady, videoFailed))
     LaunchedEffect(videoTimerReady) {
         if (!videoTimerReady) return@LaunchedEffect
         if (cfg.text.isNotBlank()) launch { delay(300); reveal.animateTo(1f, tween(durationMillis = (cfg.text.length * 90).coerceIn(600, 2400), easing = LinearEasing)) }
@@ -1020,8 +1023,8 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
     }
     // 2.5.5.11 (video path only): a video that never reaches its first frame must not hold the
     // splash forever; after the prepare timeout the splash finishes (a tap still skips sooner).
-    LaunchedEffect(cfg.type, coverSettled) {
-        if (cfg.type != "video" || !coverSettled) return@LaunchedEffect
+    LaunchedEffect(cfg.type, coverSettled, paused) {
+        if (cfg.type != "video" || !coverSettled || paused) return@LaunchedEffect
         delay(splashVideoWatchdogMs())
         // Read the player states themselves, not the composition-time snapshot above.
         if (!splashVideoTimerReady(videoReady, videoFailed)) finish()
@@ -1075,7 +1078,7 @@ fun SplashOverlay(cfg: SplashConfig, onFinish: () -> Unit) {
                         // composed above reliably hide the preparing surface. Until the gate
                         // opens, the decoded cover (or the canvas colour) shows - never a surface
                         // starved black by a competing decoder, as on 2.5.6.2 and earlier.
-                        if (splashVideoPlayerMayStart(isVideo = true, coverSettled = coverSettled)) {
+                        if (!paused && splashVideoPlayerMayStart(isVideo = true, coverSettled = coverSettled)) {
                             key(file.absolutePath) {
                                 AndroidView(
                                     factory = { ctx ->
