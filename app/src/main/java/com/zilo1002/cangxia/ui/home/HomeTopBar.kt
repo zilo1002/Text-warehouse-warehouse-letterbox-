@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
@@ -377,12 +379,14 @@ internal fun HomeTopBar(
                         // 2.6.6.2: the buttons are measured first and always show whole; 全选 / 已选
                         // take what is left and move toward the ×.
                         Row(
-                            Modifier.weight(1f),
+                            Modifier.weight(1f).clipToBounds(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = if (left) androidx.compose.foundation.layout.Arrangement.End else androidx.compose.foundation.layout.Arrangement.Start,
                         ) {
                         androidx.compose.material3.TextButton(
                             onClick = onToggleSelectAll,
+                            // TextButton's 58dp minimum width ate the room the count needs.
+                            modifier = Modifier.defaultMinSize(minWidth = 1.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
                         ) {
                             ThemeText(
@@ -744,8 +748,9 @@ internal fun StyledSelectionActions(
         if (solidBg) Modifier else Modifier.border(1.dp, palette.border.copy(alpha = .55f), shape)
     }
     // One button size everywhere so the styles line up with the top bar and the + button.
-    val btn = if (pos.isBottom) 44.dp else 40.dp
-    val ico = 22.dp
+    // In the top bar the buttons are tighter so 全选 / 已选 keep room beside them (2.6.6.3).
+    val btn = if (pos.isBottom) 44.dp else 36.dp
+    val ico = if (pos.isBottom) 22.dp else 20.dp
     @Composable
     fun ActionButton(action: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>, tint: androidx.compose.ui.graphics.Color) {
         Box(
@@ -758,9 +763,9 @@ internal fun StyledSelectionActions(
             val shape = RoundedCornerShape(50.dp)
             Surface(shape = shape, color = bg, shadowElevation = lift, modifier = edge(shape)) {
                 Row(
-                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    Modifier.padding(horizontal = if (pos.isBottom) 6.dp else 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (pos.isBottom) 2.dp else 0.dp),
                 ) { actions.forEach { (action, tint) -> ActionButton(action, tint) } }
             }
         }
