@@ -6,5 +6,9 @@
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
+        <!-- 2.6.6.6: some launchers (seen on a recording, first open after an update) still draw their own
+             placeholder window, filled from colorBackground: white before the black 开屏动画. Black here;
+             dialogs keep their own dialog-theme background. -->
+        <item name="android:colorBackground">@android:color/black</item>
     </style>
 </resources>
