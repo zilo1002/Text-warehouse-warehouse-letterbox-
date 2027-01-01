@@ -40,6 +40,12 @@ enum class ToolbarStyle(val stored: String) {
 /** 2.6.0 选中笔记四按钮样式. "" / unknown = 默认普通. */
 enum class SelectionStyle(val stored: String) {
     NORMAL(""), CAPSULE("capsule"), BUBBLE("bubble"), PANEL("panel"), SIDE("side");
+    /** 2.6.6.2: 气囊型 only 右上/左下, 竖边收纳型 only 左下/右下; the first is the fallback. */
+    val allowedPositions: List<SelectionPosition> get() = when (this) {
+        CAPSULE -> listOf(SelectionPosition.TOP_RIGHT, SelectionPosition.BOTTOM_LEFT)
+        SIDE -> listOf(SelectionPosition.BOTTOM_RIGHT, SelectionPosition.BOTTOM_LEFT)
+        else -> listOf(SelectionPosition.TOP_RIGHT, SelectionPosition.TOP_LEFT, SelectionPosition.BOTTOM_LEFT, SelectionPosition.BOTTOM_RIGHT)
+    }
     companion object { fun fromStored(raw: String?): SelectionStyle = entries.firstOrNull { it.stored == raw } ?: NORMAL }
 }
 
@@ -129,7 +135,10 @@ data class UserThemeConfig(
 ) {
     val toolbarStyleEnum: ToolbarStyle get() = ToolbarStyle.fromStored(toolbarStyle)
     val selectionStyleEnum: SelectionStyle get() = SelectionStyle.fromStored(selectionStyle)
-    val selectionPositionEnum: SelectionPosition get() = SelectionPosition.fromStored(selectionPosition)
+    val selectionPositionEnum: SelectionPosition get() = SelectionPosition.fromStored(selectionPosition).let { pos ->
+        val allowed = selectionStyleEnum.allowedPositions
+        if (pos in allowed) pos else allowed.first()
+    }
     val selectionSideCornerEnum: SelectionSideCorner get() = SelectionSideCorner.fromStored(selectionSideCorner)
     val readerMenuStyleEnum: ReaderMenuStyle get() = ReaderMenuStyle.fromStored(readerMenuStyle)
 

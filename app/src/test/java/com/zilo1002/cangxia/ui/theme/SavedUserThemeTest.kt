@@ -209,7 +209,7 @@ class SavedUserThemeTest {
     fun selectionFourCornersAndOldSideStripKeepsItsCorner() {
         // 2.6.6.0: four corners, each round-trips.
         SelectionPosition.entries.forEach { pos ->
-            val cfg = UserThemeConfig(selectionStyle = "capsule", selectionPosition = pos.stored)
+            val cfg = UserThemeConfig(selectionStyle = "bubble", selectionPosition = pos.stored)
             assertEquals(pos, UserThemeConfig.parse(cfg.encode())!!.selectionPositionEnum)
         }
         assertTrue(SelectionPosition.BOTTOM_RIGHT.isBottom && !SelectionPosition.BOTTOM_RIGHT.isLeft)
@@ -219,6 +219,11 @@ class SavedUserThemeTest {
         assertEquals(SelectionPosition.BOTTOM_RIGHT, oldRight.selectionPositionEnum)
         val oldLeft = UserThemeConfig.parse("""{"base":"warm","accent":-2568257,"selectionStyle":"side","selectionSideCorner":"bottom_left"}""")!!
         assertEquals(SelectionPosition.BOTTOM_LEFT, oldLeft.selectionPositionEnum)
+        // 气囊型 only 右上/左下, 竖边收纳型 only 左下/右下 (2.6.6.2).
+        assertEquals(SelectionPosition.TOP_RIGHT, UserThemeConfig(selectionStyle = "capsule", selectionPosition = "bottom_right").selectionPositionEnum)
+        assertEquals(SelectionPosition.BOTTOM_LEFT, UserThemeConfig(selectionStyle = "capsule", selectionPosition = "bottom_left").selectionPositionEnum)
+        assertEquals(SelectionPosition.BOTTOM_RIGHT, UserThemeConfig(selectionStyle = "side", selectionPosition = "top_left").selectionPositionEnum)
+        assertEquals(SelectionPosition.BOTTOM_LEFT, UserThemeConfig(selectionStyle = "side", selectionPosition = "bottom_left").selectionPositionEnum)
         // Other styles with no position keep 右上.
         val oldBubble = UserThemeConfig.parse("""{"base":"warm","accent":-2568257,"selectionStyle":"bubble"}""")!!
         assertEquals(SelectionPosition.TOP_RIGHT, oldBubble.selectionPositionEnum)

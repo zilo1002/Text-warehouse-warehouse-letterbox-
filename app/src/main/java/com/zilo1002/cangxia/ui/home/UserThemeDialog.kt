@@ -597,14 +597,17 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                 ThemeGroup(title = tr(R.string.user_theme_selection_group), palette = palette) {
                     ThemeText(tr(R.string.user_theme_selection_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                     ThemeText(tr(R.string.user_theme_selection_position), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
+                    // 2.6.6.2: only the corners the chosen style allows (气囊 右上/左下, 竖边 左下/右下).
+                    val positionLabels = mapOf(
+                        SelectionPosition.TOP_LEFT to R.string.user_theme_selection_top_left,
+                        SelectionPosition.BOTTOM_LEFT to R.string.user_theme_selection_bottom_left,
+                        SelectionPosition.TOP_RIGHT to R.string.user_theme_selection_top_right,
+                        SelectionPosition.BOTTOM_RIGHT to R.string.user_theme_selection_bottom_right,
+                    )
                     StyleChips(
-                        options = listOf(
-                            SelectionPosition.TOP_LEFT.stored to R.string.user_theme_selection_top_left,
-                            SelectionPosition.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
-                            SelectionPosition.TOP_RIGHT.stored to R.string.user_theme_selection_top_right,
-                            SelectionPosition.BOTTOM_RIGHT.stored to R.string.user_theme_selection_bottom_right,
-                        ),
-                        selected = cfg.selectionPosition, palette = palette,
+                        options = positionLabels.keys.filter { it in cfg.selectionStyleEnum.allowedPositions }
+                            .map { it.stored to positionLabels.getValue(it) },
+                        selected = cfg.selectionPositionEnum.stored, palette = palette,
                     ) { cfg = cfg.copy(selectionPosition = it); previewPage = 3 }
                     ThemeText(tr(R.string.user_theme_selection_style), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                     StyleChips(
@@ -616,7 +619,11 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                             SelectionStyle.SIDE.stored to R.string.user_theme_selection_side,
                         ),
                         selected = cfg.selectionStyle, palette = palette,
-                    ) { cfg = cfg.copy(selectionStyle = it); previewPage = 3 }
+                    ) {
+                        // Keep the stored corner in step with what the new style allows.
+                        val next = cfg.copy(selectionStyle = it)
+                        cfg = next.copy(selectionPosition = next.selectionPositionEnum.stored); previewPage = 3
+                    }
                     // The four-button preview is preview page 4 at the top, with the others.
                     if (cfg.selectionStyleEnum != SelectionStyle.NORMAL) {
                         ThemeText(tr(R.string.user_theme_selection_bg_material), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)

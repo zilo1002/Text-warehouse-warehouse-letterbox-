@@ -374,7 +374,13 @@ internal fun HomeTopBar(
                             )
                         }
                         if (left) styled()
-                        Spacer(Modifier.weight(1f))
+                        // 2.6.6.2: the buttons are measured first and always show whole; 全选 / 已选
+                        // take what is left and move toward the ×.
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (left) androidx.compose.foundation.layout.Arrangement.End else androidx.compose.foundation.layout.Arrangement.Start,
+                        ) {
                         androidx.compose.material3.TextButton(
                             onClick = onToggleSelectAll,
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
@@ -396,6 +402,7 @@ internal fun HomeTopBar(
                             backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
                             chosenOutline = CangxiaPalettes.current.outlineColor,
                         )
+                        }
                         if (!left) styled()
                     } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -836,6 +843,9 @@ internal fun StyledSelectionActions(
                                 com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_RIGHT -> Alignment.BottomEnd
                             },
                             offset = androidx.compose.ui.unit.IntOffset(0, if (pos.isBottom) -gap else gap),
+                            // 2.6.6.2: no outside-tap dismiss — it closed the panel on the × tap and the
+                            // same tap reopened it. The × and the actions close it.
+                            properties = androidx.compose.ui.window.PopupProperties(focusable = false, dismissOnClickOutside = false, dismissOnBackPress = false),
                             onDismissRequest = { expanded = false },
                         ) { panel() }
                     }
