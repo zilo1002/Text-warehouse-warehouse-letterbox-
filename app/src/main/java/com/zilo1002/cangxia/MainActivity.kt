@@ -375,6 +375,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            // 2.6.6.5: on a cold start with the 开屏动画, the first frame is the splash alone (its first
+            // picture, already decoded); the home tree composes one frame later under it. The first
+            // launch after an update runs uncompiled code, and composing home in that first frame
+            // left a blank (white) gap before anything was drawn.
+            var homeReady by remember { mutableStateOf(!coldSplashShowing) }
+            if (!homeReady) LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; homeReady = true }
+            if (homeReady) {
             CangxiaTheme {
                 val viewModel: CangxiaViewModel = viewModel()
                 val navController = rememberNavController()
@@ -744,6 +751,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
             }
             // 2.4.0 护眼模式全覆盖: a translucent amber sheet over every screen (no pointer input of its own,
             // so touches still reach the screen underneath); dialogs are separate windows and stay uncovered.
