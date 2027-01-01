@@ -1635,6 +1635,7 @@
     <string name="user_theme_selection_hint">ノート選択時に出る4つのボタン：タグ、ロック、移動、削除。</string>
     <string name="user_theme_selection_position">位置</string>
     <string name="user_theme_selection_top_right">右上</string>
+    <string name="user_theme_selection_top_left">左上</string>
     <string name="user_theme_selection_bottom_left">左下</string>
     <string name="user_theme_selection_style">スタイル</string>
     <string name="user_theme_selection_normal">デフォルト</string>

@@ -1635,6 +1635,7 @@
     <string name="user_theme_selection_hint">選中筆記時出現的四個按鈕：標籤、上鎖、移動、刪除。</string>
     <string name="user_theme_selection_position">位置</string>
     <string name="user_theme_selection_top_right">右上</string>
+    <string name="user_theme_selection_top_left">左上</string>
     <string name="user_theme_selection_bottom_left">左下</string>
     <string name="user_theme_selection_style">樣式</string>
     <string name="user_theme_selection_normal">預設普通</string>
@@ -1643,7 +1644,7 @@
     <string name="user_theme_selection_panel">面板展開型</string>
     <string name="user_theme_selection_side">豎邊收納型</string>
     <string name="user_theme_selection_side_corner">豎邊位置</string>
-    <string name="user_theme_selection_bottom_right">右下角</string>
+    <string name="user_theme_selection_bottom_right">右下</string>
     <string name="user_theme_selection_bg_color">背景顏色</string>
     <string name="user_theme_selection_bg_material">背景材質</string>
     <string name="user_theme_selection_bg_opacity">背景不透明度：%1$d%%</string>

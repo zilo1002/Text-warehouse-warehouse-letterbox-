@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
@@ -340,7 +341,7 @@ internal fun HomeTopBar(
                     IconButton(onClick = onExitSelection) {
                         Icon(Icons.Default.Close, contentDescription = tr(R.string.exit_selection), tint = selBarTint)
                     }
-                    if (!selectionActionsAtBottom) Spacer(Modifier.weight(1f))
+                    if (!selectionActionsAtBottom && customSelectionCfg == null) Spacer(Modifier.weight(1f))
                     // 2.5.5.1: the count sits horizontally under Select all instead of taking a weighted
                     // share of this crowded row, where it used to wrap into a tall vertical column.
                     if (selectionActionsAtBottom) {
@@ -361,6 +362,41 @@ internal fun HomeTopBar(
                             chosenOutline = CangxiaPalettes.current.outlineColor,
                         )
                         Spacer(Modifier.weight(1f))
+                    } else if (customSelectionCfg != null) {
+                        // 2.6.6.0 自定义选中样式在上方: 全选 and the count on one line (no cramped stacked
+                        // column next to the buttons), the buttons at the chosen left or right corner.
+                        val left = customSelectionCfg.selectionPositionEnum.isLeft
+                        val styled: @Composable () -> Unit = {
+                            StyledSelectionActions(
+                                cfg = customSelectionCfg,
+                                onBulkTags = onBulkTags, onBulkLock = onBulkLock,
+                                onMoveSelected = onMoveSelected, onDeleteSelected = onDeleteSelected,
+                            )
+                        }
+                        if (left) styled()
+                        Spacer(Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(
+                            onClick = onToggleSelectAll,
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+                        ) {
+                            ThemeText(
+                                if (allCandidatesSelected) tr(R.string.deselect_all) else tr(R.string.select_all),
+                                maxLines = 1, softWrap = false,
+                                backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
+                                chosenOutline = CangxiaPalettes.current.outlineColor,
+                            )
+                        }
+                        ThemeText(
+                            trPlural(R.plurals.selected_count, selectedCount),
+                            modifier = Modifier.padding(end = 4.dp),
+                            color = selBarTint,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                            backgroundsForOutline = UserTheme.currentBackdropOutlineGrounds(),
+                            chosenOutline = CangxiaPalettes.current.outlineColor,
+                        )
+                        if (!left) styled()
                     } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         androidx.compose.material3.TextButton(onClick = onToggleSelectAll) {
@@ -683,8 +719,6 @@ internal fun StyledSelectionActions(
         "transparent" -> bgBase.copy(alpha = (cfg.selectionBgOpacity ?: .35f).coerceIn(0f, 1f))
         else -> bgBase
     }
-    val bgEdge = if (cfg.selectionBgMaterial == "glass" || cfg.selectionBgMaterial == "transparent")
-        Modifier.border(1.dp, palette.border.copy(alpha = .55f), RoundedCornerShape(50.dp)) else Modifier
     val actions = listOf(
         Triple(Icons.Default.Label, tr(R.string.bulk_add_tags), onBulkTags) to
             (cfg.selectionTagColor?.let { androidx.compose.ui.graphics.Color(it) } ?: palette.ink),
@@ -695,113 +729,134 @@ internal fun StyledSelectionActions(
         Triple(Icons.Default.Delete, tr(R.string.delete_selected), onDeleteSelected) to
             (cfg.selectionDeleteColor?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.error),
     )
+    val pos = cfg.selectionPositionEnum
+    // 2.6.6.0: a translucent surface must not cast a shadow — it shows through as a grey block.
+    val solidBg = cfg.selectionBgMaterial != "glass" && cfg.selectionBgMaterial != "transparent"
+    val lift = if (solidBg) 6.dp else 0.dp
+    val edge: (androidx.compose.ui.graphics.Shape) -> Modifier = { shape ->
+        if (solidBg) Modifier else Modifier.border(1.dp, palette.border.copy(alpha = .55f), shape)
+    }
+    // One button size everywhere so the styles line up with the top bar and the + button.
+    val btn = if (pos.isBottom) 44.dp else 40.dp
+    val ico = 22.dp
+    @Composable
+    fun ActionButton(action: Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>, tint: androidx.compose.ui.graphics.Color) {
+        Box(
+            Modifier.size(btn).clip(CircleShape).clickable { action.third() },
+            contentAlignment = Alignment.Center,
+        ) { Icon(action.first, contentDescription = action.second, tint = tint, modifier = Modifier.size(ico)) }
+    }
     when (cfg.selectionStyleEnum) {
         com.zilo1002.cangxia.ui.theme.SelectionStyle.CAPSULE -> {
-            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp, modifier = bgEdge) {
+            val shape = RoundedCornerShape(50.dp)
+            Surface(shape = shape, color = bg, shadowElevation = lift, modifier = edge(shape)) {
                 Row(
-                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-                ) {
-                    actions.forEach { (action, tint) ->
-                        IconButton(onClick = action.third) {
-                            Icon(action.first, contentDescription = action.second, tint = tint)
-                        }
-                    }
-                }
+                ) { actions.forEach { (action, tint) -> ActionButton(action, tint) } }
             }
         }
         com.zilo1002.cangxia.ui.theme.SelectionStyle.BUBBLE -> {
-            // 气泡型: four bubbles in ONE row, all the same size, each bubble just
-            // enclosing its 18dp icon with one ring to spare (32dp bubble, smaller).
+            // 气泡型: four equal round bubbles in one row, each just enclosing its 18dp icon (32dp, as chosen in 2.6.5).
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
                 actions.forEach { (action, tint) ->
-                    Box(
-                        Modifier.size(32.dp)
-                            .clip(CircleShape).background(bg)
-                            .then(if (cfg.selectionBgMaterial == "solid" || cfg.selectionBgMaterial.isEmpty()) Modifier else Modifier.border(1.dp, palette.border.copy(alpha = .55f), CircleShape))
-                            .clickable { action.third() },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(action.first, contentDescription = action.second, tint = tint, modifier = Modifier.size(18.dp))
+                    Surface(shape = CircleShape, color = bg, shadowElevation = if (solidBg) 3.dp else 0.dp, modifier = edge(CircleShape)) {
+                        Box(
+                            Modifier.size(32.dp).clickable { action.third() },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(action.first, contentDescription = action.second, tint = tint, modifier = Modifier.size(18.dp)) }
                     }
                 }
             }
         }
         com.zilo1002.cangxia.ui.theme.SelectionStyle.PANEL -> {
             var expanded by remember(preview) { mutableStateOf(preview) }
-            Column(horizontalAlignment = Alignment.End) {
-                if (expanded) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp), color = bg, shadowElevation = 8.dp,
-                        modifier = Modifier.padding(bottom = 8.dp).then(
-                            if (cfg.selectionBgMaterial == "glass" || cfg.selectionBgMaterial == "transparent")
-                                Modifier.border(1.dp, palette.border.copy(alpha = .55f), RoundedCornerShape(18.dp)) else Modifier
-                        ),
-                    ) {
-                        Column(Modifier.padding(8.dp)) {
-                            actions.chunked(2).forEach { rowActions ->
-                                Row {
-                                    rowActions.forEach { (action, tint) ->
-                                        Column(
-                                            Modifier.size(width = 72.dp, height = 60.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .clickable { action.third() },
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-                                        ) {
-                                            Icon(action.first, contentDescription = action.second, tint = tint)
-                                            ThemeText(
-                                                action.second, fontSize = 11.sp, color = tint,
-                                                backgroundForOutline = bg, chosenOutline = palette.outlineColor,
-                                                maxLines = 1,
-                                            )
-                                        }
+            // At the bottom the trigger matches the + button; in the top bar it matches the icons there.
+            val trigger = if (pos.isBottom) 56.dp else btn
+            val panelShape = RoundedCornerShape(20.dp)
+            val panel: @Composable () -> Unit = {
+                Surface(shape = panelShape, color = bg, shadowElevation = lift, modifier = edge(panelShape)) {
+                    Column(Modifier.padding(6.dp)) {
+                        actions.chunked(2).forEach { rowActions ->
+                            Row {
+                                rowActions.forEach { (action, tint) ->
+                                    Column(
+                                        Modifier.size(width = 84.dp, height = 64.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { expanded = preview; action.third() },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                                    ) {
+                                        Icon(action.first, contentDescription = null, tint = tint, modifier = Modifier.size(ico))
+                                        ThemeText(
+                                            action.second, fontSize = 12.sp, color = tint,
+                                            backgroundForOutline = bg, chosenOutline = palette.outlineColor,
+                                            maxLines = 1, softWrap = false,
+                                        )
                                     }
                                 }
                             }
                         }
                     }
                 }
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(bg)
-                        .clickable { expanded = !expanded },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (expanded) Icons.Default.Close else Icons.Default.MoreVert,
-                        contentDescription = tr(R.string.media_tool_more),
-                        tint = palette.ink,
-                    )
+            }
+            val triggerButton: @Composable () -> Unit = {
+                Surface(shape = CircleShape, color = bg, shadowElevation = lift, modifier = edge(CircleShape)) {
+                    Box(Modifier.size(trigger).clickable { expanded = !expanded }, contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (expanded) Icons.Default.Close else Icons.Default.MoreVert,
+                            contentDescription = tr(R.string.media_tool_more),
+                            tint = palette.ink,
+                            modifier = Modifier.size(ico),
+                        )
+                    }
+                }
+            }
+            if (preview) {
+                // Theme preview: drawn inline so it stays inside the preview frame.
+                Column(horizontalAlignment = if (pos.isLeft) Alignment.Start else Alignment.End, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    if (pos.isBottom) { panel(); triggerButton() } else { triggerButton(); panel() }
+                }
+            } else {
+                // Home: the panel floats over the list (below the trigger at the top, above it at the
+                // bottom) instead of pushing the top bar or the + button around.
+                Box {
+                    triggerButton()
+                    if (expanded) {
+                        val gap = with(androidx.compose.ui.platform.LocalDensity.current) { (trigger + 8.dp).roundToPx() }
+                        androidx.compose.ui.window.Popup(
+                            alignment = when (pos) {
+                                com.zilo1002.cangxia.ui.theme.SelectionPosition.TOP_LEFT -> Alignment.TopStart
+                                com.zilo1002.cangxia.ui.theme.SelectionPosition.TOP_RIGHT -> Alignment.TopEnd
+                                com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_LEFT -> Alignment.BottomStart
+                                com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_RIGHT -> Alignment.BottomEnd
+                            },
+                            offset = androidx.compose.ui.unit.IntOffset(0, if (pos.isBottom) -gap else gap),
+                            onDismissRequest = { expanded = false },
+                        ) { panel() }
+                    }
                 }
             }
         }
         com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE -> {
-            Surface(shape = RoundedCornerShape(50.dp), color = bg, shadowElevation = 8.dp, modifier = bgEdge) {
+            val shape = RoundedCornerShape(50.dp)
+            Surface(shape = shape, color = bg, shadowElevation = lift, modifier = edge(shape)) {
                 Column(
-                    Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                    // 56dp wide at the bottom so it sits exactly where the + button is.
+                    Modifier.width(if (pos.isBottom) 56.dp else 52.dp).padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-                ) {
-                    actions.forEach { (action, tint) ->
-                        IconButton(onClick = action.third) {
-                            Icon(action.first, contentDescription = action.second, tint = tint)
-                        }
-                    }
-                }
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                ) { actions.forEach { (action, tint) -> ActionButton(action, tint) } }
             }
         }
         else -> {
-            // 默认普通 moved to 左下: the plain four icons, no container.
+            // 默认普通 at another corner: the plain four icons, no container.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                actions.forEach { (action, tint) ->
-                    IconButton(onClick = action.third) {
-                        Icon(action.first, contentDescription = action.second, tint = tint)
-                    }
-                }
+                actions.forEach { (action, tint) -> ActionButton(action, tint) }
             }
         }
     }

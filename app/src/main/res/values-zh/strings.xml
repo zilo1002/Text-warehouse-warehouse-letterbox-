@@ -1635,6 +1635,7 @@
     <string name="user_theme_selection_hint">选中笔记时出现的四个按钮：标签、上锁、移动、删除。</string>
     <string name="user_theme_selection_position">位置</string>
     <string name="user_theme_selection_top_right">右上</string>
+    <string name="user_theme_selection_top_left">左上</string>
     <string name="user_theme_selection_bottom_left">左下</string>
     <string name="user_theme_selection_style">样式</string>
     <string name="user_theme_selection_normal">默认普通</string>
@@ -1643,7 +1644,7 @@
     <string name="user_theme_selection_panel">面板展开型</string>
     <string name="user_theme_selection_side">竖边收纳型</string>
     <string name="user_theme_selection_side_corner">竖边位置</string>
-    <string name="user_theme_selection_bottom_right">右下角</string>
+    <string name="user_theme_selection_bottom_right">右下</string>
     <string name="user_theme_selection_bg_color">背景颜色</string>
     <string name="user_theme_selection_bg_material">背景材质</string>
     <string name="user_theme_selection_bg_opacity">背景不透明度：%1$d%%</string>

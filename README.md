@@ -3,7 +3,7 @@
 本地优先的 Android 信件 / 日记收藏 App：点 + 直接写，写完放进信桶，以后按时间、标签或 3D 信堆找回来；文字和媒体只存在本机，可本地备份、恢复、带走。
 
 ![Platform](https://img.shields.io/badge/Platform-Android-3DDC84)
-![Version](https://img.shields.io/badge/Version-2.6.5.9-blue)
+![Version](https://img.shields.io/badge/Version-2.6.6.0-blue)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 ![Status](https://img.shields.io/badge/Status-Released-2EA44F)
 
@@ -89,6 +89,10 @@
 - **字体：** 内置与云端字体均为 SIL OFL 1.1 或 Apache 2.0，清单与许可说明见 [FONTS.md](FONTS.md)
 
 ## 📜 版本历史
+
+### [2.6.6.0] — 2027-01-02
+
+- 自定义主题「选中操作」可放左上、左下、右上、右下；放右下时选中期间新建键隐藏、按钮占它的位置；修复左下被裁、半透明背景灰块、上方「全选 / 已选」挤成两行，四种样式统一大小和间距，面板展开型浮在列表上方。
 
 ### [2.6.5.9] — 2026-12-31
 

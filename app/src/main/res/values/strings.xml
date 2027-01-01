@@ -1642,6 +1642,7 @@
     <string name="user_theme_selection_hint">The four buttons shown when notes are selected: tags, lock, move, delete.</string>
     <string name="user_theme_selection_position">Position</string>
     <string name="user_theme_selection_top_right">Top right</string>
+    <string name="user_theme_selection_top_left">Top left</string>
     <string name="user_theme_selection_bottom_left">Bottom left</string>
     <string name="user_theme_selection_style">Style</string>
     <string name="user_theme_selection_normal">Default</string>

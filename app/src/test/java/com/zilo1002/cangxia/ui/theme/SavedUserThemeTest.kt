@@ -204,4 +204,23 @@ class SavedUserThemeTest {
         assertTrue(tones[2].red > main.red)
         assertTrue(tones.all { it.alpha == 1f })
     }
+
+    @Test
+    fun selectionFourCornersAndOldSideStripKeepsItsCorner() {
+        // 2.6.6.0: four corners, each round-trips.
+        SelectionPosition.entries.forEach { pos ->
+            val cfg = UserThemeConfig(selectionStyle = "capsule", selectionPosition = pos.stored)
+            assertEquals(pos, UserThemeConfig.parse(cfg.encode())!!.selectionPositionEnum)
+        }
+        assertTrue(SelectionPosition.BOTTOM_RIGHT.isBottom && !SelectionPosition.BOTTOM_RIGHT.isLeft)
+        assertTrue(SelectionPosition.TOP_LEFT.isLeft && !SelectionPosition.TOP_LEFT.isBottom)
+        // An older 竖边收纳型 theme (no position, own corner) stays at that bottom corner.
+        val oldRight = UserThemeConfig.parse("""{"base":"warm","accent":-2568257,"selectionStyle":"side"}""")!!
+        assertEquals(SelectionPosition.BOTTOM_RIGHT, oldRight.selectionPositionEnum)
+        val oldLeft = UserThemeConfig.parse("""{"base":"warm","accent":-2568257,"selectionStyle":"side","selectionSideCorner":"bottom_left"}""")!!
+        assertEquals(SelectionPosition.BOTTOM_LEFT, oldLeft.selectionPositionEnum)
+        // Other styles with no position keep 右上.
+        val oldBubble = UserThemeConfig.parse("""{"base":"warm","accent":-2568257,"selectionStyle":"bubble"}""")!!
+        assertEquals(SelectionPosition.TOP_RIGHT, oldBubble.selectionPositionEnum)
+    }
 }

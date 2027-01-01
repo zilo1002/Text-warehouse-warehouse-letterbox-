@@ -71,7 +71,6 @@ import com.zilo1002.cangxia.ui.theme.UserThemeConfig
 import com.zilo1002.cangxia.ui.theme.ToolbarStyle
 import com.zilo1002.cangxia.ui.theme.SelectionStyle
 import com.zilo1002.cangxia.ui.theme.SelectionPosition
-import com.zilo1002.cangxia.ui.theme.SelectionSideCorner
 import com.zilo1002.cangxia.ui.theme.ReaderMenuStyle
 import com.zilo1002.cangxia.ui.theme.backdropOutlineGrounds
 import com.zilo1002.cangxia.ui.theme.glassWashAlpha
@@ -360,12 +359,11 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                 ThemeText(tr(R.string.export_selected_count, 1), color = readableInk(previewNoteMuted, opaqueOver(previewCardSurface, previewGrounds.first())), fontFamily = previewNoteFontFamily, fontSize = (12 * scale).sp, backgroundsForOutline = previewCardGrounds, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = false)
                             }
                         }
-                        val selAlign = when {
-                            cfg.selectionStyleEnum == SelectionStyle.SIDE &&
-                                cfg.selectionSideCornerEnum == SelectionSideCorner.BOTTOM_LEFT -> Alignment.BottomStart
-                            cfg.selectionStyleEnum == SelectionStyle.SIDE -> Alignment.BottomEnd
-                            cfg.selectionPositionEnum == SelectionPosition.BOTTOM_LEFT -> Alignment.BottomStart
-                            else -> Alignment.TopEnd
+                        val selAlign = when (cfg.selectionPositionEnum) {
+                            SelectionPosition.TOP_LEFT -> Alignment.TopStart
+                            SelectionPosition.BOTTOM_LEFT -> Alignment.BottomStart
+                            SelectionPosition.BOTTOM_RIGHT -> Alignment.BottomEnd
+                            SelectionPosition.TOP_RIGHT -> Alignment.TopEnd
                         }
                         Box(Modifier.align(selAlign).padding((12 * scale).dp)) {
                             StyledSelectionActions(
@@ -374,9 +372,8 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                 preview = true,
                             )
                         }
-                        if (cfg.selectionStyleEnum != SelectionStyle.SIDE &&
-                            cfg.selectionPositionEnum != SelectionPosition.BOTTOM_LEFT
-                        ) {
+                        // 右下: the actions take the + button's place, so the + button hides while selecting.
+                        if (cfg.selectionPositionEnum != SelectionPosition.BOTTOM_RIGHT) {
                             Box(
                                 Modifier.align(Alignment.BottomEnd).padding((14 * scale).dp).size((48 * scale).dp).clip(CircleShape).background(palette.accent),
                                 contentAlignment = Alignment.Center,
@@ -610,8 +607,10 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                     ThemeText(tr(R.string.user_theme_selection_position), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
                     StyleChips(
                         options = listOf(
-                            SelectionPosition.TOP_RIGHT.stored to R.string.user_theme_selection_top_right,
+                            SelectionPosition.TOP_LEFT.stored to R.string.user_theme_selection_top_left,
                             SelectionPosition.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
+                            SelectionPosition.TOP_RIGHT.stored to R.string.user_theme_selection_top_right,
+                            SelectionPosition.BOTTOM_RIGHT.stored to R.string.user_theme_selection_bottom_right,
                         ),
                         selected = cfg.selectionPosition, palette = palette,
                     ) { cfg = cfg.copy(selectionPosition = it); previewPage = 3 }
@@ -626,16 +625,6 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                         ),
                         selected = cfg.selectionStyle, palette = palette,
                     ) { cfg = cfg.copy(selectionStyle = it); previewPage = 3 }
-                    if (cfg.selectionStyleEnum == SelectionStyle.SIDE) {
-                        ThemeText(tr(R.string.user_theme_selection_side_corner), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)
-                        StyleChips(
-                            options = listOf(
-                                SelectionSideCorner.BOTTOM_RIGHT.stored to R.string.user_theme_selection_bottom_right,
-                                SelectionSideCorner.BOTTOM_LEFT.stored to R.string.user_theme_selection_bottom_left,
-                            ),
-                            selected = cfg.selectionSideCorner, palette = palette,
-                        ) { cfg = cfg.copy(selectionSideCorner = it); previewPage = 3 }
-                    }
                     // The four-button preview is preview page 4 at the top, with the others.
                     if (cfg.selectionStyleEnum != SelectionStyle.NORMAL) {
                         ThemeText(tr(R.string.user_theme_selection_bg_material), fontSize = 13.sp, backgroundForOutline = surface, chosenOutline = palette.outlineColor ?: palette.accentDark)

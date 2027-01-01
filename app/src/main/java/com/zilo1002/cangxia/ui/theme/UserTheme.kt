@@ -43,9 +43,11 @@ enum class SelectionStyle(val stored: String) {
     companion object { fun fromStored(raw: String?): SelectionStyle = entries.firstOrNull { it.stored == raw } ?: NORMAL }
 }
 
-/** 2.6.0 选中笔记四按钮位置. "" / unknown = 右上 (current). */
+/** 2.6.0 选中笔记四按钮位置（2.6.6.0 起四个角）. "" / unknown = 右上 (current). */
 enum class SelectionPosition(val stored: String) {
-    TOP_RIGHT(""), BOTTOM_LEFT("bottom_left");
+    TOP_RIGHT(""), TOP_LEFT("top_left"), BOTTOM_LEFT("bottom_left"), BOTTOM_RIGHT("bottom_right");
+    val isBottom: Boolean get() = this == BOTTOM_LEFT || this == BOTTOM_RIGHT
+    val isLeft: Boolean get() = this == TOP_LEFT || this == BOTTOM_LEFT
     companion object { fun fromStored(raw: String?): SelectionPosition = entries.firstOrNull { it.stored == raw } ?: TOP_RIGHT }
 }
 
@@ -195,7 +197,14 @@ data class UserThemeConfig(
                 toolbarStyle = ToolbarStyle.fromStored(o.optString("toolbarStyle", "")).stored,
                 toolbarFloatX = if (!o.has("toolbarFloatX") || o.isNull("toolbarFloatX")) null else o.optDouble("toolbarFloatX", 0.0).toFloat().coerceIn(0f, 1f),
                 toolbarFloatY = if (!o.has("toolbarFloatY") || o.isNull("toolbarFloatY")) null else o.optDouble("toolbarFloatY", 0.0).toFloat().coerceIn(0f, 1f),
-                selectionPosition = SelectionPosition.fromStored(o.optString("selectionPosition", "")).stored,
+                // 2.6.6.0: 竖边收纳型 used to ignore the position and sit at its own bottom corner;
+                // such themes now read as that corner so they look the same as before.
+                selectionPosition = SelectionPosition.fromStored(o.optString("selectionPosition", "")).let { pos ->
+                    if (pos == SelectionPosition.TOP_RIGHT && SelectionStyle.fromStored(o.optString("selectionStyle", "")) == SelectionStyle.SIDE) {
+                        if (SelectionSideCorner.fromStored(o.optString("selectionSideCorner", "")) == SelectionSideCorner.BOTTOM_LEFT) SelectionPosition.BOTTOM_LEFT
+                        else SelectionPosition.BOTTOM_RIGHT
+                    } else pos
+                }.stored,
                 selectionStyle = SelectionStyle.fromStored(o.optString("selectionStyle", "")).stored,
                 selectionSideCorner = SelectionSideCorner.fromStored(o.optString("selectionSideCorner", "")).stored,
                 selectionBgColor = if (!o.has("selectionBgColor") || o.isNull("selectionBgColor")) null else o.optInt("selectionBgColor"),

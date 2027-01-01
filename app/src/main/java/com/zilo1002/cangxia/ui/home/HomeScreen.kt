@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1217,9 +1218,7 @@ fun HomeScreen(
             val customSelStyled = customSelCfg != null &&
                 (customSelCfg.selectionStyleEnum != com.zilo1002.cangxia.ui.theme.SelectionStyle.NORMAL ||
                     customSelCfg.selectionPositionEnum != com.zilo1002.cangxia.ui.theme.SelectionPosition.TOP_RIGHT)
-            val customSelAtBottom = customSelStyled && customSelCfg != null &&
-                (customSelCfg.selectionPositionEnum == com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_LEFT ||
-                    customSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE)
+            val customSelAtBottom = customSelStyled && customSelCfg != null && customSelCfg.selectionPositionEnum.isBottom
             HomeTopBar(
                 onOpenDrawer = { scope.launch { drawerState.snapTo(DrawerValue.Open) } },
                 searchOpen = searchOpen,
@@ -1280,17 +1279,18 @@ fun HomeScreen(
                 (fabCustomSelCfg.selectionStyleEnum != com.zilo1002.cangxia.ui.theme.SelectionStyle.NORMAL ||
                     fabCustomSelCfg.selectionPositionEnum != com.zilo1002.cangxia.ui.theme.SelectionPosition.TOP_RIGHT)
             val fabCustomSelAtBottom = selectionMode && fabCustomSelStyled && fabCustomSelCfg != null &&
-                (fabCustomSelCfg.selectionPositionEnum == com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_LEFT ||
-                    fabCustomSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE)
+                fabCustomSelCfg.selectionPositionEnum.isBottom
+            // 2.6.6.0 右下: the actions take the + button's place, and the + button hides while selecting.
             val fabCustomSelRight = fabCustomSelAtBottom && fabCustomSelCfg != null &&
-                fabCustomSelCfg.selectionStyleEnum == com.zilo1002.cangxia.ui.theme.SelectionStyle.SIDE &&
-                fabCustomSelCfg.selectionSideCornerEnum == com.zilo1002.cangxia.ui.theme.SelectionSideCorner.BOTTOM_RIGHT
+                fabCustomSelCfg.selectionPositionEnum == com.zilo1002.cangxia.ui.theme.SelectionPosition.BOTTOM_RIGHT
             val selectionCapsule = selectionMode && !fabCustomSelStyled && (
                 fabPalette.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.GLOBAL ||
                     fabPalette.category == com.zilo1002.cangxia.ui.theme.PaletteCategory.EYE
                 )
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                // 2.6.6.0: Scaffold puts its FAB slot 16dp in from the right, so a full-width row here
+                // started 16dp off the left edge (左下 buttons were cut off). Shift it back.
+                Modifier.fillMaxWidth().offset(x = 16.dp).padding(start = 16.dp, end = 20.dp),
                 verticalAlignment = if (fabCustomSelAtBottom) Alignment.Bottom else Alignment.CenterVertically,
             ) {
             if (fabCustomSelAtBottom && !fabCustomSelRight && fabCustomSelCfg != null) {
@@ -1311,7 +1311,6 @@ fun HomeScreen(
                     onMoveSelected = { if (selectedNoteIds.isNotEmpty()) moveDialogOpen = true },
                     onDeleteSelected = { if (selectedNoteIds.isNotEmpty()) deleteSelectionOpen = true },
                 )
-                Spacer(Modifier.size(12.dp))
             } else if (selectionCapsule) {
                 SelectionActionCapsule(
                     modifier = Modifier.weight(1f),
@@ -1324,7 +1323,7 @@ fun HomeScreen(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
+            if (!fabCustomSelRight) Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
                 androidx.compose.material3.Surface(
                     shape = when {
                         fabPalette.isPaperMinimal || fabPalette.isPlushStarBlue || fabPalette.isChristmasB || fabPalette.isLighthouseLetter || fabPalette.isSunsetPostbox -> androidx.compose.foundation.shape.CircleShape
