@@ -58,6 +58,15 @@
             android:exported="false" />
 
         <receiver android:name=".data.NoteReminderReceiver" android:exported="false" />
+        <!-- 2.6.6.4: prepare the first launch (startup profile, 开屏动画 first frame) right after an update. -->
+        <receiver
+            android:name=".UpdateWarmupReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".data.CountdownRescheduleReceiver"
             android:exported="true">
