@@ -1323,7 +1323,8 @@ fun HomeScreen(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            if (!fabCustomSelRight) Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
+            // 2.6.6.1: while notes are being selected the + button goes away (every theme, every position).
+            if (!selectionMode) Box(modifier = if (fabNeo) Modifier.globalThemeCardShadow(fabPalette) else Modifier) {
                 androidx.compose.material3.Surface(
                     shape = when {
                         fabPalette.isPaperMinimal || fabPalette.isPlushStarBlue || fabPalette.isChristmasB || fabPalette.isLighthouseLetter || fabPalette.isSunsetPostbox -> androidx.compose.foundation.shape.CircleShape

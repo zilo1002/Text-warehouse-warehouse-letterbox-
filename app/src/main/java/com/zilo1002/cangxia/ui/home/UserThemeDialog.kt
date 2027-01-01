@@ -372,15 +372,7 @@ fun UserThemeDialog(onSaved: () -> Unit, onDismiss: () -> Unit, savedThemeId: St
                                 preview = true,
                             )
                         }
-                        // 右下: the actions take the + button's place, so the + button hides while selecting.
-                        if (cfg.selectionPositionEnum != SelectionPosition.BOTTOM_RIGHT) {
-                            Box(
-                                Modifier.align(Alignment.BottomEnd).padding((14 * scale).dp).size((48 * scale).dp).clip(CircleShape).background(palette.accent),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                ThemeText("+", color = palette.card.onAccent ?: palette.ink, fontSize = (24 * scale).sp, backgroundForOutline = palette.accent, chosenOutline = palette.outlineColor ?: palette.accentDark, outlineEnabledOverride = cfg.outlineEnabled, forceOutline = true)
-                            }
-                        }
+                        // 2.6.6.1: no + button while selecting, so the preview shows none.
                     }
                     4 -> {
                         // Reader-menu preview: reader page with the top-right menu open —
