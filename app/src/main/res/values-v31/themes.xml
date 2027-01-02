@@ -7,7 +7,9 @@
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">@android:color/black</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <!-- 2.6.6.6: system placeholder (first open after install/update) shows the 仓匣 envelope on black,
+             matching the default black 开屏动画. -->
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_envelope</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
         <!-- 2.6.6.6: some launchers (seen on a recording, first open after an update) still draw their own

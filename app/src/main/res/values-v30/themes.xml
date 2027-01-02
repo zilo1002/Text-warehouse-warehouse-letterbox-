@@ -10,5 +10,7 @@
              placeholder window, filled from colorBackground: white before the black 开屏动画. Black here;
              dialogs keep their own dialog-theme background. -->
         <item name="android:colorBackground">@android:color/black</item>
+        <!-- 2.6.6.6: if a system draws a starting window anyway, envelope on black, not blank. -->
+        <item name="android:windowSplashscreenContent">@drawable/splash_envelope</item>
     </style>
 </resources>
