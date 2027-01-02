@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 2.6.5.6: as values-v30; if a system still draws a splash for the translucent launch window,
-         it is black with no icon, never cream. -->
+    <!-- 2.6.6.7: system splash on: black with the 仓匣 envelope (install / update, and Android 12). -->
     <style name="Theme.Cangxia.Launch">
-        <item name="android:windowDisablePreview">true</item>
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowSplashScreenBackground">@android:color/black</item>
-        <!-- 2.6.6.6: system placeholder (first open after install/update) shows the 仓匣 envelope on black,
-             matching the default black 开屏动画. -->
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_envelope</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
-        <item name="android:windowSplashScreenAnimationDuration">0</item>
-        <!-- 2.6.6.6: some launchers (seen on a recording, first open after an update) still draw their own
-             placeholder window, filled from colorBackground: white before the black 开屏动画. Black here;
-             dialogs keep their own dialog-theme background. -->
+        <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_envelope</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+    <style name="Theme.Cangxia.Splash.Black" parent="Theme.Cangxia.Launch">
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Cangxia.Splash.White" parent="Theme.Cangxia.Launch">
+        <item name="android:windowSplashScreenBackground">@android:color/white</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+    <style name="Theme.Cangxia.Splash.Paper" parent="Theme.Cangxia.Launch">
+        <item name="android:windowSplashScreenBackground">@color/cangxia_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

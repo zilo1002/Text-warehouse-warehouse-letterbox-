@@ -5,16 +5,16 @@
         <item name="android:statusBarColor">@color/cangxia_bg</item>
         <item name="android:navigationBarColor">@color/cangxia_bg</item>
     </style>
-    <!-- 2.6.5.6: MainActivity launch theme. No system starting window (preview), so the first
-         thing drawn is the app's own first frame: the 开屏动画 on black when it is on, home otherwise.
-         Android 11+ also makes it translucent (values-v30 / values-v31); onCreate turns it opaque after the first frame. -->
+    <!-- 2.6.6.7: MainActivity launch theme. The system starting window is on again (2.6.5.6 turned it
+         off, and a vendor launcher then filled the gap with its own white block): the 仓匣 envelope
+         on black. onCreate paints the window (splash canvas or paper) before the first frame. -->
     <style name="Theme.Cangxia.Launch">
-        <item name="android:windowDisablePreview">true</item>
-        <!-- 2.6.6.6: some launchers (seen on a recording, first open after an update) still draw their own
-             placeholder window, filled from colorBackground: white before the black 开屏动画. Black here;
-             dialogs keep their own dialog-theme background. -->
+        <item name="android:windowBackground">@drawable/launch_envelope</item>
         <item name="android:colorBackground">@android:color/black</item>
-        <!-- 2.6.6.6: if a system draws a starting window anyway, envelope on black, not blank. -->
-        <item name="android:windowSplashscreenContent">@drawable/splash_envelope</item>
     </style>
+    <!-- 2.6.6.7: Android 13+ starting-window themes chosen at runtime (setSplashScreenTheme) to match
+         her 开屏动画 canvas or the paper; no icon. Splash attributes live in values-v31. -->
+    <style name="Theme.Cangxia.Splash.Black" parent="Theme.Cangxia.Launch" />
+    <style name="Theme.Cangxia.Splash.White" parent="Theme.Cangxia.Launch" />
+    <style name="Theme.Cangxia.Splash.Paper" parent="Theme.Cangxia.Launch" />
 </resources>

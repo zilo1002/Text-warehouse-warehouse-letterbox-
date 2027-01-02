@@ -261,14 +261,22 @@ class MainActivity : ComponentActivity() {
         // limited Christmas one) is selectable again and never falls back after its deadline.
         com.zilo1002.cangxia.ui.theme.GlobalThemeStore.init(applicationContext)
         CangxiaPalettes.select(preferences.getString("interface_palette", "warm") ?: "warm")
-        // 2.6.5.6: the launch theme (Theme.Cangxia.Launch) has no system starting window and, on
-        // Android 11+, a transparent translucent window, so nothing (no cream window) is drawn before
-        // our first frame: the 开屏动画 on its canvas colour, or home. Paint the window here
-        // (splash canvas set above, else the theme paper), then turn the activity opaque once the
-        // first frame is up so the launcher behind it stops being drawn.
+        // 2.6.6.7: the launch theme shows the system starting window again (black + envelope); paint the
+        // window here (splash canvas set above, else the theme paper) before our first frame.
         if (!coldSplashShowing) window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(paperArgb()))
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            window.decorView.post { window.decorView.post { runCatching { setTranslucent(false) } } }
+        // Android 13+: later cold starts get a plain starting window in the colour of her first frame.
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
+            val cfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
+            val on = cfg.enabled && cfg.file.isNotEmpty() &&
+                java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), cfg.file).isFile
+            val argb = if (on) runCatching { android.graphics.Color.parseColor(cfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK) else paperArgb()
+            splashScreen.setSplashScreenTheme(
+                when (com.zilo1002.cangxia.util.launchSplashKind(argb, on)) {
+                    com.zilo1002.cangxia.util.LaunchSplashKind.BLACK -> R.style.Theme_Cangxia_Splash_Black
+                    com.zilo1002.cangxia.util.LaunchSplashKind.WHITE -> R.style.Theme_Cangxia_Splash_White
+                    com.zilo1002.cangxia.util.LaunchSplashKind.PAPER -> R.style.Theme_Cangxia_Splash_Paper
+                }
+            )
         }
         // Secure the window before the first frame so a locked diary never shows in recents.
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
