@@ -8,16 +8,4 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_envelope</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
-    <style name="Theme.Cangxia.Splash.Black" parent="Theme.Cangxia.Launch">
-        <item name="android:windowSplashScreenBackground">@android:color/black</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
-    </style>
-    <style name="Theme.Cangxia.Splash.White" parent="Theme.Cangxia.Launch">
-        <item name="android:windowSplashScreenBackground">@android:color/white</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
-    </style>
-    <style name="Theme.Cangxia.Splash.Paper" parent="Theme.Cangxia.Launch">
-        <item name="android:windowSplashScreenBackground">@color/cangxia_bg</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
-    </style>
 </resources>

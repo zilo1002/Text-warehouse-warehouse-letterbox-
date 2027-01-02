@@ -12,9 +12,4 @@
         <item name="android:windowBackground">@drawable/launch_envelope</item>
         <item name="android:colorBackground">@android:color/black</item>
     </style>
-    <!-- 2.6.6.7: Android 13+ starting-window themes chosen at runtime (setSplashScreenTheme) to match
-         her 开屏动画 canvas or the paper; no icon. Splash attributes live in values-v31. -->
-    <style name="Theme.Cangxia.Splash.Black" parent="Theme.Cangxia.Launch" />
-    <style name="Theme.Cangxia.Splash.White" parent="Theme.Cangxia.Launch" />
-    <style name="Theme.Cangxia.Splash.Paper" parent="Theme.Cangxia.Launch" />
 </resources>

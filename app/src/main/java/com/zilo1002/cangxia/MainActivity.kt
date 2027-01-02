@@ -102,6 +102,9 @@ class MainActivity : ComponentActivity() {
     // she leaves, so the last frame drawn - and the Recents snapshot / warm-start starting window -
     // is the splash itself, never the home list; it starts playing from the beginning on return.
     private var splashPaused by mutableStateOf(false)
+    // 2.6.6.9 默认开屏: the app's own envelope picture, full screen for a moment on every cold start,
+    // before her 开屏动画 (which waits paused underneath) or home. Never on a return from background.
+    private var defaultSplashShowing by mutableStateOf(false)
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override fun startActivityForResult(intent: android.content.Intent, requestCode: Int, options: Bundle?) {
@@ -257,6 +260,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         splashShowingState = coldSplashShowing || savedInstanceState?.getBoolean(KEY_SPLASH_SHOWING, false) == true
+        defaultSplashShowing = savedInstanceState == null
         // 2.5.2.8 可下载全局主题: load the downloaded set first, so a downloaded theme (incl. the
         // limited Christmas one) is selectable again and never falls back after its deadline.
         com.zilo1002.cangxia.ui.theme.GlobalThemeStore.init(applicationContext)
@@ -264,20 +268,9 @@ class MainActivity : ComponentActivity() {
         // 2.6.6.7: the launch theme shows the system starting window again (black + envelope); paint the
         // window here (splash canvas set above, else the theme paper) before our first frame.
         if (!coldSplashShowing) window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(paperArgb()))
-        // Android 13+: later cold starts get a plain starting window in the colour of her first frame.
-        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching {
-            val cfg = com.zilo1002.cangxia.ui.splash.SplashStore.load(applicationContext)
-            val on = cfg.enabled && cfg.file.isNotEmpty() &&
-                java.io.File(com.zilo1002.cangxia.ui.splash.SplashStore.dir(applicationContext), cfg.file).isFile
-            val argb = if (on) runCatching { android.graphics.Color.parseColor(cfg.bgColor) }.getOrDefault(android.graphics.Color.BLACK) else paperArgb()
-            splashScreen.setSplashScreenTheme(
-                when (com.zilo1002.cangxia.util.launchSplashKind(argb, on)) {
-                    com.zilo1002.cangxia.util.LaunchSplashKind.BLACK -> R.style.Theme_Cangxia_Splash_Black
-                    com.zilo1002.cangxia.util.LaunchSplashKind.WHITE -> R.style.Theme_Cangxia_Splash_White
-                    com.zilo1002.cangxia.util.LaunchSplashKind.PAPER -> R.style.Theme_Cangxia_Splash_Paper
-                }
-            )
-        }
+        // 2.6.6.9: every cold start shows the 仓匣 envelope (system window, then 默认开屏); drop any
+        // per-colour starting window 2.6.6.7 saved on Android 13+ (ID_NULL = the manifest theme).
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { splashScreen.setSplashScreenTheme(android.content.res.Resources.ID_NULL) }
         // Secure the window before the first frame so a locked diary never shows in recents.
         applyDiarySecureFlag(preferences.getBoolean("diary_lock_enabled", false))
         // Imported fonts (「我的字体」): read the small local index so notes using them render.
@@ -387,7 +380,7 @@ class MainActivity : ComponentActivity() {
             // picture, already decoded); the home tree composes one frame later under it. The first
             // launch after an update runs uncompiled code, and composing home in that first frame
             // left a blank (white) gap before anything was drawn.
-            var homeReady by remember { mutableStateOf(!coldSplashShowing) }
+            var homeReady by remember { mutableStateOf(!coldSplashShowing && !defaultSplashShowing) }
             if (!homeReady) LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; homeReady = true }
             if (homeReady) {
             CangxiaTheme {
@@ -775,7 +768,7 @@ class MainActivity : ComponentActivity() {
             if (splashShowingState) {
                 val splashConfig = coldSplashConfig ?: remember { com.zilo1002.cangxia.ui.splash.SplashStore.load(this@MainActivity) }
                 key(splashRunId) { CangxiaTheme {
-                    com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig, paused = splashPaused) {
+                    com.zilo1002.cangxia.ui.splash.SplashOverlay(splashConfig, paused = splashPaused || defaultSplashShowing) {
                         splashShowingState = false
                         // The window background was painted the splash canvas colour for
                         // the launch gap; hand it back to the theme paper so no later
@@ -783,6 +776,9 @@ class MainActivity : ComponentActivity() {
                         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(paperArgb()))
                     }
                 } }
+            }
+            if (defaultSplashShowing) {
+                com.zilo1002.cangxia.ui.splash.DefaultSplashOverlay { defaultSplashShowing = false }
             }
         }
     }
