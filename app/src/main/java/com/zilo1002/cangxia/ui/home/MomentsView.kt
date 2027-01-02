@@ -913,6 +913,10 @@ private fun MomentMediaGrid(attachments: List<Attachment>, gridSlots: Int) {
     val imagePaths = images.map { it.path }
     val context = LocalContext.current
     var viewerStartIndex by remember(attachments) { mutableIntStateOf(-1) }
+    // 2.6.6.8: tiles shrink to fit so the 9-cell grid is always 3 per row (3×3), never wrapping to 2.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val tile = momentsTileSizeDp(maxWidth.value, plan.columns, 6f, 96f).dp
+    Column {
     if (images.isNotEmpty()) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -924,7 +928,7 @@ private fun MomentMediaGrid(attachments: List<Attachment>, gridSlots: Int) {
                 val overflow = if (index == plan.visibleCount - 1) plan.overflowCount else 0
                 MomentMediaTile(
                     attachment = item,
-                    modifier = Modifier.size(96.dp),
+                    modifier = Modifier.size(tile),
                     overflowCount = overflow,
                     onClick = { viewerStartIndex = index },
                 )
@@ -942,11 +946,13 @@ private fun MomentMediaGrid(attachments: List<Attachment>, gridSlots: Int) {
             videos.forEach { video ->
                 MomentMediaTile(
                     attachment = video,
-                    modifier = Modifier.size(96.dp),
+                    modifier = Modifier.size(tile),
                     onClick = { openStoredMedia(context, video) },
                 )
             }
         }
+    }
+    }
     }
     if (viewerStartIndex >= 0 && imagePaths.isNotEmpty()) {
         FullscreenPhotoPager(imagePaths, viewerStartIndex) { viewerStartIndex = -1 }

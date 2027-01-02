@@ -103,6 +103,13 @@ internal fun momentsGridPlan(totalItems: Int, requestedSlots: Int): MomentsGridP
     )
 }
 
+/** 2.6.6.8: tile side (dp) so [columns] tiles plus gaps fit [availableDp]; capped at [maxTileDp]. */
+internal fun momentsTileSizeDp(availableDp: Float, columns: Int, gapDp: Float, maxTileDp: Float): Float {
+    val cols = columns.coerceAtLeast(1)
+    val fit = (availableDp - gapDp * (cols - 1)) / cols - 0.5f // rounding slack so FlowRow never wraps
+    return fit.coerceIn(1f, maxTileDp)
+}
+
 internal fun normalizeMomentsGridSlots(slots: Int): Int = if (slots == 4) 4 else 9
 
 /** Images, GIFs and drawings participate in the selectable 4/9 image grid; videos retain their player path. */

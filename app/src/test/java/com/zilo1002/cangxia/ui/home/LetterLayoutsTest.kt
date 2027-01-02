@@ -153,4 +153,12 @@ class LetterLayoutsTest {
         assertFalse(HomeViewMode.PILE in PersistedLayoutModes)
         assertFalse(HomeViewMode.MEDIA in PersistedLayoutModes)
     }
+
+    @Test
+    fun ninePhotoTilesAlwaysFitThreePerRow() {
+        val w = 260f
+        val tile = momentsTileSizeDp(w, 3, 6f, 96f)
+        assertTrue(tile * 3 + 6f * 2 <= w + 0.01f)
+        assertEquals(96f, momentsTileSizeDp(400f, 3, 6f, 96f), 0.001f)
+    }
 }
